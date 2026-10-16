@@ -137,6 +137,11 @@ public:
     // basic|bearer, graph bearer.
     [[nodiscard]] QString mechanismFor(const QString &service) const;
     [[nodiscard]] bool usesOAuth(const QString &service) const;
+    // A Gmail account whose mail signs in with an app password: mail only
+    // (D-112). Google's CalDAV and CardDAV take OAuth tokens alone, so its
+    // saved bearer calendar/contacts settings build no provider and no
+    // OAuth session; they wait for a switch back to browser sign-in.
+    [[nodiscard]] bool isGmailAppPassword() const;
     // mail (imap/pop3/smtp), calendar (caldav/graph), ews.
     [[nodiscard]] static QString oauthResourceFor(const QString &service);
     // testAccount(): the dialog's password instead of the keyring.

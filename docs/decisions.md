@@ -5,6 +5,35 @@ Durable cross-cutting choices, newest first. Each entry: context, decision,
 consequences. For desktop-level architecture see
 `container-wm/docs/wiki/adr/`.
 
+## D-112: A Gmail app-password account is mail only
+
+**Date:** 2026-10-15 · **Status:** accepted (owner report: Gmail does not
+sync; QindaOffice ships no Google OAuth client, D-043)
+
+**Context.** The account dialog's Gmail switch reads "Use an app password
+instead of signing in (mail only)". It changes only the incoming and
+outgoing mechanism and keeps the preset's Google CalDAV calendar (`bearer`),
+so switching back restores browser sign-in. The runtime still built that
+calendar and configured OAuth for it. With no client ID the configure error
+marked the account `needsSignIn` at start. Each sync then folded the
+calendar's sign-in refusal over the mail result. Mail worked, yet the
+account asked to sign in again forever, and Sign in reopened the password.
+With a client ID it asked for a browser sign-in the user had chosen not to
+use.
+
+**Decision.** `AccountRuntime::isGmailAppPassword()` is a Gmail account
+whose IMAP does not use OAuth. Such an account builds no calendar provider
+and no CardDAV provider whose mechanism is `bearer`, and does not configure
+OAuth for them. Google's CalDAV and CardDAV accept OAuth tokens only, so
+nothing usable is lost. `accounts.json` is untouched; the settings take
+effect again when the account switches to browser sign-in.
+
+**Consequences.** An app-password Gmail account reports its mail state
+only: `idle`, `offline` or a real sign-in failure of the app password. Its
+Google calendar is absent from the Calendar workspace until browser sign-in
+is chosen. No other kind changes. Gate:
+`tst_qindamail_accounts::gmailAppPasswordIsMailOnly`.
+
 ## D-111: Imported Mail Passwords are read in KWallet 6's UTF-8 form too
 
 **Date:** 2026-10-15 · **Status:** accepted (owner report: Hostinger

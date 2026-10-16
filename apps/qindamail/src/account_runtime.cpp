@@ -99,7 +99,7 @@ void AccountRuntime::build()
         m_context.calls->watch(m_smtp);
     }
     buildCalendars();
-    if (m_account.hasContacts()) {
+    if (m_account.hasContacts() && !(isGmailAppPassword() && usesOAuth(QStringLiteral("carddav")))) {
         // M76: the account's CardDAV address books, synced with the account.
         m_carddav = new QindaOffice::Mail::CardDavProvider(this);
         const auto &contacts = m_account.contacts;
@@ -116,9 +116,13 @@ void AccountRuntime::build()
         m_context.calls->watch(m_carddav);
     }
 
+    // AGENT-GUARD: a mail-only Gmail account (isGmailAppPassword, D-112) must
+    // not configure OAuth for its kept calendar settings: without a client ID
+    // that error alone marks the account needsSignIn at start (startRuntime).
     const bool wantsOAuth = !m_account.oauth.provider.isEmpty()
         && (usesOAuth(QStringLiteral("imap")) || usesOAuth(QStringLiteral("pop3")) || usesOAuth(QStringLiteral("smtp"))
-            || usesOAuth(m_account.calendar.protocol) || (m_carddav != nullptr && usesOAuth(QStringLiteral("carddav"))));
+            || (!isGmailAppPassword() && usesOAuth(m_account.calendar.protocol))
+            || (m_carddav != nullptr && usesOAuth(QStringLiteral("carddav"))));
     if (wantsOAuth) {
         m_oauth = new QindaOffice::Mail::OAuth2Session(this);
         m_oauth->setSecrets(m_context.secrets);
@@ -136,6 +140,9 @@ void AccountRuntime::buildCalendars()
     const QString protocol = settings.protocol;
     if (protocol == QLatin1String("none") || protocol.isEmpty()) {
         return;
+    }
+    if (isGmailAppPassword() && usesOAuth(protocol)) {
+        return;   // mail only (D-112): Google's CalDAV takes OAuth tokens alone
     }
     QList<CalendarEntry> entries;
     for (const CalendarEntry &entry : settings.calendars) {

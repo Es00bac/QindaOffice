@@ -76,6 +76,12 @@ bool AccountRuntime::usesOAuth(const QString &service) const
     return mechanism == QLatin1String("xoauth2") || mechanism == QLatin1String("bearer");
 }
 
+bool AccountRuntime::isGmailAppPassword() const
+{
+    return m_account.kind == QLatin1String(QindaOffice::Mail::kKindGmail) && m_account.hasMail()
+        && !usesOAuth(QStringLiteral("imap"));
+}
+
 QString AccountRuntime::oauthResourceFor(const QString &service)
 {
     if (isMailService(service)) return QStringLiteral("mail");

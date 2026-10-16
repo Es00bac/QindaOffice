@@ -4657,6 +4657,11 @@ network watcher off; the only servers are the tests' own POP3/SMTP fakes on
       provider (a closed loopback port answers `offline`); no stored password
       is `needsSignIn` without a connection; the auth-rejection
       classification (IMAP, POP3, SMTP 535, HTTP 401, not TLS policy).
+- [x] A Gmail app-password account is mail only (D-112,
+      `gmailAppPasswordIsMailOnly`): the preset's kept Google calendar
+      builds no provider and no OAuth session, the account starts `idle`
+      without a client ID, and an unreachable server reports `offline`, not
+      `needsSignIn`; the saved calendar settings stay in `accounts.json`.
 - [x] Calendar: create / update / delete (series, occurrence, following),
       the projection of a weekly rule with an exception clipped to the
       requested days, grid `shift-local` / `resize-local` in occurrence,
@@ -4704,7 +4709,14 @@ The live gate D-067 left open was run on 2026-10-15 (D-111) against the
 owner's native keyring after a provider restart had relocked it: the standard
 prompt appeared and unlocked the login collection; each imported record was
 then read structurally only (content type, byte length, framing, never the
-value) by a probe outside the app.
+value) by a probe outside the app. With the D-111 build, headless against
+copies of the owner's data (`BODY.PEEK`, nothing marked read or moved), all
+three imported Hostinger accounts listed their folders and synced INBOX
+(the installed p20261010-r3 build made no connection at all). A
+scratch probe through `MailService::loadSource`/`contentOf`/`renderBody`
+then downloaded 24 of the newest real messages and rendered every one as
+HTML, including the HTML-only ones, in at most ~0.2 s of layout each. It
+printed sizes and timings only, never content.
 
 - [x] `jsonRoundTripKeepsUnknownFields`: unknown keys at the root, in an
       account, in `incoming` and in a calendar entry survive load → update →

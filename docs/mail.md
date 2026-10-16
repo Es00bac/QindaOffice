@@ -660,8 +660,12 @@ IMAP `AUTHENTICATIONFAILED`, POP3 `-ERR [AUTH]`, SMTP 535, HTTP 401/403) is
 retried once with a forced token refresh or a fresh keyring read; a second one,
 a missing password, a dead refresh token or an unconfigured OAuth client sets
 the account's `status` to `needsSignIn` (the request never reaches the server
-without a credential). Account `status` is `idle | syncing | offline | error |
-needsSignIn`. `syncAccount` lists IMAP mailboxes, then syncs INBOX and the
+without a credential). A Gmail account whose mail uses an app password is
+mail only ([D-112](decisions.md#d-112-a-gmail-app-password-account-is-mail-only)):
+its saved Google calendar and contacts settings (bearer) build no provider and
+no OAuth session, so a missing OAuth client cannot mark it `needsSignIn`; they
+come back when the account switches to browser sign-in. Account `status` is
+`idle | syncing | offline | error | needsSignIn`. `syncAccount` lists IMAP mailboxes, then syncs INBOX and the
 folder on screen, POP3 downloads, every calendar syncs and the address
 books sync both ways (M76; a conflict raises the "Contacts changed in two
 places" notice); each account has a

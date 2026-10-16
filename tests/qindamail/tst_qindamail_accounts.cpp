@@ -4,7 +4,8 @@
 // kind is built into (host, port, security, user, mechanism, secret key,
 // OAuth resource), credential application before a request (a password
 // reaches the provider; a missing one is "needsSignIn" without a
-// connection) and the auth-rejection rule.
+// connection), the auth-rejection rule and a Gmail app-password account
+// being mail only (D-112).
 
 #include "mail_test_support.h"
 
@@ -332,6 +333,52 @@ private slots:
         QCOMPARE(service->accountById(otherId).value(QStringLiteral("status")).toString(), QStringLiteral("needsSignIn"));
         QVERIFY(!service->runtime(otherId)->imap(QStringLiteral("INBOX"))->hasSecret());
         QVERIFY(!service->statusText().isEmpty());
+    }
+
+    // D-112: the dialog's "app password (mail only)" switch leaves the
+    // preset's Google calendar (CalDAV over OAuth) saved for a later switch
+    // back. Such an account must build no calendar and no OAuth session:
+    // without a client ID they made it "needsSignIn" for good while its mail
+    // was fine.
+    void gmailAppPasswordIsMailOnly()
+    {
+        MailTest::Env env;
+        MailService *service = env.service.get();
+        QTcpServer probe;
+        QVERIFY(probe.listen(QHostAddress::LocalHost));
+        const int port = probe.serverPort();
+        probe.close();
+        QVariantMap gmail = service->accountStore()->draftFor(QStringLiteral("gmail"), QStringLiteral("ada@gmail.com"));
+        QCOMPARE(gmail.value(QStringLiteral("calendar")).toMap().value(QStringLiteral("authMechanism")).toString(),
+                 QStringLiteral("bearer"));
+        QVariantMap incoming = gmail.value(QStringLiteral("incoming")).toMap();
+        QVariantMap outgoing = gmail.value(QStringLiteral("outgoing")).toMap();
+        incoming.insert(QStringLiteral("host"), QStringLiteral("127.0.0.1"));
+        incoming.insert(QStringLiteral("port"), port);
+        incoming.insert(QStringLiteral("security"), QStringLiteral("none"));
+        incoming.insert(QStringLiteral("authMechanism"), QStringLiteral("plain"));   // AccountDialog.collect()
+        outgoing.insert(QStringLiteral("authMechanism"), QStringLiteral("plain"));
+        gmail.insert(QStringLiteral("incoming"), incoming);
+        gmail.insert(QStringLiteral("outgoing"), outgoing);
+        const QVariantMap added = service->addAccount(gmail, QStringLiteral("app-password"));
+        QVERIFY2(added.value(QStringLiteral("ok")).toBool(), qPrintable(added.value(QStringLiteral("error")).toString()));
+        const QString id = added.value(QStringLiteral("id")).toString();
+        AccountRuntime *rt = service->runtime(id);
+        QVERIFY(rt != nullptr);
+        QVERIFY(!rt->usesOAuth(QStringLiteral("imap")));
+        QVERIFY(rt->calendars().isEmpty());
+        QVERIFY(rt->oauth() == nullptr);
+        QVERIFY(rt->oauthConfigureError().isEmpty());
+        QCOMPARE(service->accountById(id).value(QStringLiteral("status")).toString(), QStringLiteral("idle"));
+        QTRY_VERIFY(env.secrets->contains(id + QStringLiteral("/imap")));
+        // Nobody listens: mail reports "offline"; nothing reports a sign-in.
+        QSignalSpy finished(service, &MailService::operationFinished);
+        QCOMPARE(MailTest::waitState(finished, service->syncAccount(id)).first, QStringLiteral("offline"));
+        QCOMPARE(service->accountById(id).value(QStringLiteral("status")).toString(), QStringLiteral("offline"));
+        // The saved calendar settings stay for a switch back to browser sign-in.
+        const QVariantMap saved = service->accountStore()->accountById(id);
+        QCOMPARE(saved.value(QStringLiteral("calendar")).toMap().value(QStringLiteral("protocol")).toString(),
+                 QStringLiteral("caldav"));
     }
 
     void authRejectionRule_data()
