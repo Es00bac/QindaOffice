@@ -379,6 +379,17 @@ private slots:
         const QVariantMap saved = service->accountStore()->accountById(id);
         QCOMPARE(saved.value(QStringLiteral("calendar")).toMap().value(QStringLiteral("protocol")).toString(),
                  QStringLiteral("caldav"));
+        // The dialog's Test and save checks the mail credential alone: no
+        // calendar step reporting a missing OAuth client.
+        QSignalSpy tested(service, &MailService::accountTestFinished);
+        service->testAccount(QStringLiteral("test-gmail"), gmail, QStringLiteral("app-password"));
+        QTRY_COMPARE(tested.size(), 1);
+        const QVariantMap result = tested.first().at(1).toMap();
+        QStringList services;
+        for (const QVariant &step : result.value(QStringLiteral("steps")).toList())
+            services.append(step.toMap().value(QStringLiteral("service")).toString());
+        QCOMPARE(services, QStringList{QStringLiteral("imap")});
+        QVERIFY(!result.value(QStringLiteral("needsSignIn")).toBool());
     }
 
     void authRejectionRule_data()

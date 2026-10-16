@@ -4661,7 +4661,8 @@ network watcher off; the only servers are the tests' own POP3/SMTP fakes on
       `gmailAppPasswordIsMailOnly`): the preset's kept Google calendar
       builds no provider and no OAuth session, the account starts `idle`
       without a client ID, and an unreachable server reports `offline`, not
-      `needsSignIn`; the saved calendar settings stay in `accounts.json`.
+      `needsSignIn`; the saved calendar settings stay in `accounts.json`;
+      the dialog's Test and save runs the IMAP step only.
 - [x] Calendar: create / update / delete (series, occurrence, following),
       the projection of a weekly rule with an exception clipped to the
       requested days, grid `shift-local` / `resize-local` in occurrence,
