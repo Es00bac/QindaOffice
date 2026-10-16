@@ -211,6 +211,20 @@ private slots:
         QCOMPARE(m_service->calls.value(QStringLiteral("Unlock")), 1);
         if (status != SecretOutcome::Status::Ok) QVERIFY(result.value.isEmpty());
     }
+    // D-111: the owner's real imports carry KWallet 6's UTF-8 Password bytes
+    // in a collection that is locked again after a provider restart.
+    void kwallet6Utf8RecordAfterPrompt()
+    {
+        m_service->serialized = QString::fromUtf8("synthetic 密碼 🔒").toUtf8();
+        m_service->locked = true;
+        m_service->unlocking = SyntheticSecretService::Unlock::PromptAccept;
+        const auto result = read();
+        QCOMPARE(result.status, SecretOutcome::Status::Ok);
+        QCOMPARE(result.value, QString::fromUtf8("synthetic 密碼 🔒"));
+        QCOMPARE(m_service->calls.value(QStringLiteral("Unlock")), 1);
+        QCOMPARE(m_service->calls.value(QStringLiteral("GetSecret")), 1);
+        QTRY_COMPARE(m_service->calls.value(QStringLiteral("Close")), 1);
+    }
     void invalidSecret_data()
     {
         QTest::addColumn<int>("mode");
@@ -218,6 +232,7 @@ private slots:
         QTest::newRow("unexpected-encryption-parameters") << 1;
         QTest::newRow("wrong-content-type") << 2;
         QTest::newRow("malformed-password") << 3;
+        QTest::newRow("latin1-password") << 4;
     }
     void invalidSecret()
     {
@@ -226,6 +241,7 @@ private slots:
         if (mode == 1) m_service->wireParameters = QByteArray(1, 'x');
         if (mode == 2) m_service->contentType = QStringLiteral("text/plain");
         if (mode == 3) m_service->serialized = QByteArray::fromHex("7ffffffe0061");
+        if (mode == 4) m_service->serialized = QByteArray::fromHex("636166e9");
         const auto result = read();
         QCOMPARE(result.status, SecretOutcome::Status::Failed);
         QVERIFY(result.value.isEmpty());

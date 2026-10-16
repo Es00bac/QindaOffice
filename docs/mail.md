@@ -317,9 +317,14 @@ Service API ([D-067](decisions.md#d-067-native-imported-mail-passwords-have-a-ty
   `qindaqt.import.kwallet.key=<accountId>/<service>` and
   `qindaqt.import.kwallet.type=1`. It rejects duplicate matches, rechecks
   decrypted attributes after unlocking, and decodes one complete bounded
-  big-endian QDataStream QString. Stream/Map records, wrong content types,
-  null/empty/NUL text, malformed UTF-16 and incomplete/trailing data fail
-  closed. No labels, other accounts or private keyring storage are searched.
+  password in the exact bytes KWallet's `readEntry` handed the importer
+  ([D-111](decisions.md#d-111-imported-mail-passwords-are-read-in-kwallet-6s-utf-8-form-too)):
+  current KWallet's strict UTF-8 text, or the older backend's big-endian
+  QDataStream QString. A leading zero byte selects the QDataStream form, so
+  no record decodes both ways. Stream/Map records, wrong content types,
+  null/empty/NUL text, malformed UTF-8 or UTF-16 and incomplete/trailing
+  data fail closed. No labels, other accounts or private keyring storage are
+  searched.
 - A locked imported record uses the native standard `Unlock`/`Prompt`
   flow. Cancellation/refusal or a still-locked item is reported as denied;
   the bridge does not open KWallet or request credentials itself. Calls have

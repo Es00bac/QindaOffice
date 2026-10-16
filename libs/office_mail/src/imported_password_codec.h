@@ -6,9 +6,11 @@
 
 namespace QindaOffice::Mail::ImportedPassword {
 
-// KWallet Password (entry type 1) is a QDataStream QString, not UTF-8 text.
-// Accept one complete, bounded, non-empty UTF-16 string without NUL;
-// no permissive byte fallback or lossy conversion.
+// A KWallet Password (entry type 1) arrives in one of two exact forms
+// (D-067, amended by D-111): the UTF-8 text current KWallet's readEntry
+// returns, or the QDataStream QString of the older KWallet backend. Accept
+// one complete, bounded, non-empty string without NUL in either form; no
+// permissive byte fallback or lossy conversion.
 [[nodiscard]] bool decode(const QByteArray &serialized, QString &password);
 [[nodiscard]] bool validKey(const QString &key);
 

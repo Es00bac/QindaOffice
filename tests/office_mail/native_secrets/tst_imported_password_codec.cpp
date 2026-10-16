@@ -33,6 +33,23 @@ private slots:
         QVERIFY(ImportedPassword::decode(serialize(text), decoded));
         QCOMPARE(decoded, text);
     }
+    // D-111: KWallet 6's readEntry returns a Password as UTF-8
+    // (readString(…).toUtf8()), and the importer keeps exactly those bytes.
+    void utf8RoundTrip_data() { roundTrip_data(); }
+    void utf8RoundTrip()
+    {
+        QFETCH(QString, text);
+        QString decoded;
+        QVERIFY(ImportedPassword::decode(text.toUtf8(), decoded));
+        QCOMPARE(decoded, text);
+    }
+    void utf8KeepsLeadingByteOrderMark()
+    {
+        const QString text = QChar(0xFEFF) + QStringLiteral("synthetic");
+        QString decoded;
+        QVERIFY(ImportedPassword::decode(text.toUtf8(), decoded));
+        QCOMPARE(decoded, text);
+    }
     void rejectsInvalid_data()
     {
         QTest::addColumn<QByteArray>("bytes");
@@ -50,6 +67,13 @@ private slots:
         QTest::newRow("nul") << serialize(QString(QChar(0)));
         QTest::newRow("wrong-endian") << QByteArray::fromHex("020000006100");
         QTest::newRow("oversized") << QByteArray(1024 * 1024 + 1, 'x');
+        // UTF-8 form (no leading zero byte): strict, exact, without NUL.
+        QTest::newRow("utf8-invalid") << QByteArray::fromHex("c328");
+        QTest::newRow("utf8-truncated") << QByteArray::fromHex("73e282");
+        QTest::newRow("utf8-overlong-nul") << QByteArray::fromHex("73c080");
+        QTest::newRow("utf8-encoded-surrogate") << QByteArray::fromHex("73eda080");
+        QTest::newRow("utf8-nul") << QByteArray("synthetic\0text", 14);
+        QTest::newRow("utf8-latin1") << QByteArray::fromHex("636166e9");
     }
     void rejectsInvalid()
     {

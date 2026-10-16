@@ -4690,12 +4690,21 @@ the ctest environment). Rationale in D-043; reference in `docs/mail.md`.
 Native imported Password compatibility (D-067) additionally runs
 `tst_imported_password_codec` and `tst_imported_password_backend`. The latter
 uses its own private D-Bus provider, including actual QtKeychain/libsecret
-lookup precedence. These gates cover bounded QString framing, exact import
-attributes, absent native-provider compatibility, owner changes, locked and
-cancelled prompts, resource cleanup and preserved-original removal errors.
+lookup precedence. These gates cover bounded QString framing, KWallet 6's
+UTF-8 Password bytes (D-111: `utf8RoundTrip`, the strict `utf8-*` rejection
+rows, `kwallet6Utf8RecordAfterPrompt` through a locked import and its
+prompt), exact import attributes, absent native-provider compatibility, owner
+changes, locked and cancelled prompts, resource cleanup and preserved-original
+removal errors.
 `tst_qindamail_accounts` verifies that incomplete cleanup removes the account
 durably and emits the existing visible warning; successful cleanup emits no
 warning. Synthetic results do not prove real wallet unlock or server login.
+
+The live gate D-067 left open was run on 2026-10-15 (D-111) against the
+owner's native keyring after a provider restart had relocked it: the standard
+prompt appeared and unlocked the login collection; each imported record was
+then read structurally only (content type, byte length, framing, never the
+value) by a probe outside the app.
 
 - [x] `jsonRoundTripKeepsUnknownFields`: unknown keys at the root, in an
       account, in `incoming` and in a calendar entry survive load → update →

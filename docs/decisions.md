@@ -5,6 +5,39 @@ Durable cross-cutting choices, newest first. Each entry: context, decision,
 consequences. For desktop-level architecture see
 `container-wm/docs/wiki/adr/`.
 
+## D-111: Imported Mail Passwords are read in KWallet 6's UTF-8 form too
+
+**Date:** 2026-10-15 · **Status:** accepted (owner report: Hostinger
+accounts stopped syncing after the native keyring import) · **Amends:** D-067
+
+**Context.** D-067 decoded an imported KWallet Password only as a
+QDataStream QString, which is how KWallet's on-disk `Entry` stores one. But
+the desktop's importer copies what KWallet's D-Bus `readEntry` returns
+(container-wm `src/services/keyring/import/legacy_kwallet.cpp`). Current
+KWallet (6.27 on both hosts) answers `readEntry` for a Password with
+`readString(…).toUtf8()`, and its `writePassword` stores `value.toUtf8()`.
+The owner's three imported IMAP passwords are therefore plain UTF-8 text. The
+bridge rejected each one as malformed, the account went to `error`, and Mail
+never opened a connection: no sync, and no source downloads for HTML reading.
+The synthetic gates could not see this because they built their records with
+QDataStream.
+
+**Decision.** The codec accepts either exact form: strict UTF-8 text (a
+stateless decoder that keeps a leading BOM as a character; invalid,
+truncated, overlong or surrogate sequences are errors; the text must
+re-encode to the same bytes), or the older QDataStream QString with the
+D-067 checks unchanged. A QDataStream length within the 1 MiB bound begins
+with a zero byte, and UTF-8 without NUL never does, so the first byte picks
+the form and no record decodes two ways. Everything else in D-067 stands:
+NotFound-only fallback, pinned owner, exact attributes, prompt flow,
+content type `application/vnd.kde.kwallet-entry`, bounds, NUL and
+empty-value refusal, no migration.
+
+**Consequences.** Imports from either KWallet generation work; Stream and
+Map entries are still never read as passwords. The keyring and importer
+needed no change: they preserved KWallet's bytes as documented. The live
+gate D-067 left open now has a record (verification.md, M43 gates).
+
 ## D-110: Print only the selected queue and document pages
 
 **Date:** 2026-10-12 · **Status:** accepted.
@@ -3832,7 +3865,8 @@ reach into an app.
 
 ## D-067: Native imported Mail Passwords have a typed read-only client bridge
 
-**Date:** 2026-10-04 · **Status:** accepted (owner recovery request)
+**Date:** 2026-10-04 · **Status:** accepted (owner recovery request);
+the Password codec is amended by [D-111](#d-111-imported-mail-passwords-are-read-in-kwallet-6s-utf-8-form-too)
 
 **Context.** QtKeychain's native libsecret lookup matches `user`, `server`
 and `type` attributes. Generic native KWallet import deliberately preserves
