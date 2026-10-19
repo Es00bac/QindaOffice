@@ -55,7 +55,7 @@ Tk.Dialog {
         else
             r = books.deposit({ date: dateField.text, memo: memoField.text, accountId: bankAccounts[toBox.currentIndex].id,
                                 paymentIds: Object.keys(selectedPayments).filter(function(k) { return dialog.selectedPayments[k] }).map(Number) })
-        if (!r.ok) { error.text = String(r.error || ""); error.visible = true; open() }
+        if (!r.ok) { error.text = String(r.error || ""); error.visible = true; Qt.callLater(dialog.open) }
     }
 
     Tk.Flex {

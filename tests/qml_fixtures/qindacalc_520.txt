@@ -291,6 +291,7 @@ QQuickRootItem#CalcWindow
               RibbonSlot#ribbonItem_fillColor
                 ColorButton#cellFillColorButton
                   QQuickRectangle#colorButtonSwatch
+                    QQuickRectangle#colorButtonNoColorMark [hidden]
               RibbonSlot#ribbonItem_fontFamily
                 ComboBox#cellFontFamilyCombo
                   QQuickText#comboDisplayText
@@ -324,6 +325,7 @@ QQuickRootItem#CalcWindow
               RibbonSlot#ribbonItem_textColor
                 ColorButton#cellTextColorButton
                   QQuickRectangle#colorButtonSwatch
+                    QQuickRectangle#colorButtonNoColorMark [hidden]
             RibbonGroup#ribbonGroup_history
               Overline#ribbonGroupCaption
               QQuickRectangle#ribbonGroupCard

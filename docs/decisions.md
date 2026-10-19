@@ -5,6 +5,48 @@ Durable cross-cutting choices, newest first. Each entry: context, decision,
 consequences. For desktop-level architecture see
 `container-wm/docs/wiki/adr/`.
 
+## D-113: A dialog that stays up after accept reopens on the next turn
+
+**Date:** 2026-10-19 · **Status:** accepted (owner report: Gmail never signs
+in, not even with an app password) · **Amends:** D-112
+
+**Context.** D-112 made a Gmail app-password account work once saved, but
+none could be saved. In Account settings, *Test and save* moves the dialog to
+its test step and calls `open()` so it "stays up while the test runs". Qt
+6.11's `QQuickDialog::done()` emits `accepted()` before it calls `close()`.
+The `open()` inside `onAccepted` therefore does nothing, and the close that
+follows takes the dialog away. The test ran unseen, *Save* was never
+reachable, and neither `accounts.json` nor the keyring changed. The owner's
+Gmail account stayed on browser sign-in, which cannot work without an OAuth
+client (D-043). The dialog's own error and sign-in paths already deferred
+`open()` with `Qt.callLater`. The gates drove the dialog through
+`invokeMethod("accept")` and never checked that it was still visible.
+
+**Decision.** A dialog that must stay up after its own accept or reject
+calls `Qt.callLater(<rootId>.open)`. The same applies when the handler calls
+a function that does the reopening. Bare `open()` is never used there. This
+covers every such dialog in the suite. In Mail: Account settings (Test and
+save), Automatic Replies (waiting for the server) and Run Rules Now (showing
+the outcome). In Write: Find Recipient and Insert Merge Field. In Plan: the
+task, resource, project, recurring, split, level, filter, find, update and
+custom-field dialogs. In Base: Form Events. In Books: 29 dialogs and
+editors, whose reopen keeps a save error visible or moves to the next step.
+That is 48 calls in 45 files. The reopen runs after T.Dialog's close and
+interrupts its exit transition. QindaTK's Dialog is unchanged. A nested
+object's handler is out of scope, for example a FileDialog's `onRejected`
+reopening its parent after the picker closed, because nothing is closing
+the parent then.
+
+**Consequences.** An app password can be tested and saved again. Dialogs
+that meant to show a save error, or to stay on screen for the next step,
+now actually do. Before this they closed and the error was lost. Gates:
+`tst_qindamail_account_dialog` (real clicks, 1280 and 520: switch, Test and
+save, the dialog still open, Save, `plain` saved, keyring secret, a sync
+accepted), the Automatic Replies reshow in `tst_qindamail_organizer_ui`,
+and `tst_dialog_reopen_lint`. The lint scans every dialog's root-level
+`onAccepted`/`onRejected`, and the functions they call, for a bare
+`open()`. It also checks itself against a probe dialog.
+
 ## D-112: A Gmail app-password account is mail only
 
 **Date:** 2026-10-15 · **Status:** accepted (owner report: Gmail does not

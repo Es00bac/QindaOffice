@@ -44,7 +44,7 @@ Tk.Dialog {
     function change(field, value) { const next = Object.assign({}, entry); next[field] = value; entry = next }
     function save() {
         const r = books.saveTimeEntry(Object.assign({}, entry, { duration: durationField.text, notes: notesField.text }))
-        if (!r.ok) { error.text = String(r.error || ""); error.visible = true; open() }
+        if (!r.ok) { error.text = String(r.error || ""); error.visible = true; Qt.callLater(dialog.open) }
         return r.ok
     }
     onAccepted: if (!billed) save()

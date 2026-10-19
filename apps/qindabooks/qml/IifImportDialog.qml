@@ -77,7 +77,7 @@ Tk.Dialog {
         if (done) return
         if (preview === null) { fileDialog.open(); return }
         importNow()
-        open()
+        Qt.callLater(dialog.open)
     }
     onTertiary: fileDialog.open()
 

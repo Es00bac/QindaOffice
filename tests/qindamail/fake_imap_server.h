@@ -146,6 +146,12 @@ private:
                 break;
             }
             ok(move ? "MOVE" : "COPY");
+        } else if (upper.startsWith("LIST ")) {
+            // Every mailbox, whatever the pattern (D-113: the account test lists them).
+            socket->write("* LIST () \"/\" \"INBOX\"\r\n");
+            for (auto it = folders.cbegin(); it != folders.cend(); ++it)
+                socket->write("* LIST () \"/\" \"" + it.key().toUtf8() + "\"\r\n");
+            ok("LIST");
         } else if (upper.startsWith("UID EXPUNGE") || upper == "EXPUNGE") {
             QList<Message> &list = box(session->selected);
             list.removeIf([](const Message &m) { return m.deleted; });

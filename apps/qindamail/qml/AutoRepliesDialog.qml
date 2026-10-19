@@ -93,7 +93,7 @@ Tk.Dialog {
     onAccepted: {
         loading = true
         requestId = service.organizer.writeAutoReplies(accountId, collect())
-        open()                                  // stays up until the server answers
+        Qt.callLater(dialog.open)   // stays up until the server answers (after T.Dialog's close, D-113)
     }
 
     Connections {

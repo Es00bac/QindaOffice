@@ -54,7 +54,7 @@ Tk.Dialog {
         if (!r.ok) {
             error.text = String(r.error || "")
             error.visible = true
-            open()
+            Qt.callLater(dialog.open)
         }
     }
 

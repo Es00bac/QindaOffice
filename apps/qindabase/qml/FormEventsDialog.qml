@@ -55,7 +55,7 @@ Tk.Dialog {
     }
     onAccepted: {
         const r = form.setEventBindings(draft)
-        if (!r.ok) { notice = r.error; open() }
+        if (!r.ok) { notice = r.error; Qt.callLater(dialog.open) }
     }
     Tk.Flex {
         direction: Tk.Flex.Column

@@ -36,7 +36,7 @@ Tk.Dialog {
             dialog.open()
         }
     }
-    onAccepted: { insertChosen(); open() }
+    onAccepted: { insertChosen(); Qt.callLater(dialog.open) }
 
     Tk.Flex {
         direction: Tk.Flex.Column

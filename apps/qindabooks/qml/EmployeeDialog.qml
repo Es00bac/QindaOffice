@@ -36,7 +36,7 @@ Tk.Dialog {
     }
     function save(extra) {
         const r = books.saveEmployee(collect(extra))
-        if (!r.ok) { error.text = String(r.error || ""); error.visible = true; open() }
+        if (!r.ok) { error.text = String(r.error || ""); error.visible = true; Qt.callLater(dialog.open) }
         return r.ok
     }
     onAccepted: save()

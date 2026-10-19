@@ -58,7 +58,7 @@ Tk.Dialog {
                 reference: referenceField.text, toPrint: dialog.byCheck && toPrint.checked,
                 bills: rows.map(function(k) { return { billId: Number(k), amount: dialog.applied[k] } }) })
         }
-        if (!result.ok) { error.text = String(result.error || ""); error.visible = true; open() }
+        if (!result.ok) { error.text = String(result.error || ""); error.visible = true; Qt.callLater(dialog.open) }
     }
 
     Tk.Flex {

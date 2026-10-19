@@ -28,7 +28,7 @@ Tk.Dialog {
         } else {
             status = qsTr("No recipient holds “%1”.").arg(text.text)
         }
-        open()
+        Qt.callLater(dialog.open)
     }
 
     Tk.Flex {

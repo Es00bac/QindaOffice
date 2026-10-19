@@ -35,7 +35,7 @@ Tk.Dialog {
         const r = books.saveAccount(Object.assign({}, record, { number: numberField.text.trim(), name: nameField.text.trim(),
             type: dialog.types[typeBox.currentIndex].id, parentId: dialog.parents[parentBox.currentIndex].id,
             description: descriptionField.text, openingBalance: openingField.text, openingDate: openingDate.text }))
-        if (!r.ok) { error.text = String(r.error || ""); error.visible = true; open() }
+        if (!r.ok) { error.text = String(r.error || ""); error.visible = true; Qt.callLater(dialog.open) }
     }
     onTertiary: books.setAccountActive(record.id, record.active === false)
 

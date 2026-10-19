@@ -65,8 +65,8 @@ Tk.Dialog {
         host.actions.trigger("booksPrintCheckAction")
     }
     onAccepted: {
-        if (mode === "adjust") { adjust(); open() }
-        else if (mode === "void") { voidIt(); open() }
+        if (mode === "adjust") { adjust(); Qt.callLater(dialog.open) }
+        else if (mode === "void") { voidIt(); Qt.callLater(dialog.open) }
     }
     onTertiary: { mode = "view"; problem = "" }
 

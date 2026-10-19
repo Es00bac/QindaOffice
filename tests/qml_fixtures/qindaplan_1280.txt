@@ -161,10 +161,12 @@ QQuickRootItem#PlanWindow
                   QQuickLoader#gridCellHashes [hidden]
                   QQuickRectangle#gridCellBackground [hidden]
                   QQuickRectangle#gridCellDataBar [hidden]
-                GridFillHandle#gridFillHandle [hidden]
-                QQuickItem#gridEditorPane [hidden]
+                GridCellEditor#gridEditorPane [hidden]
+                  ComboBox#gridValueListEditor [hidden]
+                    QQuickText#comboDisplayText [hidden]
                   TextField#gridCellEditor [hidden]
                     IconButton#fieldClear [hidden]
+                GridFillHandle#gridFillHandle [hidden]
                 QQuickRectangle#gridFillPreview [hidden]
                 RangeSelectionOverlay#gridRangeOverlay [hidden]
               QQuickRectangle#gridCornerHeader [hidden]
@@ -253,6 +255,7 @@ QQuickRootItem#PlanWindow
               QQuickContentItem#Splitter
                 GanttView#planGantt
                   GanttLinks#ganttDependencies
+                  GanttProgressLines#ganttProgressLines [hidden]
                   GanttRuler#ganttHeader
                     QQuickItem#ganttRulerMajor
                     QQuickItem#ganttRulerMajor
@@ -270,471 +273,903 @@ QQuickRootItem#PlanWindow
                   QQuickListView#ganttRows
                     GanttRow#ganttRow
                       Label#ganttTaskLabel [hidden]
+                      QQuickItem#ganttGroupTitle [hidden]
+                        Caption#ganttGroupSummary [hidden]
+                        Label#ganttGroupLabel [hidden]
                       QQuickItem#ganttTrack
                         Caption#ganttBarText [hidden]
+                        Icon#ganttDeadline [hidden]
+                        Icon#ganttGroupChevron [hidden]
+                          QQuickRectangle#ganttGroupChevronBacking [hidden]
                         QQuickItem#ganttSummaryBar
                           QQuickRectangle#ganttSummaryProgress
                         QQuickRectangle#ganttAllocation [hidden]
                         QQuickRectangle#ganttBaseline
                         QQuickRectangle#ganttBaseline [hidden]
+                        QQuickRectangle#ganttBaseline2 [hidden]
+                        QQuickRectangle#ganttFreeSlack [hidden]
+                        QQuickRectangle#ganttGroupBar [hidden]
+                          QQuickRectangle#ganttGroupProgress [hidden]
                         QQuickRectangle#ganttMilestone [hidden]
+                        QQuickRectangle#ganttSlack [hidden]
                         QQuickRectangle#ganttTaskBar [hidden]
                           QQuickRectangle#ganttProgress [hidden]
+                      QQuickRectangle#ganttGroupHeader [hidden]
                       QQuickRectangle#ganttRowSelection [hidden]
                     GanttRow#ganttRow
                       Label#ganttTaskLabel [hidden]
+                      QQuickItem#ganttGroupTitle [hidden]
+                        Caption#ganttGroupSummary [hidden]
+                        Label#ganttGroupLabel [hidden]
                       QQuickItem#ganttTrack
                         Caption#ganttBarText
+                        Icon#ganttDeadline [hidden]
+                        Icon#ganttGroupChevron [hidden]
+                          QQuickRectangle#ganttGroupChevronBacking [hidden]
                         QQuickItem#ganttSummaryBar [hidden]
                           QQuickRectangle#ganttSummaryProgress [hidden]
                         QQuickRectangle#ganttAllocation [hidden]
                         QQuickRectangle#ganttBaseline
                         QQuickRectangle#ganttBaseline [hidden]
+                        QQuickRectangle#ganttBaseline2 [hidden]
+                        QQuickRectangle#ganttFreeSlack [hidden]
+                        QQuickRectangle#ganttGroupBar [hidden]
+                          QQuickRectangle#ganttGroupProgress [hidden]
                         QQuickRectangle#ganttMilestone [hidden]
+                        QQuickRectangle#ganttSlack [hidden]
                         QQuickRectangle#ganttTaskBar
                           QQuickRectangle#ganttProgress
+                      QQuickRectangle#ganttGroupHeader [hidden]
                       QQuickRectangle#ganttRowSelection [hidden]
                     GanttRow#ganttRow
                       Label#ganttTaskLabel [hidden]
+                      QQuickItem#ganttGroupTitle [hidden]
+                        Caption#ganttGroupSummary [hidden]
+                        Label#ganttGroupLabel [hidden]
                       QQuickItem#ganttTrack
                         Caption#ganttBarText
+                        Icon#ganttDeadline [hidden]
+                        Icon#ganttGroupChevron [hidden]
+                          QQuickRectangle#ganttGroupChevronBacking [hidden]
                         QQuickItem#ganttSummaryBar [hidden]
                           QQuickRectangle#ganttSummaryProgress [hidden]
                         QQuickRectangle#ganttAllocation [hidden]
                         QQuickRectangle#ganttBaseline
                         QQuickRectangle#ganttBaseline [hidden]
+                        QQuickRectangle#ganttBaseline2 [hidden]
+                        QQuickRectangle#ganttFreeSlack [hidden]
+                        QQuickRectangle#ganttGroupBar [hidden]
+                          QQuickRectangle#ganttGroupProgress [hidden]
                         QQuickRectangle#ganttMilestone [hidden]
+                        QQuickRectangle#ganttSlack [hidden]
                         QQuickRectangle#ganttTaskBar
                           QQuickRectangle#ganttProgress
+                      QQuickRectangle#ganttGroupHeader [hidden]
                       QQuickRectangle#ganttRowSelection [hidden]
                     GanttRow#ganttRow
                       Label#ganttTaskLabel [hidden]
+                      QQuickItem#ganttGroupTitle [hidden]
+                        Caption#ganttGroupSummary [hidden]
+                        Label#ganttGroupLabel [hidden]
                       QQuickItem#ganttTrack
                         Caption#ganttBarText
+                        Icon#ganttDeadline [hidden]
+                        Icon#ganttGroupChevron [hidden]
+                          QQuickRectangle#ganttGroupChevronBacking [hidden]
                         QQuickItem#ganttSummaryBar [hidden]
                           QQuickRectangle#ganttSummaryProgress [hidden]
                         QQuickRectangle#ganttAllocation [hidden]
                         QQuickRectangle#ganttBaseline
                         QQuickRectangle#ganttBaseline [hidden]
+                        QQuickRectangle#ganttBaseline2 [hidden]
+                        QQuickRectangle#ganttFreeSlack [hidden]
+                        QQuickRectangle#ganttGroupBar [hidden]
+                          QQuickRectangle#ganttGroupProgress [hidden]
                         QQuickRectangle#ganttMilestone [hidden]
+                        QQuickRectangle#ganttSlack [hidden]
                         QQuickRectangle#ganttTaskBar
                           QQuickRectangle#ganttProgress
+                      QQuickRectangle#ganttGroupHeader [hidden]
                       QQuickRectangle#ganttRowSelection [hidden]
                     GanttRow#ganttRow
                       Label#ganttTaskLabel [hidden]
+                      QQuickItem#ganttGroupTitle [hidden]
+                        Caption#ganttGroupSummary [hidden]
+                        Label#ganttGroupLabel [hidden]
                       QQuickItem#ganttTrack
                         Caption#ganttBarText
+                        Icon#ganttDeadline [hidden]
+                        Icon#ganttGroupChevron [hidden]
+                          QQuickRectangle#ganttGroupChevronBacking [hidden]
                         QQuickItem#ganttSummaryBar [hidden]
                           QQuickRectangle#ganttSummaryProgress [hidden]
                         QQuickRectangle#ganttAllocation [hidden]
                         QQuickRectangle#ganttBaseline
                         QQuickRectangle#ganttBaseline [hidden]
+                        QQuickRectangle#ganttBaseline2 [hidden]
+                        QQuickRectangle#ganttFreeSlack [hidden]
+                        QQuickRectangle#ganttGroupBar [hidden]
+                          QQuickRectangle#ganttGroupProgress [hidden]
                         QQuickRectangle#ganttMilestone [hidden]
+                        QQuickRectangle#ganttSlack [hidden]
                         QQuickRectangle#ganttTaskBar
                           QQuickRectangle#ganttProgress
+                      QQuickRectangle#ganttGroupHeader [hidden]
                       QQuickRectangle#ganttRowSelection [hidden]
                     GanttRow#ganttRow
                       Label#ganttTaskLabel [hidden]
+                      QQuickItem#ganttGroupTitle [hidden]
+                        Caption#ganttGroupSummary [hidden]
+                        Label#ganttGroupLabel [hidden]
                       QQuickItem#ganttTrack
                         Caption#ganttBarText
+                        Icon#ganttDeadline [hidden]
+                        Icon#ganttGroupChevron [hidden]
+                          QQuickRectangle#ganttGroupChevronBacking [hidden]
                         QQuickItem#ganttSummaryBar [hidden]
                           QQuickRectangle#ganttSummaryProgress [hidden]
                         QQuickRectangle#ganttAllocation [hidden]
                         QQuickRectangle#ganttBaseline
                         QQuickRectangle#ganttBaseline [hidden]
+                        QQuickRectangle#ganttBaseline2 [hidden]
+                        QQuickRectangle#ganttFreeSlack [hidden]
+                        QQuickRectangle#ganttGroupBar [hidden]
+                          QQuickRectangle#ganttGroupProgress [hidden]
                         QQuickRectangle#ganttMilestone [hidden]
+                        QQuickRectangle#ganttSlack [hidden]
                         QQuickRectangle#ganttTaskBar
                           QQuickRectangle#ganttProgress
+                      QQuickRectangle#ganttGroupHeader [hidden]
                       QQuickRectangle#ganttRowSelection [hidden]
                     GanttRow#ganttRow
                       Label#ganttTaskLabel [hidden]
+                      QQuickItem#ganttGroupTitle [hidden]
+                        Caption#ganttGroupSummary [hidden]
+                        Label#ganttGroupLabel [hidden]
                       QQuickItem#ganttTrack
                         Caption#ganttBarText
+                        Icon#ganttDeadline [hidden]
+                        Icon#ganttGroupChevron [hidden]
+                          QQuickRectangle#ganttGroupChevronBacking [hidden]
                         QQuickItem#ganttSummaryBar [hidden]
                           QQuickRectangle#ganttSummaryProgress [hidden]
                         QQuickRectangle#ganttAllocation [hidden]
                         QQuickRectangle#ganttBaseline
                         QQuickRectangle#ganttBaseline [hidden]
+                        QQuickRectangle#ganttBaseline2 [hidden]
+                        QQuickRectangle#ganttFreeSlack [hidden]
+                        QQuickRectangle#ganttGroupBar [hidden]
+                          QQuickRectangle#ganttGroupProgress [hidden]
                         QQuickRectangle#ganttMilestone
+                        QQuickRectangle#ganttSlack [hidden]
                         QQuickRectangle#ganttTaskBar [hidden]
                           QQuickRectangle#ganttProgress [hidden]
+                      QQuickRectangle#ganttGroupHeader [hidden]
                       QQuickRectangle#ganttRowSelection [hidden]
                     GanttRow#ganttRow
                       Label#ganttTaskLabel [hidden]
+                      QQuickItem#ganttGroupTitle [hidden]
+                        Caption#ganttGroupSummary [hidden]
+                        Label#ganttGroupLabel [hidden]
                       QQuickItem#ganttTrack
                         Caption#ganttBarText [hidden]
+                        Icon#ganttDeadline [hidden]
+                        Icon#ganttGroupChevron [hidden]
+                          QQuickRectangle#ganttGroupChevronBacking [hidden]
                         QQuickItem#ganttSummaryBar
                           QQuickRectangle#ganttSummaryProgress
                         QQuickRectangle#ganttAllocation [hidden]
                         QQuickRectangle#ganttBaseline
                         QQuickRectangle#ganttBaseline [hidden]
+                        QQuickRectangle#ganttBaseline2 [hidden]
+                        QQuickRectangle#ganttFreeSlack [hidden]
+                        QQuickRectangle#ganttGroupBar [hidden]
+                          QQuickRectangle#ganttGroupProgress [hidden]
                         QQuickRectangle#ganttMilestone [hidden]
+                        QQuickRectangle#ganttSlack [hidden]
                         QQuickRectangle#ganttTaskBar [hidden]
                           QQuickRectangle#ganttProgress [hidden]
+                      QQuickRectangle#ganttGroupHeader [hidden]
                       QQuickRectangle#ganttRowSelection [hidden]
                     GanttRow#ganttRow
                       Label#ganttTaskLabel [hidden]
+                      QQuickItem#ganttGroupTitle [hidden]
+                        Caption#ganttGroupSummary [hidden]
+                        Label#ganttGroupLabel [hidden]
                       QQuickItem#ganttTrack
                         Caption#ganttBarText
+                        Icon#ganttDeadline [hidden]
+                        Icon#ganttGroupChevron [hidden]
+                          QQuickRectangle#ganttGroupChevronBacking [hidden]
                         QQuickItem#ganttSummaryBar [hidden]
                           QQuickRectangle#ganttSummaryProgress [hidden]
                         QQuickRectangle#ganttAllocation [hidden]
                         QQuickRectangle#ganttBaseline
                         QQuickRectangle#ganttBaseline [hidden]
+                        QQuickRectangle#ganttBaseline2 [hidden]
+                        QQuickRectangle#ganttFreeSlack [hidden]
+                        QQuickRectangle#ganttGroupBar [hidden]
+                          QQuickRectangle#ganttGroupProgress [hidden]
                         QQuickRectangle#ganttMilestone [hidden]
+                        QQuickRectangle#ganttSlack [hidden]
                         QQuickRectangle#ganttTaskBar
                           QQuickRectangle#ganttProgress
+                      QQuickRectangle#ganttGroupHeader [hidden]
                       QQuickRectangle#ganttRowSelection [hidden]
                     GanttRow#ganttRow
                       Label#ganttTaskLabel [hidden]
+                      QQuickItem#ganttGroupTitle [hidden]
+                        Caption#ganttGroupSummary [hidden]
+                        Label#ganttGroupLabel [hidden]
                       QQuickItem#ganttTrack
                         Caption#ganttBarText
+                        Icon#ganttDeadline [hidden]
+                        Icon#ganttGroupChevron [hidden]
+                          QQuickRectangle#ganttGroupChevronBacking [hidden]
                         QQuickItem#ganttSummaryBar [hidden]
                           QQuickRectangle#ganttSummaryProgress [hidden]
                         QQuickRectangle#ganttAllocation [hidden]
                         QQuickRectangle#ganttBaseline
                         QQuickRectangle#ganttBaseline [hidden]
+                        QQuickRectangle#ganttBaseline2 [hidden]
+                        QQuickRectangle#ganttFreeSlack [hidden]
+                        QQuickRectangle#ganttGroupBar [hidden]
+                          QQuickRectangle#ganttGroupProgress [hidden]
                         QQuickRectangle#ganttMilestone [hidden]
+                        QQuickRectangle#ganttSlack [hidden]
                         QQuickRectangle#ganttTaskBar
                           QQuickRectangle#ganttProgress
+                      QQuickRectangle#ganttGroupHeader [hidden]
                       QQuickRectangle#ganttRowSelection [hidden]
                     GanttRow#ganttRow
                       Label#ganttTaskLabel [hidden]
+                      QQuickItem#ganttGroupTitle [hidden]
+                        Caption#ganttGroupSummary [hidden]
+                        Label#ganttGroupLabel [hidden]
                       QQuickItem#ganttTrack
                         Caption#ganttBarText
+                        Icon#ganttDeadline [hidden]
+                        Icon#ganttGroupChevron [hidden]
+                          QQuickRectangle#ganttGroupChevronBacking [hidden]
                         QQuickItem#ganttSummaryBar [hidden]
                           QQuickRectangle#ganttSummaryProgress [hidden]
                         QQuickRectangle#ganttAllocation [hidden]
                         QQuickRectangle#ganttBaseline
                         QQuickRectangle#ganttBaseline [hidden]
+                        QQuickRectangle#ganttBaseline2 [hidden]
+                        QQuickRectangle#ganttFreeSlack [hidden]
+                        QQuickRectangle#ganttGroupBar [hidden]
+                          QQuickRectangle#ganttGroupProgress [hidden]
                         QQuickRectangle#ganttMilestone
+                        QQuickRectangle#ganttSlack [hidden]
                         QQuickRectangle#ganttTaskBar [hidden]
                           QQuickRectangle#ganttProgress [hidden]
+                      QQuickRectangle#ganttGroupHeader [hidden]
                       QQuickRectangle#ganttRowSelection [hidden]
                     GanttRow#ganttRow
                       Label#ganttTaskLabel [hidden]
+                      QQuickItem#ganttGroupTitle [hidden]
+                        Caption#ganttGroupSummary [hidden]
+                        Label#ganttGroupLabel [hidden]
                       QQuickItem#ganttTrack
                         Caption#ganttBarText
+                        Icon#ganttDeadline [hidden]
+                        Icon#ganttGroupChevron [hidden]
+                          QQuickRectangle#ganttGroupChevronBacking [hidden]
                         QQuickItem#ganttSummaryBar [hidden]
                           QQuickRectangle#ganttSummaryProgress [hidden]
                         QQuickRectangle#ganttAllocation [hidden]
                         QQuickRectangle#ganttBaseline
                         QQuickRectangle#ganttBaseline [hidden]
+                        QQuickRectangle#ganttBaseline2 [hidden]
+                        QQuickRectangle#ganttFreeSlack [hidden]
+                        QQuickRectangle#ganttGroupBar [hidden]
+                          QQuickRectangle#ganttGroupProgress [hidden]
                         QQuickRectangle#ganttMilestone [hidden]
+                        QQuickRectangle#ganttSlack [hidden]
                         QQuickRectangle#ganttTaskBar
                           QQuickRectangle#ganttProgress
+                      QQuickRectangle#ganttGroupHeader [hidden]
                       QQuickRectangle#ganttRowSelection [hidden]
                     GanttRow#ganttRow
                       Label#ganttTaskLabel [hidden]
+                      QQuickItem#ganttGroupTitle [hidden]
+                        Caption#ganttGroupSummary [hidden]
+                        Label#ganttGroupLabel [hidden]
                       QQuickItem#ganttTrack
                         Caption#ganttBarText
+                        Icon#ganttDeadline [hidden]
+                        Icon#ganttGroupChevron [hidden]
+                          QQuickRectangle#ganttGroupChevronBacking [hidden]
                         QQuickItem#ganttSummaryBar [hidden]
                           QQuickRectangle#ganttSummaryProgress [hidden]
                         QQuickRectangle#ganttAllocation [hidden]
                         QQuickRectangle#ganttBaseline
                         QQuickRectangle#ganttBaseline [hidden]
+                        QQuickRectangle#ganttBaseline2 [hidden]
+                        QQuickRectangle#ganttFreeSlack [hidden]
+                        QQuickRectangle#ganttGroupBar [hidden]
+                          QQuickRectangle#ganttGroupProgress [hidden]
                         QQuickRectangle#ganttMilestone [hidden]
+                        QQuickRectangle#ganttSlack [hidden]
                         QQuickRectangle#ganttTaskBar
                           QQuickRectangle#ganttProgress
+                      QQuickRectangle#ganttGroupHeader [hidden]
                       QQuickRectangle#ganttRowSelection [hidden]
                     GanttRow#ganttRow
                       Label#ganttTaskLabel [hidden]
+                      QQuickItem#ganttGroupTitle [hidden]
+                        Caption#ganttGroupSummary [hidden]
+                        Label#ganttGroupLabel [hidden]
                       QQuickItem#ganttTrack
                         Caption#ganttBarText
+                        Icon#ganttDeadline [hidden]
+                        Icon#ganttGroupChevron [hidden]
+                          QQuickRectangle#ganttGroupChevronBacking [hidden]
                         QQuickItem#ganttSummaryBar [hidden]
                           QQuickRectangle#ganttSummaryProgress [hidden]
                         QQuickRectangle#ganttAllocation [hidden]
                         QQuickRectangle#ganttBaseline
                         QQuickRectangle#ganttBaseline [hidden]
+                        QQuickRectangle#ganttBaseline2 [hidden]
+                        QQuickRectangle#ganttFreeSlack [hidden]
+                        QQuickRectangle#ganttGroupBar [hidden]
+                          QQuickRectangle#ganttGroupProgress [hidden]
                         QQuickRectangle#ganttMilestone [hidden]
+                        QQuickRectangle#ganttSlack [hidden]
                         QQuickRectangle#ganttTaskBar
                           QQuickRectangle#ganttProgress
+                      QQuickRectangle#ganttGroupHeader [hidden]
                       QQuickRectangle#ganttRowSelection [hidden]
                     GanttRow#ganttRow
                       Label#ganttTaskLabel [hidden]
+                      QQuickItem#ganttGroupTitle [hidden]
+                        Caption#ganttGroupSummary [hidden]
+                        Label#ganttGroupLabel [hidden]
                       QQuickItem#ganttTrack
                         Caption#ganttBarText
+                        Icon#ganttDeadline [hidden]
+                        Icon#ganttGroupChevron [hidden]
+                          QQuickRectangle#ganttGroupChevronBacking [hidden]
                         QQuickItem#ganttSummaryBar [hidden]
                           QQuickRectangle#ganttSummaryProgress [hidden]
                         QQuickRectangle#ganttAllocation [hidden]
                         QQuickRectangle#ganttBaseline
                         QQuickRectangle#ganttBaseline [hidden]
+                        QQuickRectangle#ganttBaseline2 [hidden]
+                        QQuickRectangle#ganttFreeSlack [hidden]
+                        QQuickRectangle#ganttGroupBar [hidden]
+                          QQuickRectangle#ganttGroupProgress [hidden]
                         QQuickRectangle#ganttMilestone [hidden]
+                        QQuickRectangle#ganttSlack [hidden]
                         QQuickRectangle#ganttTaskBar
                           QQuickRectangle#ganttProgress
+                      QQuickRectangle#ganttGroupHeader [hidden]
                       QQuickRectangle#ganttRowSelection [hidden]
                     GanttRow#ganttRow
                       Label#ganttTaskLabel [hidden]
+                      QQuickItem#ganttGroupTitle [hidden]
+                        Caption#ganttGroupSummary [hidden]
+                        Label#ganttGroupLabel [hidden]
                       QQuickItem#ganttTrack
                         Caption#ganttBarText
+                        Icon#ganttDeadline [hidden]
+                        Icon#ganttGroupChevron [hidden]
+                          QQuickRectangle#ganttGroupChevronBacking [hidden]
                         QQuickItem#ganttSummaryBar [hidden]
                           QQuickRectangle#ganttSummaryProgress [hidden]
                         QQuickRectangle#ganttAllocation [hidden]
                         QQuickRectangle#ganttBaseline
                         QQuickRectangle#ganttBaseline [hidden]
+                        QQuickRectangle#ganttBaseline2 [hidden]
+                        QQuickRectangle#ganttFreeSlack [hidden]
+                        QQuickRectangle#ganttGroupBar [hidden]
+                          QQuickRectangle#ganttGroupProgress [hidden]
                         QQuickRectangle#ganttMilestone [hidden]
+                        QQuickRectangle#ganttSlack [hidden]
                         QQuickRectangle#ganttTaskBar
                           QQuickRectangle#ganttProgress
+                      QQuickRectangle#ganttGroupHeader [hidden]
                       QQuickRectangle#ganttRowSelection [hidden]
                     GanttRow#ganttRow
                       Label#ganttTaskLabel [hidden]
+                      QQuickItem#ganttGroupTitle [hidden]
+                        Caption#ganttGroupSummary [hidden]
+                        Label#ganttGroupLabel [hidden]
                       QQuickItem#ganttTrack
                         Caption#ganttBarText
+                        Icon#ganttDeadline [hidden]
+                        Icon#ganttGroupChevron [hidden]
+                          QQuickRectangle#ganttGroupChevronBacking [hidden]
                         QQuickItem#ganttSummaryBar [hidden]
                           QQuickRectangle#ganttSummaryProgress [hidden]
                         QQuickRectangle#ganttAllocation [hidden]
                         QQuickRectangle#ganttBaseline
                         QQuickRectangle#ganttBaseline [hidden]
+                        QQuickRectangle#ganttBaseline2 [hidden]
+                        QQuickRectangle#ganttFreeSlack [hidden]
+                        QQuickRectangle#ganttGroupBar [hidden]
+                          QQuickRectangle#ganttGroupProgress [hidden]
                         QQuickRectangle#ganttMilestone [hidden]
+                        QQuickRectangle#ganttSlack [hidden]
                         QQuickRectangle#ganttTaskBar
                           QQuickRectangle#ganttProgress
+                      QQuickRectangle#ganttGroupHeader [hidden]
                       QQuickRectangle#ganttRowSelection [hidden]
                     GanttRow#ganttRow
                       Label#ganttTaskLabel [hidden]
+                      QQuickItem#ganttGroupTitle [hidden]
+                        Caption#ganttGroupSummary [hidden]
+                        Label#ganttGroupLabel [hidden]
                       QQuickItem#ganttTrack
                         Caption#ganttBarText
+                        Icon#ganttDeadline [hidden]
+                        Icon#ganttGroupChevron [hidden]
+                          QQuickRectangle#ganttGroupChevronBacking [hidden]
                         QQuickItem#ganttSummaryBar [hidden]
                           QQuickRectangle#ganttSummaryProgress [hidden]
                         QQuickRectangle#ganttAllocation [hidden]
                         QQuickRectangle#ganttBaseline
                         QQuickRectangle#ganttBaseline [hidden]
+                        QQuickRectangle#ganttBaseline2 [hidden]
+                        QQuickRectangle#ganttFreeSlack [hidden]
+                        QQuickRectangle#ganttGroupBar [hidden]
+                          QQuickRectangle#ganttGroupProgress [hidden]
                         QQuickRectangle#ganttMilestone
+                        QQuickRectangle#ganttSlack [hidden]
                         QQuickRectangle#ganttTaskBar [hidden]
                           QQuickRectangle#ganttProgress [hidden]
+                      QQuickRectangle#ganttGroupHeader [hidden]
                       QQuickRectangle#ganttRowSelection [hidden]
                     GanttRow#ganttRow
                       Label#ganttTaskLabel [hidden]
+                      QQuickItem#ganttGroupTitle [hidden]
+                        Caption#ganttGroupSummary [hidden]
+                        Label#ganttGroupLabel [hidden]
                       QQuickItem#ganttTrack
                         Caption#ganttBarText
+                        Icon#ganttDeadline [hidden]
+                        Icon#ganttGroupChevron [hidden]
+                          QQuickRectangle#ganttGroupChevronBacking [hidden]
                         QQuickItem#ganttSummaryBar [hidden]
                           QQuickRectangle#ganttSummaryProgress [hidden]
                         QQuickRectangle#ganttAllocation [hidden]
                         QQuickRectangle#ganttBaseline
                         QQuickRectangle#ganttBaseline [hidden]
+                        QQuickRectangle#ganttBaseline2 [hidden]
+                        QQuickRectangle#ganttFreeSlack [hidden]
+                        QQuickRectangle#ganttGroupBar [hidden]
+                          QQuickRectangle#ganttGroupProgress [hidden]
                         QQuickRectangle#ganttMilestone [hidden]
+                        QQuickRectangle#ganttSlack [hidden]
                         QQuickRectangle#ganttTaskBar
                           QQuickRectangle#ganttProgress
+                      QQuickRectangle#ganttGroupHeader [hidden]
                       QQuickRectangle#ganttRowSelection [hidden]
                     GanttRow#ganttRow
                       Label#ganttTaskLabel [hidden]
+                      QQuickItem#ganttGroupTitle [hidden]
+                        Caption#ganttGroupSummary [hidden]
+                        Label#ganttGroupLabel [hidden]
                       QQuickItem#ganttTrack
                         Caption#ganttBarText [hidden]
+                        Icon#ganttDeadline [hidden]
+                        Icon#ganttGroupChevron [hidden]
+                          QQuickRectangle#ganttGroupChevronBacking [hidden]
                         QQuickItem#ganttSummaryBar
                           QQuickRectangle#ganttSummaryProgress
                         QQuickRectangle#ganttAllocation [hidden]
                         QQuickRectangle#ganttBaseline
                         QQuickRectangle#ganttBaseline [hidden]
+                        QQuickRectangle#ganttBaseline2 [hidden]
+                        QQuickRectangle#ganttFreeSlack [hidden]
+                        QQuickRectangle#ganttGroupBar [hidden]
+                          QQuickRectangle#ganttGroupProgress [hidden]
                         QQuickRectangle#ganttMilestone [hidden]
+                        QQuickRectangle#ganttSlack [hidden]
                         QQuickRectangle#ganttTaskBar [hidden]
                           QQuickRectangle#ganttProgress [hidden]
+                      QQuickRectangle#ganttGroupHeader [hidden]
                       QQuickRectangle#ganttRowSelection [hidden]
                     GanttRow#ganttRow
                       Label#ganttTaskLabel [hidden]
+                      QQuickItem#ganttGroupTitle [hidden]
+                        Caption#ganttGroupSummary [hidden]
+                        Label#ganttGroupLabel [hidden]
                       QQuickItem#ganttTrack
                         Caption#ganttBarText
+                        Icon#ganttDeadline [hidden]
+                        Icon#ganttGroupChevron [hidden]
+                          QQuickRectangle#ganttGroupChevronBacking [hidden]
                         QQuickItem#ganttSummaryBar [hidden]
                           QQuickRectangle#ganttSummaryProgress [hidden]
                         QQuickRectangle#ganttAllocation [hidden]
                         QQuickRectangle#ganttBaseline
                         QQuickRectangle#ganttBaseline [hidden]
+                        QQuickRectangle#ganttBaseline2 [hidden]
+                        QQuickRectangle#ganttFreeSlack [hidden]
+                        QQuickRectangle#ganttGroupBar [hidden]
+                          QQuickRectangle#ganttGroupProgress [hidden]
                         QQuickRectangle#ganttMilestone [hidden]
+                        QQuickRectangle#ganttSlack [hidden]
                         QQuickRectangle#ganttTaskBar
                           QQuickRectangle#ganttProgress
+                      QQuickRectangle#ganttGroupHeader [hidden]
                       QQuickRectangle#ganttRowSelection [hidden]
                     GanttRow#ganttRow
                       Label#ganttTaskLabel [hidden]
+                      QQuickItem#ganttGroupTitle [hidden]
+                        Caption#ganttGroupSummary [hidden]
+                        Label#ganttGroupLabel [hidden]
                       QQuickItem#ganttTrack
                         Caption#ganttBarText
+                        Icon#ganttDeadline [hidden]
+                        Icon#ganttGroupChevron [hidden]
+                          QQuickRectangle#ganttGroupChevronBacking [hidden]
                         QQuickItem#ganttSummaryBar [hidden]
                           QQuickRectangle#ganttSummaryProgress [hidden]
                         QQuickRectangle#ganttAllocation [hidden]
                         QQuickRectangle#ganttBaseline
                         QQuickRectangle#ganttBaseline [hidden]
+                        QQuickRectangle#ganttBaseline2 [hidden]
+                        QQuickRectangle#ganttFreeSlack [hidden]
+                        QQuickRectangle#ganttGroupBar [hidden]
+                          QQuickRectangle#ganttGroupProgress [hidden]
                         QQuickRectangle#ganttMilestone [hidden]
+                        QQuickRectangle#ganttSlack [hidden]
                         QQuickRectangle#ganttTaskBar
                           QQuickRectangle#ganttProgress
+                      QQuickRectangle#ganttGroupHeader [hidden]
                       QQuickRectangle#ganttRowSelection [hidden]
                     GanttRow#ganttRow
                       Label#ganttTaskLabel [hidden]
+                      QQuickItem#ganttGroupTitle [hidden]
+                        Caption#ganttGroupSummary [hidden]
+                        Label#ganttGroupLabel [hidden]
                       QQuickItem#ganttTrack
                         Caption#ganttBarText
+                        Icon#ganttDeadline [hidden]
+                        Icon#ganttGroupChevron [hidden]
+                          QQuickRectangle#ganttGroupChevronBacking [hidden]
                         QQuickItem#ganttSummaryBar [hidden]
                           QQuickRectangle#ganttSummaryProgress [hidden]
                         QQuickRectangle#ganttAllocation [hidden]
                         QQuickRectangle#ganttBaseline
                         QQuickRectangle#ganttBaseline [hidden]
+                        QQuickRectangle#ganttBaseline2 [hidden]
+                        QQuickRectangle#ganttFreeSlack [hidden]
+                        QQuickRectangle#ganttGroupBar [hidden]
+                          QQuickRectangle#ganttGroupProgress [hidden]
                         QQuickRectangle#ganttMilestone [hidden]
+                        QQuickRectangle#ganttSlack [hidden]
                         QQuickRectangle#ganttTaskBar
                           QQuickRectangle#ganttProgress
+                      QQuickRectangle#ganttGroupHeader [hidden]
                       QQuickRectangle#ganttRowSelection [hidden]
                     GanttRow#ganttRow
                       Label#ganttTaskLabel [hidden]
+                      QQuickItem#ganttGroupTitle [hidden]
+                        Caption#ganttGroupSummary [hidden]
+                        Label#ganttGroupLabel [hidden]
                       QQuickItem#ganttTrack
                         Caption#ganttBarText
+                        Icon#ganttDeadline [hidden]
+                        Icon#ganttGroupChevron [hidden]
+                          QQuickRectangle#ganttGroupChevronBacking [hidden]
                         QQuickItem#ganttSummaryBar [hidden]
                           QQuickRectangle#ganttSummaryProgress [hidden]
                         QQuickRectangle#ganttAllocation [hidden]
                         QQuickRectangle#ganttBaseline
                         QQuickRectangle#ganttBaseline [hidden]
+                        QQuickRectangle#ganttBaseline2 [hidden]
+                        QQuickRectangle#ganttFreeSlack [hidden]
+                        QQuickRectangle#ganttGroupBar [hidden]
+                          QQuickRectangle#ganttGroupProgress [hidden]
                         QQuickRectangle#ganttMilestone [hidden]
+                        QQuickRectangle#ganttSlack [hidden]
                         QQuickRectangle#ganttTaskBar
                           QQuickRectangle#ganttProgress
+                      QQuickRectangle#ganttGroupHeader [hidden]
                       QQuickRectangle#ganttRowSelection [hidden]
                     GanttRow#ganttRow
                       Label#ganttTaskLabel [hidden]
+                      QQuickItem#ganttGroupTitle [hidden]
+                        Caption#ganttGroupSummary [hidden]
+                        Label#ganttGroupLabel [hidden]
                       QQuickItem#ganttTrack
                         Caption#ganttBarText
+                        Icon#ganttDeadline [hidden]
+                        Icon#ganttGroupChevron [hidden]
+                          QQuickRectangle#ganttGroupChevronBacking [hidden]
                         QQuickItem#ganttSummaryBar [hidden]
                           QQuickRectangle#ganttSummaryProgress [hidden]
                         QQuickRectangle#ganttAllocation [hidden]
                         QQuickRectangle#ganttBaseline
                         QQuickRectangle#ganttBaseline [hidden]
+                        QQuickRectangle#ganttBaseline2 [hidden]
+                        QQuickRectangle#ganttFreeSlack [hidden]
+                        QQuickRectangle#ganttGroupBar [hidden]
+                          QQuickRectangle#ganttGroupProgress [hidden]
                         QQuickRectangle#ganttMilestone [hidden]
+                        QQuickRectangle#ganttSlack [hidden]
                         QQuickRectangle#ganttTaskBar
                           QQuickRectangle#ganttProgress
+                      QQuickRectangle#ganttGroupHeader [hidden]
                       QQuickRectangle#ganttRowSelection [hidden]
                     GanttRow#ganttRow
                       Label#ganttTaskLabel [hidden]
+                      QQuickItem#ganttGroupTitle [hidden]
+                        Caption#ganttGroupSummary [hidden]
+                        Label#ganttGroupLabel [hidden]
                       QQuickItem#ganttTrack
                         Caption#ganttBarText
+                        Icon#ganttDeadline [hidden]
+                        Icon#ganttGroupChevron [hidden]
+                          QQuickRectangle#ganttGroupChevronBacking [hidden]
                         QQuickItem#ganttSummaryBar [hidden]
                           QQuickRectangle#ganttSummaryProgress [hidden]
                         QQuickRectangle#ganttAllocation [hidden]
                         QQuickRectangle#ganttBaseline
                         QQuickRectangle#ganttBaseline [hidden]
+                        QQuickRectangle#ganttBaseline2 [hidden]
+                        QQuickRectangle#ganttFreeSlack [hidden]
+                        QQuickRectangle#ganttGroupBar [hidden]
+                          QQuickRectangle#ganttGroupProgress [hidden]
                         QQuickRectangle#ganttMilestone [hidden]
+                        QQuickRectangle#ganttSlack [hidden]
                         QQuickRectangle#ganttTaskBar
                           QQuickRectangle#ganttProgress
+                      QQuickRectangle#ganttGroupHeader [hidden]
                       QQuickRectangle#ganttRowSelection [hidden]
                     GanttRow#ganttRow
                       Label#ganttTaskLabel [hidden]
+                      QQuickItem#ganttGroupTitle [hidden]
+                        Caption#ganttGroupSummary [hidden]
+                        Label#ganttGroupLabel [hidden]
                       QQuickItem#ganttTrack
                         Caption#ganttBarText
+                        Icon#ganttDeadline [hidden]
+                        Icon#ganttGroupChevron [hidden]
+                          QQuickRectangle#ganttGroupChevronBacking [hidden]
                         QQuickItem#ganttSummaryBar [hidden]
                           QQuickRectangle#ganttSummaryProgress [hidden]
                         QQuickRectangle#ganttAllocation [hidden]
                         QQuickRectangle#ganttBaseline
                         QQuickRectangle#ganttBaseline [hidden]
+                        QQuickRectangle#ganttBaseline2 [hidden]
+                        QQuickRectangle#ganttFreeSlack [hidden]
+                        QQuickRectangle#ganttGroupBar [hidden]
+                          QQuickRectangle#ganttGroupProgress [hidden]
                         QQuickRectangle#ganttMilestone [hidden]
+                        QQuickRectangle#ganttSlack [hidden]
                         QQuickRectangle#ganttTaskBar
                           QQuickRectangle#ganttProgress
+                      QQuickRectangle#ganttGroupHeader [hidden]
                       QQuickRectangle#ganttRowSelection [hidden]
                     GanttRow#ganttRow
                       Label#ganttTaskLabel [hidden]
+                      QQuickItem#ganttGroupTitle [hidden]
+                        Caption#ganttGroupSummary [hidden]
+                        Label#ganttGroupLabel [hidden]
                       QQuickItem#ganttTrack
                         Caption#ganttBarText
+                        Icon#ganttDeadline [hidden]
+                        Icon#ganttGroupChevron [hidden]
+                          QQuickRectangle#ganttGroupChevronBacking [hidden]
                         QQuickItem#ganttSummaryBar [hidden]
                           QQuickRectangle#ganttSummaryProgress [hidden]
                         QQuickRectangle#ganttAllocation [hidden]
                         QQuickRectangle#ganttBaseline
                         QQuickRectangle#ganttBaseline [hidden]
+                        QQuickRectangle#ganttBaseline2 [hidden]
+                        QQuickRectangle#ganttFreeSlack [hidden]
+                        QQuickRectangle#ganttGroupBar [hidden]
+                          QQuickRectangle#ganttGroupProgress [hidden]
                         QQuickRectangle#ganttMilestone [hidden]
+                        QQuickRectangle#ganttSlack [hidden]
                         QQuickRectangle#ganttTaskBar
                           QQuickRectangle#ganttProgress
+                      QQuickRectangle#ganttGroupHeader [hidden]
                       QQuickRectangle#ganttRowSelection [hidden]
                     GanttRow#ganttRow
                       Label#ganttTaskLabel [hidden]
+                      QQuickItem#ganttGroupTitle [hidden]
+                        Caption#ganttGroupSummary [hidden]
+                        Label#ganttGroupLabel [hidden]
                       QQuickItem#ganttTrack
                         Caption#ganttBarText
+                        Icon#ganttDeadline [hidden]
+                        Icon#ganttGroupChevron [hidden]
+                          QQuickRectangle#ganttGroupChevronBacking [hidden]
                         QQuickItem#ganttSummaryBar [hidden]
                           QQuickRectangle#ganttSummaryProgress [hidden]
                         QQuickRectangle#ganttAllocation [hidden]
                         QQuickRectangle#ganttBaseline
                         QQuickRectangle#ganttBaseline [hidden]
+                        QQuickRectangle#ganttBaseline2 [hidden]
+                        QQuickRectangle#ganttFreeSlack [hidden]
+                        QQuickRectangle#ganttGroupBar [hidden]
+                          QQuickRectangle#ganttGroupProgress [hidden]
                         QQuickRectangle#ganttMilestone [hidden]
+                        QQuickRectangle#ganttSlack [hidden]
                         QQuickRectangle#ganttTaskBar
                           QQuickRectangle#ganttProgress
+                      QQuickRectangle#ganttGroupHeader [hidden]
                       QQuickRectangle#ganttRowSelection [hidden]
                     GanttRow#ganttRow
                       Label#ganttTaskLabel [hidden]
+                      QQuickItem#ganttGroupTitle [hidden]
+                        Caption#ganttGroupSummary [hidden]
+                        Label#ganttGroupLabel [hidden]
                       QQuickItem#ganttTrack
                         Caption#ganttBarText
+                        Icon#ganttDeadline [hidden]
+                        Icon#ganttGroupChevron [hidden]
+                          QQuickRectangle#ganttGroupChevronBacking [hidden]
                         QQuickItem#ganttSummaryBar [hidden]
                           QQuickRectangle#ganttSummaryProgress [hidden]
                         QQuickRectangle#ganttAllocation [hidden]
                         QQuickRectangle#ganttBaseline
                         QQuickRectangle#ganttBaseline [hidden]
+                        QQuickRectangle#ganttBaseline2 [hidden]
+                        QQuickRectangle#ganttFreeSlack [hidden]
+                        QQuickRectangle#ganttGroupBar [hidden]
+                          QQuickRectangle#ganttGroupProgress [hidden]
                         QQuickRectangle#ganttMilestone [hidden]
+                        QQuickRectangle#ganttSlack [hidden]
                         QQuickRectangle#ganttTaskBar
                           QQuickRectangle#ganttProgress
+                      QQuickRectangle#ganttGroupHeader [hidden]
                       QQuickRectangle#ganttRowSelection [hidden]
                     GanttRow#ganttRow
                       Label#ganttTaskLabel [hidden]
+                      QQuickItem#ganttGroupTitle [hidden]
+                        Caption#ganttGroupSummary [hidden]
+                        Label#ganttGroupLabel [hidden]
                       QQuickItem#ganttTrack
                         Caption#ganttBarText
+                        Icon#ganttDeadline [hidden]
+                        Icon#ganttGroupChevron [hidden]
+                          QQuickRectangle#ganttGroupChevronBacking [hidden]
                         QQuickItem#ganttSummaryBar [hidden]
                           QQuickRectangle#ganttSummaryProgress [hidden]
                         QQuickRectangle#ganttAllocation [hidden]
                         QQuickRectangle#ganttBaseline
                         QQuickRectangle#ganttBaseline [hidden]
+                        QQuickRectangle#ganttBaseline2 [hidden]
+                        QQuickRectangle#ganttFreeSlack [hidden]
+                        QQuickRectangle#ganttGroupBar [hidden]
+                          QQuickRectangle#ganttGroupProgress [hidden]
                         QQuickRectangle#ganttMilestone
+                        QQuickRectangle#ganttSlack [hidden]
                         QQuickRectangle#ganttTaskBar [hidden]
                           QQuickRectangle#ganttProgress [hidden]
+                      QQuickRectangle#ganttGroupHeader [hidden]
                       QQuickRectangle#ganttRowSelection [hidden]
                     GanttRow#ganttRow
                       Label#ganttTaskLabel [hidden]
+                      QQuickItem#ganttGroupTitle [hidden]
+                        Caption#ganttGroupSummary [hidden]
+                        Label#ganttGroupLabel [hidden]
                       QQuickItem#ganttTrack
                         Caption#ganttBarText [hidden]
+                        Icon#ganttDeadline [hidden]
+                        Icon#ganttGroupChevron [hidden]
+                          QQuickRectangle#ganttGroupChevronBacking [hidden]
                         QQuickItem#ganttSummaryBar
                           QQuickRectangle#ganttSummaryProgress
                         QQuickRectangle#ganttAllocation [hidden]
                         QQuickRectangle#ganttBaseline
                         QQuickRectangle#ganttBaseline [hidden]
+                        QQuickRectangle#ganttBaseline2 [hidden]
+                        QQuickRectangle#ganttFreeSlack [hidden]
+                        QQuickRectangle#ganttGroupBar [hidden]
+                          QQuickRectangle#ganttGroupProgress [hidden]
                         QQuickRectangle#ganttMilestone [hidden]
+                        QQuickRectangle#ganttSlack [hidden]
                         QQuickRectangle#ganttTaskBar [hidden]
                           QQuickRectangle#ganttProgress [hidden]
+                      QQuickRectangle#ganttGroupHeader [hidden]
                       QQuickRectangle#ganttRowSelection [hidden]
                     GanttRow#ganttRow
                       Label#ganttTaskLabel [hidden]
+                      QQuickItem#ganttGroupTitle [hidden]
+                        Caption#ganttGroupSummary [hidden]
+                        Label#ganttGroupLabel [hidden]
                       QQuickItem#ganttTrack
                         Caption#ganttBarText
+                        Icon#ganttDeadline [hidden]
+                        Icon#ganttGroupChevron [hidden]
+                          QQuickRectangle#ganttGroupChevronBacking [hidden]
                         QQuickItem#ganttSummaryBar [hidden]
                           QQuickRectangle#ganttSummaryProgress [hidden]
                         QQuickRectangle#ganttAllocation [hidden]
                         QQuickRectangle#ganttBaseline
                         QQuickRectangle#ganttBaseline [hidden]
+                        QQuickRectangle#ganttBaseline2 [hidden]
+                        QQuickRectangle#ganttFreeSlack [hidden]
+                        QQuickRectangle#ganttGroupBar [hidden]
+                          QQuickRectangle#ganttGroupProgress [hidden]
                         QQuickRectangle#ganttMilestone [hidden]
+                        QQuickRectangle#ganttSlack [hidden]
                         QQuickRectangle#ganttTaskBar
                           QQuickRectangle#ganttProgress
+                      QQuickRectangle#ganttGroupHeader [hidden]
                       QQuickRectangle#ganttRowSelection [hidden]
                     GanttRow#ganttRow
                       Label#ganttTaskLabel [hidden]
+                      QQuickItem#ganttGroupTitle [hidden]
+                        Caption#ganttGroupSummary [hidden]
+                        Label#ganttGroupLabel [hidden]
                       QQuickItem#ganttTrack
                         Caption#ganttBarText
+                        Icon#ganttDeadline [hidden]
+                        Icon#ganttGroupChevron [hidden]
+                          QQuickRectangle#ganttGroupChevronBacking [hidden]
                         QQuickItem#ganttSummaryBar [hidden]
                           QQuickRectangle#ganttSummaryProgress [hidden]
                         QQuickRectangle#ganttAllocation [hidden]
                         QQuickRectangle#ganttBaseline
                         QQuickRectangle#ganttBaseline [hidden]
+                        QQuickRectangle#ganttBaseline2 [hidden]
+                        QQuickRectangle#ganttFreeSlack [hidden]
+                        QQuickRectangle#ganttGroupBar [hidden]
+                          QQuickRectangle#ganttGroupProgress [hidden]
                         QQuickRectangle#ganttMilestone [hidden]
+                        QQuickRectangle#ganttSlack [hidden]
                         QQuickRectangle#ganttTaskBar
                           QQuickRectangle#ganttProgress
+                      QQuickRectangle#ganttGroupHeader [hidden]
                       QQuickRectangle#ganttRowSelection [hidden]
                     GanttRow#ganttRow
                       Label#ganttTaskLabel [hidden]
+                      QQuickItem#ganttGroupTitle [hidden]
+                        Caption#ganttGroupSummary [hidden]
+                        Label#ganttGroupLabel [hidden]
                       QQuickItem#ganttTrack
                         Caption#ganttBarText
+                        Icon#ganttDeadline [hidden]
+                        Icon#ganttGroupChevron [hidden]
+                          QQuickRectangle#ganttGroupChevronBacking [hidden]
                         QQuickItem#ganttSummaryBar [hidden]
                           QQuickRectangle#ganttSummaryProgress [hidden]
                         QQuickRectangle#ganttAllocation [hidden]
                         QQuickRectangle#ganttBaseline
                         QQuickRectangle#ganttBaseline [hidden]
+                        QQuickRectangle#ganttBaseline2 [hidden]
+                        QQuickRectangle#ganttFreeSlack [hidden]
+                        QQuickRectangle#ganttGroupBar [hidden]
+                          QQuickRectangle#ganttGroupProgress [hidden]
                         QQuickRectangle#ganttMilestone
+                        QQuickRectangle#ganttSlack [hidden]
                         QQuickRectangle#ganttTaskBar [hidden]
                           QQuickRectangle#ganttProgress [hidden]
+                      QQuickRectangle#ganttGroupHeader [hidden]
                       QQuickRectangle#ganttRowSelection [hidden]
                     GanttRow#ganttRow
                       Label#ganttTaskLabel [hidden]
+                      QQuickItem#ganttGroupTitle [hidden]
+                        Caption#ganttGroupSummary [hidden]
+                        Label#ganttGroupLabel [hidden]
                       QQuickItem#ganttTrack
                         Caption#ganttBarText
+                        Icon#ganttDeadline [hidden]
+                        Icon#ganttGroupChevron [hidden]
+                          QQuickRectangle#ganttGroupChevronBacking [hidden]
                         QQuickItem#ganttSummaryBar [hidden]
                           QQuickRectangle#ganttSummaryProgress [hidden]
                         QQuickRectangle#ganttAllocation [hidden]
                         QQuickRectangle#ganttBaseline
                         QQuickRectangle#ganttBaseline [hidden]
+                        QQuickRectangle#ganttBaseline2 [hidden]
+                        QQuickRectangle#ganttFreeSlack [hidden]
+                        QQuickRectangle#ganttGroupBar [hidden]
+                          QQuickRectangle#ganttGroupProgress [hidden]
                         QQuickRectangle#ganttMilestone [hidden]
+                        QQuickRectangle#ganttSlack [hidden]
                         QQuickRectangle#ganttTaskBar
                           QQuickRectangle#ganttProgress
+                      QQuickRectangle#ganttGroupHeader [hidden]
                       QQuickRectangle#ganttRowSelection [hidden]
                   QQuickRectangle#ganttLabelDivider [hidden]
                   QQuickRectangle#ganttMarker_0
@@ -1493,10 +1928,12 @@ QQuickRootItem#PlanWindow
                       QQuickLoader#gridCellHashes
                       QQuickRectangle#gridCellBackground
                       QQuickRectangle#gridCellDataBar [hidden]
-                    GridFillHandle#gridFillHandle [hidden]
-                    QQuickItem#gridEditorPane
+                    GridCellEditor#gridEditorPane
+                      ComboBox#gridValueListEditor [hidden]
+                        QQuickText#comboDisplayText [hidden]
                       TextField#gridCellEditor [hidden]
                         IconButton#fieldClear [hidden]
+                    GridFillHandle#gridFillHandle [hidden]
                     QQuickRectangle#gridFillPreview [hidden]
                     RangeSelectionOverlay#gridRangeOverlay
                   QQuickRectangle#gridCornerHeader

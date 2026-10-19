@@ -64,7 +64,7 @@ Tk.Dialog {
         problem = r.ok ? "" : String(r.error || "")
         return r
     }
-    onAccepted: { if (!save().ok) open() }
+    onAccepted: { if (!save().ok) Qt.callLater(dialog.open) }
 
     component Amount: Tk.TextField { small: true; mono: true; horizontalAlignment: Text.AlignRight; placeholderText: "0.00" }
 

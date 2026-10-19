@@ -31,7 +31,7 @@ Tk.Dialog {
         host.findText = findField.text
         const r = replacing ? plan.replaceInNames(findField.text, replaceField.text) : plan.findTask(findField.text, true)
         outcome = r.ok ? (replacing ? qsTr("Renamed %n task(s).", "", r.count) : "") : String(r.error || "")
-        if (replacing || !r.ok) open()
+        if (replacing || !r.ok) Qt.callLater(dialog.open)
     }
 
     Tk.Flex {

@@ -4663,6 +4663,15 @@ network watcher off; the only servers are the tests' own POP3/SMTP fakes on
       without a client ID, and an unreachable server reports `offline`, not
       `needsSignIn`; the saved calendar settings stay in `accounts.json`;
       the dialog's Test and save runs the IMAP step only.
+- [x] Dialogs that stay up after accept reopen on the next turn (D-113,
+      `tst_qindamail_account_dialog`): an existing browser-sign-in Gmail
+      account switched to an app password through real clicks stays open
+      on the test step, Save writes `plain` and the keyring secret, and a
+      sync is accepted (1280 and 520). Automatic Replies shows again while
+      the server answers (`tst_qindamail_organizer_ui`).
+- [x] No dialog in the suite reopens itself with a bare `open()` inside its
+      own accepted/rejected handler or a function that handler calls
+      (D-113, `tst_dialog_reopen_lint`, a source lint over apps/ and libs/).
 - [x] Calendar: create / update / delete (series, occurrence, following),
       the projection of a weekly rule with an exception clipped to the
       requested days, grid `shift-local` / `resize-local` in occurrence,

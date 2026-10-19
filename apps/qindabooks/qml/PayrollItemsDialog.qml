@@ -82,7 +82,7 @@ Tk.Dialog {
         }
         return r
     }
-    onAccepted: { save(); open() }
+    onAccepted: { save(); Qt.callLater(dialog.open) }
     onTertiary: pick(-1)
 
     Tk.Flex {

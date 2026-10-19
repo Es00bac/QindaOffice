@@ -95,7 +95,7 @@ Tk.Dialog {
         if (r.ok) record = payroll.employee(r.id)
         return r
     }
-    onAccepted: { if (!save().ok) open() }
+    onAccepted: { if (!save().ok) Qt.callLater(dialog.open) }
 
     component Field: Tk.TextField { small: true }
     component Amount: Tk.TextField { small: true; mono: true; horizontalAlignment: Text.AlignRight }

@@ -13,13 +13,15 @@
 # tst_qindamail_rules (rules on arrival, Run Rules Now, forward/redirect,
 # conversations), tst_qindamail_organize (categories, flags, search folders,
 # automatic replies; the EWS and ManageSieve fakes) and
-# tst_qindamail_organizer_ui (the dialogs through the window). Every test links the
+# tst_qindamail_organizer_ui (the dialogs through the window). D-113:
+# tst_qindamail_account_dialog (Test and save through real clicks). Every test links the
 # app's static QML module, so a source added to apps/qindamail is in every
 # test.
 foreach(name IN ITEMS tst_qindamail_quick_steps tst_qindamail_drafts tst_qindamail_service tst_qindamail_accounts
                       tst_qindamail_calendar tst_qindamail_host tst_qindamail_flow tst_qindamail_ui
                       tst_qindamail_files tst_qindamail_people tst_qindamail_meetings tst_qindamail_pst
-                      tst_qindamail_carddav tst_qindamail_rules tst_qindamail_organize tst_qindamail_organizer_ui)
+                      tst_qindamail_carddav tst_qindamail_rules tst_qindamail_organize tst_qindamail_organizer_ui
+                      tst_qindamail_account_dialog)
     add_executable(${name} ${name}.cpp mail_test_support.h fake_mail_server.h fake_imap_server.h)
     target_link_libraries(${name} PRIVATE qindamail_app qindamail_appplugin
         Qt6::Test Qt6::Network Qt6::GuiPrivate)

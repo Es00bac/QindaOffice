@@ -80,7 +80,7 @@ Tk.Dialog {
         error.visible = true
         return r.ok
     }
-    onAccepted: { save(); open() }
+    onAccepted: { save(); Qt.callLater(dialog.open) }
 
     Tk.Flex {
         direction: Tk.Flex.Column

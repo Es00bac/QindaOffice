@@ -342,7 +342,10 @@ private slots:
         scene.in("autoRepliesDialog", QStringLiteral("autoRepliesInside"))->setProperty("text", QStringLiteral("Back on Monday."));
         scene.grab(QStringLiteral("qindamail_auto_replies_%1").arg(width));
         // The dialog stays up (reopened) until the server answers, then closes.
+        // T.Dialog closes after accepted(), so only a deferred open() shows again (D-113).
+        QSignalSpy reshown(dialog, SIGNAL(aboutToShow()));
         QMetaObject::invokeMethod(dialog, "accept");
+        QTRY_COMPARE(reshown.count(), 1);
         QTRY_VERIFY_WITH_TIMEOUT(!sieve.scripts.isEmpty(), 15000);
         QTRY_VERIFY(!dialog->property("loading").toBool());
         QTRY_VERIFY(!dialog->property("visible").toBool());

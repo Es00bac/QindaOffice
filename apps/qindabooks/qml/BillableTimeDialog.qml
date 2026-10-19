@@ -50,7 +50,7 @@ Tk.Dialog {
         chosen(result.lines)
         return true
     }
-    onAccepted: if (!addLines()) open()
+    onAccepted: if (!addLines()) Qt.callLater(dialog.open)
 
     Tk.Flex {
         direction: Tk.Flex.Column

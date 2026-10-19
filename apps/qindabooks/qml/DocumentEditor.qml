@@ -89,7 +89,7 @@ Tk.Dialog {
     function recompute() { totals = books !== null ? books.computeTotals(Object.assign({}, doc, { kind: kind })) : ({}) }
     function save(state) {
         const result = books.saveDocument(Object.assign({}, doc, { kind: kind, state: state }))
-        if (!result.ok) { error.text = String(result.error || ""); error.visible = true; open(); return false }
+        if (!result.ok) { error.text = String(result.error || ""); error.visible = true; Qt.callLater(editor.open); return false }
         host.setPrintSource("document", result.id, ({}))
         return true
     }

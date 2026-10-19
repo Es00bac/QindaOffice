@@ -64,7 +64,7 @@ Tk.Dialog {
         if (r.ok) reload()
         return r
     }
-    onAccepted: { record(); if (dues.length > 0 || problem.length > 0) open() }
+    onAccepted: { record(); if (dues.length > 0 || problem.length > 0) Qt.callLater(dialog.open) }
 
     Tk.Flex {
         direction: Tk.Flex.Column

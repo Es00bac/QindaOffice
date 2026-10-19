@@ -59,7 +59,7 @@ Tk.Dialog {
         problem = r.ok ? "" : String(r.error || "")
         return r
     }
-    onAccepted: { if (!record().ok) open() }
+    onAccepted: { if (!record().ok) Qt.callLater(dialog.open) }
 
     Tk.Flex {
         direction: Tk.Flex.Column

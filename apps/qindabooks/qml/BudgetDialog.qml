@@ -62,7 +62,7 @@ Tk.Dialog {
         if (r.ok) dirty = false
         return r
     }
-    onAccepted: { if (!save().ok) open() }
+    onAccepted: { if (!save().ok) Qt.callLater(dialog.open) }
     onTertiary: {
         if (dirty && !save().ok) return
         close()

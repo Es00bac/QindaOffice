@@ -118,6 +118,7 @@ QQuickRootItem#DiagramWindow
                     Box#propertyEditor
                       ColorButton#diagramPageBackground
                         QQuickRectangle#colorButtonSwatch
+                          QQuickRectangle#colorButtonNoColorMark [hidden]
                       QQuickRectangle#boxFocusRing [hidden]
                     Box#propertyEditor
                       QQuickRectangle#boxFocusRing [hidden]
@@ -379,6 +380,7 @@ QQuickRootItem#DiagramWindow
                     Box#propertyEditor [hidden]
                       ColorButton#diagramTextColor [hidden]
                         QQuickRectangle#colorButtonSwatch [hidden]
+                          QQuickRectangle#colorButtonNoColorMark [hidden]
                       IconButton#diagramTextBold [hidden]
                       IconButton#diagramTextItalic [hidden]
                       IconButton#diagramTextUnderline [hidden]

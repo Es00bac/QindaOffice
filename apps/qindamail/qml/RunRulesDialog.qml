@@ -47,7 +47,7 @@ Tk.Dialog {
         requestId = service.organizer.runRulesNow(chosen, String(folders[folderBox.currentIndex].key), subfolders.checked,
                                                   whichChoices[whichBox.currentIndex].value)
         outcome = qsTr("Running…")
-        open()
+        Qt.callLater(dialog.open)   // after T.Dialog's own close (D-113)
     }
 
     Connections {

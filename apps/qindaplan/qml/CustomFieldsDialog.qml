@@ -60,7 +60,7 @@ Tk.Dialog {
         next[i][key] = value
         lookup = next
     }
-    onAccepted: if (!save()) open()
+    onAccepted: if (!save()) Qt.callLater(dialog.open)
 
     Tk.Flex {
         direction: Tk.Flex.Column

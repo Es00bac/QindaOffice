@@ -47,7 +47,7 @@ Tk.Dialog {
         for (const f of fields) {
             if (String(after[f]) === String(before[f])) continue
             const r = plan.setResourceField(uid, f, after[f])
-            if (!r.ok) { error.text = String(r.error || ""); error.visible = true; open(); return }
+            if (!r.ok) { error.text = String(r.error || ""); error.visible = true; Qt.callLater(dialog.open); return }
         }
     }
     onTertiary: {

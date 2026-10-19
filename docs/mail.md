@@ -664,7 +664,7 @@ without a credential). A Gmail account whose mail uses an app password is
 mail only ([D-112](decisions.md#d-112-a-gmail-app-password-account-is-mail-only)):
 its saved Google calendar and contacts settings (bearer) build no provider and
 no OAuth session, so a missing OAuth client cannot mark it `needsSignIn`; they
-come back when the account switches to browser sign-in. Account `status` is
+come back when the account switches to browser sign-in. Account settings stays on screen while *Test and save* runs, so its *Save* can be reached ([D-113](decisions.md#d-113-a-dialog-that-stays-up-after-accept-reopens-on-the-next-turn)). Account `status` is
 `idle | syncing | offline | error | needsSignIn`. `syncAccount` lists IMAP mailboxes, then syncs INBOX and the
 folder on screen, POP3 downloads, every calendar syncs and the address
 books sync both ways (M76; a conflict raises the "Contacts changed in two

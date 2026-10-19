@@ -136,7 +136,11 @@ Tk.Dialog {
             step = "testing"; testResult = null
             testId = "test-" + Date.now()
             service.testAccount(testId, collect(), passwordField.text)
-            open()      // the dialog stays up while the test runs
+            // AGENT-GUARD: T.Dialog emits accepted() BEFORE it closes, so a
+            // plain open() here is a no-op that the close then undoes: the
+            // dialog vanished, Save was unreachable and nothing was saved
+            // (D-113). Reopen on the next turn, as every other path here does.
+            Qt.callLater(dialog.open)
             return
         }
         if (step === "testing") {

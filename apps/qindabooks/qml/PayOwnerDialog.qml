@@ -105,7 +105,7 @@ Tk.Dialog {
         return r
     }
     // Record, then stay open on a refusal or to offer the set-aside; Done closes.
-    onAccepted: { if (saved === null && (!record().ok || offersSetAside)) open() }
+    onAccepted: { if (saved === null && (!record().ok || offersSetAside)) Qt.callLater(dialog.open) }
     onTertiary: { if (moveSetAside().ok) close() }
 
     Tk.Flex {

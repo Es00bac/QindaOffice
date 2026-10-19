@@ -71,7 +71,7 @@ Tk.Dialog {
         problem = r.ok ? "" : String(r.error || "")
         return r
     }
-    onAccepted: { if (!email().ok) open() }
+    onAccepted: { if (!email().ok) Qt.callLater(dialog.open) }
     onTertiary: pdfDialog.open()
 
     Tk.Flex {

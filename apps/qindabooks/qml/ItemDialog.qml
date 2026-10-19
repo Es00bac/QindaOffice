@@ -36,7 +36,7 @@ Tk.Dialog {
             price: priceField.text, taxable: taxable.checked, type: types[typeBox.currentIndex].value,
             incomeAccountId: dialog.incomeAccounts.length ? dialog.incomeAccounts[incomeBox.currentIndex].id : 0,
             expenseAccountId: dialog.expenseAccounts[expenseBox.currentIndex].id }))
-        if (!r.ok) { error.text = String(r.error || ""); error.visible = true; open() }
+        if (!r.ok) { error.text = String(r.error || ""); error.visible = true; Qt.callLater(dialog.open) }
     }
 
     Tk.Flex {

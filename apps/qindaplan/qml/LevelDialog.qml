@@ -50,7 +50,7 @@ Tk.Dialog {
             const r = plan.level(resources[picker.currentIndex].uid, fromField.text, toField.text)
             outcome = r.ok ? String(r.message || "") : String(r.error || "")
         }
-        open()
+        Qt.callLater(dialog.open)
     }
     onRejected: saveOptions()
     onTertiary: {

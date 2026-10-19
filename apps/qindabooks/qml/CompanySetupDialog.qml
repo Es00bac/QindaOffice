@@ -37,7 +37,7 @@ Tk.Dialog {
         step = 0
     }
     onAccepted: {
-        if (step === 0) { step = 1; open(); return }
+        if (step === 0) { step = 1; Qt.callLater(dialog.open); return }
         fileDialog.selectedFile = "file://" + (nameField.text.trim().replace(/[^A-Za-z0-9 _-]/g, "") || "Company") + ".qbooks"
         fileDialog.open()
     }

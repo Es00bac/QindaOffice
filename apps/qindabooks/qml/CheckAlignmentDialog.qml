@@ -54,7 +54,7 @@ Tk.Dialog {
         host.setPrintSource("alignment", printer, ({}))
         host.actions.trigger("filePrintAction")
     }
-    onAccepted: { save(); open() }
+    onAccepted: { save(); Qt.callLater(dialog.open) }
 
     Tk.Flex {
         direction: Tk.Flex.Column

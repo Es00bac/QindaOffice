@@ -78,9 +78,9 @@ Tk.Dialog {
     }
     onAccepted: {
         if (stage === "queue") {
-            if (printSelected()) { open(); host.actions.trigger("filePrintAction") } else open()
+            if (printSelected()) { Qt.callLater(dialog.open); host.actions.trigger("filePrintAction") } else Qt.callLater(dialog.open)
         } else if (!finish()) {
-            open() // the reprints wait in the queue, with the next numbers
+            Qt.callLater(dialog.open) // the reprints wait in the queue, with the next numbers
         }
     }
     onTertiary: nothingPrinted()

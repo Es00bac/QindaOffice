@@ -41,7 +41,7 @@ Tk.Dialog {
             notes: notesField.text, termsId: dialog.terms[termsBox.currentIndex].id, is1099: vendor1099.checked,
             defaultAccountId: dialog.kind === "vendor" ? dialog.categories[categoryBox.currentIndex].id : 0 }, extra || {})
     }
-    onAccepted: { const r = books.saveParty(collect()); if (!r.ok) { error.text = String(r.error || ""); error.visible = true; open() } }
+    onAccepted: { const r = books.saveParty(collect()); if (!r.ok) { error.text = String(r.error || ""); error.visible = true; Qt.callLater(dialog.open) } }
     onTertiary: books.saveParty(collect({ active: record.active === false }))
 
     Tk.Flex {

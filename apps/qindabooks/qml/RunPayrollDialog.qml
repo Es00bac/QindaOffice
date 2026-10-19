@@ -68,8 +68,8 @@ Tk.Dialog {
         return r
     }
     onAccepted: {
-        if (stage === "enter") { previewRun(); open() }
-        else if (stage === "preview") { create(); open() }
+        if (stage === "enter") { previewRun(); Qt.callLater(dialog.open) }
+        else if (stage === "preview") { create(); Qt.callLater(dialog.open) }
     }
     onTertiary: {
         if (stage === "preview") { stage = "enter"; problem = "" }

@@ -11,3 +11,10 @@ foreach(name IN ITEMS tst_action_model tst_menu_export tst_document_host tst_off
     set_tests_properties(${name} PROPERTIES
         ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
 endforeach()
+# D-113: no dialog reopens itself inside its own accepted/rejected handler
+# (a source lint over apps/ and libs/; Qt Core only).
+add_executable(tst_dialog_reopen_lint tst_dialog_reopen_lint.cpp)
+target_link_libraries(tst_dialog_reopen_lint PRIVATE Qt6::Core Qt6::Test)
+target_compile_definitions(tst_dialog_reopen_lint PRIVATE QQO_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+qqo_set_strict_warnings(tst_dialog_reopen_lint)
+add_test(NAME tst_dialog_reopen_lint COMMAND tst_dialog_reopen_lint)

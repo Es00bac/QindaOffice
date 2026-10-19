@@ -48,7 +48,7 @@ Tk.Dialog {
         received(result.lines)
         return true
     }
-    onAccepted: if (!receive()) open()
+    onAccepted: if (!receive()) Qt.callLater(dialog.open)
 
     Tk.Flex {
         direction: Tk.Flex.Column
