@@ -95,6 +95,7 @@ public:
     [[nodiscard]] QString allocateUntitledJournalKey() override;
     [[nodiscard]] QString journalKeyForPath(const QString &canonicalPath) const override;
     void documentSaved(const QString &canonicalPath) override;
+    [[nodiscard]] QStringList protectedPaths() const override;
 
 signals:
     // The recovered-documents question is answered; startup continues.

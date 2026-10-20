@@ -19,6 +19,9 @@ inline const char kFileOpen[] = "fileOpenAction";
 inline const char kFileCloseWindow[] = "fileCloseWindowAction";
 inline const char kFileSave[] = "fileSaveAction";
 inline const char kFileSaveAs[] = "fileSaveAsAction";
+// D-114: Google Drive Open / Save, in every document app (libs/office_cloud).
+inline const char kFileOpenFromDrive[] = "fileOpenFromDriveAction";
+inline const char kFileSaveToDrive[] = "fileSaveToDriveAction";
 inline const char kFilePrint[] = "filePrintAction";
 inline const char kFilePrintPreview[] = "filePrintPreviewAction";
 inline const char kFileQuit[] = "fileQuitAction";

@@ -6008,3 +6008,27 @@ rendered and their ink checked.
 Manual checks remain: real Word/PowerPoint open/edit/save, desktop panel
 activation, print dialogs, dark/light themes, and non-Latin input methods.
 Never launch into the owner's live desktop without permission.
+
+## D-114 Google Drive gates
+
+Headless, on qinda through `qq-build` (offscreen, software Quick, a fake
+Drive server on 127.0.0.1, in-memory keyring; no real Google request):
+
+- `tst_cloud_client`, `tst_cloud_session`, `tst_cloud_cache` (office_cloud),
+  `tst_drive_flow` (the real `DocumentHost`), `tst_drive_dialog_ui`
+  (`DriveDialog.qml` in the real `OfficeWindow`, open / save / download in
+  progress / four notices, at 1280 and 520 px; `QQO_GRAB_DIR` saves
+  `drive_*.png`). Details in [drive.md](drive.md#gates).
+- Full suite: 365 tests, 364 passed. The one failure,
+  `tst_imported_password_backend` (`nativeAliasOwnerMismatchRefusesAccess`,
+  office_mail's native secret-service bridge), does not touch Drive code.
+- The structural fixtures hold no action ids, so they needed no change; the
+  ribbon gate (every menu command reachable from the ribbon, 520 px squeeze)
+  passes with the new *Google Drive* group in every app's File tab and with
+  the two commands menu-only in QindaMail.
+- Grabs were read with the image viewer: both dialogs at both widths, the
+  download progress bar with Cancel, and the no-account, sign-in, consent and
+  offline notices; the 520 px search field wraps to its own row and nothing
+  clips.
+
+Manual live checklist: [drive.md](drive.md#gates) (eight steps, real account).

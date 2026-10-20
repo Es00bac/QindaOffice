@@ -7,6 +7,7 @@
 #include "document_host.h"
 
 #include "app_services.h"
+#include "document_host_drive_p.h"
 
 #include "atomic_file_store.h"
 #include "recovery_journal.h"
@@ -94,6 +95,7 @@ bool DocumentHost::loadPath(const QString &path)
                               QStringLiteral("danger"));
         return false;
     }
+    attachDriveBinding(m_document->canonicalPath());
     syncTitle(); // the path may have changed even though dirty stayed false
     documentReplaced();
     if (m_services != nullptr) {
@@ -115,6 +117,7 @@ void DocumentHost::finishAsyncLoad(const QString &path, bool ok)
         return;
     }
     m_document->adoptStagedLoad(path);
+    attachDriveBinding(m_document->canonicalPath());
     syncTitle();
     documentReplaced();
     if (m_services != nullptr) {
@@ -163,6 +166,7 @@ bool DocumentHost::restoreFromJournal(const QString &path, bool untitled,
     m_journalKey = journalKey;
     if (!path.isEmpty()) {
         m_document->adoptPath(path);
+        attachDriveBinding(path);
     }
     syncTitle();
     documentReplaced();
@@ -211,7 +215,10 @@ void DocumentHost::saveAs()
     // Start on the document's own file (or on its title under Documents
     // for an untitled one).
     const QString current = m_document->canonicalPath();
-    const QString startPath = !current.isEmpty()
+    const QString startPath = m_drive->binding
+        ? QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation) + QLatin1Char('/')
+            + QFileInfo(m_drive->binding->path).fileName()   // never offer the Drive cache as a place to keep files
+        : !current.isEmpty()
         ? current
         : QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation)
             + QLatin1Char('/') + m_document->displayTitle();
@@ -289,10 +296,16 @@ void DocumentHost::performSave(const QString &path)
     if (!m_document->save(path, &error)) {
         emit messageRequested(tr("Save failed"), tr("Could not save %1:\n%2").arg(path, error),
                               QStringLiteral("danger"));
+        if (m_drive->creating && m_drive->binding && m_drive->binding->isNew()) {
+            revertDriveBinding();   // a Save to Google Drive… that never got to disk
+        }
         finishSave(false);
         return;
     }
     commitSuccessfulSave();
+    if (driveSaveFollows(path)) {
+        return; // finishSave() comes with the upload's result (document_host_drive.cpp)
+    }
     showStatusMessage(tr("Saved %1").arg(path));
     finishSave(true);
 }
@@ -322,7 +335,9 @@ void DocumentHost::commitSuccessfulSave()
         journal->clear(newKey);
     }
     m_journalKey = newKey;
-    if (m_services != nullptr) {
+    // A file still in the Drive cache's staging area is not a place to reopen from.
+    const bool staging = m_drive->binding && m_drive->binding->isNew();
+    if (m_services != nullptr && !staging) {
         m_services->documentSaved(m_document->canonicalPath());
     }
     syncTitle();
@@ -336,7 +351,12 @@ bool DocumentHost::requestClose()
         emit closing(this);
         return true;
     }
-    if (m_document == nullptr || !m_document->isDirty()) {
+    if (m_drive->uploading) {
+        // Closing now would drop the upload; the window closes once it is done.
+        showStatusMessage(tr("Still uploading to Google Drive — try closing again in a moment."), 8000);
+        return false;
+    }
+    if (m_document == nullptr || !isDirty()) {
         m_closeAuthorized = true;
         emit closeAuthorizedChanged();
         emit closing(this);
@@ -420,6 +440,11 @@ void DocumentHost::autoSaveTick()
     // that would ask a question — no path yet, or the file changed
     // underneath us — is skipped and left to the explicit Save.
     if (m_document == nullptr || !m_document->isDirty() || m_pending != Pending::None) {
+        return;
+    }
+    if (m_drive->binding) {
+        // AGENT-GUARD (D-114): a local auto-save would clear the dirty mark
+        // while Drive still has the old version; only Save uploads.
         return;
     }
     const QString path = m_document->canonicalPath();

@@ -132,6 +132,7 @@ From `container-wm/AGENTS.md`, applied here unchanged:
 
 ```
 apps/qinda{write,calc,show,note}  → office_quick → office_core
+                                                  → office_cloud → office_mail   (Google Drive Open/Save, D-114)
                                   → office_ai    → office_core
 qindawrite → office_docx → office_ooxml   (Word interchange, D-068)
                        → show_model     (public chart/drawing API, D-101; Core/Gui only)
@@ -148,7 +149,10 @@ Every app is a static QML module (`QindaOffice.Write`, `.Calc`, `.Show`,
 tests instantiate the real window. Libraries never depend on apps.
 `office_core`, `calc_engine`, `calc_io`, `show_model` and `office_ink` are
 Qt Core/Gui only, and `office_speech` is Qt Core/Network/WebSockets — no
-Quick, no desktop archives, cheap offscreen tests.
+Quick, no desktop archives, cheap offscreen tests. `office_cloud` (Google
+Drive, D-114) is Qt Core/Network over `office_mail`, with the same rule; only
+`office_quick` links it, and its tests run against a fake Drive server on
+127.0.0.1.
 `libQt6Widgets` is still loaded at run time because QtPrintSupport links
 it; the suite itself contains no `QApplication` and no `QWidget`.
 

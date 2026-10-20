@@ -31,6 +31,9 @@ void addStandardActions(ActionModel *model, const QString &appDisplayName)
                QStringLiteral("x"));
     model->add(id(kFileSave), tr("&Save"), QKeySequence::Save, QStringLiteral("save"));
     model->add(id(kFileSaveAs), tr("Save &As…"), QKeySequence::SaveAs);
+    // D-114: no shortcut (Open/Save As own the standard ones); enabled with a document.
+    model->add(id(kFileOpenFromDrive), tr("Open from &Google Drive…"), {}, QStringLiteral("cloud"));
+    model->add(id(kFileSaveToDrive), tr("Save to Google &Drive…"), {}, QStringLiteral("cloud"));
     model->add(id(kFilePrint), tr("&Print…"), QKeySequence::Print, QStringLiteral("printer"));
     // Print preview needs its OWN chord: sharing Save As's made both ambiguous.
     model->add(id(kFilePrintPreview), tr("Print Pre&view…"),
@@ -99,7 +102,7 @@ QStringList documentCommandIds()
 {
     using namespace ActionId;
     QStringList ids;
-    for (const char *raw : {kFileSave, kFileSaveAs, kFilePrint, kFilePrintPreview, kEditUndo,
+    for (const char *raw : {kFileSave, kFileSaveAs, kFileOpenFromDrive, kFileSaveToDrive, kFilePrint, kFilePrintPreview, kEditUndo,
                             kEditRedo, kEditCut, kEditCopy, kEditPaste, kEditSelectAll,
                             kEditFind, kEditReplace, kEditFindNext, kEditFindPrevious,
                             kViewZoomIn, kViewZoomOut, kViewZoomReset}) {
@@ -117,9 +120,10 @@ QList<MenuNode> standardMenuTree()
         QStringLiteral("fileMenu"), tr("&File"),
         {a(kFileNew), a(kFileOpen),
          MenuNode::submenu(QStringLiteral("fileRecentMenu"), tr("Open &Recent")),
+         a(kFileOpenFromDrive),
          MenuNode::separator(),
          // Apps insert their File entries BEFORE this one.
-         a(kFileCloseWindow), MenuNode::separator(), a(kFileSave), a(kFileSaveAs),
+         a(kFileCloseWindow), MenuNode::separator(), a(kFileSave), a(kFileSaveAs), a(kFileSaveToDrive),
          MenuNode::separator(), a(kFilePrint), a(kFilePrintPreview), MenuNode::separator(),
          a(kFileQuit)}));
     menus.append(MenuNode::submenu(

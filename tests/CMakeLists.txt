@@ -10,6 +10,8 @@ add_subdirectory(calc_io)
 add_subdirectory(office_ai)
 add_subdirectory(office_speech)
 add_subdirectory(office_mail)
+# D-114: Google Drive client, session and cache against a fake Drive server.
+add_subdirectory(office_cloud)
 add_subdirectory(office_ink)
 add_subdirectory(qindanote)
 add_subdirectory(qindacalc)

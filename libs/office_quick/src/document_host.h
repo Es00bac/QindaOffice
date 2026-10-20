@@ -20,6 +20,8 @@
 // AGENT-GUARD (ADR-0117): the host never resizes or moves a shown window.
 
 #include "action_model.h"
+#include "drive_browser.h"
+#include "drive_sync.h"
 #include "menu_tree.h"
 #include "print_service.h"
 
@@ -32,6 +34,8 @@
 #include <QUrl>
 #include <QtQml/qqmlregistration.h>
 
+#include <memory>
+
 class QShortcut;
 class QTimer;
 namespace QindaTK { class AgentProvider; }
@@ -40,6 +44,7 @@ namespace QindaOffice::Quick {
 
 class AppServices;
 class GlobalMenuExport;
+struct DriveHostState;
 
 class DocumentHost : public QObject {
     Q_OBJECT
@@ -68,6 +73,8 @@ class DocumentHost : public QObject {
     Q_PROPERTY(QString appDisplayName READ appDisplayName CONSTANT)
     Q_PROPERTY(QString appVersion READ appVersion CONSTANT)
     Q_PROPERTY(int agentAccess READ agentAccess WRITE setAgentAccess NOTIFY agentAccessChanged)
+    // D-114: the Google Drive dialog's model (File > Open from / Save to Google Drive).
+    Q_PROPERTY(QindaOffice::Quick::DriveBrowser *drive READ driveBrowser CONSTANT)
 public:
     explicit DocumentHost(QObject *parent = nullptr);
     ~DocumentHost() override;
@@ -84,6 +91,23 @@ public:
     QindaTK::AgentProvider *agentProvider() const { return m_agentProvider; }
     int agentAccess() const { return m_agentAccess; }
     void setAgentAccess(int access); // 0 off, 1 read, 2 edit; app/UI only.
+
+    // ---- Google Drive (D-114, document_host_drive.cpp) ----
+    [[nodiscard]] DriveBrowser *driveBrowser() const;
+    // Tests: a hub wired to a fake server. Not owned; null = the lazily built default.
+    void setDriveHub(Cloud::DriveHub *hub);
+    [[nodiscard]] Cloud::DriveHub *driveHub();
+    // The Drive file this document is bound to; nullptr for an ordinary file.
+    [[nodiscard]] const Cloud::DriveBinding *driveBinding() const;
+    // True while the document's last local save has not reached Drive.
+    [[nodiscard]] bool driveUnsynced() const;
+    [[nodiscard]] bool driveUploading() const;
+    // The conflict question's answer: "overwrite" | "copy" | "cancel".
+    Q_INVOKABLE void resolveDriveConflict(const QString &choice);
+    // The failure message's answer: retry (signing in first when that is what failed) or keep the local copy.
+    Q_INVOKABLE void resolveDriveFailure(bool retry);
+    // A Google Doc/Sheet/Slides refused the update: save a new OOXML file beside it, or not.
+    Q_INVOKABLE void resolveDriveNativeFallback(bool saveNew);
 
     // ---- window ----
     // Called once by the application after QML created the window. The
@@ -207,6 +231,13 @@ signals:
     // variant: "info" | "warning" | "danger"
     void messageRequested(const QString &title, const QString &text, const QString &variant);
     void aboutRequested();
+    // File > Open from / Save to Google Drive: the window shows DriveDialog
+    // (the browser is already in the right mode).
+    void driveDialogRequested();
+    void driveConflictRequested(const QString &driveName);
+    // text: what happened to the document; retryLabel: "Retry" / "Sign in and retry".
+    void driveFailureRequested(const QString &title, const QString &text, const QString &retryLabel);
+    void driveNativeFallbackRequested(const QString &driveName, const QString &newName);
     void preferencesRequested();
     void printRequested();
     void printPreviewRequested();
@@ -250,6 +281,18 @@ private:
     // when the window was asked (overwriteConsentRequested) first.
     [[nodiscard]] bool ensureWritableTarget(const QString &path);
     void authorizeClose();
+    // ---- Google Drive internals (document_host_drive.cpp) ----
+    void wireDriveCommands();
+    [[nodiscard]] bool attachDriveBinding(const QString &path);
+    // After a local save: when `path` is the bound file, uploads it and
+    // returns true (finishSave comes with the result).
+    [[nodiscard]] bool driveSaveFollows(const QString &path);
+    void startDriveUpload(bool checkConflict);
+    void onDriveResult(const DriveSync::Result &result);
+    void driveSaveChosen(const QString &accountId, const QString &parentId, const QString &name);
+    void openDriveDialog(const QString &mode);
+    void pruneDriveCache();
+    void revertDriveBinding();
 
     Core::Document *m_document = nullptr;
     QindaTK::AgentProvider *m_agentProvider = nullptr;
@@ -280,6 +323,7 @@ private:
     bool m_loading = false;
     bool m_applyingChromePrefs = false;
     bool m_finalized = false;
+    std::unique_ptr<DriveHostState> m_drive;
 };
 
 } // namespace QindaOffice::Quick

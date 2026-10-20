@@ -7,7 +7,7 @@
 // extra groups/items their own File and View need. Shapes are the ones
 // RibbonFromModel.qml documents; every string is an ActionEntry id.
 
-function fileTab(extraGroups, templatesMenu, exportItems) {
+function fileTab(extraGroups, templatesMenu, exportItems, options) {
     const groups = [
         { id: "fileDocument", label: qsTr("Document"), items: [
             { action: "fileNewAction", size: "large",
@@ -21,6 +21,13 @@ function fileTab(extraGroups, templatesMenu, exportItems) {
             { action: "filePrintAction", size: "large" },
             { action: "filePrintPreviewAction", iconName: "eye" } ].concat(exportItems || []) }
     ]
+    // D-114: Google Drive Open / Save-to in every document app's File tab.
+    // A host without a document (QindaMail) passes { drive: false }.
+    if (!options || options.drive !== false) {
+        groups.push({ id: "fileDrive", label: qsTr("Google Drive"), items: [
+            { action: "fileOpenFromDriveAction", size: "large" },
+            { action: "fileSaveToDriveAction" } ] })
+    }
     return { id: "file", label: qsTr("File"), keyTip: "F", groups: groups.concat(extraGroups || []) }
 }
 
