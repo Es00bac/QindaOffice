@@ -5,6 +5,73 @@ Durable cross-cutting choices, newest first. Each entry: context, decision,
 consequences. For desktop-level architecture see
 `container-wm/docs/wiki/adr/`.
 
+## D-114: One Google sign-in covers mail, calendar, contacts, tasks and Drive
+
+**Date:** 2026-10-20 · **Status:** accepted (owner request: "make the
+calendar, and anything else that ought to integrate with google work …
+anywhere in office") · **Amends:** D-043, D-112
+
+**Context.** Gmail could sign in only with an app password, which reaches
+IMAP and SMTP and nothing else. Google Calendar and Contacts were already
+built over CalDAV and CardDAV with a bearer token (D-043, M76), but the
+suite ships no client ID and the owner had none. Google Tasks has no CalDAV
+form, and no Office app could open or save a file anywhere but on disk.
+
+**Decision.**
+
+1. **One consent per Google account.** `MailAccount::google {tasks, drive}`
+   adds `…/auth/tasks` and `…/auth/drive` to the account's single Google
+   consent, beside mail, calendar and carddav. Both default on for a new
+   Google account; the account dialog shows a switch for each. An
+   app-password Gmail account turns neither on (`usesGoogleSignIn()`,
+   D-112).
+2. **The user's own client, imported from Google's file.** "Use Google
+   client file…" copies Google Cloud Console's Desktop-app download
+   (`{"installed": …}`) into the user's `oauth-clients.json` (0600),
+   keeping every other entry. It refuses Web clients and IDs that are not
+   Google's. `docs/google.md` walks through the console steps. The app
+   ships no client still (D-043).
+3. **Consent gaps per resource.** Google lets the user untick any box. Each
+   Google resource has one required scope (`OAuthProfile::requiredScopes`).
+   A token without it answers `consentRequired` for that resource only,
+   keeps the refresh token, and never becomes the account's `lastError`,
+   so mail goes on when Drive was unticked.
+4. **Google Tasks** syncs QindaMail's Tasks board through the new
+   `libs/mail_google`. It is a duck-typed provider with CalDAV's surface,
+   run as service `gtasks` with `affectsStatus=false`. Rules:
+   - "Doing" is `needsAction` on the wire, and the change check hashes only
+     the wire status.
+   - `due` is date-only.
+   - Google's version wins a conflict. The local edit survives as a
+     "Sync conflict" task, and a notice says so.
+   - New tasks stay local unless the board's target picker names a Google
+     account.
+5. **Google Drive in every document app** through the new
+   `libs/office_cloud` (Qt Core/Network over `office_mail`; only
+   `office_quick` links it). Commands: `fileOpenFromDriveAction` and
+   `fileSaveToDriveAction`. Rules:
+   - The Drive accounts are read from QindaMail's `accounts.json`, which
+     no other app writes.
+   - An opened file is a cache file plus a `binding.json` sidecar.
+   - Save is the local save, then a version check, then the upload. A
+     changed remote asks Overwrite / Save a copy / Cancel.
+   - A failed upload keeps the document unsynced and offers Retry.
+     Auto-save never uploads.
+   - Google Docs, Sheets and Slides open as OOXML exports. Save asks Drive
+     to convert back, and offers a new OOXML file when Drive refuses.
+
+**Consequences.** Every Google feature now waits only on the user's one-time
+client setup and one sign-in. Turning a service on later asks for sign-in
+again. The Tasks markers are kept in memory, so a new QindaMail process
+reads every list once. Not yet built: shared-drive browsing, folder
+creation and renaming, resuming an interrupted resumable upload, and
+per-task lists and subtasks. A conversion of a native Google file on update
+is unverified against the real service until the live check in
+`docs/drive.md`. Gates: `tst_mail_google_services`,
+`tst_mail_google_tasks`, `tst_qindamail_gtasks`,
+`tst_cloud_{client,session,cache}`, `tst_drive_flow`,
+`tst_drive_dialog_ui`.
+
 ## D-113: A dialog that stays up after accept reopens on the next turn
 
 **Date:** 2026-10-19 · **Status:** accepted (owner report: Gmail never signs

@@ -29,6 +29,9 @@ lists what exists today.
   vCard/CSV, recipient autocomplete, safe HTML reading with blocked remote
   pictures, printing, and .eml / .mbox / Outlook .msg files; M76/D-085:
   Outlook data files (.pst, .ost), contact groups and CardDAV address books.
+- [Google accounts](google.md) — D-114: one Google sign-in for Gmail,
+  Calendar, Contacts, Tasks and Drive; registering your own Google client in
+  about ten minutes, importing its file, and troubleshooting.
 - [Google Drive](drive.md) — D-114: File ▸ Open from / Save to Google Drive in
   every document app: Drive accounts from QindaMail, the `drive` OAuth scope,
   streamed downloads and exports into a bounded cache, save-then-upload with a
