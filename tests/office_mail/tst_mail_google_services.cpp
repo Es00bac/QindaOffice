@@ -115,6 +115,25 @@ private slots:
         QCOMPARE(h.tokenRequests().size(), grants);
     }
 
+    void untickedCalendarLeavesDriveWorking()
+    {
+        // Each Google resource checks only its own scope.
+        Harness h(QStringLiteral("google"));
+        h.session.setResources({QStringLiteral("mail"), QStringLiteral("calendar"), QStringLiteral("drive")});
+        h.session.setRefreshToken(kRefreshToken);
+        h.refreshAnswer = [](const FakeRequest &) {
+            return json({{QStringLiteral("access_token"), kMailToken}, {QStringLiteral("token_type"), QStringLiteral("Bearer")},
+                         {QStringLiteral("expires_in"), 3600},
+                         {QStringLiteral("scope"), QStringLiteral("https://mail.google.com/ https://www.googleapis.com/auth/drive")}});
+        };
+        QVariantMap result = h.token(QStringLiteral("d"), QStringLiteral("drive"));
+        QVERIFY2(result.value(QStringLiteral("ok")).toBool(), qPrintable(result.value(QStringLiteral("error")).toString()));
+        QVERIFY(h.token(QStringLiteral("m"), QStringLiteral("mail")).value(QStringLiteral("ok")).toBool());
+        result = h.token(QStringLiteral("c"), QStringLiteral("calendar"));
+        QVERIFY(result.value(QStringLiteral("consentRequired")).toBool());
+        QVERIFY(result.value(QStringLiteral("error")).toString().contains(QStringLiteral("Google Calendar")));
+    }
+
     void importsGoogleClientFile()
     {
         QTemporaryDir dir;

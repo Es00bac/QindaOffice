@@ -192,7 +192,10 @@ QStringList OAuth2Session::ungrantedScopes(const QString &resource) const
     if (granted.isEmpty()) return {};
     const QStringList have = granted.split(QLatin1Char(' '), Qt::SkipEmptyParts);
     QStringList missing;
-    for (const QString &scope : scopesFor(resource)) {
+    const std::optional<OAuthProfile> p = profile();
+    const QStringList needed = p && p->requiredScopes.contains(resource) ? p->requiredScopes.value(resource)
+                                                                         : scopesFor(resource);
+    for (const QString &scope : needed) {
         if (!have.contains(scope)) missing.append(scope);
     }
     return missing;

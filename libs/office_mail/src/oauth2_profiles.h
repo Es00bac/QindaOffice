@@ -32,6 +32,11 @@ struct OAuthProfile {
     QMap<QString, QStringList> resourceScopes;
     QList<QPair<QString, QString>> extraAuthorizeParameters;
     bool oneTokenForAllResources = false;
+    // D-114: with one token for everything, the scope each resource cannot
+    // work without (Google: mail → mail.google.com, drive → drive, …). A
+    // token missing it is a consent gap for that resource only; a resource
+    // not listed here needs every scope in resourceScopes.
+    QMap<QString, QStringList> requiredScopes;
 
     [[nodiscard]] static std::optional<OAuthProfile> forProvider(const QString &provider);
     [[nodiscard]] static QStringList providers() { return {QStringLiteral("google"), QStringLiteral("microsoft")}; }

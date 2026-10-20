@@ -35,6 +35,13 @@ std::optional<OAuthProfile> OAuthProfile::forProvider(const QString &provider)
         p.extraAuthorizeParameters = {{QStringLiteral("access_type"), QStringLiteral("offline")},
                                       {QStringLiteral("prompt"), QStringLiteral("consent")}};
         p.oneTokenForAllResources = true;
+        // AGENT-GUARD: Google lets the user untick any one box; unticking
+        // Calendar must not stop Drive, so each resource checks its own.
+        p.requiredScopes = {{QStringLiteral("mail"), {QStringLiteral("https://mail.google.com/")}},
+                            {QStringLiteral("calendar"), {QStringLiteral("https://www.googleapis.com/auth/calendar")}},
+                            {QStringLiteral("contacts"), {QStringLiteral("https://www.googleapis.com/auth/carddav")}},
+                            {QStringLiteral("tasks"), {QStringLiteral("https://www.googleapis.com/auth/tasks")}},
+                            {QStringLiteral("drive"), {QStringLiteral("https://www.googleapis.com/auth/drive")}}};
         return p;
     }
     if (provider == QLatin1String("microsoft")) {
