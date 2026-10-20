@@ -260,6 +260,9 @@ private slots:
         QVERIFY(m_peer.registerService(Native));
         QCOMPARE(result.status, SecretOutcome::Status::Unavailable);
         QVERIFY(result.value.isEmpty());
+        // AGENT-NOTE: the session's Close is fire-and-forget. On a busy host it
+        // landed after the next test's reset() and failed its "no calls" check.
+        QTRY_COMPARE(m_service->calls.value(QStringLiteral("Close")), 1);
     }
     void nativeAliasOwnerMismatchRefusesAccess()
     {
@@ -269,7 +272,7 @@ private slots:
         QVERIFY(m_other.unregisterService(Native));
         QVERIFY(m_peer.registerService(Native));
         QCOMPARE(result.status, SecretOutcome::Status::Unavailable);
-        QVERIFY(m_service->calls.isEmpty());
+        QVERIFY2(m_service->calls.isEmpty(), qPrintable(QStringList(m_service->calls.keys()).join(u',')));
     }
     void absentNativeNameKeepsOrdinaryMissingAndRemoval()
     {
