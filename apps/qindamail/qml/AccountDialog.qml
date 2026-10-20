@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 pragma ComponentBehavior: Bound
 import QtQuick
+import QtQuick.Dialogs as Dialogs
 import QindaTK as Tk
 import QindaOffice.Mail.App
 
@@ -24,6 +25,9 @@ Tk.Dialog {
     property var testResult: null
     property string autoNote: ""
     property string accountError: ""
+    // D-114: whether this computer has a Google client ({ok, source, error}).
+    property var googleClient: ({})
+    readonly property bool googleSignIn: kind === "gmail" && !appPassword.checked
     readonly property bool oauthKind: kind === "gmail" || kind === "microsoft365"
     readonly property bool mailKind: kind === "gmail" || kind === "imap" || kind === "pop3" || kind === "microsoft365" || kind === "exchange"
     readonly property bool calendarUrlKind: kind === "caldav" || kind === "ics" || kind === "exchange"
@@ -89,6 +93,12 @@ Tk.Dialog {
         userField.text = String(incoming.userName || "")
         urlField.text = String(calendar.url || "")
         passwordField.text = ""
+        // D-114: a new Google account starts with Tasks and Drive on (the
+        // switches say what each one asks Google for).
+        const google = account.google || {}, fresh = editingId.length === 0
+        googleTasks.checked = google.tasks !== undefined ? Boolean(google.tasks) : fresh
+        googleDrive.checked = google.drive !== undefined ? Boolean(google.drive) : fresh
+        if (kind === "gmail" && service) googleClient = service.googleClientStatus()
         books.load(account.contacts || {}, String(account.emailAddress || ""))
     }
     function collect() {
@@ -106,6 +116,8 @@ Tk.Dialog {
             const mechanism = appPassword.checked ? "plain" : "xoauth2"
             out.incoming.authMechanism = mechanism; out.outgoing.authMechanism = mechanism
         }
+        if (kind === "gmail")
+            out.google = Object.assign({}, account.google || {}, { tasks: googleTasks.checked, drive: googleDrive.checked })
         return out
     }
     function lookup() {
@@ -270,6 +282,36 @@ Tk.Dialog {
                 title: qsTr("Sign in with your browser")
                 text: qsTr("QindaMail opens your browser to sign in; the token stays in your keyring. Signing in needs an OAuth client ID configured for this computer (see Mail ▸ Accounts help in docs/mail.md).")
             }
+            Tk.Notice {
+                objectName: "accountGoogleClient"
+                visible: dialog.googleSignIn
+                variant: dialog.googleClient.ok ? "info" : "warning"
+                title: dialog.googleClient.ok ? qsTr("Google sign-in is set up on this computer") : qsTr("Google sign-in needs your client file")
+                text: dialog.googleClient.ok ? qsTr("Your own Google client is configured.")
+                                             : qsTr("Google asks every app for its own client. Create a “Desktop app” client in Google Cloud Console, download its JSON file and choose it below (docs/google.md walks through it).")
+                                               + (String(dialog.googleClient.error || "").length > 0 && String(dialog.googleClient.error).indexOf("No OAuth client") < 0
+                                                  ? "\n" + String(dialog.googleClient.error) : "")
+            }
+            Tk.Button {
+                objectName: "accountGoogleClientFile"
+                visible: dialog.googleSignIn
+                variant: "outline"
+                iconName: "key-round"
+                text: dialog.googleClient.ok ? qsTr("Use another Google client file…") : qsTr("Use Google client file…")
+                onClicked: clientFile.open()
+            }
+            Tk.Switch {
+                id: googleTasks
+                objectName: "accountGoogleTasks"
+                visible: dialog.googleSignIn
+                text: qsTr("Sync Google Tasks with the Tasks board")
+            }
+            Tk.Switch {
+                id: googleDrive
+                objectName: "accountGoogleDrive"
+                visible: dialog.googleSignIn
+                text: qsTr("Open and save documents in Google Drive (every Office app)")
+            }
             Tk.PropertyRow {
                 visible: dialog.calendarUrlKind
                 label: dialog.kind === "exchange" ? qsTr("Server") : qsTr("Calendar URL")
@@ -318,6 +360,18 @@ Tk.Dialog {
                 title: dialog.testResult !== null && dialog.testResult.state === "accepted" ? qsTr("Everything works") : qsTr("That did not work")
                 text: dialog.testResult !== null ? String(dialog.testResult.error || qsTr("The servers accepted the sign-in.")) : ""
             }
+        }
+    }
+
+    Dialogs.FileDialog {
+        id: clientFile
+        title: qsTr("Choose the Google client file")
+        fileMode: Dialogs.FileDialog.OpenFile
+        nameFilters: [qsTr("Google client files (*.json)")]
+        onAccepted: {
+            const result = dialog.service.importGoogleClient(selectedFile)
+            dialog.accountError = result.ok ? "" : String(result.error || "")
+            dialog.googleClient = dialog.service.googleClientStatus()
         }
     }
 }

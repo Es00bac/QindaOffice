@@ -48,6 +48,15 @@ public:
     [[nodiscard]] Resolution resolve(const QString &provider, const QString &accountClientId = {},
                                      const QString &accountTenant = {}) const;
 
+    // D-114: copies a client file as Google Cloud Console downloads it for a
+    // "Desktop app" client ({"installed": {"client_id", "client_secret",
+    // …}}) into the user file as the "google" entry, keeping every other
+    // entry and key. Refuses a "web" client (no loopback redirect), a
+    // client ID that is not *.apps.googleusercontent.com, and files over
+    // 64 KiB. The written file is owner-only (0600). On success `client` is
+    // the imported entry (source "user"); the secret is never in `error`.
+    [[nodiscard]] Resolution importGoogleClientFile(const QString &path) const;
+
 private:
     QString m_userPath;
     QString m_systemPath;

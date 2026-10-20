@@ -236,6 +236,9 @@ QVariantMap OAuth2Session::configure(const QVariantMap &accountMap)
     // M76: CardDAV with the account's token (Google's CardDAV API).
     if (account.hasContacts() && account.contacts.authMechanism == QLatin1String("bearer"))
         resources << QStringLiteral("contacts");
+    // D-114: Google Tasks and Drive join the one Google consent.
+    if (account.hasGoogleTasks()) resources << QStringLiteral("tasks");
+    if (account.hasGoogleDrive()) resources << QStringLiteral("drive");
     // M81: Microsoft 365 mailboxes consent to Graph's mailbox scopes too
     // (automatic replies, categories, flags); an account made before signs
     // in once more to grant them, and until then only those features wait.

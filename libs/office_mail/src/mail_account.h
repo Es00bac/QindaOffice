@@ -98,6 +98,21 @@ struct ContactsSettings {
     QJsonObject extra;
 };
 
+// D-114: the Google services an account signed in with Google uses beyond
+// mail, calendar and contacts. Each one adds its scope to the account's ONE
+// consent (oauth2_profiles.cpp), so turning one on asks for sign-in again.
+// `tasks` syncs the Tasks board with Google Tasks (QindaMail); `drive` lets
+// every Office app open and save in Google Drive (libs/office_cloud).
+// AGENT-CONTRACT: office_cloud reads `drive` from accounts.json to list the
+// Drive accounts; QindaMail's runtime reads `tasks`. Both need
+// oauth.provider == "google".
+struct GoogleServices {
+    bool tasks = false;
+    bool drive = false;
+    QJsonObject extra;
+    [[nodiscard]] bool any() const { return tasks || drive; }
+};
+
 struct OAuthSettings {
     QString provider;   // google | microsoft | ""
     QString clientId;   // optional override; see OAuthClientRegistry
@@ -125,6 +140,7 @@ struct MailAccount {
     OutgoingServer outgoing;
     CalendarSettings calendar;
     ContactsSettings contacts;   // M76
+    GoogleServices google;       // D-114
     OAuthSettings oauth;
     QString signature;
     int syncIntervalMinutes = 15;   // 0 = manual only
@@ -149,6 +165,11 @@ struct MailAccount {
     [[nodiscard]] bool hasMail() const;
     [[nodiscard]] bool hasCalendar() const { return calendar.protocol != QLatin1String("none"); }
     [[nodiscard]] bool hasContacts() const { return contacts.protocol == QLatin1String("carddav"); }
+    // D-114: Google Tasks / Drive with the account's Google sign-in.
+    // An app-password Gmail account signs in to nothing else (D-112).
+    [[nodiscard]] bool hasGoogleTasks() const { return google.tasks && usesGoogleSignIn(); }
+    [[nodiscard]] bool hasGoogleDrive() const { return google.drive && usesGoogleSignIn(); }
+    [[nodiscard]] bool usesGoogleSignIn() const;
 };
 
 // Keys that name a secret. They are refused anywhere in an account object,

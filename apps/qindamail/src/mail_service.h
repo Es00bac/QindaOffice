@@ -178,6 +178,10 @@ public:
     Q_INVOKABLE void discoverAddressBooks(const QString &requestId, const QString &url, const QString &userName,
                                           const QString &password);
     Q_INVOKABLE QVariantMap accountById(const QString &accountId) const;
+    // D-114: this computer's Google client ({ok, source, error}); import a
+    // client file downloaded from Google Cloud Console ({ok, error}).
+    Q_INVOKABLE QVariantMap googleClientStatus() const;
+    Q_INVOKABLE QVariantMap importGoogleClient(const QUrl &file);
 
     // ---- folders and messages (_folders) ----
     [[nodiscard]] FolderModel *folderModel() const { return m_folderModel; }

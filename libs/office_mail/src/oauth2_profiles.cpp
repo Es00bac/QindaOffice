@@ -24,6 +24,14 @@ std::optional<OAuthProfile> OAuthProfile::forProvider(const QString &provider)
         // the carddav scope (one token still covers everything granted).
         p.resourceScopes.insert(QStringLiteral("contacts"),
                                 scopes + QStringList{QStringLiteral("https://www.googleapis.com/auth/carddav")});
+        // D-114: Google Tasks (QindaMail's Tasks board) and Drive (every
+        // Office app's Open/Save). Full `drive`, not `drive.file`: a
+        // native app has no Google Picker, and drive.file would show only
+        // files this app created.
+        p.resourceScopes.insert(QStringLiteral("tasks"),
+                                scopes + QStringList{QStringLiteral("https://www.googleapis.com/auth/tasks")});
+        p.resourceScopes.insert(QStringLiteral("drive"),
+                                scopes + QStringList{QStringLiteral("https://www.googleapis.com/auth/drive")});
         p.extraAuthorizeParameters = {{QStringLiteral("access_type"), QStringLiteral("offline")},
                                       {QStringLiteral("prompt"), QStringLiteral("consent")}};
         p.oneTokenForAllResources = true;

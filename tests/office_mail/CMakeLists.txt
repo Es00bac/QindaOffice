@@ -18,6 +18,7 @@ endfunction()
 qqo_add_mail_test(tst_mail_accounts)
 qqo_add_mail_test(tst_mail_autoconfig)
 qqo_add_mail_test(tst_mail_oauth)
+qqo_add_mail_test(tst_mail_google_services)   # D-114
 
 # M64 (D-072): message files, contacts, safe HTML and Outlook .msg. No
 # network, no servers: every fixture is written by the test itself (a CFB

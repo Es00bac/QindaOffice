@@ -228,6 +228,11 @@ QStringList MailAccount::validate() const
         }
     }
 
+    // D-114: Google Tasks and Drive ride on the account's Google sign-in.
+    if (google.any() && oauth.provider != QLatin1String("google")) {
+        e << QStringLiteral("google: Google Tasks and Drive need Google sign-in (oauth.provider google)");
+    }
+
     if (syncIntervalMinutes < 0 || syncIntervalMinutes > 1440) {
         e << QStringLiteral("syncIntervalMinutes: must be 0 (manual) to 1440");
     }

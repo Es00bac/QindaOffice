@@ -5,6 +5,7 @@
 // (MailSecrets::store) or, for a test, into a throw-away runtime's provider;
 // it is never kept in a member, a result or a log line.
 #include "mail_service.h"
+#include "oauth_client_registry.h"
 
 #include "carddav_provider.h"
 #include "contact_store.h"
@@ -192,6 +193,30 @@ QString MailService::signIn(const QString &accountId)
     });
     rt->oauth()->authorize(rid);
     return batch;
+}
+
+QVariantMap MailService::googleClientStatus() const
+{
+    const auto r = QindaOffice::Mail::OAuthClientRegistry().resolve(QStringLiteral("google"));
+    return {{QStringLiteral("ok"), r.ok}, {QStringLiteral("source"), r.client.source},
+            {QStringLiteral("error"), r.ok ? QString() : r.error}};
+}
+
+QVariantMap MailService::importGoogleClient(const QUrl &file)
+{
+    if (!file.isLocalFile()) {
+        return {{QStringLiteral("ok"), false}, {QStringLiteral("error"), tr("Choose a file on this computer.")}};
+    }
+    const auto r = QindaOffice::Mail::OAuthClientRegistry().importGoogleClientFile(file.toLocalFile());
+    if (!r.ok) return {{QStringLiteral("ok"), false}, {QStringLiteral("error"), r.error}};
+    // A runtime resolves its client when it starts: restart every Google one.
+    for (const MailAccount &account : m_accountStore->list()) {
+        if (!account.enabled || account.oauth.provider != QLatin1String("google")) continue;
+        stopRuntime(account.id);
+        startRuntime(account);
+    }
+    emit accountsChanged();
+    return {{QStringLiteral("ok"), true}, {QStringLiteral("error"), QString()}};
 }
 
 void MailService::testAccount(const QString &requestId, const QVariantMap &account, const QString &password)

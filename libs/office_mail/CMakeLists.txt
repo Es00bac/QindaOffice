@@ -107,6 +107,7 @@ qt_add_qml_module(office_mail
         src/oauth2_session.cpp src/oauth2_session.h src/oauth2_session_p.h
         src/oauth2_tokens.cpp
         src/oauth_client_registry.cpp src/oauth_client_registry.h
+        src/oauth_client_import.cpp
         src/pkce.cpp src/pkce.h
         src/provider_presets.cpp src/provider_presets.h
         src/secret_backend.cpp src/secret_backend.h

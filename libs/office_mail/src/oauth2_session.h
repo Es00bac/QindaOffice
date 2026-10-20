@@ -163,6 +163,12 @@ private:
 
     [[nodiscard]] std::optional<OAuthProfile> profile() const;
     [[nodiscard]] QStringList scopesFor(const QString &resource) const;
+    // D-114: the scopes `resource` needs that the current token was not
+    // granted (Google lets the user untick any scope on its consent page).
+    // Empty when the token server did not report its scope.
+    [[nodiscard]] QStringList ungrantedScopes(const QString &resource) const;
+    [[nodiscard]] QVariantMap consentGapResult(const QString &requestId, const QString &resource,
+                                               const QStringList &missing) const;
     [[nodiscard]] QVariantMap baseResult(const QString &requestId, const char *state, const QString &resource,
                                          const QString &error = {}, bool retryable = false) const;
     void finishAuthorize(const QVariantMap &result);

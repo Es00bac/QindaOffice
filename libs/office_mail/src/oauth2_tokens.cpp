@@ -186,10 +186,51 @@ void OAuth2Session::exchangeCode(const QString &code)
     });
 }
 
+QStringList OAuth2Session::ungrantedScopes(const QString &resource) const
+{
+    const QString granted = m_tokens.value(resource).scope;
+    if (granted.isEmpty()) return {};
+    const QStringList have = granted.split(QLatin1Char(' '), Qt::SkipEmptyParts);
+    QStringList missing;
+    for (const QString &scope : scopesFor(resource)) {
+        if (!have.contains(scope)) missing.append(scope);
+    }
+    return missing;
+}
+
+QVariantMap OAuth2Session::consentGapResult(const QString &requestId, const QString &resource,
+                                            const QStringList &missing) const
+{
+    // AGENT-NOTE (D-114): the refresh token stays; only this resource waits
+    // until the user signs in again and leaves its box ticked. Same result
+    // shape as the Microsoft consent gap (M81) so hosts handle one case.
+    QStringList names;
+    for (const QString &scope : missing) {
+        if (scope.endsWith(QLatin1String("/auth/drive"))) names << QStringLiteral("Google Drive");
+        else if (scope.endsWith(QLatin1String("/auth/tasks"))) names << QStringLiteral("Google Tasks");
+        else if (scope.endsWith(QLatin1String("/auth/calendar"))) names << QStringLiteral("Google Calendar");
+        else if (scope.endsWith(QLatin1String("/auth/carddav"))) names << QStringLiteral("Google Contacts");
+        else names << QStringLiteral("Gmail");
+    }
+    names.removeDuplicates();
+    QVariantMap result = baseResult(requestId, kStateRejected, resource,
+                                    QStringLiteral("Google sign-in did not allow %1. Sign in again and leave it "
+                                                   "ticked on Google's page.")
+                                        .arg(names.join(QStringLiteral(", "))));
+    result.insert(QStringLiteral("consentRequired"), true);
+    result.insert(QStringLiteral("reauthorizeRequired"), false);
+    return result;
+}
+
 void OAuth2Session::ensureToken(const QString &requestId, const QString &resource)
 {
     if (!isTokenValid(resource)) {
         refresh(requestId, resource);
+        return;
+    }
+    if (const QStringList missing = ungrantedScopes(resource); !missing.isEmpty()) {
+        const QVariantMap gap = consentGapResult(requestId, resource, missing);
+        QTimer::singleShot(0, this, [this, requestId, gap] { emit tokenFinished(requestId, gap); });
         return;
     }
     QVariantMap result = baseResult(requestId, kStateAccepted, resource);
@@ -288,10 +329,17 @@ void OAuth2Session::startRefresh(const QString &resource)
     });
 }
 
-void OAuth2Session::finishRefresh(const QString &resource, const QVariantMap &resultTemplate)
+void OAuth2Session::finishRefresh(const QString &resource, const QVariantMap &grantResult)
 {
     const QStringList waiting = m_waiting.take(resource);
-    if (!resultTemplate.value(QStringLiteral("ok")).toBool()) {
+    QVariantMap resultTemplate = grantResult;
+    const bool ok = resultTemplate.value(QStringLiteral("ok")).toBool();
+    // D-114: a working token that lacks this resource's scope is a consent
+    // gap, not a sign-in failure: it never becomes the account's lastError.
+    const QStringList missing = ok ? ungrantedScopes(resource) : QStringList();
+    if (!missing.isEmpty()) {
+        resultTemplate = consentGapResult({}, resource, missing);
+    } else if (!ok) {
         setLastError(resultTemplate.value(QStringLiteral("error")).toString());
     }
     for (const QString &requestId : waiting) {

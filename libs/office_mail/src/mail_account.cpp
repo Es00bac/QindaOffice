@@ -170,6 +170,23 @@ QJsonObject contactsTo(const ContactsSettings &c)
     return o;
 }
 
+GoogleServices googleFrom(const QJsonObject &o)
+{
+    GoogleServices g;
+    g.extra = o;
+    g.tasks = boolean(o, "tasks", false);
+    g.drive = boolean(o, "drive", false);
+    return g;
+}
+
+QJsonObject googleTo(const GoogleServices &g)
+{
+    QJsonObject o = g.extra;
+    o.insert(QStringLiteral("tasks"), g.tasks);
+    o.insert(QStringLiteral("drive"), g.drive);
+    return o;
+}
+
 OAuthSettings oauthFrom(const QJsonObject &o)
 {
     OAuthSettings s;
@@ -260,6 +277,12 @@ bool MailAccount::hasMail() const
     return true;
 }
 
+bool MailAccount::usesGoogleSignIn() const
+{
+    if (oauth.provider != QLatin1String("google")) return false;
+    return !(kind == QLatin1String(kKindGmail) && hasMail() && incoming.authMechanism != QLatin1String("xoauth2"));
+}
+
 MailAccount MailAccount::fromJson(const QJsonObject &o)
 {
     MailAccount a;
@@ -273,6 +296,7 @@ MailAccount MailAccount::fromJson(const QJsonObject &o)
     a.outgoing = outgoingFrom(obj(o, "outgoing"));
     a.calendar = calendarFrom(obj(o, "calendar"));
     a.contacts = contactsFrom(obj(o, "contacts"));
+    a.google = googleFrom(obj(o, "google"));
     a.oauth = oauthFrom(obj(o, "oauth"));
     a.signature = str(o, "signature");
     a.syncIntervalMinutes = integer(o, "syncIntervalMinutes", a.syncIntervalMinutes);
@@ -296,6 +320,9 @@ QJsonObject MailAccount::toJson() const
     // files round-trip byte for byte.
     if (contacts.protocol != QLatin1String("none") || o.contains(QLatin1String("contacts")))
         o.insert(QStringLiteral("contacts"), contactsTo(contacts));
+    // D-114: like contacts, written once used, so older files round-trip.
+    if (google.any() || o.contains(QLatin1String("google")))
+        o.insert(QStringLiteral("google"), googleTo(google));
     o.insert(QStringLiteral("oauth"), oauthTo(oauth));
     o.insert(QStringLiteral("signature"), signature);
     o.insert(QStringLiteral("syncIntervalMinutes"), syncIntervalMinutes);
