@@ -111,6 +111,10 @@ class MailService : public QObject {
     Q_PROPERTY(QVariantList events READ events NOTIFY eventsChanged)
     Q_PROPERTY(QString eventsError READ eventsError NOTIFY eventsChanged)
     Q_PROPERTY(QVariantList taskColumns READ taskColumns NOTIFY taskColumnsChanged)
+    // D-114: where a task added on the board is kept - "" (this computer) or the id of a
+    // Google Tasks account (mail_service_gtasks.cpp); taskTargets lists the choices.
+    Q_PROPERTY(QVariantList taskTargets READ taskTargets NOTIFY calendarsChanged)
+    Q_PROPERTY(QString taskTarget READ taskTarget WRITE setTaskTarget NOTIFY taskTargetChanged)
     // ---- address book (M64, mail_service_contacts.cpp) ----
     Q_PROPERTY(QindaOffice::Mail::ContactStore *contacts READ contacts CONSTANT)
     // ---- Outlook data files (M76, pst_import.h) ----
@@ -334,6 +338,9 @@ public:
     Q_INVOKABLE void moveTask(const QString &requestId, const QString &taskId, const QString &toStatus, int index);
     Q_INVOKABLE QString updateTask(const QVariantMap &task);
     Q_INVOKABLE QString deleteTask(const QString &taskId);
+    [[nodiscard]] QVariantList taskTargets() const;
+    [[nodiscard]] QString taskTarget() const;
+    void setTaskTarget(const QString &accountId);
 
 signals:
     void accountsChanged();
@@ -353,6 +360,7 @@ signals:
     void calendarsChanged();
     void eventsChanged();
     void taskColumnsChanged();
+    void taskTargetChanged();
     void operationFinished(const QString &requestId, const QString &state, const QString &message);
     void sendFinished(const QString &requestId, const QVariantMap &result);
     void eventChangeFinished(const QString &requestId, const QString &state, const QString &message);
@@ -469,6 +477,8 @@ private:
     void finishEventChange(const QString &requestId, const QString &state, const QString &message);
     // _tasks
     void rebuildTasks();
+    // D-114 (mail_service_gtasks.cpp): the sync's notices for one Google Tasks account.
+    void noteGoogleTasks(AccountRuntime *rt, const QVariantMap &result);
 
     ProviderCalls *m_calls = nullptr;
     QindaTK::LocalProductivityStore *m_store = nullptr;

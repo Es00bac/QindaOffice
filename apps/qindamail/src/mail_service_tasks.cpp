@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // MailService: the task board (Tk.TaskBoard columns over the store's
-// `tasks`). Tasks of a CalDAV account (VTODO, remoteAccount set) are
-// written through its calendar provider after the local save.
+// `tasks`). Tasks of a CalDAV account (VTODO, remoteAccount set) or of a
+// Google Tasks account (D-114, task_remote.h) are written through the
+// account's provider after the local save.
 #include "mail_service.h"
 
 #include "mail_organizer.h"
 #include "provider_calls.h"
+#include "task_remote.h"
 
 #include <qindatk/local_productivity_store.h>
 
@@ -73,19 +75,27 @@ QString MailService::addTask(const QString &title)
             order = std::max(order, task.value(QStringLiteral("order")).toInt() + 1);
     }
     const QString id = QStringLiteral("task:") + QUuid::createUuid().toString(QUuid::WithoutBraces);
-    const QVariantMap task{{QStringLiteral("id"), id},
+    QVariantMap task{{QStringLiteral("id"), id},
                            {QStringLiteral("title"), title.trimmed()},
                            {QStringLiteral("status"), QStringLiteral("todo")},
                            {QStringLiteral("order"), order},
                            {QStringLiteral("priority"), QStringLiteral("Normal")},
                            {QStringLiteral("assignee"), QString()},
                            {QStringLiteral("dueDate"), QString()}};
+    // D-114: with a Google Tasks account chosen, the new task is that account's
+    // (in its default list) and goes out with the write-through below.
+    const QString target = taskTarget();
+    if (!target.isEmpty()) {
+        task.insert(QStringLiteral("remoteAccount"), target);
+        task.insert(QStringLiteral("remoteList"), QStringLiteral("@default"));
+    }
     QString error;
     if (!m_store->upsert(QStringLiteral("tasks"), task).value(QStringLiteral("ok")).toBool() || !saveStore(&error)) {
         emit notify(tr("The task was not saved"), error, QStringLiteral("danger"));
         return {};
     }
     rebuildTasks();
+    if (!target.isEmpty()) writeThrough(QStringLiteral("tasks"), task, ProviderCalls::newRequestId(QStringLiteral("task")), false);
     return id;
 }
 
@@ -137,21 +147,18 @@ QString MailService::deleteTask(const QString &taskId)
     if (MailOrganizer::isFlagCard(taskId)) return m_organizer->followUp({taskId.mid(9)}, QStringLiteral("clear"));
     const QString batch = beginBatch(QStringLiteral("task"), 1);
     const QVariantMap record = findTask(m_store->tasks(), taskId);
-    AccountRuntime *rt = runtime(record.value(QStringLiteral("remoteAccount")).toString());
-    const CalendarBinding *caldav = nullptr;
-    for (const CalendarBinding &binding : rt != nullptr ? rt->calendars() : QList<CalendarBinding>()) {
-        if (binding.service == QLatin1String("caldav") && caldav == nullptr) caldav = &binding;
-    }
-    if (caldav != nullptr && caldav->provider != nullptr && !record.value(QStringLiteral("remoteHref")).toString().isEmpty()) {
-        QObject *provider = caldav->provider;
-        rt->run(QStringLiteral("caldav"), provider,
+    const TaskRemote remote = taskRemoteOf(runtime(record.value(QStringLiteral("remoteAccount")).toString()));
+    if (remote.valid() && !record.value(QStringLiteral("remoteHref")).toString().isEmpty()) {
+        QObject *provider = remote.provider;
+        remote.runtime->run(remote.service, provider,
                 [provider, taskId](const QString &rid) {
                     bool started = false;
                     QMetaObject::invokeMethod(provider, "removeRemote", Q_RETURN_ARG(bool, started), Q_ARG(QString, rid),
                                               Q_ARG(QString, QStringLiteral("tasks")), Q_ARG(QString, taskId));
                     return started;
                 },
-                [this, batch](const QVariantMap &result) { batchDone(batch, result); });
+                [this, batch](const QVariantMap &result) { batchDone(batch, result); },
+                remote.service != QLatin1String("gtasks"));   // D-114: a Tasks consent gap is not a mail sign-in failure
         return batch;
     }
     QString error;

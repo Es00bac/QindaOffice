@@ -59,6 +59,9 @@ QString AccountRuntime::mechanismFor(const QString &service) const
     if (service == QLatin1String("graph") || service == QLatin1String("graphmail")) {
         return QStringLiteral("bearer");
     }
+    if (service == QLatin1String("gtasks")) {   // D-114: Google Tasks takes the OAuth token alone
+        return QStringLiteral("bearer");
+    }
     if (service == QLatin1String("carddav")) {   // M76
         const QString m = m_account.contacts.authMechanism;
         return m.isEmpty() ? QStringLiteral("basic") : m;
@@ -88,6 +91,7 @@ QString AccountRuntime::oauthResourceFor(const QString &service)
     if (service == QLatin1String("ews")) return QStringLiteral("ews");
     if (service == QLatin1String("carddav")) return QStringLiteral("contacts");
     if (service == QLatin1String("graphmail")) return QStringLiteral("mailbox");   // M81
+    if (service == QLatin1String("gtasks")) return QStringLiteral("tasks");        // D-114
     return QStringLiteral("calendar");
 }
 

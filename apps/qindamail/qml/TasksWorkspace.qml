@@ -8,7 +8,8 @@ import QindaOffice.Mail.App
 // store (and to CalDAV for account tasks) and acknowledges them. M81
 // (D-090): flagged mail is on the board as in Outlook's To-Do (Done marks
 // the flag complete), a card's Edit opens its task or follow-up, and the
-// board can show one category only.
+// board can show one category only. D-114: with a Google Tasks account a picker
+// chooses where new tasks are kept (this computer, or that account's list).
 Tk.Box {
     id: workspace
 
@@ -55,6 +56,21 @@ Tk.Box {
                     workspace.service.addTask(text.trim())
                     text = ""
                 }
+            }
+            // D-114: where new tasks are kept; only offered once a Google Tasks account exists.
+            Tk.ComboBox {
+                objectName: "taskTargetPicker"
+                small: true
+                visible: workspace.service !== null && workspace.service.taskTargets.length > 1
+                textRole: "name"
+                model: workspace.service !== null ? workspace.service.taskTargets : []
+                currentIndex: {
+                    const targets = workspace.service !== null ? workspace.service.taskTargets : []
+                    for (let i = 0; i < targets.length; ++i) if (targets[i].id === workspace.service.taskTarget) return i
+                    return 0
+                }
+                tooltip: qsTr("Where new tasks are kept")
+                onActivated: function(index) { workspace.service.taskTarget = String(workspace.service.taskTargets[index].id) }
             }
             Tk.ComboBox {
                 objectName: "taskCategoryFilter"

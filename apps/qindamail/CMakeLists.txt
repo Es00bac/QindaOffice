@@ -79,6 +79,8 @@ qt_add_qml_module(qindamail_app
         src/mail_service_messages.cpp
         src/mail_service_sync.cpp
         src/mail_service_tasks.cpp
+        src/mail_service_gtasks.cpp
+        src/task_remote.h
         src/mail_service_source.cpp
         src/mail_service_files.cpp
         src/mail_service_contacts.cpp
@@ -113,6 +115,7 @@ target_link_libraries(qindamail_app PUBLIC
     office_quick office_quickplugin
     office_mail office_mailplugin
     mail_exchange
+    mail_google
     Qt6::Network)
 target_compile_definitions(qindamail_app PRIVATE QT_NO_CAST_FROM_ASCII)
 qqo_set_strict_warnings(qindamail_app)

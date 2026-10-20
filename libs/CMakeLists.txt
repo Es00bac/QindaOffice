@@ -16,6 +16,8 @@ add_subdirectory(office_mail)
 add_subdirectory(office_ink)
 add_subdirectory(show_model)
 add_subdirectory(mail_exchange)
+# Google Tasks sync for QindaMail's Tasks board (D-114).
+add_subdirectory(mail_google)
 # QindaBooks payroll and estimated-tax arithmetic (M71, D-081); books_engine
 # links it for the payroll records, so it comes first.
 add_subdirectory(books_payroll)

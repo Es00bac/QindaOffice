@@ -23,6 +23,10 @@
 //   SMTP with sameCredentialsAsIncoming reads the incoming key.
 //   M81: "sieve" uses the incoming IMAP credential; "graphmail" the OAuth
 //   resource "mailbox" (Graph MailboxSettings + Mail).
+//   D-114: "gtasks" (GoogleTasksProvider) signs in with the OAuth resource
+//   "tasks", bearer only. It runs with affectsStatus=false: a missing Tasks
+//   consent (result.consentRequired) is a notice, never the account's
+//   needsSignIn - mail keeps working.
 
 // AGENT-GUARD: a secret or token is never stored here, never logged and
 // never put in a result: it passes from the keyring/OAuth session straight
@@ -53,6 +57,7 @@ namespace QindaOffice::Mail {
 class CardDavProvider;
 class ContactStore;
 class ExchangeMailbox;
+class GoogleTasksProvider;
 class MailSecrets;
 class ManageSieveProvider;
 class OAuth2Session;
@@ -112,6 +117,9 @@ public:
     [[nodiscard]] const QList<CalendarBinding> &calendars() const { return m_calendars; }
     // M76: the account's CardDAV address books (service "carddav"), or null.
     [[nodiscard]] QindaOffice::Mail::CardDavProvider *carddav() const { return m_carddav; }
+    // D-114: the account's Google Tasks sync (service "gtasks"), or null when
+    // the account does not use it (or is an app-password Gmail account).
+    [[nodiscard]] QindaOffice::Mail::GoogleTasksProvider *googleTasks() const { return m_googleTasks; }
     [[nodiscard]] const CalendarBinding *calendar(const QString &calendarId) const;
     // ---- M81 (D-090), each created on first use; null when the account
     // has no such server ----
@@ -142,7 +150,7 @@ public:
     // saved bearer calendar/contacts settings build no provider and no
     // OAuth session; they wait for a switch back to browser sign-in.
     [[nodiscard]] bool isGmailAppPassword() const;
-    // mail (imap/pop3/smtp), calendar (caldav/graph), ews.
+    // mail (imap/pop3/smtp), calendar (caldav/graph), ews, tasks (gtasks).
     [[nodiscard]] static QString oauthResourceFor(const QString &service);
     // testAccount(): the dialog's password instead of the keyring.
     void setPasswordOverride(const QString &password) { m_passwordOverride = password; }
@@ -206,6 +214,7 @@ private:
     QindaTK::SmtpMailProvider *m_smtp = nullptr;
     QList<CalendarBinding> m_calendars;
     QindaOffice::Mail::CardDavProvider *m_carddav = nullptr;
+    QindaOffice::Mail::GoogleTasksProvider *m_googleTasks = nullptr;
     QindaOffice::Mail::OAuth2Session *m_oauth = nullptr;
     QString m_oauthError;
     QString m_passwordOverride;

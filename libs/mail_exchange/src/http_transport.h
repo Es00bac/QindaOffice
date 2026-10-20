@@ -52,6 +52,11 @@ public:
     // `authorization` is the full header value; `secrets` are redacted
     // (with their base64 forms) from every transcript line and error.
     void setAuthorization(const QByteArray &authorization, const QStringList &secrets);
+    // D-114: by default 403 is an authentication rejection like 401. Google's
+    // APIs also answer 403 for a missing scope, a disabled API and quota, which
+    // the caller must tell apart from a dead token: with this on, 403 is
+    // returned to the caller as an ordinary status (401 stays a rejection).
+    void setForbiddenPassThrough(bool on) { m_passForbidden = on; }
 
     // False when the dialogue failed as a whole: no connection, TLS, 401/403
     // (authRejected), 429/503 (retryAfterSeconds), timeout, oversize body,
@@ -80,6 +85,7 @@ private:
     QString m_error;
     int m_retryAfter = -1;
     bool m_authRejected = false;
+    bool m_passForbidden = false;
 };
 
 } // namespace QindaOffice::Mail

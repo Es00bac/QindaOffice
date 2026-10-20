@@ -11,6 +11,7 @@
 #include "managesieve_provider.h"
 
 #include "ews_calendar_provider.h"
+#include "google_tasks_provider.h"
 #include "graph_calendar_provider.h"
 #include "oauth2_session.h"
 #include "provider_calls.h"
@@ -116,13 +117,22 @@ void AccountRuntime::build()
         m_context.calls->watch(m_carddav);
     }
 
+    if (m_account.hasGoogleTasks() && !isGmailAppPassword()) {
+        // D-114: the Tasks board syncs with this account's Google Tasks.
+        m_googleTasks = new QindaOffice::Mail::GoogleTasksProvider(this);
+        m_googleTasks->setProperty("accountId", m_account.id);
+        m_googleTasks->setStore(m_context.store);
+        m_context.calls->watch(m_googleTasks);
+    }
+
     // AGENT-GUARD: a mail-only Gmail account (isGmailAppPassword, D-112) must
     // not configure OAuth for its kept calendar settings: without a client ID
     // that error alone marks the account needsSignIn at start (startRuntime).
     const bool wantsOAuth = !m_account.oauth.provider.isEmpty()
         && (usesOAuth(QStringLiteral("imap")) || usesOAuth(QStringLiteral("pop3")) || usesOAuth(QStringLiteral("smtp"))
             || (!isGmailAppPassword() && usesOAuth(m_account.calendar.protocol))
-            || (m_carddav != nullptr && usesOAuth(QStringLiteral("carddav"))));
+            || (m_carddav != nullptr && usesOAuth(QStringLiteral("carddav")))
+            || m_googleTasks != nullptr);
     if (wantsOAuth) {
         m_oauth = new QindaOffice::Mail::OAuth2Session(this);
         m_oauth->setSecrets(m_context.secrets);

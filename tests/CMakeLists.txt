@@ -18,6 +18,7 @@ add_subdirectory(qindawrite)
 add_subdirectory(qindashow)
 add_subdirectory(qindalauncher)
 add_subdirectory(mail_exchange)
+add_subdirectory(mail_google)
 add_subdirectory(qindamail)
 add_subdirectory(books_engine)
 # M71 (D-081): payroll and estimated-tax arithmetic.

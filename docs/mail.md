@@ -634,6 +634,7 @@ MailHost (one per main window, DocumentHost without a document)
              ├─ CalDavProvider | IcsCalendarProvider | EwsCalendarProvider |
              │  GraphCalendarProvider per enabled calendar
              ├─ CardDavProvider (accounts with contacts, M76)
+             ├─ GoogleTasksProvider (Google sign-in with Tasks on, D-114)
              ├─ ImapExtras, SmtpRedirector, ManageSieveProvider, ExchangeMailbox (M81)
              └─ OAuth2Session (OAuth accounts)
 ```
@@ -647,8 +648,8 @@ SMTP with `sameCredentialsAsIncoming` reads the incoming key; CardDAV
 without its own key reads the incoming, else the CalDAV one) or an OAuth
 access token (`ensureToken(resource)` → `applyAccessToken`; resources `mail`
 for IMAP/POP3/SMTP, `calendar` for Google CalDAV and Graph, `ews` for EWS,
-`contacts` for Google CardDAV, `mailbox` for Microsoft 365's mailbox
-settings and tags). M81 adds the services `sieve` (ManageSieve, signed in
+`contacts` for Google CardDAV, `tasks` for Google Tasks (D-114),
+`mailbox` for Microsoft 365's mailbox settings and tags). M81 adds the services `sieve` (ManageSieve, signed in
 with the IMAP credential: same keyring key, same OAuth token) and
 `graphmail` (`ExchangeMailbox` over Graph, resource `mailbox`); an EWS
 mailbox runs as `ews` with the calendar's credential. `run(…, affectsStatus
@@ -671,6 +672,112 @@ books sync both ways (M76; a conflict raises the "Contacts changed in two
 places" notice); each account has a
 timer (`syncIntervalMinutes`, 0 = manual), and the service syncs all accounts
 at start and when the network comes back (`QNetworkInformation`).
+
+### Google Tasks
+
+`libs/mail_google` (D-114): `GoogleTasksProvider` syncs QindaMail's Tasks
+board with Google Tasks (REST v1, `https://tasks.googleapis.com/tasks/v1`)
+for an account that signs in with Google and has *Google Tasks* switched on
+(`MailAccount::hasGoogleTasks()`: `google.tasks` and not an app-password
+Gmail account, D-112). It has the surface of `CalDavProvider` (`setStore`,
+`setSecret(token, "bearer")`, `sync(requestId)` → `syncFinished`,
+`removeRemote(requestId, "tasks", id)` → `changeFinished`), so
+`ProviderCalls::watch` and `AccountRuntime::run("gtasks", …)` drive it like
+the other providers. The OAuth resource is `tasks` (scope
+`https://www.googleapis.com/auth/tasks`, one Google token). Qt Core/Network +
+QindaTK + `mail_exchange` (`HttpTransport`, one blocking dialogue per worker
+job; the result is applied on the GUI thread). Tests: `tst_mail_google_tasks`
+against `tests/mail_google/google_tasks_fake_server.*` and
+`tst_qindamail_gtasks` through the service.
+
+**API calls.** `GET /users/@me/lists` (paged by `nextPageToken`); per list
+`GET /lists/{id}/tasks?showCompleted=true&showHidden=true&showDeleted=true&maxResults=100[&updatedMin=…]`;
+`GET /users/@me/lists/@default` to learn the id of the default list;
+`POST /lists/{list}/tasks` (create), `PATCH /lists/{list}/tasks/{task}` with
+`If-Match: <etag>` (edit), `GET` of one task (after a 412), `DELETE`.
+
+**Mapping.** A Google list is shown as the card's *category* (new tasks only;
+a category the user changes is never overwritten).
+
+| Board record | Google task | Notes |
+|---|---|---|
+| `title` | `title` | |
+| `description` | `notes` | cleared with `null` |
+| `dueDate` `yyyy-MM-dd` | `due` | Google keeps the **date only**, as midnight UTC (`…T00:00:00.000Z`); no time or zone is invented |
+| `status` todo / doing | `status: needsAction` | see the *In progress* rule |
+| `status` done | `status: completed` (+ `completed` time set by Google) | reopening sends `completed: null` |
+| `remoteHref` | `"<listId>/<taskId>"` | |
+| `remoteEtag` | `etag` | the `If-Match` value |
+| `remoteList`, `remoteListName` | the list's id and title | `"@default"` for a new task with no list |
+| `remoteParent` | `parent` | subtasks: kept as a field, never sent, so a subtask stays under its parent on Google; the board shows it as a flat card |
+| `remoteUpdated`, `remoteCompleted` | `updated`, `completed` | read-only |
+| `priority`, `assignee`, `order`, `categories` | – | stay on this computer |
+
+A pulled task that is new gets the id `gtask:<accountId>:<hash of href>`; a task
+created on the board keeps its `task:<uuid>` id and learns its `remoteHref`
+from the `POST` answer.
+
+**The *In progress* rule.** Google has no "doing". The digest that decides
+whether a record is edited hashes `title`, `description`, `dueDate` and the
+**wire** status (`needsAction`/`completed`), so moving a card between *To do*
+and *In progress* is not an edit and sends nothing, and a pull whose remote
+status is still `needsAction` never changes a local *In progress* card to *To
+do*. Completing a card (either side) moves it to *Done*; reopening on Google
+puts it back in *To do*.
+
+**Sync rules.** Per list, the first pull of a process reads everything; the
+provider then remembers the newest `updated` it saw and asks with
+`updatedMin` (a list with no tasks has no stamp and is read fully each time;
+markers live in the provider, so a new process reads everything once). A pull
+decides per task by etag (remote change) and digest (local edit): remote only →
+adopt; local only → `PATCH`; neither → nothing. A full pull also removes
+local tasks the list no longer has, and the tasks of a list that was deleted.
+`deleted: true` tasks (from `showDeleted`) are removed locally. After the
+pulls, the pushes run: a record with `remoteAccount` = the account and no
+`remoteHref` is created, a dirty one is patched. Pushes use the response's
+etag and the digest of what was *sent*, so a card edited while the upload ran
+stays dirty. A sync asked for while one runs waits, and everything waiting
+runs as one later sync (two overlapping syncs would create a new task twice).
+
+**Conflicts.** Policy: *Google's version wins, nothing typed is lost* (as
+CardDAV does for contacts). When both sides changed, or a `PATCH` is answered
+`412 Precondition Failed`, or the task was deleted on Google while edited
+here, the server's version replaces the record and the local edit is kept as a
+new task on this computer in the category *Sync conflict*
+(`GoogleTasksProvider::kConflictCategory`); the result lists `conflictNames`
+and the app says "Tasks changed in two places". A task deleted on Google and
+edited here stays as that local task. There is no per-task resolve step.
+
+**Which account new tasks go to.** `MailService::taskTarget` (setting
+`taskTarget`, picker `taskTargetPicker` in the Tasks workspace, shown once a
+Google Tasks account exists) is `""` (this computer; the default) or the id of a
+Google Tasks account. `addTask` stamps the account and `remoteList: "@default"`
+and writes through; tasks with no account never reach a server. CalDAV
+accounts keep working as before (tasks arrive from the collection and are
+written through by `sync`/`removeRemote`); `taskRemoteOf()` (`task_remote.h`)
+is the one lookup of an account's task remote. Board edits and moves call the
+provider's `sync` (it pushes whatever is dirty); a delete calls `removeRemote`
+(`DELETE`; 404/410 count as deleted) and removes the card when it succeeds.
+
+**Errors.**
+
+| Answer | Result |
+|---|---|
+| 401 | `authRejected`; `AccountRuntime::run` refreshes the token and retries once |
+| 403 `insufficientPermissions` / `ACCESS_TOKEN_SCOPE_INSUFFICIENT`, or a token whose granted scope lacks `tasks` | `consentRequired` (state `rejected`, not `authRejected`): "Google Tasks needs permission" notice, once per run of the account; the board keeps working locally and the account is **not** `needsSignIn` (the service runs `gtasks` with `affectsStatus=false`) |
+| 403 other (API not enabled, …) | `rejected` with Google's message |
+| 403 rate/quota, 429, 5xx, no network | `offline` (retryable, `retryAfterSeconds` when sent); never blocks mail |
+| 404 / 410 on a `PATCH` | the task is gone: the conflict policy above |
+
+The token is held in the provider and `HttpTransport` only; transcripts,
+errors and results are redacted, and the store never contains it (tests audit
+results, log output and the store file).
+
+**Limits.** No subtask creation or reordering (`parent`/`position` are not
+sent); one `due` date per task, no times; list creation, rename and deletion
+happen on Google; no push channel (changes arrive at the account's sync
+interval); new tasks go to the default list (a per-task list picker is not
+built); tasks are not shown with their subtask hierarchy.
 
 ### Folder keys
 

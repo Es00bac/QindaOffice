@@ -5,6 +5,7 @@
 
 #include "carddav_provider.h"
 #include "contact_store.h"
+#include "google_tasks_provider.h"
 
 #include "mail_organizer.h"
 #include "provider_calls.h"
@@ -149,6 +150,18 @@ void MailService::syncRuntime(AccountRuntime *runtime, const QString &batchId)
                          }
                          fold->add(result);
                      });
+    }
+    if (QindaOffice::Mail::GoogleTasksProvider *tasks = runtime->googleTasks()) {
+        // D-114: the Tasks board, two ways. It never decides the account's
+        // status (affectsStatus=false) and never fails the cycle: a missing
+        // Google Tasks consent or an offline Google is a notice at most.
+        ++fold->pending;
+        runtime->run(QStringLiteral("gtasks"), tasks, [tasks](const QString &rid) { return tasks->sync(rid); },
+                     [this, rt, fold](const QVariantMap &result) {
+                         noteGoogleTasks(rt, result);
+                         fold->add(ProviderCalls::result({}, QStringLiteral("accepted")));
+                     },
+                     false);
     }
     fold->add(ProviderCalls::result({}, QStringLiteral("accepted"))); // release the guard
 }

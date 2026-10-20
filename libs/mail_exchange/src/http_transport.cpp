@@ -109,7 +109,7 @@ bool HttpTransport::send(const QByteArray &method, const QUrl &url, const Header
         fail(Failure::Rejected, QStringLiteral("The server response exceeds 16 MiB"));
         return false;
     }
-    if (response->status == 401 || response->status == 403) {
+    if (response->status == 401 || (response->status == 403 && !m_passForbidden)) {
         m_authRejected = true;
         fail(Failure::Rejected, QStringLiteral("The server refused the credentials (HTTP %1); sign in again or check "
                                                "the password or token").arg(response->status));

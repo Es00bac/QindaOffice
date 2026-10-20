@@ -12,6 +12,7 @@
 #include "mail_service.h"
 
 #include "provider_calls.h"
+#include "task_remote.h"
 
 #include <qindatk/local_calendar_projection_model.h>
 #include <qindatk/local_productivity_store.h>
@@ -198,31 +199,48 @@ void MailService::writeThrough(const QString &collection, const QVariantMap &rec
     };
     const CalendarBinding *binding = nullptr;
     AccountRuntime *rt = nullptr;
+    QObject *provider = nullptr;
+    QString service;
     if (collection == QLatin1String("events")) {
         rt = runtimeForCalendar(record.value(QStringLiteral("calendarId")).toString(), &binding);
-    } else if (AccountRuntime *owner = runtime(record.value(QStringLiteral("remoteAccount")).toString())) {
-        for (const CalendarBinding &candidate : owner->calendars()) {
-            if (candidate.service == QLatin1String("caldav")) {
-                rt = owner;
-                binding = &candidate;
-                break;
-            }
+        if (rt != nullptr && binding != nullptr) {
+            provider = binding->provider;
+            service = binding->service;
+        }
+    } else {
+        // A task goes to its account's CalDAV calendar or, since D-114, its Google Tasks.
+        const TaskRemote remote = taskRemoteOf(runtime(record.value(QStringLiteral("remoteAccount")).toString()));
+        if (remote.valid()) {
+            rt = remote.runtime;
+            provider = remote.provider;
+            service = remote.service;
         }
     }
-    if (rt == nullptr || binding == nullptr || binding->provider == nullptr) {
+    if (rt == nullptr || provider == nullptr) {
         finish(QStringLiteral("accepted"), QString());
         return;
     }
-    QObject *provider = binding->provider;
-    rt->run(binding->service, provider,
+    const bool google = service == QLatin1String("gtasks");
+    QPointer<AccountRuntime> owner(rt);
+    rt->run(service, provider,
             [provider](const QString &rid) {
                 bool started = false;
                 QMetaObject::invokeMethod(provider, "sync", Q_RETURN_ARG(bool, started), Q_ARG(QString, rid));
                 return started;
             },
-            [finish](const QVariantMap &result) {
+            [this, finish, google, owner](const QVariantMap &result) {
+                if (google) {
+                    // The edit is safe on this computer and goes out with the next sync;
+                    // a missing consent is said by the notice, not by failing the move.
+                    noteGoogleTasks(owner, result);
+                    if (result.value(QStringLiteral("consentRequired")).toBool()) {
+                        finish(QStringLiteral("accepted"), QString());
+                        return;
+                    }
+                }
                 finish(result.value(QStringLiteral("state")).toString(), result.value(QStringLiteral("error")).toString());
-            });
+            },
+            !google);
 }
 
 QString MailService::createEvent(const QVariantMap &event)
