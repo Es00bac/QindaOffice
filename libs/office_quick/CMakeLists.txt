@@ -58,6 +58,7 @@ set(office_quick_qml
     qml/EquationDialog.qml
     qml/AboutDialog.qml
     qml/CloseConsentDialog.qml
+    qml/DriveDialog.qml
     qml/FindBar.qml
     qml/MenuBarFromModel.qml
     qml/MenuFromNode.qml
@@ -98,6 +99,9 @@ qt_add_qml_module(office_quick
         src/desktop_settings.cpp src/desktop_settings.h
         src/document_host.cpp src/document_host.h
         src/document_host_persistence.cpp
+        src/document_host_drive.cpp src/document_host_drive_p.h
+        src/drive_browser.cpp src/drive_browser.h
+        src/drive_sync.cpp src/drive_sync.h
         src/desktop_appearance.cpp src/desktop_appearance.h
         src/global_menu_export.cpp src/global_menu_export.h
         src/menu_source.cpp src/menu_source.h
@@ -158,6 +162,7 @@ target_link_libraries(office_quick
         QindaTK::qindatk
         QindaTK::agent
         office_core
+        office_cloud
     PRIVATE
         Qt6::GuiPrivate
         PkgConfig::POPPLER_QT6

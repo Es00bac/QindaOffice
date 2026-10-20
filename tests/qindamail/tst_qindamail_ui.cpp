@@ -114,7 +114,9 @@ struct Scene {
 // command search reach them, the ribbon does not repeat them.
 QStringList menuOnly()
 {
-    return {QStringLiteral("fileSaveAction"), QStringLiteral("fileSaveAsAction"), QStringLiteral("editUndoAction"),
+    // D-114: the Google Drive commands need a document; the menu carries them disabled.
+    return {QStringLiteral("fileSaveAction"), QStringLiteral("fileSaveAsAction"), QStringLiteral("fileOpenFromDriveAction"),
+            QStringLiteral("fileSaveToDriveAction"), QStringLiteral("editUndoAction"),
             QStringLiteral("editRedoAction"), QStringLiteral("editCutAction"), QStringLiteral("editCopyAction"),
             QStringLiteral("editPasteAction"), QStringLiteral("editSelectAllAction"), QStringLiteral("editFindAction"),
             QStringLiteral("editReplaceAction")};

@@ -3,6 +3,7 @@
 #include "agent_provider.h"
 
 #include "app_services.h"
+#include "document_host_drive_p.h"
 #include "global_menu_export.h"
 #include "preferences.h"
 #include "standard_actions.h"
@@ -28,6 +29,7 @@ DocumentHost::DocumentHost(QObject *parent)
     addStandardActions(m_actions, appDisplayName());
     m_menuTree->setTopLevel(standardMenuTree());
     wireStandardCommands();
+    wireDriveCommands();
 
     m_statusTimer = new QTimer(this);
     m_statusTimer->setSingleShot(true);
@@ -313,6 +315,9 @@ void DocumentHost::setDocument(Core::Document *document)
     // A host that owns a document can save (D-011).
     m_actions->setEnabled(QString::fromLatin1(ActionId::kFileSave), m_document != nullptr);
     m_actions->setEnabled(QString::fromLatin1(ActionId::kFileSaveAs), m_document != nullptr);
+    // D-114: Google Drive Open / Save need a document to open into / save from.
+    m_actions->setEnabled(QString::fromLatin1(ActionId::kFileOpenFromDrive), m_document != nullptr);
+    m_actions->setEnabled(QString::fromLatin1(ActionId::kFileSaveToDrive), m_document != nullptr);
     syncTitle();
     emit documentChanged();
 }
@@ -387,12 +392,20 @@ void DocumentHost::rebuildRecentMenu()
 
 QString DocumentHost::title() const
 {
-    return m_document != nullptr ? m_document->displayTitle() : tr("No document");
+    if (m_document == nullptr) {
+        return tr("No document");
+    }
+    // D-114: a Drive document is shown by its Drive name, not its cache path.
+    if (m_drive && m_drive->binding && !m_drive->binding->isNew()) {
+        return tr("%1 (Google Drive)").arg(m_drive->binding->name);
+    }
+    return m_document->displayTitle();
 }
 
 bool DocumentHost::isDirty() const
 {
-    return m_document != nullptr && m_document->isDirty();
+    // D-114: bytes saved locally but not yet in Drive are unsaved work too.
+    return m_document != nullptr && (m_document->isDirty() || (m_drive && m_drive->unsynced));
 }
 
 QString DocumentHost::windowTitle() const

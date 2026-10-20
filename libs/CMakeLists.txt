@@ -13,6 +13,9 @@ add_subdirectory(office_ai)
 # Live audio to text for QindaNote's live notes (D-057).
 add_subdirectory(office_speech)
 add_subdirectory(office_mail)
+# Google Drive for every Office app (D-114): accounts, OAuth session, REST
+# client, cache. Links office_mail; office_quick links it.
+add_subdirectory(office_cloud)
 add_subdirectory(office_ink)
 add_subdirectory(show_model)
 add_subdirectory(mail_exchange)

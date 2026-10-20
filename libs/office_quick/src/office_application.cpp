@@ -377,6 +377,26 @@ QString OfficeApplication::journalKeyForPath(const QString &canonicalPath) const
     return Core::RecoveryJournal::keyForPath(canonicalPath);
 }
 
+QStringList OfficeApplication::protectedPaths() const
+{
+    // AGENT-GUARD (D-114): the Drive cache prunes everything else. A window's
+    // document and a pending journal entry are unsaved or unsent work.
+    QStringList paths;
+    for (DocumentHost *host : hosts()) {
+        if (host->document() != nullptr && !host->document()->canonicalPath().isEmpty()) {
+            paths.append(host->document()->canonicalPath());
+        }
+    }
+    if (m_journal != nullptr) {
+        for (const QString &key : m_journal->pendingKeys()) {
+            if (const auto entry = m_journal->entry(key); entry.has_value() && !entry->path.isEmpty()) {
+                paths.append(entry->path);
+            }
+        }
+    }
+    return paths;
+}
+
 void OfficeApplication::documentSaved(const QString &canonicalPath)
 {
     if (m_recent != nullptr && !canonicalPath.isEmpty()) {

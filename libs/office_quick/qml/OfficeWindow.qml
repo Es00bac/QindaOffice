@@ -174,6 +174,26 @@ Tk.AppWindow {
             message.variant = variant
             message.open()
         }
+        function onDriveDialogRequested() { driveDialog.open() }
+        function onDriveConflictRequested(driveName) {
+            driveConflict.text = qsTr("“%1” was changed in Google Drive after you opened it.\nOverwriting replaces those changes; a copy keeps both.").arg(driveName)
+            driveConflict.open()
+        }
+        function onDriveFailureRequested(title, text, retryLabel) {
+            driveFailure.title = title
+            driveFailure.text = text
+            driveFailure.primaryText = retryLabel
+            driveFailure.secondaryText = retryLabel.length > 0 ? qsTr("Keep on this computer") : ""
+            driveFailure.tertiaryText = ""
+            // Without a retry the only button is OK.
+            if (retryLabel.length === 0) driveFailure.primaryText = qsTr("OK")
+            driveFailure.canRetry = retryLabel.length > 0
+            driveFailure.open()
+        }
+        function onDriveNativeFallbackRequested(driveName, newName) {
+            driveNative.text = qsTr("Google Drive would not update “%1” in place.\nSave your changes as a new file, “%2”, in the same folder instead?").arg(driveName).arg(newName)
+            driveNative.open()
+        }
         function onAboutRequested() { about.open() }
         function onPreferencesRequested() { preferences.open() }
         function onCommandSearchRequested() {
@@ -232,6 +252,45 @@ Tk.AppWindow {
         destructive: true
         onAccepted: window.host.resolveOverwrite(true)
         onRejected: window.host.resolveOverwrite(false)
+    }
+    // ---- Google Drive (D-114, docs/drive.md) ----
+    DriveDialog {
+        id: driveDialog
+        host: window.host
+    }
+    // Conflict: the Drive file moved since this window downloaded it.
+    // Overwrite = primary, Save a copy = tertiary, Cancel = secondary.
+    // AGENT-GUARD (D-113): the answers call host methods only; none of
+    // these handlers reopens a dialog.
+    Tk.MessageDialog {
+        id: driveConflict
+        objectName: "driveConflict"
+        title: qsTr("Changed in Google Drive")
+        variant: "warning"
+        primaryText: qsTr("Overwrite")
+        tertiaryText: qsTr("Save a copy in Drive")
+        destructive: true
+        onAccepted: window.host.resolveDriveConflict("overwrite")
+        onTertiary: { window.host.resolveDriveConflict("copy"); driveConflict.close() }
+        onRejected: window.host.resolveDriveConflict("cancel")
+    }
+    Tk.MessageDialog {
+        id: driveFailure
+        objectName: "driveFailure"
+        variant: "danger"
+        property bool canRetry: false
+        onAccepted: window.host.resolveDriveFailure(driveFailure.canRetry)
+        onRejected: window.host.resolveDriveFailure(false)
+    }
+    Tk.MessageDialog {
+        id: driveNative
+        objectName: "driveNativeFallback"
+        title: qsTr("Save as a new file?")
+        variant: "question"
+        primaryText: qsTr("Save new file")
+        secondaryText: qsTr("Keep on this computer")
+        onAccepted: window.host.resolveDriveNativeFallback(true)
+        onRejected: window.host.resolveDriveNativeFallback(false)
     }
     Tk.MessageDialog {
         id: message

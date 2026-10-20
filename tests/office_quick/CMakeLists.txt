@@ -18,3 +18,24 @@ target_link_libraries(tst_dialog_reopen_lint PRIVATE Qt6::Core Qt6::Test)
 target_compile_definitions(tst_dialog_reopen_lint PRIVATE QQO_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
 qqo_set_strict_warnings(tst_dialog_reopen_lint)
 add_test(NAME tst_dialog_reopen_lint COMMAND tst_dialog_reopen_lint)
+
+# D-114: Google Drive Open / Save through the real DocumentHost against the
+# local fake Drive server (tests/office_cloud).
+add_executable(tst_drive_flow tst_drive_flow.cpp)
+target_link_libraries(tst_drive_flow PRIVATE office_quick office_quickplugin qqo_fake_drive Qt6::Test)
+qqo_set_strict_warnings(tst_drive_flow)
+qqo_desktop_runtime(tst_drive_flow)
+add_test(NAME tst_drive_flow COMMAND tst_drive_flow)
+set_tests_properties(tst_drive_flow PROPERTIES
+    ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software;QQO_MAIL_SECRET_BACKEND=memory")
+
+# D-114: DriveDialog.qml in the real OfficeWindow (open, save, download in
+# progress, notices); QQO_GRAB_DIR saves PNGs for review.
+add_executable(tst_drive_dialog_ui tst_drive_dialog_ui.cpp)
+target_link_libraries(tst_drive_dialog_ui PRIVATE office_quick office_quickplugin qqo_fake_drive Qt6::Test)
+target_include_directories(tst_drive_dialog_ui PRIVATE ${PROJECT_SOURCE_DIR}/tests)
+qqo_set_strict_warnings(tst_drive_dialog_ui)
+qqo_desktop_runtime(tst_drive_dialog_ui)
+add_test(NAME tst_drive_dialog_ui COMMAND tst_drive_dialog_ui)
+set_tests_properties(tst_drive_dialog_ui PROPERTIES
+    ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software;QQO_MAIL_SECRET_BACKEND=memory")

@@ -37,6 +37,11 @@ public:
     // Called after every successful save (recents bookkeeping).
     virtual void documentSaved(const QString &canonicalPath) = 0;
 
+    // D-114: every path something still needs, for the Google Drive cache's
+    // pruning — the documents open in any window and the files with a
+    // crash-recovery journal entry. Default: none known.
+    [[nodiscard]] virtual QStringList protectedPaths() const { return {}; }
+
     // Restore-inventory policy (Settings menu toggle, default off).
     [[nodiscard]] virtual bool restorePreviousDocuments() const = 0;
     virtual void setRestorePreviousDocuments(bool enabled) = 0;

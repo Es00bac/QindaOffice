@@ -24,7 +24,7 @@ QtObject {
             { id: "calendarFiles", label: qsTr("Calendars"), items: [
                 { action: "calImportAction", iconName: "file-input" },
                 { action: "calExportAction", iconName: "file-output" },
-                { action: "calSubscribeAction", iconName: "calendar-plus" }] }], [], [])
+                { action: "calSubscribeAction", iconName: "calendar-plus" }] }], [], [], { drive: false })
         // Mail has no document to save: its File tab creates, opens message
         // files, prints the open message and closes.
         tab.groups[0] = { id: "fileNew", label: qsTr("New"), items: [
