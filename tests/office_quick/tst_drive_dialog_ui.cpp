@@ -88,6 +88,22 @@ OfficeWindow { width: %1; height: 760
             QVERIFY(!named(window, QStringLiteral("driveNotice"))->isVisible());
             saveGrab(window, QStringLiteral("drive_open_%1").arg(width));
 
+            // One click on a file only selects it (a misclick opens nothing);
+            // the Open button then opens it.
+            {
+                const int pick = rowNamed(host.driveBrowser(), QStringLiteral("Minutes.txt"));
+                auto *rowItem = named(window, QStringLiteral("driveRow_%1").arg(pick));
+                QVERIFY(rowItem != nullptr);
+                const QPointF centre = rowItem->mapToScene(QPointF(rowItem->width() / 4, rowItem->height() / 2));
+                QTest::mouseClick(window, Qt::LeftButton, {}, centre.toPoint());
+                QVERIFY(waitUntil([&] { return rowItem->property("selected").toBool(); }));
+                QTest::qWait(200);
+                QVERIFY(!host.driveBrowser()->transferring());
+                QObject *dialog = window->findChild<QObject *>(QStringLiteral("driveDialog"));
+                QVERIFY(dialog != nullptr);
+                QVERIFY(dialog->property("primaryEnabled").toBool());
+            }
+
             // A download in progress: indeterminate bar, Cancel.
             h.server.holdDownloads = true;
             const int row = rowNamed(host.driveBrowser(), QStringLiteral("Quarterly report.docx"));

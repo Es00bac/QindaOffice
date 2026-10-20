@@ -21,6 +21,12 @@ Tk.Dialog {
     property DocumentHost host: null
     readonly property DriveBrowser browser: host !== null ? host.drive : null
     readonly property bool saving: browser !== null && browser.mode === "save"
+    // Open mode: a click on a file selects it; double-click or Open opens it
+    // (a folder still opens on one click, which costs nothing).
+    property int selectedRow: -1
+    property bool finished: false
+    readonly property var selectedItem: browser !== null && selectedRow >= 0 && selectedRow < browser.items.length
+                                        ? browser.items[selectedRow] : null
     readonly property var places: [
         { text: qsTr("My Drive"), iconName: "cloud", value: "mydrive" },
         { text: qsTr("Shared with me"), iconName: "users", value: "shared" },
@@ -30,19 +36,39 @@ Tk.Dialog {
 
     objectName: "driveDialog"
     title: saving ? qsTr("Save to Google Drive") : qsTr("Open from Google Drive")
-    dialogWidth: 720
-    primaryText: saving ? qsTr("Save") : ""
+    dialogWidth: Tk.Theme.size.dialogWidth * 1.4
+    primaryText: saving ? qsTr("Save") : qsTr("Open")
     secondaryText: qsTr("Cancel")
-    primaryEnabled: saving && browser !== null && browser.canSaveHere && !browser.transferring
-                    && nameField.text.trim().length > 0 && nameField.text.indexOf("/") < 0
+    primaryEnabled: saving ? browser !== null && browser.canSaveHere && !browser.transferring
+                             && nameField.text.trim().length > 0 && nameField.text.indexOf("/") < 0
+                           : selectedItem !== null && selectedItem.enabled && !browser.transferring
 
-    onAboutToShow: nameField.text = browser !== null ? browser.suggestedName : ""
-    onAccepted: if (saving) browser.confirmSave(nameField.text)
+    onAboutToShow: {
+        if (finished) return
+        if (!browser || !browser.transferring) nameField.text = browser !== null ? browser.suggestedName : ""
+    }
+    onOpened: finished = false
+    onAccepted: {
+        if (saving) {
+            browser.confirmSave(nameField.text)
+            return
+        }
+        // AGENT-GUARD (D-113): T.Dialog closes after accepted(); the download
+        // shows its progress here, so reopen on the next turn unless the
+        // file is already open.
+        openRow(selectedRow)
+        Qt.callLater(function() { if (!dialog.finished) dialog.open() })
+    }
+    function openRow(row) {
+        if (browser === null || row < 0) return
+        browser.activate(row)
+    }
     onClosed: if (browser !== null) browser.end()
 
     Connections {
         target: dialog.browser
-        function onFileReady() { dialog.close() }
+        function onFileReady() { dialog.finished = true; dialog.close() }
+        function onItemsChanged() { dialog.selectedRow = -1 }
     }
 
     Tk.Flex {
@@ -107,7 +133,7 @@ Tk.Dialog {
                 objectName: "driveSearch"
                 Tk.Flex.grow: 1
                 Tk.Flex.basis: 0
-                Tk.Flex.minWidth: 140
+                Tk.Flex.minWidth: Tk.Theme.size.controlLg * 4
                 placeholderText: qsTr("Search Drive")
                 onSearched: function(text) { dialog.browser.search(text) }
             }
@@ -156,7 +182,7 @@ Tk.Dialog {
             objectName: "driveListFrame"
             visible: dialog.browser !== null && dialog.browser.accounts.length > 0
             Tk.Flex.alignSelf: Tk.Flex.Stretch
-            implicitHeight: 280
+            implicitHeight: Tk.Theme.size.controlLg * 8
             color: Tk.Theme.color.inputBg
             borderColor: Tk.Theme.color.inputBorder
             borderWidth: Tk.Theme.size.border
@@ -181,27 +207,32 @@ Tk.Dialog {
                             Tk.Flex.alignSelf: Tk.Flex.Stretch
                             small: true
                             enabled: fileRow.modelData.enabled
+                            selected: !dialog.saving && dialog.selectedRow === fileRow.index
                             text: fileRow.modelData.name
                             iconName: fileRow.modelData.iconName
                             tooltip: fileRow.modelData.name
                             trailing: [
                                 Item {
-                                    implicitWidth: 100
+                                    implicitWidth: Tk.Theme.size.controlLg * 3
                                     implicitHeight: kindText.implicitHeight
                                     Tk.Caption { id: kindText; width: parent.width; text: fileRow.modelData.kind; elide: Text.ElideRight }
                                 },
                                 Item {
-                                    implicitWidth: 78
+                                    implicitWidth: Tk.Theme.size.controlLg * 2.5
                                     implicitHeight: modifiedText.implicitHeight
                                     Tk.Caption { id: modifiedText; width: parent.width; text: fileRow.modelData.modified; elide: Text.ElideRight }
                                 },
                                 Item {
-                                    implicitWidth: 64
+                                    implicitWidth: Tk.Theme.size.controlLg * 2
                                     implicitHeight: sizeText.implicitHeight
                                     Tk.Caption { id: sizeText; width: parent.width; text: fileRow.modelData.size; horizontalAlignment: Text.AlignRight }
                                 }
                             ]
-                            onClicked: dialog.browser.activate(fileRow.index)
+                            onClicked: {
+                                if (dialog.saving || fileRow.modelData.isFolder) dialog.browser.activate(fileRow.index)
+                                else dialog.selectedRow = fileRow.index
+                            }
+                            onDoubleClicked: if (!dialog.saving && !fileRow.modelData.isFolder) dialog.openRow(fileRow.index)
                         }
                     }
                     Tk.Button {
