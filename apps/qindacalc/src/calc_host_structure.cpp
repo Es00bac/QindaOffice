@@ -21,10 +21,6 @@ using Quick::ActionEntry;
 using Quick::MenuNode;
 namespace ActionId = Quick::ActionId;
 
-namespace {
-enum BorderBit { kLeft = 1, kRight = 2, kTop = 4, kBottom = 8, kAll = 15 };
-}
-
 void CalcHost::createStructureActions()
 {
     Quick::ActionModel *model = actions();
@@ -104,12 +100,6 @@ void CalcHost::createStructureActions()
         m_document->restyleRange(selection(), patch, tr("Wrap text"));
         refreshGrid();
     });
-    connect(make(ActionId::kCalcBordersAll, tr("&All Borders"), {}, "grid-2x2"), &ActionEntry::triggered,
-            this, [this] { applyBorders(kAll, false); });
-    connect(make(ActionId::kCalcBordersOutline, tr("&Outline")), &ActionEntry::triggered, this,
-            [this] { applyBorders(kAll, true); });
-    connect(make(ActionId::kCalcBordersNone, tr("&No Borders")), &ActionEntry::triggered, this,
-            [this] { applyBorders(0, false); });
     connect(make(ActionId::kCalcSortAscending, tr("Sort &Ascending"), {}, "arrow-down-a-z"),
             &ActionEntry::triggered, this, [this] { sortSelection(true); });
     connect(make(ActionId::kCalcSortDescending, tr("Sort &Descending"), {}, "arrow-up-z-a"),
@@ -211,9 +201,7 @@ void CalcHost::insertMenus()
              a(ActionId::kFormatAlignLeft), a(ActionId::kFormatAlignCenter),
              a(ActionId::kFormatAlignRight), MenuNode::separator(),
              a("calcThousandsFormatAction"), MenuNode::separator(), a(ActionId::kCalcWrapText),
-             MenuNode::submenu(QStringLiteral("calcBordersMenu"), tr("&Borders"),
-                               {a(ActionId::kCalcBordersAll), a(ActionId::kCalcBordersOutline),
-                                a(ActionId::kCalcBordersNone)}),
+             MenuNode::submenu(QStringLiteral("calcBordersMenu"), tr("&Borders"), bordersMenuNodes()), // M99
              MenuNode::separator(), a(ActionId::kCalcMergeCells), a(ActionId::kCalcUnmergeCells),
              MenuNode::separator(), a(ActionId::kCalcRowHeight), a(ActionId::kCalcColumnWidth),
              a(ActionId::kCalcOptimalWidth), MenuNode::separator(),
@@ -286,40 +274,6 @@ void CalcHost::applyColumnWidth(qreal px)
         cols.append(c);
     }
     m_document->setColumnWidths(cols, qBound<qreal>(8, px, 2000));
-    refreshGrid();
-}
-
-void CalcHost::applyBorders(int bits, bool outlineOnly)
-{
-    const CellRange range = selection();
-    if (!outlineOnly) {
-        StylePatch patch;
-        patch.borders = bits;
-        m_document->restyleRange(range, patch, bits == 0 ? tr("Clear borders") : tr("Borders"));
-        refreshGrid();
-        return;
-    }
-    // Outline: each edge cell gets only the edges that face outwards.
-    for (qint32 row = range.topLeft.row; row <= range.bottomRight.row; ++row) {
-        for (qint32 col = range.topLeft.col; col <= range.bottomRight.col; ++col) {
-            int edges = 0;
-            if (col == range.topLeft.col) {
-                edges |= kLeft;
-            }
-            if (col == range.bottomRight.col) {
-                edges |= kRight;
-            }
-            if (row == range.topLeft.row) {
-                edges |= kTop;
-            }
-            if (row == range.bottomRight.row) {
-                edges |= kBottom;
-            }
-            StylePatch patch;
-            patch.borders = edges;
-            m_document->restyleRange({{row, col}, {row, col}}, patch, tr("Outline"));
-        }
-    }
     refreshGrid();
 }
 

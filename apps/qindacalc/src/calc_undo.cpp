@@ -36,6 +36,7 @@ WorkbookSnapshot takeSnapshot(const CalcEng::Workbook &workbook, qint32 activeSh
         ss.freezeRows = sheet.freezeRows();
         ss.freezeCols = sheet.freezeCols();
         ss.hidden = sheet.isHidden();
+        ss.tabColor = sheet.tabColor();
         ss.cursor = sheet.cursor();
         ss.printArea = sheet.printArea();
         ss.printTitleRows = sheet.printTitleRows();
@@ -106,6 +107,7 @@ void restoreSnapshot(CalcEng::Workbook *workbook, const WorkbookSnapshot &snapsh
         sheet.setTables(ss.tables);
         sheet.setFreeze(ss.freezeRows, ss.freezeCols);
         sheet.setHidden(ss.hidden);
+        sheet.setTabColor(ss.tabColor);
         sheet.setCursor(ss.cursor);
         sheet.setPrintArea(ss.printArea);
         sheet.setPrintTitles(ss.printTitleRows, ss.printTitleCols);
@@ -122,9 +124,7 @@ void restoreSnapshot(CalcEng::Workbook *workbook, const WorkbookSnapshot &snapsh
         sheet.setCustomViews(ss.customViews);
         sheet.setSparklineGroups(ss.sparklines);
     }
-    for (const CalcEng::CellStyle &style : snapshot.styles) {
-        fresh.addStyle(style);
-    }
+    fresh.replaceStyles(snapshot.styles); // the exact table the style ids index
     // Named ranges: defineName resolves through the host; the fresh book
     // already holds its sheets, so definitions land correctly.
     for (auto it = snapshot.names.constBegin(); it != snapshot.names.constEnd(); ++it) {

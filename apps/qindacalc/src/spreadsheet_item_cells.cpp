@@ -18,33 +18,26 @@
 #include "spreadsheet_item.h"
 
 #include "calc_cell_look.h"
+#include "calc_cell_paint.h"
 #include "calc_sparkline_look.h"
 #include "calc_text_overflow.h"
 #include "spreadsheet_document.h"
+#include "spreadsheet_item_cells.h"
 
-#include "number_format.h"
 #include "sheet.h"
 
-#include <QFontMetricsF>
 #include <QPainter>
-#include <QRegion>
 
 namespace QindaOffice::Apps::QindaCalc {
 
 using namespace CalcEng;
 
+using namespace GridPaint;
+
 namespace {
 
-enum BorderBit { kLeft = 1, kRight = 2, kTop = 4, kBottom = 8 };
-
-// Document colours: the sheet is paper (D-004).
-const QColor kPaper(Qt::white);
-const QColor kInk(0x20, 0x20, 0x28);
 const QColor kGridLine(0xd8, 0xd8, 0xdc);
 const QColor kCommentMarker(0xc0, 0x39, 0x2b);
-// Excel's hyperlink colour (the Office theme's hlink): document ink.
-const QColor kLinkInk(0x05, 0x63, 0xc1);
-constexpr qreal kInset = 4;
 // How far beyond a pane's edge a text is looked for whose overflow reaches
 // in (px at 100 %): about 2,700 characters of the default font.
 constexpr qreal kSpillReach = 16384;
@@ -74,34 +67,6 @@ QColor rgb(const Rgb &c)
 {
     return QColor(c.r, c.g, c.b);
 }
-
-// One visible cell (or merged block) as this paint sees it.
-struct CellLook {
-    CellAddr addr;
-    QRectF rect;
-    const CellStyle *style = nullptr;
-    CondFormat conditional;
-    std::optional<PivotCellLook> pivot;
-    bool selected = false;
-    bool cursor = false;
-    bool merged = false;
-    bool skip = false; // covered by a merged block (painted with it)
-};
-
-// A text to draw: laid out in `box`, shown inside `clip` (the columns it
-// spans, its row).
-struct TextPiece {
-    CellAddr addr;
-    QRectF cell;
-    QRectF clip;
-    QRectF box;
-    QString text;
-    QFont font;
-    QColor ink;
-    int flags = 0;
-    bool onCursor = false; // its own cell is the cursor's solid fill
-    SpillSpan span;
-};
 
 quint64 packed(qint32 row, qint32 col)
 {
@@ -151,6 +116,10 @@ void SpreadsheetItem::paintPaneCells(QPainter &p, const QVector<Band> &rows, con
         look.pivot = sheet.pivots().isEmpty() ? std::nullopt : pivotLookAt(sheet, addr);
         look.selected = selection.contains(addr);
         look.cursor = addr == m_cursor;
+        if (const TableSpec *table = sheet.tableCovering(addr);
+            table != nullptr && table->headerRow && addr.row == table->range.topLeft.row) {
+            look.tableHeaderText = tableStyleColors(table->styleName).headerText;
+        }
         return look;
     };
 
@@ -217,8 +186,8 @@ void SpreadsheetItem::paintPaneCells(QPainter &p, const QVector<Band> &rows, con
         }
         if (look.conditional.background) {
             p.fillRect(look.rect, rgb(*look.conditional.background));
-        } else if (look.style != nullptr && look.style->bg.has_value()) {
-            p.fillRect(look.rect, rgb(*look.style->bg));
+        } else if (look.style != nullptr && look.style->hasFill()) {
+            paintCellFill(p, look.rect, *look.style, 1.0);
         }
         if (look.conditional.dataBar.has_value()) {
             paintDataBar(p, look.rect, *look.conditional.dataBar); // under the text (M78)
@@ -233,110 +202,18 @@ void SpreadsheetItem::paintPaneCells(QPainter &p, const QVector<Band> &rows, con
     }
 
     // ---- the texts, and the grid lines they hide ----
+    PieceContext context;
+    context.sheet = &sheet;
+    context.book = &wb;
+    context.baseFont = baseFont;
+    context.zoom = m_zoom;
+    context.width = width;
+    context.minCol = minCol;
+    context.maxCol = maxCol;
+    context.hasLink = [this](const CellAddr &at) { return hasLink(at); };
+    context.colLeft = [this](qint32 col) { return qreal(colLeft(col)); };
     const auto pieceOf = [&](const CellAddr &addr, const QRectF &rect, const CellLook *look) -> std::optional<TextPiece> {
-        const Cell *cellData = sheet.cellAt(addr);
-        if (cellData == nullptr || isBlank(cellData->value)) {
-            return std::nullopt;
-        }
-        const CellLook own = look != nullptr ? *look : lookOf(addr, rect, false);
-        if (own.conditional.hideValue) {
-            return std::nullopt;
-        }
-        const CellStyle *style = own.style;
-        const QString code = style != nullptr && !style->numberFormat.isEmpty() ? style->numberFormat : QStringLiteral("General");
-        const NumberFormat format(code);
-        const FormattedText formatted = format.format(cellData->value);
-        TextPiece piece;
-        piece.addr = addr;
-        piece.cell = rect;
-        QFont font = baseFont;
-        if (style != nullptr) {
-            if (!style->fontFamily.isEmpty()) {
-                font.setFamily(style->fontFamily);
-            }
-            if (style->fontSize > 0) {
-                font.setPointSizeF(style->fontSize * m_zoom);
-            }
-            font.setBold(style->bold);
-            font.setItalic(style->italic);
-            font.setUnderline(style->underline);
-            font.setStrikeOut(style->strikeout);
-        }
-        // A link reads as one (M66): underlined, in the link colour unless
-        // the cell has a colour of its own.
-        const bool link = hasLink(addr);
-        font.setUnderline(font.underline() || link);
-        if (own.pivot && own.pivot->bold && (style == nullptr || !style->bold)) {
-            font.setBold(true);
-        }
-        const CondFormat &conditional = own.conditional;
-        font.setBold(conditional.bold.value_or(font.bold()));
-        font.setItalic(conditional.italic.value_or(font.italic()));
-        font.setUnderline(conditional.underline.value_or(font.underline()));
-        font.setStrikeOut(conditional.strikeout.value_or(font.strikeOut()));
-        piece.font = font;
-        if (conditional.foreground) {
-            piece.ink = rgb(*conditional.foreground);
-        } else if (formatted.colour.has_value()) {
-            // A [Red]-style section colour wins over the font colour.
-            piece.ink = rgb(*formatted.colour);
-        } else if (style != nullptr && style->fg.has_value()) {
-            piece.ink = rgb(*style->fg);
-        } else if (own.pivot && own.pivot->text) {
-            piece.ink = rgb(*own.pivot->text);
-        } else if (link) {
-            piece.ink = kLinkInk;
-        } else if (const TableSpec *table = sheet.tableCovering(addr);
-                   table != nullptr && table->headerRow && addr.row == table->range.topLeft.row) {
-            piece.ink = tableStyleColors(table->styleName).headerText;
-        } else {
-            piece.ink = kInk;
-        }
-        piece.onCursor = own.selected && own.cursor;
-        const CellHorizontal layout = horizontalLayout(cellData->value, style, own.merged);
-        Qt::Alignment vertical = style != nullptr
-            ? (style->vAlign == 0 ? Qt::AlignTop : style->vAlign == 2 ? Qt::AlignBottom : Qt::AlignVCenter)
-            : Qt::AlignVCenter;
-        int flags = int(layout.align);
-        if (style != nullptr && style->wrap) {
-            flags |= int(Qt::AlignTop) | int(Qt::TextWordWrap);
-        } else {
-            flags |= int(vertical);
-        }
-        piece.flags = flags;
-        // A compact form's label sits one indent per level (M74); an icon
-        // set's icon keeps the text clear of it (M78).
-        const qreal indent = (own.pivot ? own.pivot->indent * 12.0 * m_zoom : 0.0)
-            + (conditional.icon.has_value() && layout.align != Qt::AlignRight ? iconBox(rect).width() + 2 : 0.0);
-        const QFontMetricsF metrics(font);
-        const auto measure = [&metrics](const QString &text) { return metrics.horizontalAdvance(text); };
-        const qreal room = rect.width() - 2 * kInset - indent;
-        QString text = formatted.text;
-        if (layout.numeric) {
-            text = fittedNumber(std::get<double>(cellData->value), text, format.isGeneral(), room, measure);
-        }
-        if (layout.fill) {
-            text = filledText(text, room, measure);
-        }
-        piece.text = text;
-        const qreal need = measure(text) + 2 * kInset + indent;
-        piece.span = own.merged ? SpillSpan{addr.col, addr.col}
-                                : spillSpan(sheet, addr, layout.spill, need, width, minCol, maxCol);
-        // A text that never spills (wrapped, filled, merged, a number) is laid
-    // out in its own cell: wrapping needs the cell's width.
-    const qreal wide = layout.spill == SpillDirection::None ? rect.width() : qMax(rect.width(), need);
-        const qreal left = layout.align == Qt::AlignRight ? rect.right() - wide
-            : layout.align == Qt::AlignHCenter            ? rect.center().x() - wide / 2
-                                                          : rect.left();
-        piece.box = QRectF(left + indent, rect.top(), wide - indent, rect.height());
-        if (own.merged || piece.span.first == piece.span.last) {
-            piece.clip = rect;
-        } else {
-            const qreal x0 = colLeft(piece.span.first);
-            const qreal x1 = colLeft(piece.span.last) + colWidthPx(piece.span.last);
-            piece.clip = QRectF(x0, rect.top(), x1 - x0, rect.height());
-        }
-        return piece;
+        return buildTextPiece(context, look != nullptr ? *look : lookOf(addr, rect, false));
     };
 
     QList<TextPiece> pieces;
@@ -392,27 +269,7 @@ void SpreadsheetItem::paintPaneCells(QPainter &p, const QVector<Band> &rows, con
         }
     }
     for (const TextPiece &piece : std::as_const(pieces)) {
-        p.save();
-        p.setFont(piece.font);
-        const QRectF box = piece.box.adjusted(kInset, 1, -kInset, -1);
-        if (piece.onCursor) {
-            // The cursor's own cell is a solid fill: its text is paper
-            // there and ink where it runs on.
-            p.setClipRegion(QRegion(piece.clip.toAlignedRect()).subtracted(QRegion(piece.cell.toAlignedRect())),
-                            Qt::IntersectClip);
-            p.setPen(piece.ink);
-            p.drawText(box, piece.flags, piece.text);
-            p.restore();
-            p.save();
-            p.setFont(piece.font);
-            p.setClipRect(piece.cell, Qt::IntersectClip);
-            p.setPen(kPaper);
-        } else {
-            p.setClipRect(piece.clip, Qt::IntersectClip);
-            p.setPen(piece.ink);
-        }
-        p.drawText(box, piece.flags, piece.text);
-        p.restore();
+        drawTextPiece(p, piece);
     }
 
     // ---- pass 4: markers, buttons, rules and borders over the text ----
@@ -445,20 +302,31 @@ void SpreadsheetItem::paintPaneCells(QPainter &p, const QVector<Band> &rows, con
         if (look.pivot) {
             paintPivotRules(p, cell, *look.pivot);
         }
-        if (look.style != nullptr && look.style->borders != 0) {
-            p.setPen(QPen(kInk, 1));
-            if (look.style->borders & kLeft) {
-                p.drawLine(cell.topLeft(), cell.bottomLeft());
-            }
-            if (look.style->borders & kRight) {
-                p.drawLine(cell.topRight(), cell.bottomRight());
-            }
-            if (look.style->borders & kTop) {
-                p.drawLine(cell.topLeft(), cell.topRight());
-            }
-            if (look.style->borders & kBottom) {
-                p.drawLine(cell.bottomLeft(), cell.bottomRight());
-            }
+    }
+
+    // ---- borders, over the text: every underlying cell's own edges, each
+    // shared edge drawn once by the cell that wins it (M99, D-115) ----
+    const auto styleAt = [&](qint32 row, qint32 col) -> const CellStyle * {
+        const qint32 styleId = sheet.styleIdAt({row, col});
+        return styleId != 0 ? wb.style(styleId) : nullptr;
+    };
+    const SameBlock sameBlock = [&sheet](qint32 row, qint32 col, qint32 otherRow, qint32 otherCol) {
+        const CellRange *first = sheet.mergeCovering({row, col});
+        return first != nullptr && first->contains({otherRow, otherCol});
+    };
+    for (qsizetype r = 0; r < rows.size(); ++r) {
+        for (qsizetype c = 0; c < cols.size(); ++c) {
+            const Band &rowBand = rows.at(r);
+            const Band &colBand = cols.at(c);
+            const int forced = (r == 0 ? 1 : 0) | (c == 0 ? 2 : 0) | (r + 1 == rows.size() ? 4 : 0)
+                | (c + 1 == cols.size() ? 8 : 0);
+            paintCellBorders(p, QRectF(colBand.pos, rowBand.pos, colBand.size, rowBand.size), rowBand.index, colBand.index,
+                             styleAt, sameBlock, 1.0, true, forced);
+        }
+    }
+    for (const CellLook &look : std::as_const(looks)) {
+        if (look.style != nullptr && look.style->borders.diagonal.visible()) {
+            paintCellDiagonals(p, look.rect, *look.style, 1.0);
         }
     }
 }

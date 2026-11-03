@@ -69,3 +69,6 @@ qqo_add_calc_test(tst_calc_sparklines)
 qqo_add_calc_test(tst_calc_aggregate_visibility)
 
 qqo_add_calc_test(tst_calc_pivot_m90)
+
+# M99 (D-115): the cell format model, rich text, PHONETIC, tab colours.
+qqo_add_calc_test(tst_calc_style_model)

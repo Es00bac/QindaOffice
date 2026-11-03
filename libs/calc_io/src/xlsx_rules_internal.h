@@ -70,6 +70,10 @@ struct RuleXml {
 [[nodiscard]] RuleXml scanRuleXml(const QByteArray &sheetXml);
 // The <dxf> elements of a styles part, as nodes over its decoded text.
 [[nodiscard]] QList<RawNode> scanDxfs(const QByteArray &stylesXml, QString *text);
+// M99 (D-115): the parts of a styles part a save gives back as written —
+// fonts, fills, borders, cellStyleXfs, cellStyles, tableStyles, colors and
+// extLst — as nodes over its decoded text.
+[[nodiscard]] QHash<QString, RawNode> scanStyleParts(const QByteArray &stylesXml, QString *text);
 
 // The exact text of `node` — made to stand on its own under a new parent
 // that declares `provided` (prefix → uri): a prefix it uses but its

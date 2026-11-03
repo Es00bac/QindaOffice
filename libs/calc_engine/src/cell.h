@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
+#include "cell_style.h"
 #include "parser.h"
 #include "value.h"
 
@@ -29,33 +30,17 @@ struct Cell {
     // spillAnchor, like a spill; unlike a spill the block never moves or
     // blocks, and it is edited only as a whole (Workbook::arrayBlockAt).
     CellRange arrayRange;
+    // M99 (D-115): the runs inside a literal text cell (a shared or inline
+    // string with <r> runs or phonetic guides), in the fonts the file gave
+    // them. Null for every other cell. `value` is always the runs' plain
+    // text; the pointer is cleared whenever the cell's content changes
+    // (Workbook::setCellValue / installFormula): retyping a cell replaces
+    // its runs, as in Excel.
+    RichTextPtr rich;
 
     [[nodiscard]] bool hasFormula() const { return ast != nullptr; }
     [[nodiscard]] bool isSpilled() const { return spillAnchor.isValid() && !ast; }
     [[nodiscard]] bool isArrayAnchor() const { return ast != nullptr && arrayRange.isValid(); }
-};
-
-// Formatting record. NumberFormat code follows Excel syntax (plan section
-// 7.2); font/fg/bg follow Qt conventions so the view can apply them directly.
-struct CellStyle {
-    QString numberFormat = QStringLiteral("General");
-    QString fontFamily;
-    qreal fontSize = 0;
-    bool bold = false;
-    bool italic = false;
-    bool underline = false;
-    bool strikeout = false;
-    std::optional<Rgb> fg;
-    std::optional<Rgb> bg;
-    int alignment = 0; // 0 General (text left, numbers right), 1 center, 2 right, 3 Excel's Fill (M82)
-    int vAlign = 1;    // 0 top, 1 center, 2 bottom (center matches legacy painting)
-    bool wrap = false;
-    int borders = 0;   // bit0 left bit1 right bit2 top bit3 bottom
-    // Cell protection (M66, D-075), in force while the sheet is protected:
-    // a locked cell refuses edits, a hidden one keeps its formula out of
-    // the formula bar. Excel's default is locked, not hidden.
-    bool locked = true;
-    bool hiddenFormula = false;
 };
 
 } // namespace QindaOffice::Calc

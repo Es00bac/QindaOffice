@@ -16,6 +16,8 @@
 #include "calc_print_internal.h"
 
 #include "calc_cell_look.h"
+#include "calc_cell_paint.h"
+#include "calc_cell_text.h"
 #include "calc_sparkline_look.h"
 #include "calc_text_overflow.h"
 
@@ -44,10 +46,7 @@ struct PrintText {
     CellAddr addr;
     QRectF clip; // points
     QRectF box;
-    QString text;
-    QFont font;
-    QColor ink;
-    int flags = 0;
+    CellText text; // drawn in device pixels (see textOf)
     SpillSpan span;
 };
 
@@ -114,7 +113,8 @@ std::optional<PrintText> textOf(const Canvas &canvas, const PrintContext &ctx, c
     const bool colour = !ctx.setup->blackAndWhite;
     PrintText out;
     out.addr = addr;
-    QFont font = ctx.base;
+    // The fonts are bound to the printer so the layout measures in its pixels.
+    QFont font(ctx.base, canvas.p->device());
     if (style != nullptr && !style->fontFamily.isEmpty()) {
         font.setFamily(style->fontFamily);
     }
@@ -122,43 +122,69 @@ std::optional<PrintText> textOf(const Canvas &canvas, const PrintContext &ctx, c
     font.setPointSizeF(qMax(1.0, size * ctx.scale));
     font.setBold(conditional.bold.value_or(style != nullptr && style->bold));
     font.setItalic(conditional.italic.value_or(style != nullptr && style->italic));
-    font.setUnderline(conditional.underline.value_or(style != nullptr && style->underline));
     font.setStrikeOut(conditional.strikeout.value_or(style != nullptr && style->strikeout));
-    out.font = font;
+    CellText& text = out.text;
+    text.style = style;
+    text.font = font;
+    text.underline = style != nullptr ? style->underline : Underline();
+    if (conditional.underline.has_value()) {
+        text.underline = *conditional.underline ? (text.underline ? text.underline : Underline(Underline::Single)) : Underline();
+    }
+    text.script = style != nullptr ? style->script : FontScript::Baseline;
+    text.sizeScale = ctx.scale;
+    text.indentStep = 3 * QFontMetricsF(QFont(ctx.base, canvas.p->device())).horizontalAdvance(QLatin1Char(' '));
     const QString code = style != nullptr && !style->numberFormat.isEmpty() ? style->numberFormat : QStringLiteral("General");
     const NumberFormat format(code);
     const FormattedText formatted = format.format(cell->value);
-    out.ink = kInk;
+    text.ink = kInk;
     if (colour && conditional.foreground) {
-        out.ink = QColor(conditional.foreground->r, conditional.foreground->g, conditional.foreground->b);
+        text.ink = toQColor(*conditional.foreground);
     } else if (colour && formatted.colour) {
-        out.ink = QColor(formatted.colour->r, formatted.colour->g, formatted.colour->b);
+        text.ink = toQColor(*formatted.colour);
     } else if (colour && style != nullptr && style->fg) {
-        out.ink = QColor(style->fg->r, style->fg->g, style->fg->b);
+        text.ink = toQColor(*style->fg);
     }
+    text.flatInk = !colour;
     const CellHorizontal layout = horizontalLayout(cell->value, style, merged);
-    const Qt::Alignment vertical = style != nullptr
-        ? (style->vAlign == 0 ? Qt::AlignTop : style->vAlign == 2 ? Qt::AlignBottom : Qt::AlignVCenter)
-        : Qt::AlignVCenter;
-    out.flags = int(layout.align) | (style != nullptr && style->wrap ? int(Qt::AlignTop) | int(Qt::TextWordWrap) : int(vertical));
+    text.horizontal = layout.align;
+    text.wrap = style != nullptr && style->wrap;
+    if (cell->rich != nullptr && isText(cell->value)) {
+        text.rich = cell->rich.get();
+    }
     const qreal inset = kInsetPt * ctx.scale;
     const qreal iconRoom = conditional.icon && layout.align != Qt::AlignRight
         ? iconBox(canvas.rect(rect)).width() / canvas.dpp + 1
         : 0;
     const QFontMetricsF metrics(font, canvas.p->device());
-    const auto measure = [&](const QString &text) { return metrics.horizontalAdvance(text) / canvas.dpp; };
-    const qreal room = rect.width() - 2 * inset - iconRoom;
-    QString text = printedText(ctx, *cell, style);
+    const auto measure = [&](const QString &shown) { return metrics.horizontalAdvance(shown) / canvas.dpp; };
+    const qreal room = rect.width() - 2 * inset - iconRoom - indentWidth(text) / canvas.dpp;
+    QString shown = printedText(ctx, *cell, style);
+    // The runs apply while the text printed is the cell's own.
+    if (text.rich != nullptr && shown != std::get<QString>(cell->value)) {
+        text.rich = nullptr;
+    }
     if (layout.numeric) {
-        text = fittedNumber(std::get<double>(cell->value), text, format.isGeneral(), room, measure);
+        shown = fittedNumber(std::get<double>(cell->value), shown, format.isGeneral(), room, measure);
     }
     if (layout.fill) {
-        text = filledText(text, room, measure);
+        shown = filledText(shown, room, measure);
     }
-    out.text = text;
-    const qreal need = measure(text) + 2 * inset + iconRoom;
+    text.text = shown;
+    const qreal need = naturalTextWidth(text) / canvas.dpp + 2 * inset + iconRoom;
+    const SpillJoin joins = layout.across ? SpillJoin([&sheet, &ctx](const CellAddr &at) {
+        const CellStyle *neighbour = ctx.book->style(sheet.styleIdAt(at));
+        return neighbour != nullptr && neighbour->alignment == kAlignCenterContinuous;
+    }) : SpillJoin();
     out.span = merged ? SpillSpan{addr.col, addr.col}
-                      : spillSpan(sheet, addr, layout.spill, need, width, segment.minLine, segment.maxLine);
+                      : spillSpan(sheet, addr, layout.spill, need, width, segment.minLine, segment.maxLine, joins);
+    if (layout.across && !merged) {
+        // Center Across Selection: over the cell and the empty cells to its right formatted alike.
+        qint32 last = addr.col;
+        for (qint32 col = addr.col + 1; col <= segment.maxLine && !stopsSpill(sheet, {addr.row, col}) && joins({addr.row, col}); ++col) {
+            last = col;
+        }
+        out.span = SpillSpan{addr.col, last};
+    }
     // A text that never spills (wrapped, filled, merged, a number) is laid
     // out in its own cell: wrapping needs the cell's width.
     const qreal wide = layout.spill == SpillDirection::None ? rect.width() : qMax(rect.width(), need);
@@ -172,6 +198,9 @@ std::optional<PrintText> textOf(const Canvas &canvas, const PrintContext &ctx, c
         const qreal x0 = columnStart(segment, out.span.first, width);
         const qreal x1 = columnStart(segment, out.span.last, width) + width(out.span.last);
         out.clip = QRectF(x0, rect.top(), x1 - x0, rect.height());
+        if (layout.across) {
+            out.box = QRectF(x0 + inset + iconRoom, rect.top(), x1 - x0 - 2 * inset - iconRoom, rect.height());
+        }
     }
     // Never past the segment's printed columns (the next page shows the rest).
     const qreal segLeft = segment.starts.first();
@@ -206,6 +235,7 @@ void paintPageCells(const Canvas &canvas, const PrintContext &ctx, const QList<S
     const Sheet &sheet = ctx.book->sheetAt(ctx.sheet);
     const Sheet::PageSetup &setup = *ctx.setup;
     const bool colour = !setup.blackAndWhite;
+    const qreal unit = qMax(1.0, 0.75 * canvas.dpp); // a thin line, in device pixels
     const ColumnWidth width = [&sheet, &ctx](qint32 col) {
         return sheet.isColumnHidden(col) ? 0.0 : sheet.columnWidth(col) * kPxToPt * ctx.scale;
     };
@@ -247,8 +277,8 @@ void paintPageCells(const Canvas &canvas, const PrintContext &ctx, const QList<S
         const QRectF device = canvas.rect(cell.rect);
         if (colour && conditional.background) {
             p.fillRect(device, QColor(conditional.background->r, conditional.background->g, conditional.background->b));
-        } else if (colour && style != nullptr && style->bg) {
-            p.fillRect(device, QColor(style->bg->r, style->bg->g, style->bg->b));
+        } else if (style != nullptr && style->hasFill()) {
+            paintCellFill(p, device, *style, unit, colour); // solid, patterned or gradient (M99)
         }
         if (conditional.dataBar) {
             paintDataBar(p, device, *conditional.dataBar);
@@ -328,32 +358,37 @@ void paintPageCells(const Canvas &canvas, const PrintContext &ctx, const QList<S
     for (const PrintText &text : std::as_const(texts)) {
         p.save();
         p.setClipRect(canvas.rect(text.clip), Qt::IntersectClip);
-        p.setFont(text.font);
-        p.setPen(text.ink);
-        p.drawText(canvas.rect(text.box), text.flags, text.text);
+        drawCellText(p, canvas.rect(text.box), text.text);
         p.restore();
     }
 
-    // Pass 4: borders.
+    // Pass 4: borders — every underlying cell's own edges, each shared edge
+    // drawn once by the cell that wins it (M99, D-115) — and the diagonals.
+    const auto styleAt = [&sheet, &ctx](qint32 row, qint32 col) -> const CellStyle * {
+        const qint32 styleId = sheet.styleIdAt({row, col});
+        return styleId != 0 ? ctx.book->style(styleId) : nullptr;
+    };
+    const SameBlock sameBlock = [&sheet](qint32 row, qint32 col, qint32 otherRow, qint32 otherCol) {
+        const CellRange *first = sheet.mergeCovering({row, col});
+        return first != nullptr && first->contains({otherRow, otherCol});
+    };
+    for (const Segment &rowSeg : rows) {
+        for (const Segment &colSeg : cols) {
+            for (qsizetype r = 0; r < rowSeg.lines.size(); ++r) {
+                for (qsizetype c = 0; c < colSeg.lines.size(); ++c) {
+                    const QRectF pt(colSeg.starts.at(c), rowSeg.starts.at(r), colSeg.lines.at(c).sizePt, rowSeg.lines.at(r).sizePt);
+                    const int forced = (r == 0 ? 1 : 0) | (c == 0 ? 2 : 0) | (r + 1 == rowSeg.lines.size() ? 4 : 0)
+                        | (c + 1 == colSeg.lines.size() ? 8 : 0);
+                    paintCellBorders(p, canvas.rect(pt), rowSeg.lines.at(r).index, colSeg.lines.at(c).index, styleAt,
+                                     sameBlock, unit, colour, forced);
+                }
+            }
+        }
+    }
     for (const PrintedCell &cell : std::as_const(cells)) {
-        const qint32 styleId = sheet.styleIdAt(cell.addr);
-        const CellStyle *style = styleId != 0 ? ctx.book->style(styleId) : nullptr;
-        if (style == nullptr || style->borders == 0) {
-            continue;
-        }
-        p.setPen(QPen(kInk, qMax(1.0, 0.75 * canvas.dpp)));
-        const QRectF r = canvas.rect(cell.rect);
-        if (style->borders & 1) {
-            p.drawLine(r.topLeft(), r.bottomLeft());
-        }
-        if (style->borders & 2) {
-            p.drawLine(r.topRight(), r.bottomRight());
-        }
-        if (style->borders & 4) {
-            p.drawLine(r.topLeft(), r.topRight());
-        }
-        if (style->borders & 8) {
-            p.drawLine(r.bottomLeft(), r.bottomRight());
+        const CellStyle *style = styleAt(cell.addr.row, cell.addr.col);
+        if (style != nullptr && style->borders.diagonal.visible()) {
+            paintCellDiagonals(p, canvas.rect(cell.rect), *style, unit, colour);
         }
     }
 }

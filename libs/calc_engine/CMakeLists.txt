@@ -15,6 +15,10 @@
 add_library(calc_engine STATIC
     src/cell.cpp
     src/cell.h
+    # M99 (D-115): the cell format model (borders, fills, rich text, ...)
+    src/cell_style.cpp
+    src/cell_style.h
+    src/workbook_styles.cpp
     src/csv.cpp
     src/csv.h
     src/dependencies.cpp

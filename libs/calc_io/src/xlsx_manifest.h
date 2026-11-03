@@ -11,6 +11,7 @@
 #include "image_spec.h"
 #include "sheet_rules.h"
 #include "workbook.h"
+#include "xlsx_strings_write.h"
 
 #include <QByteArray>
 #include <QHash>
@@ -87,11 +88,8 @@ struct PatchManifest {
         // Dynamic-array anchors: A1 → the spill ref its <f t="array"> got.
         // The post-pass gives each cm="1" (the XLDAPR block of metadata.xml).
         QHash<QString, QString> arrayRefs;
-        // One cell per cell format whose protection is not Excel's default
-        // (locked, not hidden): A1 → bit 1 unlocked, bit 2 formula hidden.
-        // QXlsx writes no <protection>; the post-pass adds it to the xf
-        // those cells use.
-        QHash<QString, quint8> protectionCells;
+        // M99 (D-115): the sheet's <sheetPr><tabColor/>, or empty.
+        QByteArray tabColorXml;
         // Table parts in this sheet's order → the source table part each
         // came from (empty: a new table), for query tables.
         QStringList tableSources;
@@ -157,8 +155,17 @@ struct PatchManifest {
     // The <dxfs> element of xl/styles.xml (xlsx_rules.h, DxfTable): the
     // source package's dxfs as read — kept rules and unchanged formats keep
     // their dxfId — then the ones new and changed formats need. Empty: no
-    // conditional formats at all (QXlsx's own element stays).
+    // conditional formats at all (an empty <dxfs count="0"/> is written).
     QByteArray dxfsXml;
+
+    // ---- M99 (D-115): cell formats and rich text ----
+    // QXlsx numbers the cell formats (xf indices) and the post-pass writes
+    // xl/styles.xml itself from these: xfStyles[i] is the format of xf
+    // i + 1 (xf 0 is the Normal style's). richStrings are the texts whose
+    // runs or phonetic guides QXlsx cannot write: each cell holds
+    // richMarker(its index) until the post-pass swaps in the real <si>.
+    QList<CellStyle> xfStyles;
+    QList<RichString> richStrings;
 
     // ---- M82 (D-091) ----
     // workbook.xml's <customWorkbookViews> (xlsx_views.h); empty: none.

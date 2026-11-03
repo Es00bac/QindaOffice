@@ -445,6 +445,105 @@ it with `QQO_GRAB_DIR=~/.local/share/qindaoffice-validation-gallery/inbox
 QQO_GRAB_PREFIX=M40-`; captures are archived by content hash, so later
 runs never overwrite earlier evidence.
 
+## M99 cell-formatting gates (D-115)
+
+Qualified on qinda from `feat/xl-format` (base `12f2328`) with Portage
+QindaTK 0.1.0-r18 and Qt 6.11.1. Builds used the existing `dev` preset
+(`-O0`) through `cmake --build --preset dev -- -j24 -l24`, i.e. the configured
+`MAKEOPTS` unchanged, with `CCACHE_BASEDIR` set. Every test ran headless
+(`offscreen` / `software`), the ECMA-376 schema gate was active
+(`QQO_OOXML_SCHEMA_DIR=~/scratch/qqo/ecma-xsd`), nothing was installed and no
+app was launched into the live desktop session.
+
+- **36 new cases in six executables, all green.** `tst_calc_style_model` (11):
+  the default style is id 0, equal styles share an id, every field is part of
+  the identity, `replaceStyles` keeps the table exact, the old border mask and
+  boolean underline keep their meaning, a plain `Rgb` compares with a
+  `StyleColor` by painted colour, runs stay until the cell is retyped and are
+  refused by a cell whose text differs, `PHONETIC` answers the guide or the
+  text, the tab colour is sheet state. `tst_calc_io_format` (10) builds an
+  Excel-shaped `styles.xml`, `sharedStrings.xml`, theme and sheets by hand
+  (`format_fixture.h`, `excel_package.h`): every one of the 13 border styles
+  with a colour per side (rgb, theme + tint, indexed, auto) and the
+  diagonals, every horizontal / vertical alignment with rotation, indent,
+  relative indent, shrink, reading order and justify-last-line, the four
+  underlines and both scripts, all 18 pattern types and `none` and the linear
+  and path gradients with stops, a named cell style, a custom number format and
+  protection, runs (shared and inline strings, half-point sizes, theme-coloured
+  runs) and phonetic guides, and the rgb / theme / indexed tab colours; then
+  the package is saved, schema-validated, read back equal, the style parts
+  nobody touched come out equivalent, and editing one format appends a record
+  instead of rewriting the tables. `tst_calc_io_format_made` (2): a workbook
+  made in the model alone writes every feature, schema-valid and read back
+  equal; LibreOffice re-opens a saved workbook and renders it to PDF — the
+  double line has two bands, the thick line is thicker than the thin one, the
+  text turned 90° is taller than wide while the flat one is not, and the
+  pattern and gradient cells read as the blend of their colours (LibreOffice
+  has no cell patterns or gradients, so a missing fill would be white).
+  `tst_calc_format_ui` (5), through the real window: every Borders command
+  (shared edges stored on both cells, one undo step each, every one of the
+  thirteen Borders commands), Line Style and Line Color with their checked
+  state and More Colors, a heavier neighbour replaced by the facing line and
+  restored by undo, Increase / Decrease Indent, all five orientations, every
+  horizontal and vertical placement (each horizontal one with its checked
+  state), Shrink to Fit
+  against Wrap Text, Double Underline, and Tab Color (the palette, No Color,
+  More Colors, undo, the bar on the tab). `tst_calc_format_paint_ui` (5):
+  pixels of every border style in its colour per side and the diagonals, of a
+  border on column A and row 1 beside the headers' own lines, of the patterns
+  (density order, both colours only), gradients, runs, accounting and double
+  underlines, text turned, stacked, indented, distributed, centred across a
+  selection, shrunk and justified, and the 1280 / 520 px grabs.
+  `tst_calc_format_data_ui` (3): Export PDF read back through Poppler shows the
+  same lines, patterns, gradients, turned text and runs; formats and runs
+  survive the clipboard, undo and the recovery journal (older journals still
+  read); retyping replaces the runs and committing the editor unchanged keeps
+  them.
+- **Whole calc suite:** `ctest --preset dev -R 'tst_calc' -j24` passed 81/81
+  (99 s), plus `calc_agent_process` 1/1. The other consumers of calc_io's
+  style path passed 14/14: books reports and export, plan output, base
+  interchange and service, PPTX charts, DOCX graphics, mail-merge sources and
+  the diagram data link. The fixtures `qindacalc_{1280,520}.txt` were
+  regenerated deliberately (the tab-colour bar, the new ribbon items, the
+  Orientation / alignment / Border Style / Border Color dropdowns, the
+  Underline split button) and the
+  diff reviewed; the ribbon squeeze and the panel-export test stay green.
+- **Public QXlsx corpus:** 482/482 workbooks read, written and re-read with
+  the schema gate active — 0 failed, 0 re-reads failed, 0 save warnings,
+  **0 schema-invalid**, 0 changed cells or formula texts, 271 charts and 48
+  pictures kept, 47 sheets' print settings kept, 6 data validations modelled; the one
+  known carried-parts difference (an empty relationships part) is unchanged.
+  One process took 11 min 47 s of wall clock on a machine shared with other
+  builds, for 156 s of CPU (116 s user + 40 s system, the 157 s M90 recorded
+  on a quiet machine: each schema-checked part spawns an `xmllint`), and
+  needed `QTEST_FUNCTION_TIMEOUT` raised because Qt Test aborts a test
+  function after five minutes; the same list also passes as eight parallel
+  chunks. Without the schema checks the round trips cost 19.5 s of CPU for
+  all 482 workbooks, process start-up included (0.24 s for the slowest), so
+  the new styles path adds no measurable cost.
+- **Pixels.** The grabs were opened and checked: `M99-formats-{1280,520}`
+  and `M99-formats-light-{1280,520}` (every border style, diagonals,
+  alignments, turned, indented and justified text, patterns, gradients,
+  underlines, runs, in the dark and light chrome), `M99-tab-colour-1280` and
+  `M99-tab-colours-{1280,520}` (the bars on the tabs), `M99-formats-paper`
+  (the exported PDF page) and `M99-libre-look` (LibreOffice's rendering of a
+  saved file). They are in the validation gallery's inbox.
+
+Limits, stated plainly. The in-cell editor is a `Tk.TextField` (plain text),
+so character formatting inside a cell being edited is not offered: runs come
+from files, the clipboard and undo, and the toolkit's `RichTextEditor` is a
+different editing surface that would need its own bridge (D-115). The
+default formats of whole rows and columns (`<row s>`, `<col style>`) are still
+not modelled. `slantDashDot` is drawn as the medium dash-dot without the
+slant. LibreOffice draws a pattern or gradient fill as the blend of its
+colours, so its rendering confirms the fill was read, not the pattern. The
+Format Cells dialog, Cell Styles gallery and Format Painter are M107.
+
+Desktop checks for the owner: activate Borders, Orientation, Tab Color and
+the alignment commands from the panel and the sheet-tab context menu; look at
+a bordered, indented and rotated sheet on the dark and light themes at
+comfortable density.
+
 ## M90 Calc gates (D-098)
 
 Qualified on qinda on 2026-10-10 with Portage QindaTK 0.1.0-r17 and

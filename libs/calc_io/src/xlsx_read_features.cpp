@@ -72,45 +72,6 @@ SheetProtection protectionFrom(const QXmlStreamAttributes &a)
 
 } // namespace
 
-void applyXfFlags(quint8 flags, CellStyle *style)
-{
-    style->locked = (flags & 1) == 0;
-    style->hiddenFormula = (flags & 2) != 0;
-    if ((flags & 4) != 0) {
-        style->alignment = 3; // Excel's Fill (M82, D-091)
-    }
-}
-
-QVector<quint8> readXfProtection(QXlsx::ZipReader &zip)
-{
-    QVector<quint8> out;
-    QXmlStreamReader reader(zip.fileData(QStringLiteral("xl/styles.xml")));
-    bool inCellXfs = false;
-    while (!reader.atEnd()) {
-        const auto token = reader.readNext();
-        if (token == QXmlStreamReader::EndElement && reader.name() == QLatin1String("cellXfs")) {
-            break;
-        }
-        if (token != QXmlStreamReader::StartElement) {
-            continue;
-        }
-        if (reader.name() == QLatin1String("cellXfs")) {
-            inCellXfs = true;
-        } else if (inCellXfs && reader.name() == QLatin1String("xf")) {
-            out.append(0);
-        } else if (inCellXfs && reader.name() == QLatin1String("protection") && !out.isEmpty()) {
-            const auto a = reader.attributes();
-            out.last() |= quint8((flag(a, QLatin1StringView("locked"), true) ? 0 : 1)
-                                 | (flag(a, QLatin1StringView("hidden"), false) ? 2 : 0));
-        } else if (inCellXfs && reader.name() == QLatin1String("alignment") && !out.isEmpty()
-                   && reader.attributes().value(QLatin1String("horizontal")) == QLatin1String("fill")) {
-            // M82 (D-091): QXlsx writes horizontal="fill" but never reads it.
-            out.last() |= quint8(4);
-        }
-    }
-    return out;
-}
-
 QSet<int> readDynamicArrayCms(QXlsx::ZipReader &zip)
 {
     QSet<int> out;
@@ -168,7 +129,7 @@ QSet<int> readDynamicArrayCms(QXlsx::ZipReader &zip)
     return out;
 }
 
-void readSheetFeatures(QXlsx::ZipReader &zip, const QString &sheetPart, Sheet *sheet)
+void readSheetFeatures(QXlsx::ZipReader &zip, const QString &sheetPart, Sheet *sheet, const ColorContext &colors)
 {
     const QHash<QString, QPair<QString, QString>> rels = readRels(zip, relsPathFor(sheetPart));
     QXmlStreamReader reader(zip.fileData(sheetPart));
@@ -186,6 +147,8 @@ void readSheetFeatures(QXlsx::ZipReader &zip, const QString &sheetPart, Sheet *s
             reader.skipCurrentElement(); // cell content is the cell walk's
         } else if (name == QLatin1String("sheetPr")) {
             source.codeName = a.value(QLatin1String("codeName")).toString();
+        } else if (name == QLatin1String("tabColor")) {
+            sheet->setTabColor(readColor(a, colors));
         } else if (name == QLatin1String("outlinePr")) {
             outline.summaryBelow = flag(a, QLatin1StringView("summaryBelow"), true);
             outline.summaryRight = flag(a, QLatin1StringView("summaryRight"), true);

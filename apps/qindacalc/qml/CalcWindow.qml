@@ -335,6 +335,9 @@ OfficeWindow {
             deleteSheet.open()
         }
         function onCondFormatRequested() { condFormat.load(); condFormat.open() }
+        // M99 (D-115): the More Colors… of Tab Color and of the border line colour.
+        function onTabColorDialogRequested() { colorDialog.target = "tab"; colorDialog.open() }
+        function onBorderColorDialogRequested() { colorDialog.target = "border"; colorDialog.open() }
         function onValidationRequested() { validation.load(); validation.open() }
         function onCommentRequested(cell, text) { commentDialog.cell = cell; commentDialog.text = text; commentDialog.open() }
         function onFilterMenuRequested(column, values, allowed, x, y) { filterPopover.show(column, values, allowed, gridHost.grid.mapToItem(null, x, y)) }
@@ -436,7 +439,16 @@ OfficeWindow {
     Dialogs.ColorDialog {
         id: colorDialog
         property bool fill: false
-        title: fill ? qsTr("Fill colour") : qsTr("Text colour")
-        onAccepted: { if (fill) window.calc.applyFillColor(selectedColor); else window.calc.applyTextColor(selectedColor) }
+        // "", or the M99 targets "tab" (the sheet's tab colour) and "border" (the line colour).
+        property string target: ""
+        title: target === "tab" ? qsTr("Tab colour") : target === "border" ? qsTr("Line colour") : fill ? qsTr("Fill colour") : qsTr("Text colour")
+        onAccepted: {
+            if (target === "tab") window.calc.applyTabColor(selectedColor)
+            else if (target === "border") window.calc.applyBorderColor(selectedColor)
+            else if (fill) window.calc.applyFillColor(selectedColor)
+            else window.calc.applyTextColor(selectedColor)
+            target = ""
+        }
+        onRejected: target = ""
     }
 }

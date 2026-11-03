@@ -164,7 +164,8 @@ bool replaceCols(QByteArray *xml, const QByteArray &cols)
 QByteArray sheetPrXml(const PatchManifest::SheetPatch &patch)
 {
     const bool fitToPage = patch.fitToPage; // M78: Page Setup's "Fit to"
-    if (patch.source.codeName.isEmpty() && patch.summaryBelow && patch.summaryRight && !fitToPage) {
+    if (patch.source.codeName.isEmpty() && patch.summaryBelow && patch.summaryRight && !fitToPage
+        && patch.tabColorXml.isEmpty()) {
         return {};
     }
     QByteArray xml = QByteArrayLiteral("<sheetPr");
@@ -172,6 +173,7 @@ QByteArray sheetPrXml(const PatchManifest::SheetPatch &patch)
         xml += QByteArrayLiteral(" codeName=\"") + xmlAttribute(patch.source.codeName) + '"';
     }
     xml += '>';
+    xml += patch.tabColorXml; // M99: the schema puts the tab colour first
     if (!patch.summaryBelow || !patch.summaryRight) {
         xml += QByteArrayLiteral("<outlinePr") + (patch.summaryBelow ? QByteArray() : QByteArrayLiteral(" summaryBelow=\"0\""))
             + (patch.summaryRight ? QByteArray() : QByteArrayLiteral(" summaryRight=\"0\"")) + QByteArrayLiteral("/>");
@@ -256,62 +258,6 @@ bool applySheetFeatures(QHash<QString, QByteArray> *parts, const PatchManifest::
         return fail(error, QStringLiteral("post-pass: no sheetPr anchor in %1").arg(patch.sheetPart));
     }
     return writeHyperlinks(parts, patch, error);
-}
-
-void collectXfProtection(const QByteArray &sheetXml, const QHash<QString, quint8> &cells, QHash<int, quint8> *xfs)
-{
-    for (qsizetype pos = sheetXml.indexOf("<c r=\""); pos >= 0 && !cells.isEmpty(); pos = sheetXml.indexOf("<c r=\"", pos + 1)) {
-        const qsizetype refEnd = sheetXml.indexOf('"', pos + 6);
-        const auto found = cells.constFind(QString::fromLatin1(sheetXml.mid(pos + 6, refEnd - pos - 6)));
-        if (found == cells.constEnd()) {
-            continue;
-        }
-        const QByteArray tag = sheetXml.mid(pos, sheetXml.indexOf('>', pos) + 1 - pos);
-        const qsizetype s = tag.indexOf(" s=\"");
-        const int xf = s < 0 ? 0 : tag.mid(s + 4, tag.indexOf('"', s + 4) - s - 4).toInt();
-        xfs->insert(xf, found.value());
-    }
-}
-
-bool applyXfProtection(QByteArray *stylesXml, const QHash<int, quint8> &xfs)
-{
-    if (xfs.isEmpty()) {
-        return true;
-    }
-    const qsizetype open = stylesXml->indexOf("<cellXfs");
-    const qsizetype close = stylesXml->indexOf("</cellXfs>", open);
-    if (open < 0 || close < 0) {
-        return false;
-    }
-    QList<QPair<qsizetype, qsizetype>> spans; // each <xf> element: start, end (exclusive)
-    for (qsizetype pos = stylesXml->indexOf("<xf ", open); pos >= 0 && pos < close; pos = stylesXml->indexOf("<xf ", pos + 1)) {
-        const qsizetype tagEnd = stylesXml->indexOf('>', pos);
-        const bool selfClosing = stylesXml->at(tagEnd - 1) == '/';
-        const qsizetype end = selfClosing ? tagEnd + 1 : stylesXml->indexOf("</xf>", tagEnd) + 5;
-        spans.append({pos, end});
-    }
-    for (qsizetype i = spans.size() - 1; i >= 0; --i) {
-        const auto found = xfs.constFind(int(i));
-        if (found == xfs.constEnd()) {
-            continue;
-        }
-        const auto [start, end] = spans.at(i);
-        QByteArray element = stylesXml->mid(start, end - start);
-        const qsizetype tagEnd = element.indexOf('>');
-        QByteArray tag = element.left(tagEnd + 1);
-        QByteArray inner = tag.endsWith("/>") ? QByteArray() : element.mid(tagEnd + 1, element.size() - tagEnd - 1 - 5);
-        if (tag.endsWith("/>")) {
-            tag.chop(2);
-            tag += '>';
-        }
-        stripAttribute(&tag, "applyProtection");
-        appendToTag(&tag, QByteArrayLiteral(" applyProtection=\"1\""));
-        const QByteArray protection = QByteArrayLiteral("<protection")
-            + ((found.value() & 1) != 0 ? QByteArrayLiteral(" locked=\"0\"") : QByteArray())
-            + ((found.value() & 2) != 0 ? QByteArrayLiteral(" hidden=\"1\"") : QByteArray()) + QByteArrayLiteral("/>");
-        stylesXml->replace(start, end - start, tag + inner + protection + QByteArrayLiteral("</xf>"));
-    }
-    return true;
 }
 
 } // namespace QindaOffice::Calc::IO

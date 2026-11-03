@@ -35,8 +35,31 @@ struct DefinedName {
 // verbatim and the document properties. calc_io fills it on read and writes
 // it on save; theme_colors resolves document colours from it. Document state: the
 // app's undo snapshots and recovery payload carry it like the sheets.
+// M99 (D-115): what the source package's xl/styles.xml holds that no cell
+// format carries but a save must give back: the font, fill and border
+// tables as written (the named cell styles name rows of them by index, and
+// the first font is the Normal style's, which sizes the columns), the named
+// cell styles themselves (cellStyleXfs, cellStyles — an xf's `parentStyle`
+// indexes the first), the table style defaults, a custom colour palette,
+// extensions, and the custom number formats' ids (kept so the dxfs and
+// pivot formats that name them still do). A save starts its tables from
+// these and appends only what edited formats need.
+struct StylesKept {
+    QStringList fonts;     // each <font>, as written
+    QStringList fills;     // each <fill>
+    QStringList borders;   // each <border>
+    QString cellStyleXfs;  // <cellStyleXfs> …
+    QString cellStyles;
+    QString tableStyles;
+    QString colors;
+    QString extLst;
+    QMap<int, QString> numFmts; // numFmtId → format code
+    bool operator==(const StylesKept &) const = default;
+};
+
 struct WorkbookSource {
     QByteArray themeXml; // xl/theme/theme1.xml as read; empty = not from a package
+    StylesKept styles;   // M99
     QString title;
     QString subject;
     QString creator;
@@ -152,11 +175,23 @@ public:
     void beginBatch() { ++m_batchDepth; }
     void endBatch();
 
-    // Style table shared by the sheets.
+    // Style table shared by the sheets. M99 (D-115): deduplicated — a style
+    // equal to one already in the table (CellStyle::operator==) answers that
+    // one's id, so restyling a thousand cells alike adds one entry, and a
+    // style equal to the default answers 0 (no explicit style).
     [[nodiscard]] qint32 addStyle(const CellStyle &style);
     [[nodiscard]] const CellStyle *style(qint32 id) const;
     // Table length including the reserved id-0 default (snapshot/undo seam).
     [[nodiscard]] qint32 styleCount() const { return qint32(m_styles.size()); }
+    // Replaces the table after id 0 with `styles`, in order and WITHOUT
+    // deduplicating: the undo snapshot and the recovery journal hand back
+    // the exact table their style ids index.
+    void replaceStyles(const QVector<CellStyle> &styles);
+    // M99 (D-115): the runs of a literal text cell. Ignored (false) unless
+    // the cell holds exactly the runs' text and no formula.
+    bool setRichText(qint32 sheet, const CellAddr &addr, RichTextPtr rich);
+    // EvalHost: PHONETIC's guide text of a cell (nullopt: it has none).
+    [[nodiscard]] std::optional<QString> phoneticText(qint32 sheet, qint32 row, qint32 col) const override;
 
     // Named ranges (simple refs in v1). Names match without regard to case,
     // as in Excel, and keep the spelling they were defined with (M61: the
@@ -298,6 +333,7 @@ private:
     QHash<QString, qint32> m_sheetIndex;
     qint32 m_activeTab = 0;
     QVector<CellStyle> m_styles;
+    QMultiHash<size_t, qint32> m_styleIndex; // styleHash → ids (addStyle's dedup)
     QHash<QString, RangeRef> m_names;      // as spelled -> target
     QHash<QString, QString> m_nameSpelling; // upper-case -> the key in m_names
     QList<DefinedName> m_definedNames;

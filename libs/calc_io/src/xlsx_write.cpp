@@ -23,6 +23,7 @@
 #include "xlsx_rules.h"
 #include "xlsx_sparklines.h"
 #include "xlsx_style.h"
+#include "xlsx_strings_write.h"
 #include "xlsx_text.h"
 #include "xlsx_views.h"
 #include "xlsx_write_book.h"
@@ -83,6 +84,10 @@ std::optional<PatchManifest::CellType> realType(const Value &value)
 
 using FormatFor = std::function<QXlsx::Format(qint32)>;
 
+// The texts of cells with runs or phonetic guides, collected as the cells are
+// written (M99, D-115; xlsx_strings_write.h).
+using RichSink = QList<RichString>;
+
 // The table holding a cell (the qualifier its structured references take
 // in the file), or empty.
 QString tableName(const Workbook &wb, qint32 sheet, const CellAddr &addr)
@@ -94,7 +99,7 @@ QString tableName(const Workbook &wb, qint32 sheet, const CellAddr &addr)
 // Every cell of one sheet. `headerText` overrides table header cells (see
 // tableForFile); `patch` collects the cells the post-pass must retype.
 void writeSheetCells(QXlsx::Worksheet *worksheet, const Workbook &wb, qint32 sheetIndex, const FormatFor &formatFor,
-                     const QHash<quint64, QString> &headerText, PatchManifest::SheetPatch *patch)
+                     const QHash<quint64, QString> &headerText, PatchManifest::SheetPatch *patch, RichSink *rich)
 {
     const Sheet &sheet = wb.sheetAt(sheetIndex);
     for (auto it = sheet.cells().constBegin(); it != sheet.cells().constEnd(); ++it) {
@@ -144,7 +149,13 @@ void writeSheetCells(QXlsx::Worksheet *worksheet, const Workbook &wb, qint32 she
         } else if (const auto *number = std::get_if<double>(&cell.value)) {
             worksheet->writeNumeric(row, col, *number, format);
         } else if (const auto *text = std::get_if<QString>(&cell.value)) {
-            worksheet->writeString(row, col, encodeXString(*text), format);
+            if (cell.rich != nullptr && rich != nullptr) {
+                // Runs and phonetic guides: a placeholder QXlsx can write, swapped for the real <si> later.
+                rich->append({*text, cell.rich});
+                worksheet->writeString(row, col, richMarker(int(rich->size()) - 1), format);
+            } else {
+                worksheet->writeString(row, col, encodeXString(*text), format);
+            }
         } else if (const auto *flag = std::get_if<bool>(&cell.value)) {
             worksheet->writeBool(row, col, *flag, format);
         } else if (isErr(cell.value)) {
@@ -307,19 +318,26 @@ std::unique_ptr<QXlsx::Document> buildXlsx(const Workbook &wb, PatchManifest *ma
     doc->workbook()->setStringsToHyperlinksEnabled(false);
     doc->workbook()->setStringsToNumbersEnabled(false);
     doc->workbook()->setHtmlToRichStringEnabled(false);
-    // The engine style table -> QXlsx formats, built once. AGENT-NOTE: the
-    // v1 writer rebuilt the Format per cell; with full field coverage that
-    // is the same mapping work a hundred thousand times on a big sheet.
+    // The engine style table -> QXlsx formats, built once. AGENT-NOTE (M99,
+    // D-115): QXlsx only NUMBERS the cell formats here — it gives each distinct
+    // Format an xf index and writes it as the cell's s. The Format carries
+    // nothing but a discriminator (the style id as a font size, so equal-
+    // looking styles never collapse into one xf); xl/styles.xml itself is
+    // written by the post-pass from the model (xlsx_styles_write.h), the
+    // xf order read back below from the indices QXlsx assigned.
     QHash<qint32, QXlsx::Format> formats;
     const FormatFor formatFor = [&wb, &formats](qint32 styleId) -> QXlsx::Format {
         if (styleId == 0 || wb.style(styleId) == nullptr) {
             return {};
         }
         if (!formats.contains(styleId)) {
-            formats.insert(styleId, formatFromStyle(*wb.style(styleId)));
+            QXlsx::Format format;
+            format.setFontSize(styleId);
+            formats.insert(styleId, format);
         }
         return formats.value(styleId);
     };
+    RichSink richStrings;
     HiddenLists lists{hiddenListsSheetName(wb), {}};
     // M78 (D-087): the dxfs of the whole save — the source's first.
     DxfTable dxfs(wb.source.dxfs, wb.source.themeXml.isEmpty() ? ThemePalette::officeDefault()
@@ -355,7 +373,7 @@ std::unique_ptr<QXlsx::Document> buildXlsx(const Workbook &wb, PatchManifest *ma
             doc->mergeCells(QXlsx::CellRange(merge.topLeft.row + 1, merge.topLeft.col + 1,
                                              merge.bottomRight.row + 1, merge.bottomRight.col + 1));
         }
-        writeSheetCells(worksheet, wb, s, formatFor, headerText, &patch);
+        writeSheetCells(worksheet, wb, s, formatFor, headerText, &patch, manifest != nullptr ? &richStrings : nullptr);
         // A run of equal widths is one call: QXlsx splits its column records
         // on every call, so a width per column out to XFD took it minutes
         // (M69, found by tst_calc_io_corpus).
@@ -411,6 +429,18 @@ std::unique_ptr<QXlsx::Document> buildXlsx(const Workbook &wb, PatchManifest *ma
     }
     writeCharts(doc.get(), wb, manifest);
     if (manifest != nullptr) {
+        // The xf order QXlsx settled on (xf 0 is Normal's; ours start at 1).
+        qint32 xfCount = 0;
+        for (auto it = formats.constBegin(); it != formats.constEnd(); ++it) {
+            xfCount = qMax(xfCount, qint32(it.value().xfIndex()));
+        }
+        manifest->xfStyles.resize(xfCount);
+        for (auto it = formats.constBegin(); it != formats.constEnd(); ++it) {
+            if (it.value().xfIndexValid() && it.value().xfIndex() > 0) {
+                manifest->xfStyles[it.value().xfIndex() - 1] = *wb.style(it.key());
+            }
+        }
+        manifest->richStrings = richStrings;
         // Floating images (M39). QXlsx's insertImage re-encodes every image
         // as PNG and sizes it from the QImage's DPI, which loses the
         // author's format and extent, so pictures always travel in the
@@ -442,15 +472,6 @@ std::unique_ptr<QXlsx::Document> buildXlsx(const Workbook &wb, PatchManifest *ma
     // active tab unconditionally, or the file opens on the LAST sheet.
     doc->workbook()->setActiveSheet(wb.activeTab());
     return doc;
-}
-
-std::unique_ptr<QXlsx::Document> writeXlsx(const Workbook &wb, QString *error)
-{
-    // No post-pass without a file: the returned document carries everything
-    // QXlsx has a model for (which includes validations and conditional
-    // formats) but none of the manifest-only parts (autofilter, comments,
-    // tables, typed error cells, scoped names, properties, …).
-    return buildXlsx(wb, nullptr, error);
 }
 
 bool writeXlsxFile(const Workbook &wb, const QString &path, QString *error, QStringList *warnings)

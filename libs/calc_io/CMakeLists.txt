@@ -74,6 +74,15 @@ add_library(calc_io STATIC
     src/xlsx_sparklines.h
     src/xlsx_style.cpp
     src/xlsx_style.h
+    # M99 (D-115): cell formats and rich text read and written in full
+    src/xlsx_strings_write.cpp
+    src/xlsx_strings_write.h
+    src/xlsx_styles_elements.cpp
+    src/xlsx_styles_elements.h
+    src/xlsx_styles_read.cpp
+    src/xlsx_styles_read.h
+    src/xlsx_styles_write.cpp
+    src/xlsx_styles_write.h
     src/xlsx_text.cpp
     src/xlsx_text.h
     src/xlsx_write.cpp

@@ -77,6 +77,8 @@ class CalcHost : public Quick::DocumentHost {
     Q_PROPERTY(QindaOffice::Apps::QindaCalc::CalcSparklines *sparklines READ sparklines CONSTANT)
     // M90: Table Design's Table Name for the table under the cursor ("" outside one).
     Q_PROPERTY(QString tableName READ tableName NOTIFY cursorChanged)
+    // M99 (D-115): the colour of each tab, in the strip's order ("#rrggbb", "" for none).
+    Q_PROPERTY(QStringList sheetTabColors READ sheetTabColors NOTIFY sheetsChanged)
 public:
     CalcHost();
     ~CalcHost() override;
@@ -131,6 +133,11 @@ public:
     Q_INVOKABLE void applyNumberFormat(int index);
     Q_INVOKABLE void applyTextColor(const QColor &color);
     Q_INVOKABLE void applyFillColor(const QColor &color);
+    // M99 (D-115): the colour dialogs' answers — the sheet's tab colour, and
+    // the line colour the Borders commands draw with.
+    Q_INVOKABLE void applyTabColor(const QColor &color);
+    Q_INVOKABLE void applyBorderColor(const QColor &color);
+    [[nodiscard]] QStringList sheetTabColors() const;
 
     // ---- structure dialog answers (calc_host_structure.cpp) ----
     Q_INVOKABLE void applyRowHeight(qreal px);
@@ -369,6 +376,8 @@ signals:
     void pivotCalculatedRequested(); // M90: Table Design ▸ Rename / Resize Table
     void tableResizeRequested();
     void viewWindowRequested();  // M82: View ▸ New Window
+    void tabColorDialogRequested();    // M99: Tab Color ▸ More Colors…
+    void borderColorDialogRequested(); // M99: Line Color ▸ More Colors…
 
 protected:
     [[nodiscard]] QString filterString() const override;
@@ -399,11 +408,19 @@ private:
     void createStructureActions();
     void insertMenus();
     void syncStructureFromCursor();
-    void applyBorders(int bits, bool outlineOnly);
     void sortSelection(bool ascending);
     void autoSum();
     void toggleFreeze(bool on);
     [[nodiscard]] CalcEng::CellRange blockAroundSelection() const;
+    // calc_host_borders.cpp, calc_host_align.cpp (M99, D-115)
+    void createBorderActions();
+    void createAlignActions();
+    void insertLookMenus();
+    void syncLookFromCursor();
+    void syncBordersFromState();
+    void runBorders(const BorderPlan &plan, const QString &undoText);
+    [[nodiscard]] CalcEng::BorderEdge borderLine(std::optional<CalcEng::BorderStyle> style = std::nullopt) const;
+    [[nodiscard]] QList<Quick::MenuNode> bordersMenuNodes() const;
     // calc_host_rules.cpp
     void createRuleActions();
     void syncRulesFromCursor();
@@ -490,6 +507,8 @@ private:
     std::shared_ptr<WorkbookSnapshot> m_goalSeekBefore;
     bool m_circlesOn = false;
     QString m_condPreset; // the rule kind a gallery command opens the rule dialog on
+    CalcEng::BorderStyle m_borderStyle = CalcEng::BorderStyle::Thin; // M99: the line the Borders commands draw
+    std::optional<CalcEng::StyleColor> m_borderColor;                // none: automatic
     CalcSolver *m_solver = nullptr;         // M90: Data ▸ Solver
     CalcSparklines *m_sparklines = nullptr; // M90: Insert ▸ Sparklines, the Sparkline tab
 };

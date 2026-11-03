@@ -125,7 +125,8 @@ qt_add_qml_module(qindacalc_app
         src/calc_text_overflow.cpp src/calc_text_overflow.h
         src/calc_print_cells.cpp
     src/calc_print_notes.cpp src/calc_print_internal.h
-        src/spreadsheet_item_cells.cpp
+        src/spreadsheet_item_cells.cpp src/spreadsheet_item_cells.h
+        src/spreadsheet_item_text.cpp
         src/spreadsheet_item_panes.cpp
         src/calc_host_views.cpp
         # M82 (D-091): Custom Views
@@ -140,6 +141,13 @@ qt_add_qml_module(qindacalc_app
         src/calc_sparkline_look.cpp src/calc_sparkline_look.h
         src/calc_sparklines.cpp src/calc_sparklines.h
         src/calc_sparklines_edit.cpp
+        # M99 (D-115): cell formats and rich text as JSON (recovery, clipboard)
+        src/calc_style_json.cpp src/calc_style_json.h
+        src/calc_cell_paint.cpp src/calc_cell_paint.h
+        src/calc_format_ops.cpp
+        src/calc_host_borders.cpp
+        src/calc_host_align.cpp
+        src/calc_cell_text.cpp src/calc_cell_text.h
     QML_FILES ${qindacalc_qml}
 )
 target_include_directories(qindacalc_app PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)

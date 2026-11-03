@@ -301,6 +301,41 @@ QList<RawNode> scanDxfs(const QByteArray &stylesXml, QString *text)
     return out;
 }
 
+QHash<QString, RawNode> scanStyleParts(const QByteArray &stylesXml, QString *text)
+{
+    QHash<QString, RawNode> out;
+    *text = decoded(stylesXml);
+    QXmlStreamReader reader(*text);
+    Scope rootScope;
+    int depth = 0;
+    static const QSet<QString> kept{QStringLiteral("fonts"),      QStringLiteral("fills"),       QStringLiteral("borders"),
+                                    QStringLiteral("cellStyleXfs"), QStringLiteral("cellStyles"), QStringLiteral("tableStyles"),
+                                    QStringLiteral("colors"),      QStringLiteral("extLst")};
+    while (!reader.atEnd()) {
+        const qsizetype before = reader.characterOffset();
+        const auto token = reader.readNext();
+        if (token == QXmlStreamReader::EndElement) {
+            --depth;
+            continue;
+        }
+        if (token != QXmlStreamReader::StartElement) {
+            continue;
+        }
+        if (depth == 0) {
+            rootScope = pushed({}, reader); // <styleSheet>
+            ++depth;
+            continue;
+        }
+        const QString name = reader.name().toString();
+        if (kept.contains(name)) {
+            out.insert(name, readNode(reader, before, rootScope));
+        } else {
+            skipElement(reader);
+        }
+    }
+    return out;
+}
+
 QString startTag(const QString &text, const RawNode &node)
 {
     char16_t quote = 0;

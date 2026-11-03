@@ -35,6 +35,8 @@ namespace QindaOffice::Apps::QindaCalc {
 // properties. Absent keys in older payloads read as "none".
 [[nodiscard]] QJsonArray definedNamesToJson(const QList<CalcEng::DefinedName> &names);
 [[nodiscard]] QList<CalcEng::DefinedName> definedNamesFromJson(const QJsonArray &array);
+[[nodiscard]] QJsonObject stylesKeptToJson(const CalcEng::StylesKept &kept); // M99 (D-115)
+[[nodiscard]] CalcEng::StylesKept stylesKeptFromJson(const QJsonObject &object);
 [[nodiscard]] QJsonObject sourceToJson(const CalcEng::WorkbookSource &source);
 [[nodiscard]] CalcEng::WorkbookSource sourceFromJson(const QJsonObject &object);
 

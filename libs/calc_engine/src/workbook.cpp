@@ -17,6 +17,7 @@ Workbook::Workbook()
     // Style id 0 is the implicit default style so user styles start at 1;
     // the io bridge and the view treat 0 as "no explicit style".
     m_styles.append(CellStyle{});
+    m_styleIndex.insert(styleHash(m_styles.first()), 0);
 }
 
 QString Workbook::sheetName(qint32 index) const
@@ -213,6 +214,7 @@ void Workbook::setCellValue(qint32 sheet, const CellAddr &addr, const Value &val
     QSet<CellKey> changed;
     releaseArrayBlock(sheet, addr, &changed);
     Cell &cell = sheetAt(sheet).ensureCell(addr);
+    cell.rich.reset(); // retyping a cell replaces its runs (M99)
     cell.formula.clear();
     cell.ast.reset();
     cell.isVolatile = false;
@@ -237,6 +239,7 @@ void Workbook::installFormula(qint32 sheet, const CellAddr &addr, const NodePtr 
     QSet<CellKey> released;
     releaseArrayBlock(sheet, addr, &released); // before ensureCell: it may rehash
     Cell &cell = sheetAt(sheet).ensureCell(addr);
+    cell.rich.reset();
     cell.formula = formula;
     cell.ast = ast;
     cell.isVolatile = containsVolatileCall(ast);
@@ -343,17 +346,6 @@ void Workbook::recalcAll()
         }
     }
     recalc(all);
-}
-
-qint32 Workbook::addStyle(const CellStyle &style)
-{
-    m_styles.append(style);
-    return qint32(m_styles.size()) - 1;
-}
-
-const CellStyle *Workbook::style(qint32 id) const
-{
-    return id >= 0 && id < m_styles.size() ? &m_styles.at(id) : nullptr;
 }
 
 void Workbook::defineName(const QString &name, const RangeRef &target)

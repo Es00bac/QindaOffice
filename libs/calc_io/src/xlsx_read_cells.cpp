@@ -17,12 +17,16 @@ namespace QindaOffice::Calc::IO {
 
 namespace {
 
-// The text of a rich string element (<si>, <is>): every <t> directly in it
-// or in one of its <r> runs, phonetic runs and properties skipped. The
-// reader is left on the element's end tag. `element` must be a literal.
-QString richText(QXmlStreamReader &reader, QLatin1StringView element)
+// A rich string element (<si>, <is>) read to its end tag: the text — every
+// <t> directly in it or in one of its <r> runs, _xHHHH_ escapes decoded —
+// and, when there are runs with fonts or phonetic guides, those (M99,
+// D-115). `element` must be a literal.
+SharedString richString(QXmlStreamReader &reader, QLatin1StringView element, const ColorContext &colors,
+                        const QVector<RunFont> &fonts)
 {
-    QString text;
+    RichText rich;
+    QString plain;
+    bool hasRuns = false;
     while (!reader.atEnd()) {
         const auto token = reader.readNext();
         if (token == QXmlStreamReader::EndElement && reader.name() == element) {
@@ -32,12 +36,69 @@ QString richText(QXmlStreamReader &reader, QLatin1StringView element)
             continue;
         }
         if (reader.name() == QLatin1String("t")) {
-            text += reader.readElementText();
-        } else if (reader.name() != QLatin1String("r")) {
-            reader.skipCurrentElement(); // rPh, rPr, phoneticPr, extLst
+            plain += decodeXString(reader.readElementText());
+        } else if (reader.name() == QLatin1String("r")) {
+            hasRuns = true;
+            TextRun run;
+            while (!reader.atEnd()) {
+                const auto inner = reader.readNext();
+                if (inner == QXmlStreamReader::EndElement && reader.name() == QLatin1String("r")) {
+                    break;
+                }
+                if (inner != QXmlStreamReader::StartElement) {
+                    continue;
+                }
+                if (reader.name() == QLatin1String("rPr")) {
+                    run.font = readRunFont(reader, colors);
+                } else if (reader.name() == QLatin1String("t")) {
+                    run.text += decodeXString(reader.readElementText());
+                } else {
+                    reader.skipCurrentElement();
+                }
+            }
+            plain += run.text;
+            rich.runs.append(run);
+        } else if (reader.name() == QLatin1String("rPh")) {
+            PhoneticRun guide;
+            guide.start = reader.attributes().value(QLatin1String("sb")).toInt();
+            guide.end = reader.attributes().value(QLatin1String("eb")).toInt();
+            while (!reader.atEnd()) {
+                const auto inner = reader.readNext();
+                if (inner == QXmlStreamReader::EndElement && reader.name() == QLatin1String("rPh")) {
+                    break;
+                }
+                if (inner == QXmlStreamReader::StartElement) {
+                    if (reader.name() == QLatin1String("t")) {
+                        guide.text += decodeXString(reader.readElementText());
+                    } else {
+                        reader.skipCurrentElement();
+                    }
+                }
+            }
+            rich.phonetic.append(guide);
+        } else if (reader.name() == QLatin1String("phoneticPr")) {
+            const auto a = reader.attributes();
+            rich.phoneticSettings.present = true;
+            rich.phoneticSettings.type = a.value(QLatin1String("type")).toString();
+            rich.phoneticSettings.alignment = a.value(QLatin1String("alignment")).toString();
+            const int fontId = a.value(QLatin1String("fontId")).toInt();
+            if (fontId >= 0 && fontId < fonts.size()) {
+                rich.phoneticSettings.font = fonts.at(fontId);
+            }
+            reader.skipCurrentElement();
+        } else {
+            reader.skipCurrentElement(); // rPr outside a run, extLst
         }
     }
-    return decodeXString(text);
+    SharedString out;
+    out.text = plain;
+    if (!hasRuns) {
+        rich.runs.clear();
+    }
+    if (!rich.isTrivial()) {
+        out.rich = std::make_shared<const RichText>(std::move(rich));
+    }
+    return out;
 }
 
 std::optional<Value> isoDate(const QString &text)
@@ -53,16 +114,25 @@ std::optional<Value> isoDate(const QString &text)
     return serialFromDate(when.date()) + when.time().msecsSinceStartOfDay() / 86400000.0;
 }
 
-TypedCell typedValue(const QString &type, const QString &v, const QString &inlineText,
-                     const QStringList &sharedStrings)
+TypedCell typedValue(const QString &type, const QString &v, const SharedString &inlineString,
+                     const QList<SharedString> &sharedStrings)
 {
     if (type == QLatin1String("s")) {
         bool ok = false;
         const int index = v.trimmed().toInt(&ok);
-        return {ok && index >= 0 && index < sharedStrings.size() ? Value(sharedStrings.at(index)) : Value()};
+        if (!ok || index < 0 || index >= sharedStrings.size()) {
+            return {};
+        }
+        TypedCell cell;
+        cell.value = sharedStrings.at(index).text;
+        cell.rich = sharedStrings.at(index).rich;
+        return cell;
     }
     if (type == QLatin1String("inlineStr")) {
-        return {inlineText};
+        TypedCell cell;
+        cell.value = inlineString.text;
+        cell.rich = inlineString.rich;
+        return cell;
     }
     if (type == QLatin1String("str")) {
         return {decodeXString(v)};
@@ -94,24 +164,27 @@ TypedCell typedValue(const QString &type, const QString &v, const QString &inlin
 
 } // namespace
 
-QStringList readSharedStrings(const QByteArray &sstXml)
+QList<SharedString> readSharedStrings(const QByteArray &sstXml, const ColorContext &colors,
+                                      const QVector<RunFont> &fonts)
 {
-    QStringList out;
+    QList<SharedString> out;
     QXmlStreamReader reader(sstXml);
     while (!reader.atEnd()) {
         if (reader.readNext() == QXmlStreamReader::StartElement && reader.name() == QLatin1String("si")) {
-            out.append(richText(reader, QLatin1StringView("si")));
+            out.append(richString(reader, QLatin1StringView("si"), colors, fonts));
         }
     }
     return out;
 }
 
-QHash<quint64, TypedCell> readTypedCells(const QByteArray &sheetXml, const QStringList &sharedStrings)
+QHash<quint64, TypedCell> readTypedCells(const QByteArray &sheetXml, const QList<SharedString> &sharedStrings,
+                                         const ColorContext &colors, const QVector<RunFont> &fonts)
 {
-    return scanSheetCells(sheetXml, sharedStrings, {}).literals;
+    return scanSheetCells(sheetXml, sharedStrings, colors, fonts).literals;
 }
 
-CellScan scanSheetCells(const QByteArray &sheetXml, const QStringList &sharedStrings, const QSet<int> &watchedXfs)
+CellScan scanSheetCells(const QByteArray &sheetXml, const QList<SharedString> &sharedStrings,
+                        const ColorContext &colors, const QVector<RunFont> &fonts)
 {
     CellScan out;
     QXmlStreamReader reader(sheetXml);
@@ -161,15 +234,15 @@ CellScan scanSheetCells(const QByteArray &sheetXml, const QStringList &sharedStr
             addr = *parsed;
         }
         col = addr.col + 1;
-        if (!watchedXfs.isEmpty() && attributes.hasAttribute(QLatin1String("s"))) {
+        if (attributes.hasAttribute(QLatin1String("s")) && addr.isValid()) {
             const int xf = attributes.value(QLatin1String("s")).toInt();
-            if (watchedXfs.contains(xf) && addr.isValid()) {
-                out.watchedCells.insert(addr.key(), xf);
+            if (xf > 0) {
+                out.cellXfs.insert(addr.key(), xf);
             }
         }
         const int cm = attributes.value(QLatin1String("cm")).toInt();
         QString v;
-        QString inlineText;
+        SharedString inlineString;
         bool formula = false;
         bool valued = false;
         while (!reader.atEnd()) {
@@ -184,7 +257,7 @@ CellScan scanSheetCells(const QByteArray &sheetXml, const QStringList &sharedStr
                 v = reader.readElementText();
                 valued = true;
             } else if (reader.name() == QLatin1String("is")) {
-                inlineText = richText(reader, QLatin1StringView("is"));
+                inlineString = richString(reader, QLatin1StringView("is"), colors, fonts);
                 valued = true;
             } else {
                 if (reader.name() == QLatin1String("f")) {
@@ -199,7 +272,7 @@ CellScan scanSheetCells(const QByteArray &sheetXml, const QStringList &sharedStr
             }
         }
         if (!formula && valued && addr.isValid()) {
-            out.literals.insert(addr.key(), typedValue(type, v, inlineText, sharedStrings));
+            out.literals.insert(addr.key(), typedValue(type, v, inlineString, sharedStrings));
         }
     }
     return out;
