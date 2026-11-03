@@ -4,6 +4,7 @@
 #include "eval_refs.h"
 
 #include "eval_lambda.h"
+#include "sheet_qualifier.h"
 
 #include <functional>
 
@@ -23,6 +24,14 @@ StructTarget structTarget(const NodePtr &node, const EvalContext &ctx)
 
 qint32 resolveSheet(const RangeRef &ref, const EvalContext &ctx, bool *ok)
 {
+    if (ref.isExternal()) {
+        // Another workbook (M103, D-119): the host numbers its cached
+        // sheets; a link not resolved yet, or a sheet it does not hold, is
+        // #REF! like any sheet that is gone.
+        const qint32 id = ref.book > 0 ? ctx.host->externalSheetId(ref.book, unquotedSheetName(ref.sheet)) : -1;
+        *ok = id >= 0;
+        return id;
+    }
     if (ref.sheet.isEmpty()) {
         *ok = true;
         return ctx.sheet;
@@ -54,8 +63,8 @@ bool refView(const NodePtr &node, const EvalContext &ctx, RangeView *view)
         *view = {target.sheet, target.range};
         return target.ok();
     }
-    if (node->kind != Node::Kind::Ref) {
-        return false;
+    if (node->kind != Node::Kind::Ref || node->ref.isSpan()) {
+        return false; // a 3-D span is no single range (M103, eval_span.cpp)
     }
     *view = viewFromRef(node->ref, ctx);
     return view->isValid();
@@ -86,6 +95,17 @@ NodePtr nameBody(const NodePtr &node, const EvalContext &ctx, EvalContext *inner
 // data rows, as in Excel's SUM(Table1) (M69).
 std::optional<RangeRef> namedTarget(const NodePtr &node, const EvalContext &ctx)
 {
+    if (node->text.startsWith(QLatin1Char('[')) || node->text.startsWith(QLatin1Char('\''))) {
+        // A name of another workbook, [1]!Total (M103, D-119): the link's
+        // cache says what it refers to; its references are absolute.
+        const std::optional<ExternalNameParts> parts = splitExternalName(node->text);
+        bool numbered = false;
+        const qint32 book = parts ? parts->qualifier.book.toInt(&numbered) : 0;
+        if (!numbered || book <= 0) {
+            return std::nullopt;
+        }
+        return ctx.host->externalNamedRange(book, parts->name, parts->qualifier.first);
+    }
     const auto target = ctx.host->namedRange(node->text.toUpper());
     if (!target.has_value()) {
         qint32 sheet = -1;
@@ -125,9 +145,19 @@ QVector<DepTarget> collectTargets(const NodePtr &node, const EvalContext &ctx)
         }
         switch (n->kind) {
         case Node::Kind::Ref: {
+            // Every sheet of a 3-D span; another workbook's cache changes
+            // only when its link is updated, which recalculates (M103).
+            if (n->ref.isSpan()) {
+                for (const qint32 sheet : sheetsOf(n->ref, ctx)) {
+                    if (sheet < kExternalSheetBase) {
+                        out.append({sheet, n->ref.range});
+                    }
+                }
+                break;
+            }
             bool ok = false;
             const qint32 sheet = resolveSheet(n->ref, ctx, &ok);
-            if (ok) {
+            if (ok && sheet < kExternalSheetBase) {
                 out.append({sheet, n->ref.range});
             }
             break;
@@ -148,10 +178,10 @@ QVector<DepTarget> collectTargets(const NodePtr &node, const EvalContext &ctx)
             // range propagate to formulas using the name.
             const auto target = namedTarget(n, ctx);
             if (target.has_value()) {
-                bool ok = false;
-                const qint32 sheet = resolveSheet(*target, ctx, &ok);
-                if (ok) {
-                    out.append({sheet, target->range});
+                for (const qint32 sheet : sheetsOf(*target, ctx)) {
+                    if (sheet < kExternalSheetBase) {
+                        out.append({sheet, target->range});
+                    }
                 }
             }
             break;

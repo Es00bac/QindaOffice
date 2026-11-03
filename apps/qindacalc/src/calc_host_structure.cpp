@@ -126,7 +126,14 @@ void CalcHost::createStructureActions()
     });
     connect(make(ActionId::kInsertSheet, tr("&Insert Sheet"), {}, "plus"), &ActionEntry::triggered,
             this, [this] {
-                m_document->insertSheet(tr("Sheet%1").arg(m_document->workbook()->sheetCount() + 1));
+                // The first SheetN no sheet has: a name that is taken is
+                // refused by the engine (M103, D-119), never doubled.
+                const Workbook *wb = m_document->workbook();
+                int number = wb->sheetCount() + 1;
+                while (wb->sheetIndex(tr("Sheet%1").arg(number)) >= 0) {
+                    ++number;
+                }
+                m_document->insertSheet(tr("Sheet%1").arg(number));
             });
     connect(make(ActionId::kCalcSheetRename, tr("&Rename Sheet…")), &ActionEntry::triggered, this,
             [this] {

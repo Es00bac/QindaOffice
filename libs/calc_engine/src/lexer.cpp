@@ -155,6 +155,39 @@ bool startsOperand(const QString &input, int i)
         || c == QLatin1Char('[') || c == QLatin1Char('(');
 }
 
+// M103 (D-119): the '!' that ends a qualifier written without quotes after a
+// sheet name that is followed by ':' — Sheet1:Sheet3! — or -1. `colon` is
+// the index of the ':'.
+int spanQualifierEnd(const QString &s, int colon)
+{
+    int j = colon + 1;
+    while (j < s.size() && (s[j].isLetterOrNumber() || s[j] == QLatin1Char('_') || s[j] == QLatin1Char('.'))) {
+        ++j;
+    }
+    return j > colon + 1 && j < s.size() && s[j] == QLatin1Char('!') ? j : -1;
+}
+
+// M103: the '!' ending an unquoted external qualifier whose bracket group
+// ends at `end` ([1]Sheet1! · [Book2.xlsx]Sheet1:Sheet3! · [1]!), or -1.
+int externalQualifierEnd(const QString &s, int end)
+{
+    const auto word = [&s](int j) {
+        while (j < s.size() && (s[j].isLetterOrNumber() || s[j] == QLatin1Char('_') || s[j] == QLatin1Char('.'))) {
+            ++j;
+        }
+        return j;
+    };
+    int j = word(end);
+    if (j < s.size() && s[j] == QLatin1Char(':')) {
+        const int k = word(j + 1);
+        if (k == j + 1) {
+            return -1;
+        }
+        j = k;
+    }
+    return j < s.size() && s[j] == QLatin1Char('!') ? j : -1;
+}
+
 } // namespace
 
 QVector<Token> lexFormula(const QString &input)
@@ -346,6 +379,11 @@ QVector<Token> lexFormula(const QString &input)
             } else if (i < n && input[i] == QLatin1Char('!')) {
                 out.append({Token::Type::SheetName, word, start});
                 ++i;
+            } else if (const int span = i < n && input[i] == QLatin1Char(':') ? spanQualifierEnd(input, i) : -1; span > 0) {
+                // M103 (D-119): Sheet1:Sheet3! — one qualifier token naming
+                // both ends of a 3-D reference.
+                out.append({Token::Type::SheetName, input.mid(start, span - start), start});
+                i = span + 1;
             } else {
                 out.append({Token::Type::Identifier, word, start});
             }
@@ -353,10 +391,18 @@ QVector<Token> lexFormula(const QString &input)
         }
         if (c == QLatin1Char('[')) {
             // An unqualified structured reference ([@Sales], [Sales]). A
-            // group that runs straight into a name is an external
-            // workbook's index ([1]Sheet1!A1, [1]!Total): it stays the Op
-            // tokens it always was, which the parser refuses.
+            // group that runs straight into a name and a '!' is an external
+            // workbook ([1]Sheet1!A1, [1]!Total, M103); one that runs into a
+            // name without it stays the Op tokens it always was, which the
+            // parser refuses.
             const int end = bracketGroupEnd(input, i);
+            if (const int bang = end > 0 ? externalQualifierEnd(input, end) : -1; bang > 0) {
+                // M103 (D-119): [1]Sheet1! · [Book2.xlsx]Sheet1! · [1]! — the
+                // book and sheet in front of a reference or an external name.
+                out.append({Token::Type::SheetName, input.mid(start, bang - start), start});
+                i = bang + 1;
+                continue;
+            }
             const bool external = end > 0 && end < n
                 && (input[end].isLetterOrNumber() || input[end] == QLatin1Char('_') || input[end] == QLatin1Char('!')
                     || input[end] == QLatin1Char('$') || input[end] == QLatin1Char('\''));

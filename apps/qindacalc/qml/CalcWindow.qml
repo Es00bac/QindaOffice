@@ -133,6 +133,31 @@ OfficeWindow {
         canvas: Tk.Flex {
             direction: Tk.Flex.Column
             gap: 0
+            // M103 (D-119): a workbook opened with links to other workbooks
+            // reads none of them until the user says so (Excel's security
+            // warning bar); its cells show the values the file carried.
+            Tk.Notice {
+                objectName: "linksNotice"
+                visible: window.calc.links.updatePrompt
+                variant: "warning"
+                title: qsTr("Links to other workbooks")
+                text: qsTr("This workbook links to other workbooks, which could be unsafe. Update the links to get their latest values, or keep working with the values saved in this file.")
+                actions: [
+                    Tk.Button {
+                        objectName: "linksNoticeUpdate"
+                        small: true
+                        variant: "accent"
+                        text: qsTr("Update")
+                        onClicked: window.calc.links.answerPrompt(true)
+                    },
+                    Tk.Button {
+                        objectName: "linksNoticeKeep"
+                        small: true
+                        text: qsTr("Don't Update")
+                        onClicked: window.calc.links.answerPrompt(false)
+                    }
+                ]
+            }
             Tk.Box {
                 objectName: "formulaBar"
                 color: Tk.Theme.color.surface
@@ -405,6 +430,11 @@ OfficeWindow {
     CalcToolDialogs { id: tools; host: window.calc; hostItem: window.contentItem; manager: condFormat }
     CalcSolverDialogs { host: window.calc; hostItem: window.contentItem } // M90: Data ▸ Solver
     CalcSparklineDialogs { host: window.calc; hostItem: window.contentItem } // M90: sparklines, Table Design
+    EditLinksDialog { id: editLinks; host: window.calc; hostItem: window.contentItem } // M103: Data ▸ Edit Links
+    Connections {
+        target: window.calc.links
+        function onEditLinksRequested() { editLinks.load(); editLinks.open() }
+    }
     ValidationDialog { id: validation; host: window.calc }
     CommentDialog { id: commentDialog; onCommentApplied: function(text) { window.calc.setCommentText(text) } }
     FilterPopover { id: filterPopover; onFilterApplied: function(column, kept) { window.calc.applyFilterValues(column, kept) } }

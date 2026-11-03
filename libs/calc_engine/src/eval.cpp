@@ -108,6 +108,9 @@ QVector<Arg> buildCallArgs(const NodePtr &node, const FunctionSpec &spec, EvalCo
     for (int i = 0; i < node->args.size(); ++i) {
         const NodePtr &argNode = node->args.at(i);
         EvalContext &use = ctx.mode == ArrayMode::Legacy && spec.takesArrayAt(i) ? arrays : ctx;
+        if (appendSpanArgs(argNode, node->text, use, &args)) {
+            continue; // Sheet1:Sheet3!A1: a range per sheet, or an error (M103, D-119)
+        }
         RangeView view;
         if (spec.preserveRefArgs && refView(argNode, use, &view)) {
             args.append(view);
@@ -175,6 +178,9 @@ Arg evalCallArg(const NodePtr &node, EvalContext &ctx)
     if (node->args.size() < spec.minArgs || node->args.size() > spec.maxArgs) {
         return Err::Value;
     }
+    if (const auto refused = refusedSpanCall(node, ctx)) {
+        return *refused; // a 3-D reference where none is allowed (M103, D-119)
+    }
     const QVector<Arg> args = buildCallArgs(node, spec, ctx);
     return callFunction(spec, args, ctx, node); // lifting / intersection (M69)
 }
@@ -199,6 +205,9 @@ Arg evalArg(const NodePtr &node, EvalContext &ctx)
         return node->array ? Arg(arrayOf(*node->array)) : Arg(Value(Err::Value));
     }
     if (node->kind == Node::Kind::Ref) {
+        if (node->ref.isSpan()) {
+            return Err::Value; // a 3-D reference outside a function that takes one (M103)
+        }
         const bool single = node->ref.isSingleCell();
         const RangeView view = viewFromRef(node->ref, ctx);
         if (!view.isValid()) {
@@ -228,6 +237,9 @@ Arg evalArg(const NodePtr &node, EvalContext &ctx)
             }
             return Err::Name;
         }
+        if (target->isSpan()) {
+            return Err::Value; // M103: a name for a 3-D span, outside a function that takes one
+        }
         const RangeView view = viewFromRef(*target, ctx);
         if (!view.isValid()) {
             return Err::Ref;
@@ -255,7 +267,9 @@ Arg evalArg(const NodePtr &node, EvalContext &ctx)
         const bool rIsView = refView(node->right, ctx, &rView) || callView(node->right, ctx, &rView);
         if (lIsView && rIsView) {
             if (lView.sheet != rView.sheet) {
-                return Err::Ref; // 3-D refs are #NAME?-class in v1
+                // The range operator joins cells of ONE sheet. A 3-D reference
+                // is written Sheet1:Sheet3!A1 and never reaches this (M103).
+                return Err::Ref;
             }
             lView.range.topLeft.row = qMin(lView.range.topLeft.row, rView.range.topLeft.row);
             lView.range.topLeft.col = qMin(lView.range.topLeft.col, rView.range.topLeft.col);
@@ -323,6 +337,9 @@ Value evalNode(const NodePtr &node, EvalContext &ctx)
         if (!target.has_value()) {
             return Err::Name;
         }
+        if (target->isSpan()) {
+            return Err::Value; // M103
+        }
         const RangeView view = viewFromRef(*target, ctx);
         if (!view.isValid()) {
             return Err::Ref;
@@ -336,6 +353,9 @@ Value evalNode(const NodePtr &node, EvalContext &ctx)
         return ctx.mode == ArrayMode::Legacy ? implicitIntersection(ctx, view) : Value(Err::Value);
     }
     case Node::Kind::Ref: {
+        if (node->ref.isSpan()) {
+            return Err::Value; // M103
+        }
         const RangeView view = viewFromRef(node->ref, ctx);
         if (!view.isValid()) {
             return Err::Ref;
@@ -390,6 +410,9 @@ Value evalNode(const NodePtr &node, EvalContext &ctx)
         const FunctionSpec &spec = it.value();
         if (node->args.size() < spec.minArgs || node->args.size() > spec.maxArgs) {
             return Err::Value;
+        }
+        if (const auto refused = refusedSpanCall(node, ctx)) {
+            return *refused; // M103
         }
         const QVector<Arg> args = buildCallArgs(node, spec, ctx);
         return scalarFromArg(ctx, callFunction(spec, args, ctx, node));

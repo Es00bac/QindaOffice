@@ -52,7 +52,8 @@ qsizetype primaryEnd(const QVector<Token> &tokens, qsizetype k)
         return k + 1;
     case Token::Type::SheetName:
     case Token::Type::QuotedSheetName:
-        return tokens.at(k + 1).type == Token::Type::Ref ? k + 2 : -1;
+        // A reference, or (M103, D-119) the name of another workbook: [1]!Total.
+        return tokens.at(k + 1).type == Token::Type::Ref || tokens.at(k + 1).type == Token::Type::Identifier ? k + 2 : -1;
     case Token::Type::Identifier:
         if (isOp(tokens.at(k + 1), QLatin1StringView("("))) {
             const qsizetype close = matchingClose(tokens, k + 1, QLatin1StringView("("), QLatin1StringView(")"));

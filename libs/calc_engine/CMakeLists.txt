@@ -275,3 +275,15 @@ qt_add_resources(calc_engine calc_function_signatures
     BASE data
     FILES data/function_signatures.txt
 )
+
+# M103 (D-119): 3-D references (sheet_qualifier, eval_span, structure_spans)
+# and external workbook links (external_links*).
+target_sources(calc_engine PRIVATE
+    src/eval_span.cpp
+    src/external_links.cpp
+    src/external_links.h
+    src/external_links_ops.cpp
+    src/sheet_qualifier.cpp
+    src/sheet_qualifier.h
+    src/structure_spans.cpp
+)

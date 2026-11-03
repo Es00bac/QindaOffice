@@ -247,6 +247,7 @@ void readWorkbookFeatures(QXlsx::ZipReader &zip, Workbook *wb)
         Q_UNUSED(target);
         wb->source.macroEnabled = wb->source.macroEnabled || type.endsWith(QLatin1String("/vbaProject"));
     }
+    readExternalLinks(zip, wb); // M103 (D-119): the caches before any formula that reads them
 }
 
 } // namespace QindaOffice::Calc::IO

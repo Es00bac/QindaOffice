@@ -180,6 +180,28 @@ public:
         Q_UNUSED(pairs);
         return Err::Ref;
     }
+    // M103 (D-119): other workbooks, read from the cache a file carries
+    // (external_links.h). The sheet number — kExternalSheetBase and up, which
+    // cellValue and nonBlankCellsIn answer from the cache — of the sheet
+    // `sheet` of external link `book` (1-based, a file's [n]); -1 when the
+    // link, its cache or the sheet is missing (the reference is #REF!).
+    [[nodiscard]] virtual qint32 externalSheetId(qint32 book, const QString &sheet) const
+    {
+        Q_UNUSED(book);
+        Q_UNUSED(sheet);
+        return -1;
+    }
+    // What the defined name `name` of link `book` stands for ([1]!Total; with
+    // `sheet`, a name scoped to that sheet) as a reference into that book;
+    // nullopt for a name the cache does not hold or one that is no reference.
+    [[nodiscard]] virtual std::optional<RangeRef> externalNamedRange(qint32 book, const QString &name,
+                                                                     const QString &sheet) const
+    {
+        Q_UNUSED(book);
+        Q_UNUSED(name);
+        Q_UNUSED(sheet);
+        return std::nullopt;
+    }
 };
 
 // What a formula does with a range or an array where one value is wanted

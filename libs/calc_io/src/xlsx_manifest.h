@@ -171,6 +171,11 @@ struct PatchManifest {
     // workbook.xml's <customWorkbookViews> (xlsx_views.h); empty: none.
     QByteArray customWorkbookViewsXml;
 
+    // ---- M103 (D-119) ----
+    // The workbook's links to other workbooks, in the order a formula's [n]
+    // counts them: written last by xlsx_write_extlinks.cpp.
+    QList<ExternalLink> externalLinks;
+
     // ---- M74 (D-083): PivotTables (xlsx_write_pivot.h) ----
     // The pivots and caches written from the model, and what the carry
     // stage must do with the source's pivot parts: skip the replaced ones,

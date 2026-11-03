@@ -6,6 +6,7 @@
 #include "dependencies.h"
 #include "eval.h"
 #include "custom_view.h"
+#include "external_links.h"
 #include "sheet.h"
 
 #include <QDateTime>
@@ -314,6 +315,21 @@ public:
 
     // The source package's theme and document properties (D-069).
     WorkbookSource source;
+
+    // ---- other workbooks (M103, D-119; external_links.h) ----
+    // Excel's externalLink parts, in the order a formula's [n] counts them:
+    // document state, so undo and recovery carry it like the sheets.
+    QList<ExternalLink> externalLinks;
+    // EvalHost: a cached external sheet's number, and a name of the other
+    // workbook as a reference into it.
+    [[nodiscard]] qint32 externalSheetId(qint32 book, const QString &sheet) const override;
+    [[nodiscard]] std::optional<RangeRef> externalNamedRange(qint32 book, const QString &name,
+                                                             const QString &sheet) const override;
+    // What cellValue / nonBlankCellsIn answer for a sheet number from
+    // kExternalSheetBase up: the cache the file carried.
+    [[nodiscard]] Value externalCellValue(qint32 sheet, qint32 row, qint32 col) const;
+    [[nodiscard]] QVector<QPair<CellAddr, Value>> externalCellsIn(qint32 sheet, const CellRange &range) const;
+    [[nodiscard]] QString externalSheetName(qint32 sheet) const;
 
 private:
     static Value parseLiteral(const QString &input, bool *isFormula, NodePtr *ast,

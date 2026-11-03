@@ -22,6 +22,9 @@ Workbook::Workbook()
 
 QString Workbook::sheetName(qint32 index) const
 {
+    if (index >= kExternalSheetBase) {
+        return externalSheetName(index); // M103: empty for a sheet with no cache
+    }
     return index >= 0 && index < qint32(m_sheets.size()) ? m_sheets.at(size_t(index))->name() : QString();
 }
 
@@ -233,9 +236,13 @@ void Workbook::installFormula(qint32 sheet, const CellAddr &addr, const NodePtr 
     installFormula(sheet, addr, ast, formula, false);
 }
 
-void Workbook::installFormula(qint32 sheet, const CellAddr &addr, const NodePtr &ast,
-                              const QString &formula, bool dynamicArray)
+void Workbook::installFormula(qint32 sheet, const CellAddr &addr, const NodePtr &typed,
+                              const QString &typedText, bool dynamicArray)
 {
+    // M103 (D-119): a typed [Book2.xlsx]Sheet1!A1 is the link's number from
+    // here on, and a 3-D span has its first sheet first.
+    const NodePtr ast = resolveExternalBooks(*this, typed);
+    const QString formula = ast == typed ? typedText : nodeText(ast);
     QSet<CellKey> released;
     releaseArrayBlock(sheet, addr, &released); // before ensureCell: it may rehash
     Cell &cell = sheetAt(sheet).ensureCell(addr);
@@ -348,8 +355,11 @@ void Workbook::recalcAll()
     recalc(all);
 }
 
-void Workbook::defineName(const QString &name, const RangeRef &target)
+void Workbook::defineName(const QString &name, const RangeRef &typed)
 {
+    // A name for [Book2.xlsx]Sheet1!$A$1 holds the link's number (M103).
+    const NodePtr resolved = resolveExternalBooks(*this, Node::makeRef(typed));
+    const RangeRef &target = resolved->kind == Node::Kind::Ref ? resolved->ref : typed;
     removeName(name); // a redefinition may change the spelling's case
     m_names.insert(name, target);
     m_nameSpelling.insert(name.toUpper(), name);
@@ -404,7 +414,8 @@ QString Workbook::cellFormula(qint32 sheet, qint32 row, qint32 col) const
         return {};
     }
     const Cell *cell = m_sheets.at(size_t(sheet))->cellAt({row, col});
-    return cell != nullptr && cell->ast ? cell->formula : QString();
+    // FORMULATEXT shows another workbook as the formula bar does (M103).
+    return cell != nullptr && cell->ast ? externalFormulaForDisplay(*this, cell->formula) : QString();
 }
 
 CellFacts Workbook::cellFacts(qint32 sheet, qint32 row, qint32 col) const
@@ -453,6 +464,9 @@ bool Workbook::isFormulaHidden(qint32 sheet, const CellAddr &addr) const
 
 Value Workbook::cellValue(qint32 sheet, qint32 row, qint32 col) const
 {
+    if (sheet >= kExternalSheetBase) {
+        return externalCellValue(sheet, row, col); // another workbook's cache (M103)
+    }
     if (sheet < 0 || sheet >= qint32(m_sheets.size()) || row < 0 || col < 0) {
         return Err::Ref;
     }
@@ -472,6 +486,9 @@ CondFormat Workbook::condFormatFor(qint32 sheet, const CellAddr &addr) const
 QVector<QPair<CellAddr, Value>> Workbook::nonBlankCellsIn(qint32 sheet, const CellRange &range) const
 {
     QVector<QPair<CellAddr, Value>> out;
+    if (sheet >= kExternalSheetBase) {
+        return externalCellsIn(sheet, range); // M103
+    }
     if (sheet < 0 || sheet >= qint32(m_sheets.size()) || !range.isValid()) {
         return out;
     }

@@ -7,9 +7,11 @@
 //   1. pivot tables (xlsx_carry_book.cpp) — kept while their location's
 //      cells exist; they decide which pivot caches are needed;
 //   2. workbook parts (xlsx_carry_book.cpp) — caches (refreshOnLoad), the
-//      slicer and timeline caches whose pivot tables were kept, links,
+//      slicer and timeline caches whose pivot tables were kept,
 //      connections, the data model, custom XML, persons, the VBA project,
-//      and the workbook elements that name them;
+//      and the workbook elements that name them (the external links are
+//      not among them: xlsx_write_extlinks.cpp writes them from the model
+//      after this stage, M103);
 //   3. sheets (xlsx_carry_sheet.cpp, xlsx_carry_drawing.cpp) — drawing
 //      objects and legacy-drawing shapes, controls, page setup, the sheet
 //      extLst (slicers and timelines whose caches were kept), threaded

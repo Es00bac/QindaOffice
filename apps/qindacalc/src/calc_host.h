@@ -20,6 +20,7 @@
 #include "assistant_controller.h"
 #include "calc_solver.h"
 #include "calc_sparklines.h"
+#include "calc_links.h"
 #include "document_host.h"
 #include "spreadsheet_document.h"
 #include "spreadsheet_item.h"
@@ -79,6 +80,8 @@ class CalcHost : public Quick::DocumentHost {
     Q_PROPERTY(QString tableName READ tableName NOTIFY cursorChanged)
     // M99 (D-115): the colour of each tab, in the strip's order ("#rrggbb", "" for none).
     Q_PROPERTY(QStringList sheetTabColors READ sheetTabColors NOTIFY sheetsChanged)
+    // M103 (D-119): Data ▸ Edit Links and the update notice bar (calc_links.h).
+    Q_PROPERTY(QindaOffice::Apps::QindaCalc::CalcLinks *links READ links CONSTANT)
 public:
     CalcHost();
     ~CalcHost() override;
@@ -180,6 +183,7 @@ public:
     [[nodiscard]] Ai::AssistantController *assistant() const { return m_assistant; }
     [[nodiscard]] CalcSolver *solver() const { return m_solver; }
     [[nodiscard]] CalcSparklines *sparklines() const { return m_sparklines; }
+    [[nodiscard]] CalcLinks *links() const { return m_links; }
     // ---- M90: Table Design (calc_host_m90.cpp): "" or Excel's message ----
     [[nodiscard]] QString tableName() const;
     Q_INVOKABLE QVariantList pivotCalculatedFields() const;
@@ -486,6 +490,7 @@ private:
     // calculated fields — their commands, menus and enabled state.
     friend class CalcSolver;
     friend class CalcSparklines;
+    friend class CalcLinks;
     void createM90Actions();
     void insertM90Menus();
     void syncM90FromCursor();
@@ -511,6 +516,7 @@ private:
     std::optional<CalcEng::StyleColor> m_borderColor;                // none: automatic
     CalcSolver *m_solver = nullptr;         // M90: Data ▸ Solver
     CalcSparklines *m_sparklines = nullptr; // M90: Insert ▸ Sparklines, the Sparkline tab
+    CalcLinks *m_links = nullptr;           // M103: Data ▸ Edit Links, the update notice bar
 };
 
 } // namespace QindaOffice::Apps::QindaCalc

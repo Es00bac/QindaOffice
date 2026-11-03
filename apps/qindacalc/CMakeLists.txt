@@ -60,6 +60,8 @@ set(qindacalc_qml
     qml/SparklineColorsDialog.qml
     qml/SparklineCreateDialog.qml
     qml/SparklineHiddenDialog.qml
+    # M103 (D-119): Data ▸ Edit Links.
+    qml/EditLinksDialog.qml
 )
 foreach(qml_file IN LISTS qindacalc_qml)
     get_filename_component(qml_name "${qml_file}" NAME)
@@ -148,6 +150,11 @@ qt_add_qml_module(qindacalc_app
         src/calc_host_borders.cpp
         src/calc_host_align.cpp
         src/calc_cell_text.cpp src/calc_cell_text.h
+        # M103 (D-119): Edit Links, the update notice bar, the links in recovery
+        src/calc_link_ops.cpp
+        src/calc_links.cpp src/calc_links.h
+        src/calc_recovery_links.cpp src/calc_recovery_links.h
+        src/calc_recovery_values.cpp src/calc_recovery_values.h
     QML_FILES ${qindacalc_qml}
 )
 target_include_directories(qindacalc_app PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)

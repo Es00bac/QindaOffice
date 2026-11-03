@@ -169,7 +169,10 @@ void CalcFunctionsTest::fixtureRows()
                                 SOURCE_DIR "/../fixtures/functions/functions_m69.tsv",
                                 SOURCE_DIR "/../fixtures/functions/functions_m100.tsv",
                                 SOURCE_DIR "/../fixtures/functions/functions_m101.tsv",
-                                SOURCE_DIR "/../fixtures/functions/functions_m102.tsv"}) {
+                                SOURCE_DIR "/../fixtures/functions/functions_m102.tsv",
+                                // M103 (D-119): STDEVPA, VARPA and the *A / deviation
+                                // functions over several arguments (exprs_m103.txt).
+                                SOURCE_DIR "/../fixtures/functions/functions_m103.tsv"}) {
         QFile file(QString::fromLatin1(fixture));
         QVERIFY2(file.open(QIODevice::ReadOnly | QIODevice::Text), qPrintable(file.fileName()));
         while (!file.atEnd()) {

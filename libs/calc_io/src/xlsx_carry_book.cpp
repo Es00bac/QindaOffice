@@ -133,8 +133,9 @@ bool remapIds(Ooxml::XmlElement &element, const QHash<QString, QString> &ids)
     return true;
 }
 
-// <externalReferences>, <pivotCaches> and <extLst> of the source workbook,
-// with the relationship ids this phase made.
+// <pivotCaches> and <extLst> of the source workbook, with the relationship
+// ids this phase made. (<externalReferences> and the externalLink parts are
+// not carried: they are written from Workbook::externalLinks, M103.)
 void writeWorkbookElements(Context &ctx, const QHash<QString, QString> &ids)
 {
     const Ooxml::XmlElementPtr root = parse(ctx.source().data(ctx.sourceWorkbook()));
@@ -144,23 +145,8 @@ void writeWorkbookElements(Context &ctx, const QHash<QString, QString> &ids)
     const QString s = QString::fromUtf16(Ooxml::Ns::S);
     const QString r = QString::fromUtf16(Ooxml::Ns::R);
     QByteArray workbook = ctx.part(kWorkbookPart);
-    if (const Ooxml::XmlElement *references = root->child(s, u"externalReferences")) {
-        QByteArray xml;
-        for (const Ooxml::XmlElement *reference : references->elements(s, u"externalReference")) {
-            const QString id = ids.value(reference->attribute(r, u"id"));
-            if (id.isEmpty()) {
-                // A formula's [n] counts these: one missing would shift the rest.
-                ctx.warn(QObject::tr("An external link could not be kept; formulas that use later links may point at the wrong workbook."));
-                break;
-            }
-            xml += QByteArrayLiteral("<externalReference r:id=\"") + id.toUtf8() + QByteArrayLiteral("\"/>");
-        }
-        // Directly after </sheets>: before the definedNames written there.
-        if (!xml.isEmpty()) {
-            static_cast<void>(insertAfterTag(&workbook, QStringLiteral("sheets"),
-                                             QByteArrayLiteral("<externalReferences>") + xml + QByteArrayLiteral("</externalReferences>")));
-        }
-    }
+    // M103 (D-119): <externalReferences> and the externalLink parts are
+    // written from the model, last (xlsx_write_extlinks.cpp).
     if (const Ooxml::XmlElement *caches = root->child(s, u"pivotCaches")) {
         QByteArray xml;
         for (const Ooxml::XmlElement *cache : caches->elements(s, u"pivotCache")) {
@@ -286,8 +272,8 @@ void carryWorkbookParts(Context &ctx, CarryState &state)
         }
         const QString kind = relKind(rel.type);
         const QString target = source.targetPart(workbook, rel);
-        if (target.isEmpty() || !source.contains(target)) {
-            continue; // refused when the workbook was read (and said so then)
+        if (target.isEmpty() || !source.contains(target) || kind == QLatin1String("externalLink")) {
+            continue; // refused when the workbook was read (and said so then); links: M103
         }
         if (kind == QLatin1String("pivotCacheDefinition") && !state.keptCacheParts.contains(target)) {
             continue; // no kept pivot table uses it

@@ -258,15 +258,19 @@ void registerStatisticalFunctions(QHash<QString, FunctionSpec> &r)
                               return count;
                           }});
     // M10: *A variants count text as 0 and logicals as 1/0 (Excel rule).
+    // M103 (D-119): over EVERY argument — a 3-D reference arrives as a range
+    // per sheet, and AVERAGEA(A1:A3, B1:B3) read only the first before.
     const auto aggA = [](bool average, bool extrema, bool maxima) {
         return FunctionSpec{1, 255, false,
                             [average, extrema, maxima](EvalContext &ctx,
                                                        const QVector<Arg> &args) -> Value {
-                                const auto *rangeView = std::get_if<RangeView>(&args.at(0));
-                                if (!rangeView) return Err::Value;
                                 QVector<Value> values;
-                                const Value err = sparseRangeValues(ctx, *rangeView, &values);
-                                if (isErr(err)) return err;
+                                for (const Arg &arg : args) {
+                                    QVector<Value> part;
+                                    const Value err = sparseArgValues(ctx, arg, &part);
+                                    if (isErr(err)) return err;
+                                    values += part;
+                                }
                                 double result = 0;
                                 bool any = false;
                                 for (const Value &v : values) {

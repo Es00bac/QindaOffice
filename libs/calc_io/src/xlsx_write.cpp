@@ -461,6 +461,7 @@ std::unique_ptr<QXlsx::Document> buildXlsx(const Workbook &wb, PatchManifest *ma
         planPivotParts(wb, manifest); // M74 (D-083)
         manifest->source = wb.source;
         manifest->protection = wb.protection;
+        manifest->externalLinks = wb.externalLinks; // M103 (D-119)
     } else {
         // No post-pass: the workbook range names go through QXlsx itself.
         const QHash<QString, RangeRef> &names = wb.namedRanges();

@@ -31,6 +31,13 @@ QQuickRootItem#CalcWindow
                     QQuickRectangle#tabFocus_0 [hidden]
               QQuickRectangle#boxFocusRing [hidden]
             Flex#dockZone_overlay [hidden]
+            Notice#linksNotice [hidden]
+              Button#linksNoticeKeep [hidden]
+              Button#linksNoticeUpdate [hidden]
+              IconButton#noticeDismiss [hidden]
+              Label#noticeText [hidden]
+              Label#noticeTitle [hidden]
+              QQuickRectangle#boxFocusRing [hidden]
             ScrollBar#gridHScroll
             ScrollBar#gridSplitHScroll [hidden]
             ScrollBar#gridSplitVScroll [hidden]

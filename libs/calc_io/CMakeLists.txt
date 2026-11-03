@@ -36,6 +36,10 @@ add_library(calc_io STATIC
     src/xlsx_carry_write.cpp
     src/xlsx_carry_xml.cpp
     src/xlsx_carry_xml.h
+    # M103 (D-119): Excel's externalLink parts.
+    src/xlsx_extlinks.h
+    src/xlsx_read_extlinks.cpp
+    src/xlsx_write_extlinks.cpp
     src/xlsx_formula.cpp
     src/xlsx_formula.h
     src/xlsx_formula_tokens.cpp

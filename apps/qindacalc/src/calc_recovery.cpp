@@ -5,6 +5,8 @@
 #include "calc_style_json.h"
 
 #include "calc_recovery_features.h"
+#include "calc_recovery_links.h"
+#include "calc_recovery_values.h"
 #include "calc_recovery_pivots.h"
 #include "calc_recovery_rules.h"
 #include "calc_recovery_views.h"
@@ -21,42 +23,6 @@ namespace CalcEng = QindaOffice::Calc;
 namespace QindaOffice::Apps::QindaCalc {
 
 namespace {
-
-// --- Value ------------------------------------------------------------
-// Typed, never display text: toText() of the string "007" and of the number
-// 7 both read "007"/"7", so a text cell that looks numeric would come back
-// as a number. Each variant alternative gets its own key.
-QJsonObject valueToJson(const CalcEng::Value &value)
-{
-    QJsonObject out;
-    if (const auto *d = std::get_if<double>(&value)) {
-        out.insert(QStringLiteral("n"), *d);
-    } else if (const auto *t = std::get_if<QString>(&value)) {
-        out.insert(QStringLiteral("t"), *t);
-    } else if (const auto *b = std::get_if<bool>(&value)) {
-        out.insert(QStringLiteral("b"), *b);
-    } else if (const auto *e = std::get_if<CalcEng::Err>(&value)) {
-        out.insert(QStringLiteral("e"), CalcEng::errText(*e));
-    }
-    return out; // monostate: {} (blank)
-}
-
-CalcEng::Value valueFromJson(const QJsonObject &object)
-{
-    if (object.contains(QStringLiteral("n"))) {
-        return object.value(QStringLiteral("n")).toDouble();
-    }
-    if (object.contains(QStringLiteral("t"))) {
-        return object.value(QStringLiteral("t")).toString();
-    }
-    if (object.contains(QStringLiteral("b"))) {
-        return object.value(QStringLiteral("b")).toBool();
-    }
-    if (object.contains(QStringLiteral("e"))) {
-        return CalcEng::errFromExport(object.value(QStringLiteral("e")).toString());
-    }
-    return CalcEng::Value{};
-}
 
 // --- ChartSpec --------------------------------------------------------
 QJsonObject chartToJson(const CalcEng::ChartSpec &chart)
@@ -227,6 +193,7 @@ QByteArray snapshotToJson(const WorkbookSnapshot &snapshot)
     root.insert(QStringLiteral("protection"), workbookProtectionToJson(snapshot.protection));
     root.insert(QStringLiteral("pivotCaches"), pivotCachesToJson(snapshot.pivotCaches)); // M74
     root.insert(QStringLiteral("customViews"), customViewSpecsToJson(snapshot.customViews)); // M82
+    root.insert(QStringLiteral("externalLinks"), externalLinksToJson(snapshot.externalLinks)); // M103
 
     QJsonArray charts;
     for (const CalcEng::ChartSpec &chart : snapshot.charts) {
@@ -378,6 +345,7 @@ bool snapshotFromJson(const QByteArray &json, WorkbookSnapshot *out, QString *er
     snapshot.protection = workbookProtectionFromJson(root.value(QStringLiteral("protection")).toObject());
     snapshot.pivotCaches = pivotCachesFromJson(root.value(QStringLiteral("pivotCaches")).toArray()); // M74
     snapshot.customViews = customViewSpecsFromJson(root.value(QStringLiteral("customViews")).toArray()); // M82
+    snapshot.externalLinks = externalLinksFromJson(root.value(QStringLiteral("externalLinks")).toArray()); // M103
     for (const QJsonValue &value : root.value(QStringLiteral("charts")).toArray()) {
         snapshot.charts.append(chartFromJson(value.toObject()));
     }

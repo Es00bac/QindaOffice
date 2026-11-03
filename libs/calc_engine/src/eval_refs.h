@@ -28,6 +28,28 @@ constexpr int kMaxNameDepth = 32;
 // A reference as a range of a resolved sheet (invalid when the sheet is gone).
 [[nodiscard]] RangeView viewFromRef(const RangeRef &ref, const EvalContext &ctx);
 
+// M103 (D-119), eval_span.cpp: every sheet a reference reaches, in sheet
+// order — the one of an ordinary reference, the sheets from the first end of
+// a 3-D span to the last in the workbook's CURRENT order (or the external
+// workbook's), numbered as the host answers (kExternalSheetBase for another
+// workbook's). Empty when a sheet is missing: the reference is #REF!.
+[[nodiscard]] QVector<qint32> sheetsOf(const RangeRef &ref, const EvalContext &ctx);
+
+// The functions Excel lets a 3-D reference stand in (SUM, AVERAGE, …).
+[[nodiscard]] bool spanFunction(const QString &upperName);
+
+// A call of a function outside that list with a 3-D reference among its
+// arguments is #VALUE! whatever the function would have done with an error
+// argument (COUNTIF counts nothing in one): the answer, or nullopt.
+[[nodiscard]] std::optional<Value> refusedSpanCall(const NodePtr &call, const EvalContext &ctx);
+
+// buildCallArgs' hook: when `argNode` is a reference (or a name) that spans
+// sheets, appends what the call receives for it — one range per sheet for a
+// function that takes 3-D references, #VALUE! for any other, #REF! when an
+// end sheet is gone — and returns true. Every other argument returns false.
+[[nodiscard]] bool appendSpanArgs(const NodePtr &argNode, const QString &functionName, EvalContext &ctx,
+                                  QVector<Arg> *args);
+
 // A structured reference node resolved for the formula's cell.
 [[nodiscard]] StructTarget structTarget(const NodePtr &node, const EvalContext &ctx);
 

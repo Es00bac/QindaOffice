@@ -233,6 +233,9 @@ void registerLookupFunctions(QHash<QString, FunctionSpec> &r)
                                   return Arg(Err::Ref);
                               }
                               RangeRef ref = parsed.root->ref;
+                              if (ref.isSpan() || ref.isExternal()) {
+                                  return Arg(Err::Ref); // neither a 3-D span nor a closed workbook (M103)
+                              }
                               if (ref.sheet.isEmpty()) {
                                   ref.sheet = ctx.host->sheetName(ctx.sheet);
                               }
