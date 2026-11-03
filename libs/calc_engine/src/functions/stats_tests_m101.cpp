@@ -291,6 +291,10 @@ Value standardErrorYX(const EvalContext &ctx, const Arg &yArg, const Arg &xArg)
 
 // The values STDEVPA / VARPA count: numbers, TRUE = 1, FALSE = 0, and text
 // in a range or array as 0 (a typed value must still read as a number).
+// AGENT-NOTE: read sparsely — empty cells are not values here, and the sparse
+// reader walks every area of a union reference ((A1:A2,C1:C2), M102/D-118);
+// the flat reader refuses a union, which made these four #VALUE! after the
+// M101 and M102 merge (tst_calc_refops everyAcceptingFunctionReadsEveryArea).
 Value gatherAllValues(const EvalContext &ctx, const Arg &arg, QVector<double> *out)
 {
     if (const auto *value = std::get_if<Value>(&arg)) {
@@ -308,7 +312,7 @@ Value gatherAllValues(const EvalContext &ctx, const Arg &arg, QVector<double> *o
         return {};
     }
     QVector<Value> values;
-    if (const Value err = flatArgValues(ctx, arg, &values); isErr(err)) {
+    if (const Value err = sparseArgValues(ctx, arg, &values); isErr(err)) {
         return err;
     }
     for (const Value &v : std::as_const(values)) {
