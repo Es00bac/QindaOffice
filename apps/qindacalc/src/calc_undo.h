@@ -60,6 +60,10 @@ struct SheetSnapshot {
     QList<CalcEng::KeptRule> keptRules;
     QList<CalcEng::Sheet::CustomView> customViews; // M82 (D-091): its part of each Custom View
     QList<CalcEng::SparklineGroup> sparklines;      // M90 (D-098)
+    // M104 (D-121): Show Formulas, Ignore Error and the Watch Window's cells.
+    bool showFormulas = false;
+    QList<CalcEng::IgnoredError> ignoredErrors;
+    QList<CalcEng::CellAddr> watches;
 };
 
 struct WorkbookSnapshot {
@@ -75,6 +79,7 @@ struct WorkbookSnapshot {
     CalcEng::WorkbookProtection protection; // M66 (D-075)
     QList<CalcEng::PivotCache> pivotCaches; // M74 (D-083)
     QList<CalcEng::CustomViewSpec> customViews; // M82 (D-091)
+    CalcEng::CalcSettings calc;                 // M104 (D-121): calculation mode, iteration, precision
     qint32 activeSheet = 0;
 };
 

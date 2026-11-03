@@ -29,6 +29,12 @@ public:
     [[nodiscard]] FormattedText format(const Value &value) const;
     [[nodiscard]] FormattedText formatNumber(double number) const;
     [[nodiscard]] FormattedText formatText(const QString &text) const;
+    // The number as this format shows it, for Excel's "Set precision as
+    // displayed" (M104, D-121): rounded to the section's decimal places
+    // (after a percent's x100), half away from zero on the 15 significant
+    // digits Excel keeps. A date-only format shows whole days; General,
+    // scientific, time and text formats are returned unchanged.
+    [[nodiscard]] double roundedToDisplay(double number) const;
 
     // Built-in xlsx numFmtId 0-49 table lookup (plan section 7.2).
     [[nodiscard]] static QString builtinCode(int numFmtId);

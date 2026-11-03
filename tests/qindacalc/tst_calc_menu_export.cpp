@@ -19,6 +19,15 @@ namespace Protocol = QindaQt::Shell::GlobalMenu::Protocol;
 class CalcMenuExportTest final : public QObject {
     Q_OBJECT
 
+    static int countItems(const Protocol::MenuItem &item)
+    {
+        int count = 1;
+        for (const Protocol::MenuItem &child : item.children) {
+            count += countItems(child);
+        }
+        return count;
+    }
+
     static void collectActions(const Protocol::MenuItem &item, QStringList &ids)
     {
         if (item.kind == Protocol::MenuItemKind::Action) {
@@ -47,12 +56,14 @@ private slots:
         // joined Insert, Data and Format. Page Layout (M78, D-087).
         QCOMPARE(titles, (QStringList{QStringLiteral("File"), QStringLiteral("Edit"), QStringLiteral("View"),
                                       QStringLiteral("Insert"), QStringLiteral("Format"), QStringLiteral("Page Layout"),
-                                      QStringLiteral("Data"),
+                                      QStringLiteral("Formulas"), QStringLiteral("Data"),
                                       QStringLiteral("Sheet"), QStringLiteral("Review"), QStringLiteral("AI"),
                                       QStringLiteral("Settings"), QStringLiteral("Help")}));
         QStringList ids;
+        int totalItems = 0;
         for (const Protocol::MenuItem &item : snapshot.tree.items) {
             collectActions(item, ids);
+            totalItems += countItems(item);
         }
         QVERIFY2(ids.size() > 60, qPrintable(QString::number(ids.size())));
         QStringList unresolved;
@@ -64,6 +75,19 @@ private slots:
         QVERIFY2(unresolved.isEmpty(), qPrintable(unresolved.join(QLatin1Char(' '))));
         // The generated template ids are in the tree and stable.
         QVERIFY(ids.filter(QStringLiteral("calcTemplate_")).size() >= 1);
+        // M104 (D-121): the Formulas tab's commands are on the panel with their stable ids — and the 505
+        // function commands are not (the desktop's validator takes 1,024 items in a tree), only the
+        // Function Library's category entries that open Insert Function on a category.
+        for (const char *id : {"calcInsertFunctionAction", "calcAutoSumAverageAction", "calcAutoSumMoreAction", "calcNameManagerAction",
+                               "calcDefineNameAction", "calcPasteNamesAction", "calcCreateNamesAction", "calcTracePrecedentsAction",
+                               "calcTraceDependentsAction", "calcRemoveArrowsAction", "calcShowFormulasAction", "calcErrorCheckingAction",
+                               "calcTraceErrorAction", "calcCircularReferencesAction", "calcEvaluateFormulaAction", "calcWatchWindowAction",
+                               "calcCalcAutomaticAction", "calcCalcManualAction", "calcCalculateNowAction", "calcCalculateSheetAction",
+                               "calcFormulaOptionsAction", "calcFunctionCategory_Financial", "calcFunctionCategory_LookupReference"}) {
+            QVERIFY2(ids.contains(QString::fromLatin1(id)), id);
+        }
+        QVERIFY(ids.filter(QStringLiteral("calcFunction_")).isEmpty());
+        QVERIFY2(totalItems < 1024, qPrintable(QStringLiteral("the tree has %1 items; the desktop's validator takes 1,024").arg(totalItems)));
         // M90 commands keep the same stable identity on the panel and ribbon.
         for (const char *id : {"calcSolverAction", "calcInsertSparklineLineAction", "calcInsertSparklineColumnAction",
                                "calcInsertSparklineWinLossAction", "calcSparklineEditDataAction", "calcSparklineHighPointAction",

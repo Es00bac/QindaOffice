@@ -100,3 +100,7 @@ qqo_add_calc_io_test(tst_calc_io_stats)
 # _TRO_ calls and the 365 functions' _xlfn. spellings, in a hand-built
 # Excel-shaped package: read, evaluate, save schema-valid, read back equal.
 qqo_add_calc_io_test(tst_calc_io_lambda)
+# M104 (D-121): <calcPr> (mode, iteration, precision), Show Formulas, Ignore
+# Error and the Watch Window's cells, and defined names' comments — from
+# Excel-shaped packages, through a save, schema-valid.
+qqo_add_calc_io_test(tst_calc_io_formulas)

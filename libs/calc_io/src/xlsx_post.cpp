@@ -148,7 +148,7 @@ bool applyPatchManifest(QByteArray *package, const PatchManifest &manifest, QStr
         }
         // Frozen panes and the selection cell live inside <sheetView> —
         // QXlsx writes it self-closed, so expand it.
-        if (patch.freezeRows != 0 || patch.freezeCols != 0 || !patch.activeCell.isEmpty()) {
+        if (patch.freezeRows != 0 || patch.freezeCols != 0 || !patch.activeCell.isEmpty() || patch.showFormulas) {
             QByteArray &xml = parts[patch.sheetPart];
             QByteArray view = QByteArrayLiteral("<sheetView showRuler=\"0\" workbookViewId=\"0\"/>");
             if (!xml.contains(view)) {
@@ -176,7 +176,9 @@ bool applyPatchManifest(QByteArray *package, const PatchManifest &manifest, QStr
                     + QByteArrayLiteral("\" sqref=\"") + patch.activeCell.toUtf8()
                     + QByteArrayLiteral("\"/>");
             }
-            xml.replace(view, QByteArrayLiteral("<sheetView showRuler=\"0\" workbookViewId=\"0\">")
+            xml.replace(view, QByteArrayLiteral("<sheetView")
+                                  + (patch.showFormulas ? QByteArrayLiteral(" showFormulas=\"1\"") : QByteArray())
+                                  + QByteArrayLiteral(" showRuler=\"0\" workbookViewId=\"0\">")
                                   + inner + QByteArrayLiteral("</sheetView>"));
         }
         if (!patch.commentsPart.isEmpty()) {

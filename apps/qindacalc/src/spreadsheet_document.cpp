@@ -130,6 +130,12 @@ bool SpreadsheetDocument::load(const QString &path, QString *error)
 bool SpreadsheetDocument::save(const QString &path, QString *error)
 {
     bool ok = false;
+    // "Recalculate workbook before saving" (M104): a manual workbook is brought up to date first.
+    if (m_workbook.calcSettings().mode == CalcEng::CalcSettings::Mode::Manual && m_workbook.calcSettings().calcOnSave
+        && m_workbook.needsCalculation()) {
+        m_workbook.calculateNow();
+        emit contentChanged();
+    }
     if (path.endsWith(QLatin1String(".xlsx"), Qt::CaseInsensitive)
         || path.endsWith(QLatin1String(".xlsm"), Qt::CaseInsensitive)) {
         // What this save could not carry (a thread whose note was edited,

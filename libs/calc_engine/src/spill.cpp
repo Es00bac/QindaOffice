@@ -58,43 +58,16 @@ void Workbook::recalcPass(const QSet<CellKey> &edited, bool withVolatile, QSet<C
     QSet<CellKey> dirty = m_dependencies.dependentsOf(seeds);
     if (withVolatile) {
         dirty |= m_dependencies.volatileCells();
+        if (m_calc.iterate && !m_cycleCells.isEmpty()) {
+            // Iterative calculation: the circular cells are calculated again
+            // by every calculation, and what reads them with them (M104).
+            dirty |= m_dependencies.dependentsOf(m_cycleCells);
+        }
     }
     dirty |= seeds;
-    QSet<CellKey> cycles;
-    const QVector<CellKey> order = topoOrder(dirty, m_dependencies, &cycles);
-    for (const CellKey &key : order) {
-        Sheet &sheet = sheetAt(key.sheet());
-        Cell *cell = sheet.cellAt({key.row(), key.col()});
-        if (cell == nullptr || !cell->ast) {
-            continue;
-        }
-        EvalContext ctx{this, key.sheet(), {key.row(), key.col()}};
-        const CellRange block = cell->arrayRange;
-        if (!cell->dynamicArray && !block.isValid()) {
-            // A formula Excel stored without the dynamic-array mark keeps
-            // its implicit intersection (M69, D-078).
-            ctx.mode = ArrayMode::Legacy;
-            cell->value = evalNode(cell->ast, ctx);
-            continue;
-        }
-        // Dynamic arrays and legacy array formulas evaluate as arrays: a
-        // function wanting one value is applied to each element (lifting).
-        ctx.mode = ArrayMode::Dynamic;
-        // AGENT-GUARD: hold the AST and never touch `cell` again here —
-        // spilling inserts cells, which may rehash the sheet under it.
-        const NodePtr ast = cell->ast;
-        if (block.isValid()) {
-            applyArrayBlock(key.sheet(), {key.row(), key.col()}, block, evalArg(ast, ctx), spillChanged);
-            continue;
-        }
-        applySpill(key.sheet(), {key.row(), key.col()}, evalArg(ast, ctx), spillChanged);
-    }
-    for (const CellKey &key : cycles) {
-        if (Cell *cell = sheetAt(key.sheet()).cellAt({key.row(), key.col()})) {
-            cell->value = Err::Circular;
-        }
-        dropSpill(key, spillChanged);
-    }
+    // The order, the cells themselves and the cycles are calc_iterate.cpp's
+    // (M104): a cycle is an error, or iterated when the settings say so.
+    evaluateDirty(dirty, spillChanged);
 }
 
 QSet<CellKey> Workbook::anchorsCovering(const QSet<CellKey> &edited) const

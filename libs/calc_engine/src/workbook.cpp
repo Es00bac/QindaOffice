@@ -1,16 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "workbook.h"
+#include "number_format.h"
 #include "row_visibility.h"
 
 namespace QindaOffice::Calc {
-
-namespace {
-// A spill writes cells its anchor's readers do not depend on through the
-// anchor, so recalc runs follow-up passes from the cells a pass spilled
-// into or cleared (M66, D-075). Real chains settle in two or three; the
-// bound only stops a pathological ping-pong between spills.
-constexpr int kMaxSpillRounds = 16;
-} // namespace
 
 Workbook::Workbook()
 {
@@ -108,6 +101,8 @@ void Workbook::reindexAll()
     // below spills every anchor afresh.
     resetSpills();
     m_dependencies.clear();
+    m_stale.clear(); // everything is calculated below; sheet indices may have moved (M104)
+    m_cycleCells.clear();
     QSet<CellKey> all;
     for (qint32 s = 0; s < qint32(m_sheets.size()); ++s) {
         Sheet &sheet = *m_sheets.at(size_t(s));
@@ -220,6 +215,14 @@ void Workbook::setCellValue(qint32 sheet, const CellAddr &addr, const Value &val
     cell.arrayRange = {};
     claimCell(cell);
     cell.value = value;
+    if (!m_calc.fullPrecision) {
+        // Set precision as displayed (M104): a number is kept as its cell's format shows it.
+        if (auto *number = std::get_if<double>(&cell.value)) {
+            if (const CellStyle *cellStyle = style(sheetAt(sheet).styleIdAt(addr))) {
+                *number = NumberFormat(cellStyle->numberFormat).roundedToDisplay(*number);
+            }
+        }
+    }
     m_dependencies.updateCell(CellKey(sheet, addr.row, addr.col), {});
     changed.insert(CellKey(sheet, addr.row, addr.col));
     editedCells(changed);
@@ -274,7 +277,45 @@ void Workbook::editedCells(const QSet<CellKey> &edited)
         m_batchEdited |= edited;
         return;
     }
-    recalc(edited);
+    applyEdit(edited);
+}
+
+// An edit under the workbook's calculation mode (M104, D-121): automatic
+// calculates what it reaches; automatic except for data tables leaves the
+// tables; manual calculates the formulas just written and leaves what reads
+// them stale (needsCalculation) until Calculate Now.
+void Workbook::applyEdit(const QSet<CellKey> &edited)
+{
+    switch (m_calc.mode) {
+    case CalcSettings::Mode::Automatic:
+        recalc(edited);
+        return;
+    case CalcSettings::Mode::AutomaticExceptTables: {
+        m_condCache.clear();
+        QSet<CellKey> spillChanged;
+        recalcPass(edited, true, &spillChanged);
+        finishCalculation(std::move(spillChanged), false);
+        return;
+    }
+    case CalcSettings::Mode::Manual:
+        break;
+    }
+    m_condCache.clear();
+    QSet<CellKey> written;
+    for (const CellKey &key : edited) {
+        const Cell *cell = sheetAt(key.sheet()).cellAt({key.row(), key.col()});
+        if (cell != nullptr && cell->ast) {
+            written.insert(key);
+        }
+    }
+    QSet<CellKey> spillChanged;
+    evaluateDirty(written, &spillChanged);
+    QSet<CellKey> stale = m_dependencies.dependentsOf(edited);
+    stale |= m_dependencies.dependentsOf(spillChanged);
+    m_stale |= stale;
+    for (const CellKey &key : edited) {
+        m_stale.remove(key); // a literal is its own value; a formula was just calculated
+    }
 }
 
 void Workbook::endBatch()
@@ -282,7 +323,7 @@ void Workbook::endBatch()
     if (m_batchDepth > 0 && --m_batchDepth == 0 && !m_batchEdited.isEmpty()) {
         const QSet<CellKey> edited = std::move(m_batchEdited);
         m_batchEdited.clear();
-        recalc(edited);
+        applyEdit(edited);
     }
 }
 
@@ -306,27 +347,16 @@ void Workbook::recalc(const QSet<CellKey> &edited)
     m_condCache.clear();
     QSet<CellKey> spillChanged;
     recalcPass(edited, true, &spillChanged);
-    // AGENT-NOTE (M66, D-075): a formula reading a spilled cell depends on
-    // that cell, not on the anchor that writes it, so the topological
-    // order cannot put it after the anchor. The cells a pass spilled into
-    // or cleared seed the next pass until nothing changes (spill.cpp).
-    for (int round = 0; round < kMaxSpillRounds && !spillChanged.isEmpty(); ++round) {
-        QSet<CellKey> next;
-        recalcPass(spillChanged, false, &next);
-        spillChanged = std::move(next);
-    }
-    const auto totals = rowVisibilityTotals(*this);
-    QSet<CellKey> visibilityChanged;
-    if (!totals.isEmpty()) recalcPass(totals, true, &visibilityChanged);
-    // M78 (D-087): data tables follow what their formulas read.
-    if (!m_computingTables) {
-        recomputeDataTables();
-    }
+    // The spill rounds, the visibility totals and the data tables are the
+    // tail of every calculation (calc_iterate.cpp, M104).
+    finishCalculation(std::move(spillChanged), true);
 }
 
 void Workbook::recalcAll()
 {
     resetSpills(); // every anchor is recalculated below and spills afresh
+    m_stale.clear();
+    m_cycleCells.clear();
     QSet<CellKey> all;
     for (qint32 s = 0; s < qint32(m_sheets.size()); ++s) {
         const Sheet &sheet = *m_sheets.at(size_t(s));

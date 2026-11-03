@@ -6251,3 +6251,115 @@ Limits that stay: the trim operators on whole rows and function results,
 WEBSERVICE, XPath variables / `id()` / namespace axes, and the stored spelling
 of the trim operators (`_xlfn._TRO_*`), which is the engine's own convention
 and round-trips with itself.
+
+## M104 gates (D-121)
+
+Excel's Formulas tab in QindaCalc. Headless on qinda, in the `feat/xl-formulas`
+worktree, offscreen with software Quick; every build used the configured
+`-j24 -l24` and every test the schema gate
+(`QQO_OOXML_SCHEMA_DIR=/home/cabewse/scratch/qqo/ecma-xsd`). No software was
+installed and no app was launched into a live session. No Microsoft Excel (D-120):
+the evidence is hand-worked expectations, hand-built Excel-shaped packages and
+the engine's own evaluator.
+
+```
+cmake --build --preset dev --target <the tst_calc targets> -- -j24 -l24
+ctest --preset dev -R 'tst_calc' -j24 --output-on-failure
+```
+
+- **Engine** (`tests/calc_engine`, hand-worked expectations): `tst_calc_catalogue`
+  (5: every registered function has a catalogue line and no line describes a
+  function that is not registered; each entry complete, in one of Excel's
+  categories and in exactly one; the category of sample functions as Excel files
+  them; the arguments parsed from the signature lines with their optional and
+  repeating groups and the names of the ones a longer call adds; the search
+  ranking names before descriptions); `tst_calc_evalsteps` (7: a corpus of about
+  forty formulas — arithmetic, comparison, text, lookups, LET, LAMBDA and named
+  LAMBDAs, MAP, arrays, errors, Legacy intersection — stepped to the end with the
+  last step equal to the cell's value; the underlined part and worked-out parts
+  becoming values; IF working out only the branch it returns; LET's names and a
+  LAMBDA as one part; Step In and Step Out through reference cells; values shown
+  the way Excel shows them); `tst_calc_calcmodes` (9: manual mode leaves the
+  dependents of an edit stale until Calculate Now; Calculate Sheet works out only
+  the active sheet; going back to automatic calculates what is stale; Automatic
+  Except for Data Tables leaves the tables to Calculate Now; with iteration off a
+  cycle is an error and is listed; a self-referencing interest calculation
+  converges to the hand-worked value; a cell stops at Maximum Change; a counter
+  steps by the iteration count; precision as displayed on fixed, percent and date
+  formats); `tst_calc_audit` (5: precedents through ranges, names and other
+  sheets; dependents; tracing one level further each time with the depth queries;
+  red arrows and Trace Error's chain; the ignored errors and watches moving with
+  inserted rows); `tst_calc_errorrules` (7: error values and their messages;
+  number stored as text and two-digit years; the formula that differs from both
+  neighbours; the range that stops short of numbers beside it; unlocked formulas
+  and references to empty cells; the table rules; Ignore Error and the rules
+  switched off); `tst_calc_names` (6: Excel's rules for a name; New / Edit with a
+  rename following into formulas and other names, and Delete; scopes, LAMBDAs and
+  plain names; names with errors and relative references from the active cell;
+  Create from Selection on every side; the name box's lookup).
+- **calc_io** (`tst_calc_io_formulas`, 5, each package schema-valid): `<calcPr>`
+  read from a hand-built Excel package (calcMode, iterate, iterateCount,
+  iterateDelta, fullPrecision, calcOnSave, and the attributes it does not model
+  kept), written back and read equal; a circular workbook that opens settled when
+  iteration is on; `showFormulas`, `<ignoredErrors>` (every attribute, a
+  multi-area `sqref`) and `<cellWatches>` round trip with every element in the
+  schema's place; defined names with `comment` round trip.
+- **Real window** (`tst_calc_formulas_{library,names,audit,errors,calc}_ui`,
+  24 cases): the tab between Page Layout and Data with every
+  one of the 505 function commands on the ribbon and none on the panel, the
+  shortcuts (Shift+F3, Ctrl+F3, F3, Ctrl+Shift+F3, Ctrl+`, F9, Shift+F9, Find Next
+  moved to Shift+F4); Insert Function (search, categories, the list, the recent
+  list) into Function Arguments (fields, values, result, one undo step, a call
+  that does not parse refused); an existing call found by the caret and reopened;
+  a reference picked from the grid on the formula's sheet and on another, Cancel
+  keeping the field; the category drop-downs, the panel's Function Library
+  entries and AutoSum's variants; Name Manager (New, Edit, Delete, Filter,
+  Refers-to, each one undo step, Excel's refusals shown in the dialog), a
+  LAMBDA name with its comment and a sheet scope carried by the recovery payload,
+  Create from Selection, Paste Names, Paste List, a name's reference picked from
+  the grid; trace arrows level by level (pixels of the arrow colour), Remove
+  Arrows, red error arrows, the worksheet icon for another sheet, arrows dropped
+  when their cell is edited or moved; Show Formulas (with undo) and the green
+  indicators (pixels) with background checking switched off; Error Checking's
+  walk with Help, each rule's fix as one undo step, Ignore Error, Previous / Next,
+  Show Calculation Steps and Edit in Formula Bar; Evaluate Formula through its
+  dialog with Step In and Step Out; the Watch Window (a window of its own,
+  following recalculation, Add / Delete Watch, hidden and shown again); Manual
+  mode with "Calculate" in the status bar, F9 and Shift+F9 by key, Formula Options
+  (iteration, precision as displayed with its warning, Excel's refusal of a bad
+  count, Reset Ignored Errors); the circular-reference warning once per session
+  and the menu of cells; the recovery payload carrying the settings, Show
+  Formulas, the ignored errors and the watches.
+- **Panel export** (`tst_calc_menu_export`): the tree with "Formulas" between
+  Page Layout and Data passes the desktop's validator (ids unique tree-wide, at
+  most 1,024 items, asserted), and every exported id resolves.
+- **Ribbon gate** (`tst_calc_ui::ribbonReachesEveryCommandAndSqueezes`) at 1280
+  and 520 px with the new tab, and `theTabAtBothWidthsKeepsEveryCommandInsideTheRibbon`:
+  every item of the tab visible and inside the ribbon at both widths.
+- **Fixtures:** `tests/qml_fixtures/qindacalc_{1280,520}.txt` regenerated with
+  `QQO_UPDATE_FIXTURES=1` after the diff was reviewed: two lines each, the `fx`
+  button (`Button#insertFunctionButton`) at the head of the formula bar and the
+  Formulas tab's button (`QQuickTabButton#ribbonTab_formulas`); the tab's own
+  items are not in the fixtures.
+- **Grabs** looked at with the image viewer and published to the validation
+  gallery (`M104-*.png`): the Formulas tab at 1280 and 520, Insert Function and
+  Function Arguments at both widths, the pick bar, Name Manager at both widths,
+  Create from Selection, Paste Names, trace arrows (one level, three
+  levels, an error arrow), Show Formulas, Error Checking, Evaluate Formula, the
+  Watch Window, the manual-mode status bar and Formula Options.
+- **Suite:** `ctest --preset dev -R 'tst_calc|tst_dialog_reopen_lint' -j24`:
+  **102/102 passed in 98 s** — 101 `tst_calc` targets, twelve of them new in this
+  lane (six calc_engine, one calc_io, five QindaCalc windows), and the dialog
+  reopen lint (D-113) over the new dialogs. The QindaCalc window tests ran
+  against the installed QindaTK r18 (`/usr`).
+- **Load:** the machine was shared with the other Excel-parity lanes (load average
+  25 to 40); a test that fails on a wall-clock bound under that load is run
+  alone before it is counted.
+
+Limits that stay: R1C1 reference style (the workbook's `refMode` is kept as
+read), Apply Names, Excel's smart tag beside an error cell (the Error Checking
+dialog stands in), Excel's per-argument help text (the function's description is
+shown), Evaluate Formula stepping into a LAMBDA's body, Show Formulas widening the
+columns or printing, and precision as displayed on General, scientific, time and
+fraction formats; Error Checking's inconsistent-formula rule needs formulas on both
+sides of the cell.

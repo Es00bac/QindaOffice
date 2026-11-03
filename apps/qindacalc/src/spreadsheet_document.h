@@ -261,6 +261,17 @@ public:
     // open warnings), for the window to show once.
     [[nodiscard]] QStringList openWarnings() const { return m_openWarnings; }
 
+    // ---- M104 (D-121): calc_formulas_ops.cpp ----
+    // Runs `edit` on the workbook and makes it ONE undo step, `undoText` — a
+    // defined name, the calculation options, Show Formulas, Ignore Error, a
+    // watch. `edit` returns false when it changed nothing (a refusal): then
+    // there is no step. Names edited this way recalculate what reads them.
+    bool editWorkbook(const std::function<bool(CalcEng::Workbook &)> &edit, const QString &undoText);
+    // Formulas ▸ Calculate Now (F9) and Calculate Sheet (Shift+F9): they
+    // refresh values, not content — no undo step.
+    void calculateNow();
+    void calculateSheet(qint32 sheet);
+
     // Undo seam: the command object restores a snapshot through here so
     // dirty/content/structure notifications stay uniform.
     void applySnapshot(const WorkbookSnapshot &snapshot);

@@ -5,6 +5,88 @@ Durable cross-cutting choices, newest first. Each entry: context, decision,
 consequences. For desktop-level architecture see
 `container-wm/docs/wiki/adr/`.
 
+## D-121: The Formulas tab in QindaCalc (M104)
+
+**Date:** 2026-11-03 · **Status:** accepted (owner request: "finish adding the
+missing Microsoft Excel features to QindaCalc"; lane `xl-formulas`) ·
+**Amends:** D-069 (defined names: the comment and the name list), D-075
+(`<ignoredErrors>` is modelled, no longer carried), D-118 (formula bar
+completion's sibling: the Function Library)
+
+**Context.** QindaCalc had no Formulas tab: no Insert Function, no Name
+Manager, no way to see what a formula reads or to step through it, no
+calculation options. Excel's tab is the place a spreadsheet user looks for all
+of them, and the engine had the pieces (a dependency index, a full evaluator,
+named LAMBDAs) without a surface or a contract for them.
+
+**Decision.**
+1. **Calculation is a workbook setting** (`CalcSettings`, `<calcPr>`): the
+   three modes, iteration, precision as displayed and calculation on save are
+   read and written as Excel does, undone, recovered and carried by snapshots.
+   `recalc` / `recalcAll` / `reindexAll` always calculate; only edits obey the
+   mode (a manual edit calculates the formula it wrote and records the
+   dependents' closure as stale — `needsCalculation()` — until
+   `calculateNow` / `calculateSheet`). The cycle handling moved out of the
+   recalculation loop into `calc_iterate.cpp`: with iteration off a cycle and
+   its readers are `Err::Circular` (unchanged since M12; Excel's 0 would hide
+   it), with it on a cycle is its strongly connected component, swept in sheet,
+   row, column order (Gauss-Seidel) until the largest change is within Maximum
+   Change or the sweep count is spent; the cycle's cells are calculated by every
+   calculation, as Excel's circular cells are. Precision as displayed rounds
+   (half away from zero, on 15 significant digits) in `NumberFormat::
+   roundedToDisplay` when a cell is written or calculated.
+2. **One catalogue** (`function_catalogue.txt`) gives every function its
+   Excel category and description; the registry and the catalogue are held in
+   step by a test, so a new function cannot ship undescribed.
+3. **Evaluate Formula reuses the real evaluator.** `EvalSteps` never
+   re-implements an operator: each step's value is `evalNode` / `evalArg` of
+   that part in its scope (LET names, array mode), and the step that finishes
+   the formula evaluates the whole tree as a recalculation does, so the last
+   step equals the cell's value — the gate is a corpus test. Lazy functions
+   work out only the branch they return; `nodeText` gained a print observer
+   (`PrintObserverScope`) to substitute worked-out parts and mark the next.
+4. **Names are one list over two stores.** `defined_names.h` lists, validates,
+   adds, edits, deletes and creates names over the plain range table and the
+   `DefinedName` list, always writing `DefinedName`s (a plain name becomes one
+   when edited); a rename rewrites cells, names, conditional formats and
+   validations; relative references are counted from the active cell and
+   stored as Excel stores them.
+5. **Auditing is queries plus an overlay.** `audit.h` answers precedents,
+   dependents, depth and the error chain from `collectTargets` and the
+   dependency index; the grid paints arrows and Excel's green indicators in
+   `spreadsheet_item_audit.cpp`, in new files, over the cells. The error rules
+   (`error_check.h`) are nine, each a pure function of the workbook; the
+   ignored errors and watches are sheet state moved by structural edits.
+6. **Range picking is a session**, not a control: a dialog that takes a
+   reference hides, a non-modal pick bar shows the grid's selection, Done
+   returns it (`CalcFormulas::beginPick` / `endPick`).
+7. **Commands.** F3 is Paste Names (Excel's), so QindaCalc's Find Next is
+   Shift+F4 / Ctrl+Shift+F4; every function is a persistent action
+   `calcFunction_<NAME>`, listed by the ribbon's category drop-downs and
+   Insert Function but not by the panel's menu (nor Search Commands, which is
+   built from it) — the desktop's validator
+   (`menu_validation.cpp`) takes 1,024 items and each id once in a tree, so the
+   panel has Formulas ▸ Function Library (twelve `calcFunctionCategory_*`
+   entries that open Insert Function on a category) instead; the tab's dynamic
+   drop-downs (Recently Used, Use in Formula) are slots over live lists;
+   Circular References is a menu of the cells.
+
+**Consequences.** `<ignoredErrors>` is read and written (it was carried
+verbatim and dropped after a structural edit); `<cellWatches>` and
+`sheetView@showFormulas` are new in the file; `<calcPr>` is written whole.
+R1C1 reference style, Apply Names and Excel's smart tag are not part of this
+decision (named in `docs/qindacalc.md`). The Excel-parity plan's M104 row is
+done; M105 and later are unaffected. Two hazards the work met and the code now
+guards: every edit is announced as a structure change (the undo command's first
+redo calls `noteSnapshotApplied`), so a listener cannot take `structureChanged`
+to mean that cells moved (the trace arrows compare their root cell's formula
+instead); and `Sheet::cellAt()` hands out a pointer cast from a `constFind`, so
+writing a *constant* through it changes the hash an undo snapshot still shares
+(implicit sharing) — Undo then kept the rounded number — which is why precision
+as displayed writes through `ensureCell()`. The desktop's menu validator takes
+1,024 items and each id once in a whole tree, so a later lane that adds menu
+items shares that budget with the Formulas menu.
+
 ## D-120: Office interchange is verified without Microsoft Office
 
 **Date:** 2026-11-03 · **Status:** accepted (owner: "Verifying against Excel

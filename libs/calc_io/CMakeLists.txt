@@ -38,6 +38,8 @@ add_library(calc_io STATIC
     src/xlsx_carry_xml.h
     src/xlsx_formula.cpp
     src/xlsx_formula.h
+    src/xlsx_formulas.cpp
+    src/xlsx_formulas.h
     src/xlsx_formula_tokens.cpp
     src/xlsx_formula_tokens.h
     src/xlsx_manifest.h

@@ -3,6 +3,7 @@
 
 #include "xlsx_post_book.h"
 
+#include "xlsx_formulas.h"
 #include "xlsx_write_features.h"
 #include "xlsx_xml.h"
 
@@ -128,11 +129,14 @@ bool applyWorkbookPatches(QHash<QString, QByteArray> *parts, const PatchManifest
     }
     // Ask Excel to recalculate on open: the cached values are the engine's,
     // and a function it cannot compute was cached as #NAME?.
-    const QByteArray calc = QByteArrayLiteral("<calcPr calcId=\"124519\"");
-    if (!workbookXml.contains(calc)) {
+    // M104 (D-121): the whole <calcPr/> from the model — mode, iteration,
+    // precision and what the file kept — with fullCalcOnLoad as before.
+    const qsizetype calcAt = workbookXml.indexOf("<calcPr");
+    const qsizetype calcEnd = calcAt < 0 ? -1 : workbookXml.indexOf("/>", calcAt);
+    if (calcAt < 0 || calcEnd < 0) {
         return fail(error, QStringLiteral("post-pass: no stock <calcPr> in %1").arg(workbookPart));
     }
-    workbookXml.replace(calc, calc + QByteArrayLiteral(" fullCalcOnLoad=\"1\""));
+    workbookXml.replace(calcAt, calcEnd + 2 - calcAt, calcPrXml(manifest.calc));
     // M82 (D-091): the Custom Views, after <calcPr/> and before any
     // <pivotCaches> (xlsx_views.h).
     if (!manifest.customWorkbookViewsXml.isEmpty()) {

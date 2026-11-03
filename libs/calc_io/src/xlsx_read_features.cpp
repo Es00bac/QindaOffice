@@ -3,6 +3,7 @@
 
 #include "xlsx_read_features.h"
 
+#include "xlsx_formulas.h"
 #include "xlsx_parts.h"
 
 #include "workbook.h"
@@ -222,6 +223,7 @@ void readSheetFeatures(QXlsx::ZipReader &zip, const QString &sheetPart, Sheet *s
     sheet->setOutline(outline);
     sheet->setHyperlinks(links);
     sheet->setSource(source);
+    readSheetAuditState(zip.fileData(sheetPart), sheet); // showFormulas, <ignoredErrors>, <cellWatches> (M104, D-121)
 }
 
 void markDynamicArrays(Workbook *wb, qint32 sheetIndex, const CellScan &scan, const QSet<int> &dynamicCms)
@@ -284,6 +286,7 @@ void readWorkbookFeatures(QXlsx::ZipReader &zip, Workbook *wb)
         Q_UNUSED(target);
         wb->source.macroEnabled = wb->source.macroEnabled || type.endsWith(QLatin1String("/vbaProject"));
     }
+    readCalcSettings(zip.fileData(QStringLiteral("xl/workbook.xml")), wb); // <calcPr> (M104, D-121)
 }
 
 } // namespace QindaOffice::Calc::IO

@@ -27,6 +27,8 @@
 // spreadsheet_item_panes.cpp (panes, Split), spreadsheet_item_paint.cpp,
 // spreadsheet_item_cells.cpp (the cells of a pane), spreadsheet_item_input.cpp.
 
+#include "calc_audit_view.h"
+#include "error_check.h"
 #include "pivot_style.h"
 #include "value.h"
 #include "workbook.h"
@@ -273,6 +275,14 @@ public:
     void setInvalidCells(const QList<CalcEng::CellAddr> &cells);
     [[nodiscard]] const QList<CalcEng::CellAddr> &invalidCells() const { return m_invalidCells; }
 
+    // ---- M104 (D-121): formula auditing (spreadsheet_item_audit.cpp) ----
+    // The arrows Trace Precedents / Dependents / Error draw, in this sheet's
+    // cells, and Excel's green error indicators (background error checking).
+    void setAuditArrows(const QList<AuditArrowView> &arrows);
+    [[nodiscard]] const QList<AuditArrowView> &auditArrows() const { return m_auditArrows; }
+    void setErrorChecking(const CalcEng::ErrorCheckOptions &options);
+    [[nodiscard]] const CalcEng::ErrorCheckOptions &errorChecking() const { return m_errorOptions; }
+
     static constexpr int kHeaderWidth = 52;
     static constexpr int kHeaderHeight = 24;
     // The outline gutter (M66, D-075): one step per level, beside the row
@@ -423,6 +433,12 @@ private:
     void paintInvalidCircles(QPainter &p);
     std::optional<PageBreakView> m_pageBreaks;
     QList<CalcEng::CellAddr> m_invalidCells;
+    // spreadsheet_item_audit.cpp (M104): painted inside paintGrid's pane loop.
+    void paintAuditOverlay(QPainter &p, const QVector<Band> &rows, const QVector<Band> &cols);
+    void paintErrorIndicators(QPainter &p, const QVector<Band> &rows, const QVector<Band> &cols);
+    void paintAuditArrows(QPainter &p);
+    QList<AuditArrowView> m_auditArrows;
+    CalcEng::ErrorCheckOptions m_errorOptions;
 
     // M82: the split of the sheet on show (kept per sheet name while the
     // window lives), the pane being painted (-1 outside paint()) and the

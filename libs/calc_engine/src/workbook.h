@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
+#include "calc_settings.h"
 #include "chart_spec.h"
 #include "image_spec.h"
 #include "dependencies.h"
@@ -134,6 +135,36 @@ public:
     // later sheets were still missing, leaving forward cross-sheet references
     // at their stale first-pass values.
     void recalcAll();
+    // ---- calculation (M104, D-121; calc_iterate.cpp) ----
+    // Automatic, Automatic Except for Data Tables or Manual, with the
+    // iteration and precision settings (calc_settings.h). In manual mode an
+    // edit calculates the cells it wrote and leaves their dependents (and
+    // every volatile cell) stale until calculateNow (F9) or calculateSheet
+    // (Shift+F9); needsCalculation() is what the status bar's "Calculate"
+    // reads. Changing to an automatic mode calculates what is stale.
+    // AGENT-GUARD: recalc / recalcAll / reindexAll always calculate — the
+    // load, undo, structure and what-if paths need values, not staleness;
+    // only edits (setCellInput, setCellValue, installFormula, recalcEdited)
+    // honour the mode.
+    [[nodiscard]] const CalcSettings &calcSettings() const { return m_calc; }
+    void setCalcSettings(const CalcSettings &settings);
+    [[nodiscard]] bool needsCalculation() const { return !m_stale.isEmpty() || m_tablesStale; }
+    void calculateNow();
+    void calculateSheet(qint32 sheet);
+    // Cells edited outside setCellValue / installFormula (Clear, Delete) go
+    // through here, so manual mode sees them.
+    void recalcEdited(const QSet<CellKey> &edited) { editedCells(edited); }
+    // The cells on circular references as of the last calculation, one list
+    // per cycle (cells in sheet, row, column order; the cycles by their first
+    // cell). Empty when there are none. A cycle is a strongly connected set
+    // of formula cells, or one cell that reads itself.
+    [[nodiscard]] QList<QList<CellKey>> circularReferences() const;
+    // "Set precision as displayed": rounds every constant number to what its
+    // number format shows (permanently, as Excel does), then keeps formula
+    // results rounded the same way; false restores full precision (values
+    // that were rounded stay so). Returns how many constants changed.
+    qsizetype setPrecisionAsDisplayed(bool on);
+
     // Bulk load: between begin and end, installFormula/setCellValue/
     // setCellInput record dependencies but do NOT recalculate; endBulkLoad
     // rebuilds the dependency index (references to sheets added later in
@@ -202,6 +233,7 @@ public:
     [[nodiscard]] CondFormat condFormatFor(qint32 sheet, const CellAddr &addr) const;
 
     [[nodiscard]] DependencyGraph &dependencies() { return m_dependencies; }
+    [[nodiscard]] const DependencyGraph &dependencies() const { return m_dependencies; }
 
     // ---- dynamic arrays (M66, D-075; spill.cpp) ----
     // The spill of an anchor whose last result was an array: the cells it
@@ -322,9 +354,27 @@ private:
     QHash<CellKey, SpillState> m_spills; // anchor → its spill (see spillAt)
     int m_batchDepth = 0;
     QSet<CellKey> m_batchEdited;
+    // calc_iterate.cpp (M104): one cell's evaluation (the body of the
+    // recalculation loop), the circular cells of a pass — an error, or
+    // iterated when the settings say so — and the displayed-precision round.
+    void evaluateCell(const CellKey &key, QSet<CellKey> *spillChanged);
+    void evaluateDirty(const QSet<CellKey> &dirty, QSet<CellKey> *spillChanged);
+    void settleCycles(const QSet<CellKey> &leftover, QSet<CellKey> *spillChanged);
+    void iterateComponent(QVector<CellKey> cells, QSet<CellKey> *spillChanged);
+    // The round of the cell at `key` (and, for a spill anchor, its spill)
+    // to what its number format shows; a no-op at full precision.
+    void roundToDisplayed(const CellKey &key);
+    void calculateSet(const QSet<CellKey> &cells, bool withVolatile, bool withTables);
+    // The tail of every calculation: spill rounds, visibility totals, data tables.
+    void finishCalculation(QSet<CellKey> spillChanged, bool withTables);
+    CalcSettings m_calc;
+    QSet<CellKey> m_stale;        // manual mode: cells whose value may be out of date
+    bool m_tablesStale = false;   // data tables not worked out (manual, or automatic except tables)
+    QSet<CellKey> m_cycleCells;   // the cells found on cycles by the last passes
     // The recalculation an edit asks for: none while bulk loading, deferred
     // while batching, at once otherwise.
     void editedCells(const QSet<CellKey> &edited);
+    void applyEdit(const QSet<CellKey> &edited);
 };
 
 } // namespace QindaOffice::Calc

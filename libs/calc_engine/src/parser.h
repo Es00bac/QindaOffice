@@ -12,6 +12,7 @@
 #include "structured_ref.h"
 #include "value.h"
 
+#include <functional>
 #include <memory>
 
 namespace QindaOffice::Calc {
@@ -83,6 +84,29 @@ struct ParseResult {
 // Canonical text for the AST (parser round-trip tests, shared-formula
 // reconstruction). Storages form: ',' separators, '.' decimals.
 [[nodiscard]] QString nodeText(const NodePtr &node);
+
+// M104 (D-121): printing with a look over the printer's shoulder. While a
+// PrintObserverScope is alive on this thread, nodeText asks `replace` for
+// every node it prints (true: use the text it gave instead of the node's
+// own) and wraps the text of `mark` between kPrintMarkOpen and
+// kPrintMarkClose, private-use characters no formula holds. Evaluate Formula
+// uses it to show worked-out parts as values and to find the next part.
+inline constexpr char16_t kPrintMarkOpen = 0xE000;
+inline constexpr char16_t kPrintMarkClose = 0xE001;
+struct PrintObserver {
+    std::function<bool(const Node *, QString *)> replace;
+    const Node *mark = nullptr;
+};
+class PrintObserverScope {
+public:
+    explicit PrintObserverScope(const PrintObserver *observer);
+    ~PrintObserverScope();
+    PrintObserverScope(const PrintObserverScope &) = delete;
+    PrintObserverScope &operator=(const PrintObserverScope &) = delete;
+
+private:
+    const PrintObserver *m_previous;
+};
 
 // A defined name's body as Excel writes it: like nodeText, but a top-level
 // union without its brackets ("A1:B2,D4") — M90, D-098.

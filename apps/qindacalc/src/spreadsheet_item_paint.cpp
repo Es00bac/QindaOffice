@@ -112,6 +112,7 @@ void SpreadsheetItem::paintGrid(QPainter &p)
             paintImages(p);
             paintPageBreaks(p);     // Page Break Preview (M78)
             paintInvalidCircles(p); // Circle Invalid Data (M78)
+            paintAuditOverlay(p, paneBands(rowPane, true), paneBands(colPane, false)); // indicators and arrows (M104)
             paintSpillBorder(p);
             // Cursor outline last, in GRID coordinates (see the file comment).
             p.setPen(QPen(m_cursorColor, 2));

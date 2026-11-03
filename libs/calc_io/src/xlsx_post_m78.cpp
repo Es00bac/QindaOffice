@@ -85,6 +85,9 @@ bool applyM78SheetPatch(QByteArray *sheetXml, const PatchManifest::SheetPatch &p
         // printOptions … colBreaks travel as one block: the first of them
         // names the followers of the last (colBreaks).
         {QStringLiteral("colBreaks"), patch.printXml},
+        // M104 (D-121): the Watch Window's cells and the errors Ignore Error silenced.
+        {QStringLiteral("cellWatches"), patch.cellWatchesXml},
+        {QStringLiteral("ignoredErrors"), patch.ignoredErrorsXml},
     };
     for (const auto &[name, xml] : pieces) {
         if (!xml.isEmpty() && !insertBeforeAny(sheetXml, name == QLatin1String("scenarios")

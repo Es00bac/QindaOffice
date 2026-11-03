@@ -18,6 +18,7 @@
 // calc_host_tables.cpp (Excel tables and the chart sheet view, M69).
 
 #include "assistant_controller.h"
+#include "calc_formulas.h"
 #include "calc_solver.h"
 #include "calc_sparklines.h"
 #include "document_host.h"
@@ -77,6 +78,8 @@ class CalcHost : public Quick::DocumentHost {
     Q_PROPERTY(QindaOffice::Apps::QindaCalc::CalcSparklines *sparklines READ sparklines CONSTANT)
     // M90: Table Design's Table Name for the table under the cursor ("" outside one).
     Q_PROPERTY(QString tableName READ tableName NOTIFY cursorChanged)
+    // M104 (D-121): the Formulas tab's controller (calc_formulas.h).
+    Q_PROPERTY(QindaOffice::Apps::QindaCalc::CalcFormulas *formulas READ formulas CONSTANT)
 public:
     CalcHost();
     ~CalcHost() override;
@@ -173,6 +176,7 @@ public:
     [[nodiscard]] Ai::AssistantController *assistant() const { return m_assistant; }
     [[nodiscard]] CalcSolver *solver() const { return m_solver; }
     [[nodiscard]] CalcSparklines *sparklines() const { return m_sparklines; }
+    [[nodiscard]] CalcFormulas *formulas() const { return m_formulas; }
     // ---- M90: Table Design (calc_host_m90.cpp): "" or Excel's message ----
     [[nodiscard]] QString tableName() const;
     Q_INVOKABLE QVariantList pivotCalculatedFields() const;
@@ -469,6 +473,7 @@ private:
     // calculated fields — their commands, menus and enabled state.
     friend class CalcSolver;
     friend class CalcSparklines;
+    friend class CalcFormulas;
     void createM90Actions();
     void insertM90Menus();
     void syncM90FromCursor();
@@ -492,6 +497,7 @@ private:
     QString m_condPreset; // the rule kind a gallery command opens the rule dialog on
     CalcSolver *m_solver = nullptr;         // M90: Data ▸ Solver
     CalcSparklines *m_sparklines = nullptr; // M90: Insert ▸ Sparklines, the Sparkline tab
+    CalcFormulas *m_formulas = nullptr;     // M104: the Formulas tab
 };
 
 } // namespace QindaOffice::Apps::QindaCalc

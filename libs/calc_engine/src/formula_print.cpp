@@ -161,7 +161,46 @@ QString arrayConstantText(const ArrayConstant &array)
 
 } // namespace
 
+namespace {
+// M104 (D-121): Evaluate Formula prints a formula with the parts already
+// worked out replaced by their values and the next part marked; the hook
+// sits in nodeText itself so every level of the print goes through it.
+thread_local const PrintObserver *t_observer = nullptr;
+QString nodeTextImpl(const NodePtr &node);
+} // namespace
+
+PrintObserverScope::PrintObserverScope(const PrintObserver *observer)
+    : m_previous(t_observer)
+{
+    t_observer = observer;
+}
+
+PrintObserverScope::~PrintObserverScope()
+{
+    t_observer = m_previous;
+}
+
 QString nodeText(const NodePtr &node)
+{
+    if (t_observer == nullptr) {
+        return nodeTextImpl(node);
+    }
+    if (!node) {
+        return QString();
+    }
+    QString text;
+    if (!t_observer->replace || !t_observer->replace(node.get(), &text)) {
+        text = nodeTextImpl(node);
+    }
+    if (node.get() == t_observer->mark) {
+        text = QChar(kPrintMarkOpen) + text + QChar(kPrintMarkClose);
+    }
+    return text;
+}
+
+namespace {
+
+QString nodeTextImpl(const NodePtr &node)
 {
     if (!node) {
         return QString();
@@ -268,6 +307,8 @@ QString nodeText(const NodePtr &node)
     }
     return QString();
 }
+
+} // namespace
 
 RangeRef shiftRefWrapped(const RangeRef &ref, qint32 dr, qint32 dc)
 {

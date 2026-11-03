@@ -235,7 +235,12 @@ void SpreadsheetItem::paintPaneCells(QPainter &p, const QVector<Band> &rows, con
     // ---- the texts, and the grid lines they hide ----
     const auto pieceOf = [&](const CellAddr &addr, const QRectF &rect, const CellLook *look) -> std::optional<TextPiece> {
         const Cell *cellData = sheet.cellAt(addr);
-        if (cellData == nullptr || isBlank(cellData->value)) {
+        // Show Formulas (M104, D-121): a formula cell shows its formula as text, every other cell
+        // its value unformatted — Excel's Ctrl+`.
+        const bool formulaView = sheet.showFormulas();
+        const Value shown = cellData == nullptr ? Value()
+            : (formulaView && cellData->hasFormula() ? Value(QStringLiteral("=") + cellData->formula) : cellData->value);
+        if (cellData == nullptr || isBlank(shown)) {
             return std::nullopt;
         }
         const CellLook own = look != nullptr ? *look : lookOf(addr, rect, false);
@@ -243,9 +248,10 @@ void SpreadsheetItem::paintPaneCells(QPainter &p, const QVector<Band> &rows, con
             return std::nullopt;
         }
         const CellStyle *style = own.style;
-        const QString code = style != nullptr && !style->numberFormat.isEmpty() ? style->numberFormat : QStringLiteral("General");
+        const QString code = !formulaView && style != nullptr && !style->numberFormat.isEmpty() ? style->numberFormat
+                                                                                                : QStringLiteral("General");
         const NumberFormat format(code);
-        const FormattedText formatted = format.format(cellData->value);
+        const FormattedText formatted = format.format(shown);
         TextPiece piece;
         piece.addr = addr;
         piece.cell = rect;
@@ -293,7 +299,7 @@ void SpreadsheetItem::paintPaneCells(QPainter &p, const QVector<Band> &rows, con
             piece.ink = kInk;
         }
         piece.onCursor = own.selected && own.cursor;
-        const CellHorizontal layout = horizontalLayout(cellData->value, style, own.merged);
+        const CellHorizontal layout = horizontalLayout(shown, style, own.merged);
         Qt::Alignment vertical = style != nullptr
             ? (style->vAlign == 0 ? Qt::AlignTop : style->vAlign == 2 ? Qt::AlignBottom : Qt::AlignVCenter)
             : Qt::AlignVCenter;
@@ -313,7 +319,7 @@ void SpreadsheetItem::paintPaneCells(QPainter &p, const QVector<Band> &rows, con
         const qreal room = rect.width() - 2 * kInset - indent;
         QString text = formatted.text;
         if (layout.numeric) {
-            text = fittedNumber(std::get<double>(cellData->value), text, format.isGeneral(), room, measure);
+            text = fittedNumber(std::get<double>(shown), text, format.isGeneral(), room, measure);
         }
         if (layout.fill) {
             text = filledText(text, room, measure);

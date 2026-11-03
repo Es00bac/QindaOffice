@@ -92,3 +92,14 @@ qqo_add_calc_test(tst_calc_refops)
 qqo_add_calc_test(tst_calc_text_m102)
 qqo_add_calc_test(tst_calc_info_m102)
 qqo_add_calc_test(tst_calc_groupby)
+
+# M104 (D-121): the Formulas tab's engine — the function catalogue, Evaluate
+# Formula's stepping evaluator (equal to the real one on a corpus), calculation
+# modes, iterative calculation and precision as displayed, formula auditing,
+# Excel's error-checking rules and defined names.
+qqo_add_calc_test(tst_calc_catalogue)
+qqo_add_calc_test(tst_calc_evalsteps)
+qqo_add_calc_test(tst_calc_calcmodes)
+qqo_add_calc_test(tst_calc_audit)
+qqo_add_calc_test(tst_calc_errorrules)
+qqo_add_calc_test(tst_calc_names)

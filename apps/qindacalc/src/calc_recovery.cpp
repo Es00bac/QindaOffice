@@ -4,6 +4,7 @@
 #include "calc_recovery_m78.h"
 
 #include "calc_recovery_features.h"
+#include "calc_recovery_formulas.h"
 #include "calc_recovery_pivots.h"
 #include "calc_recovery_rules.h"
 #include "calc_recovery_views.h"
@@ -265,18 +266,13 @@ QByteArray snapshotToJson(const WorkbookSnapshot &snapshot)
     }
     root.insert(QStringLiteral("styles"), styles);
 
-    // Named ranges keep their canonical text form ("Sheet1!$A$1:$A$5"), which
-    // the engine's own reference parser reads back.
-    QJsonObject names;
-    for (auto it = snapshot.names.constBegin(); it != snapshot.names.constEnd(); ++it) {
-        names.insert(it.key(), CalcEng::rangeRefText(it.value()));
-    }
-    root.insert(QStringLiteral("names"), names);
+    root.insert(QStringLiteral("names"), plainNamesToJson(snapshot.names));
     root.insert(QStringLiteral("definedNames"), definedNamesToJson(snapshot.definedNames));
     root.insert(QStringLiteral("source"), sourceToJson(snapshot.source));
     root.insert(QStringLiteral("protection"), workbookProtectionToJson(snapshot.protection));
     root.insert(QStringLiteral("pivotCaches"), pivotCachesToJson(snapshot.pivotCaches)); // M74
     root.insert(QStringLiteral("customViews"), customViewSpecsToJson(snapshot.customViews)); // M82
+    root.insert(QStringLiteral("calc"), calcSettingsToJson(snapshot.calc));                  // M104
 
     QJsonArray charts;
     for (const CalcEng::ChartSpec &chart : snapshot.charts) {
@@ -375,6 +371,7 @@ QByteArray snapshotToJson(const WorkbookSnapshot &snapshot)
         out.insert(QStringLiteral("keptRules"), keptRulesToJson(sheet.keptRules));
         out.insert(QStringLiteral("customViews"), sheetCustomViewsToJson(sheet.customViews)); // M82
         out.insert(QStringLiteral("sparklines"), sparklineGroupsToJson(sheet.sparklines));    // M90
+        auditStateToJson(sheet.showFormulas, sheet.ignoredErrors, sheet.watches, &out); // M104
         sheets.append(out);
     }
     root.insert(QStringLiteral("sheets"), sheets);
@@ -412,19 +409,14 @@ bool snapshotFromJson(const QByteArray &json, WorkbookSnapshot *out, QString *er
     for (const QJsonValue &value : root.value(QStringLiteral("styles")).toArray()) {
         snapshot.styles.append(styleFromJson(value.toObject()));
     }
-    const QJsonObject names = root.value(QStringLiteral("names")).toObject();
-    for (auto it = names.constBegin(); it != names.constEnd(); ++it) {
-        CalcEng::ParseResult parsed = CalcEng::parseFormula(it.value().toString());
-        if (parsed.root && parsed.root->kind == CalcEng::Node::Kind::Ref) {
-            snapshot.names.insert(it.key(), parsed.root->ref);
-        }
-    }
+    snapshot.names = plainNamesFromJson(root.value(QStringLiteral("names")).toObject());
     // Absent in payloads written before M61; an old one simply has none.
     snapshot.definedNames = definedNamesFromJson(root.value(QStringLiteral("definedNames")).toArray());
     snapshot.source = sourceFromJson(root.value(QStringLiteral("source")).toObject());
     snapshot.protection = workbookProtectionFromJson(root.value(QStringLiteral("protection")).toObject());
     snapshot.pivotCaches = pivotCachesFromJson(root.value(QStringLiteral("pivotCaches")).toArray()); // M74
     snapshot.customViews = customViewSpecsFromJson(root.value(QStringLiteral("customViews")).toArray()); // M82
+    snapshot.calc = calcSettingsFromJson(root.value(QStringLiteral("calc")).toObject());                // M104
     for (const QJsonValue &value : root.value(QStringLiteral("charts")).toArray()) {
         snapshot.charts.append(chartFromJson(value.toObject()));
     }
@@ -517,6 +509,7 @@ bool snapshotFromJson(const QByteArray &json, WorkbookSnapshot *out, QString *er
         sheet.keptRules = keptRulesFromJson(object.value(QStringLiteral("keptRules")).toArray());
         sheet.customViews = sheetCustomViewsFromJson(object.value(QStringLiteral("customViews")).toArray()); // M82
         sheet.sparklines = sparklineGroupsFromJson(object.value(QStringLiteral("sparklines")).toArray());    // M90
+        auditStateFromJson(object, &sheet.showFormulas, &sheet.ignoredErrors, &sheet.watches);               // M104
         snapshot.sheets.append(sheet);
     }
     snapshot.activeSheet = qBound(0, snapshot.activeSheet, snapshot.sheets.size() - 1);
