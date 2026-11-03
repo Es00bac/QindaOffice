@@ -2,7 +2,7 @@
 // M69 (D-078): statistical functions Excel workbooks use that the engine
 // lacked — AGGREGATE, FREQUENCY, PERCENTRANK(.INC/.EXC), KURT, SKEW,
 // SKEW.P, PERMUT, PERMUTATIONA, COMBINA, CONFIDENCE(.NORM),
-// BINOM.DIST/BINOMDIST, POISSON.DIST/POISSON, EXPON.DIST/EXPONDIST,
+// POISSON.DIST/POISSON, EXPON.DIST/EXPONDIST (BINOM.DIST moved to M101),
 // GAMMA, GAMMALN(.PRECISE), FISHER, FISHERINV and PEARSON. Expected values
 // come from headless LibreOffice where it agrees with Microsoft's
 // documentation (tests/fixtures/functions/functions_m69.tsv).
@@ -315,25 +315,8 @@ void registerStatisticalM69Functions(QHash<QString, FunctionSpec> &r)
     }};
     r.insert(QStringLiteral("CONFIDENCE.NORM"), confidence);
     r.insert(QStringLiteral("CONFIDENCE"), confidence);
-    const FunctionSpec binom{4, 4, false, [](EvalContext &, const QVector<Arg> &args) -> Value {
-        Value error;
-        const auto k = number(args.at(0), &error);
-        const auto n = number(args.at(1), &error);
-        const auto p = number(args.at(2), &error);
-        const auto cumulative = toBool(scalarOrValue(args.at(3)));
-        if (!k || !n || !p) return error;
-        if (!cumulative) return Err::Value;
-        const double kk = std::trunc(*k);
-        const double nn = std::trunc(*n);
-        if (kk < 0 || kk > nn || *p < 0 || *p > 1) return Err::Num;
-        const auto pmf = [&](double i) { return combin(nn, i) * std::pow(*p, i) * std::pow(1 - *p, nn - i); };
-        if (!*cumulative) return pmf(kk);
-        double sum = 0;
-        for (double i = 0; i <= kk; ++i) sum += pmf(i);
-        return sum;
-    }};
-    r.insert(QStringLiteral("BINOM.DIST"), binom);
-    r.insert(QStringLiteral("BINOMDIST"), binom);
+    // BINOM.DIST / BINOMDIST moved to stats_discrete_m101.cpp (M101): the product-of-terms
+    // version here overflowed at 1000 trials and took time quadratic in the count.
     const FunctionSpec poisson{3, 3, false, [](EvalContext &, const QVector<Arg> &args) -> Value {
         Value error;
         const auto x = number(args.at(0), &error);

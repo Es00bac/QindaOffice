@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Fixture-driven function suite (plan section 7.2): every row of
-// tests/fixtures/functions/functions.tsv (and functions_m61.tsv, M61) is an
+// tests/fixtures/functions/functions.tsv (and functions_m61.tsv, M61;
+// functions_m69.tsv, M69; functions_m101.tsv, M101) is an
 // expression whose expected value was produced by tools/lo_oracle.py
 // through headless LibreOffice.
 // Error classes are compared after normalization (LibreOffice exports some
@@ -147,7 +148,8 @@ void CalcFunctionsTest::fixtureRows()
     int failed = 0;
     for (const char *fixture : {SOURCE_DIR "/../fixtures/functions/functions.tsv",
                                 SOURCE_DIR "/../fixtures/functions/functions_m61.tsv",
-                                SOURCE_DIR "/../fixtures/functions/functions_m69.tsv"}) {
+                                SOURCE_DIR "/../fixtures/functions/functions_m69.tsv",
+                                SOURCE_DIR "/../fixtures/functions/functions_m101.tsv"}) {
         QFile file(QString::fromLatin1(fixture));
         QVERIFY2(file.open(QIODevice::ReadOnly | QIODevice::Text), qPrintable(file.fileName()));
         while (!file.atEnd()) {

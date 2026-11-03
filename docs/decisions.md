@@ -5,6 +5,80 @@ Durable cross-cutting choices, newest first. Each entry: context, decision,
 consequences. For desktop-level architecture see
 `container-wm/docs/wiki/adr/`.
 
+## D-117: QindaCalc: the missing statistical functions, regression and FORECAST.ETS (M101)
+
+**Date:** 2026-11-03 · **Status:** accepted (owner request: finish adding the
+missing Microsoft Excel features to QindaCalc; M101, the statistics lane of
+that program; behaviour in [qindacalc.md](qindacalc.md#m101-statistics),
+gates in [verification.md](verification.md#m101-statistics-gates-d-117))
+
+**Context.** Sixty-four Excel statistical functions evaluated to `#NAME?`:
+the 2010 distributions and their inverses, the significance tests,
+`LINEST`/`LOGEST`/`TREND`/`GROWTH`, `FORECAST.ETS` and its companions, and the
+twenty pre-2010 spellings. There is no Excel here. LibreOffice 25.2 is the
+numerical oracle, but it lacks `BINOM.DIST.RANGE` and `FORECAST.ETS.CONFINT`,
+returns `#VALUE!` for collinear regressors, and departs from Microsoft's
+help in a few dozen degenerate cases. Microsoft documents the arguments,
+statistics and errors of `FORECAST.ETS` but not its optimiser or starting
+states. Two M61/M69 functions the new ones had to sit beside were wrong:
+`BINOM.DIST` returned `nan` from 1000 trials, and `STDEVA`/`VARA` read only a
+range in their first argument.
+
+**Decision.**
+
+1. **One numerical kernel, two tails.** `functions/stats_math.h` holds the
+   regularized incomplete gamma and beta functions (series and Lentz
+   continued fractions, the beta one in `long double`), Loader's
+   saddle-point prefactors, the normal functions (moved out of
+   `stats_more.cpp`), the continuous and discrete distributions, and one
+   safeguarded-Newton quantile search on the logarithm of the smaller tail.
+   Every distribution returns both tails; nobody subtracts from 1. Results
+   were compared with 60-digit references (to 10^10 degrees of freedom) and
+   with LibreOffice on 508 random arguments (one difference, where
+   LibreOffice answers `#NUM!`).
+2. **Microsoft's help is the specification; LibreOffice is the oracle only
+   where they agree.** `functions_m101.tsv` has 587 LibreOffice rows. The
+   rows where LibreOffice differs from the help are asserted by hand in
+   `tst_calc_stats`: the legacy `BETADIST(1.5, …)`, `CHIDIST(-1, …)`,
+   `GAMMADIST`, `LOGNORMDIST`, `NEGBINOMDIST` at arguments the help calls
+   `#NUM!`; `HYPGEOM.DIST` outside its support; degenerate samples
+   (`F.TEST`, `T.TEST`, `STEYX`: `#DIV/0!`); mismatched sizes (`#N/A`);
+   `CHISQ.TEST` of a 1x1 table (`#N/A`); the round trip
+   `BINOM.INV(BINOM.DIST(k))`; a typed number-text in `VARPA`.
+3. **Regression** is least squares by modified Gram-Schmidt with a second
+   pass, in the order [intercept, x1 … xk]. A column whose part outside the
+   earlier ones is below 1e-10 of its length is dropped as Excel does
+   (coefficient 0, standard error 0, df counting the columns kept), so the
+   later of two dependent columns goes and a constant x gives way to the
+   intercept. Without residual degrees of freedom the standard errors, se_y
+   and F are `#NUM!`; `const` FALSE uses uncentred sums of squares.
+4. **`FORECAST.ETS`** is Holt-Winters additive smoothing (the AAA form), with
+   the engine's own starting states and optimiser (one least-squares solve
+   for the states at fixed parameters, alternated twice with coordinate
+   descent on α, β, γ). Its guarantee is the one that does not depend on
+   them: a series the model fits exactly is continued exactly, whatever the
+   parameters; this agrees with Excel's documented behaviour and with
+   LibreOffice 25.2 on every exact series tried. Season detection is a
+   statistical test (centred moving-average detrending, then an F test of the
+   phase means, Bonferroni at 1 %), not the unpublished Excel one. A target
+   before the end of the timeline is `#NUM!` as Microsoft's help says
+   (LibreOffice returns a fitted value). Dates on one day of the month are a
+   monthly grid. Fits are cached per thread.
+5. **Files and registration.** New files only, under 500 lines each, behind
+   one `registerStatisticalM101Functions`; the `_xlfn.` table already listed
+   every 2010 name, and `tst_calc_io_stats` proves each round-trips.
+   `BINOM.DIST` moved to the new kernel; `STDEVA`/`VARA` moved beside
+   `STDEVPA`/`VARPA`.
+
+**Consequences.** Every function is implemented and tested or not declared
+(D-012). On noisy data the `FORECAST.ETS` parameters and forecasts are not
+Excel's to the last digits (honest limit, stated in qindacalc.md); if Excel
+results for a shared series become available they belong in
+`tst_calc_forecast` as pinned values. The incomplete-beta accuracy is about
+1e-9 relative at 10^10 degrees of freedom. `PROB` accepts a zero probability
+although the help lists `<= 0` as `#NUM!`, the safer side of an unverifiable
+rule.
+
 ## D-114: One Google sign-in covers mail, calendar, contacts, tasks and Drive
 
 **Date:** 2026-10-20 · **Status:** accepted (owner request: "make the

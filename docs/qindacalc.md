@@ -75,6 +75,113 @@ fractions. Notes with no anchor fall back to the cell's right edge. Modern
 threaded comment layouts remain open. First/even VML image variants require manual
 Excel corpus comparison.
 
+## M101 statistics
+
+M101 / D-117 adds the 64 statistical worksheet functions QindaCalc lacked
+(each evaluated to `#NAME?`): the distributions and their inverses, the
+significance tests, `LINEST`/`LOGEST`/`TREND`/`GROWTH` and the
+`FORECAST.ETS` family, and the twenty pre-2010 spellings.
+
+**Distributions.** `BETA`, `CHISQ`, `F`, `GAMMA`, `LOGNORM`, `T` and
+`WEIBULL` (`.DIST`, `.INV`, and Excel's right-tail and two-tail forms),
+`GAUSS`, `PHI`, `BINOM.DIST.RANGE`, `BINOM.INV`, `HYPGEOM.DIST`,
+`NEGBINOM.DIST`. Every distribution is computed as both tails, from the
+regularized incomplete gamma and beta functions with Loader's saddle-point
+prefactors, so a right tail of 1e-37 keeps its digits and degrees of freedom
+up to the 10^10 Excel allows stay accurate (about 1e-12 relative to 10^6
+degrees of freedom, 1e-9 at 10^10; LibreOffice's own values start to drift
+at 10^5). An inverse solves the smaller tail by safeguarded Newton on its
+logarithm and returns `#N/A` when it cannot converge (Excel: after 100
+iterations); a `BINOM.INV(…, BINOM.DIST(k, …))` round trip answers `k`.
+Argument rules are Microsoft's help: degrees of freedom and counts are
+truncated, degrees of freedom outside [1, 10^10) are `#NUM!`, a probability
+outside [0, 1] is `#NUM!`. Where the help is silent the answer is the
+mathematical one, or `#NUM!` when it is not finite (a density that is
+infinite at 0, an inverse at probability 1); `GAMMA.DIST(0, α<1, …, FALSE)`
+is `#DIV/0!`, as Excel shows it. A function that takes one value is lifted
+over a range in a dynamic-array formula (`=T.DIST(A1:A9,10,TRUE)` spills).
+
+**Tests.** `CHISQ.TEST` (a 1x1 table or mismatched sizes is `#N/A`),
+`F.TEST` (fewer than two points or a zero variance is `#DIV/0!`), `T.TEST`
+(paired samples of different sizes `#N/A`; tails 1 or 2, type 1 to 3, else
+`#NUM!`; Welch's degrees of freedom are fractional), `Z.TEST`, `PROB`
+(probabilities outside [0, 1] or not adding up to 1 within 1e-7 are
+`#NUM!`; a zero probability is accepted, though Microsoft's help lists
+`<= 0`), `CONFIDENCE.T`, `STEYX`, `MODE.MULT` (a column, in order of first
+appearance), `STDEVPA`/`VARPA`. `STDEVA`/`VARA` now take several arguments
+and typed values like their population twins (they read only a range).
+
+**Regression.** `LINEST` and `LOGEST` return one row, or with `stats` the
+five of Excel (standard errors; r² and se_y; F and df; ss_reg and
+ss_resid), `#N/A` where Excel has no value; coefficients come in reverse
+order, intercept last. The factorization is modified Gram-Schmidt with a
+second pass. A collinear column is dropped as Excel does: coefficient 0,
+standard error 0, residual df counting the columns that stayed; columns are
+taken in the order [intercept, x1, …], so the later of two dependent columns
+goes and a constant x is dropped in favour of the intercept. `const` FALSE
+fits through the origin with r² and F against the uncentred sum of squares;
+`LOGEST`/`GROWTH` fit ln y (their statistics are those of that fit).
+`TREND`/`GROWTH` take a column or row of points; a result is one value per
+`new_x`, shaped like it for one variable. Blocks that do not line up are
+`#REF!`, text, blanks or logicals in the data `#VALUE!`, a non-positive y in
+the log forms `#NUM!`. With no residual degrees of freedom the standard
+errors, se_y and F are `#NUM!` (Excel's cell contents there are not
+published), and r² of a constant y fitted with an intercept is 1. Results
+spill through the dynamic-array machinery; a formula Excel stored without the
+dynamic-array mark shows the first element.
+
+**Forecasting.** `FORECAST.ETS` and its three companions fit Excel's AAA
+exponential triple smoothing (additive error, trend and season: level, trend
+and seasonal indices updated with parameters α, β, γ in [0, 1] chosen to
+minimise the one-step squared error). Microsoft documents the arguments,
+statistics and errors, not the optimiser or the starting states, so
+the numbers are the engine's own: a series the model fits exactly (a line, a
+line plus a repeating pattern) is continued exactly, as in Excel and in
+LibreOffice 25.2 (checked: 27, 31, 43, 42, 52), while on noisy data α, β, γ
+and the forecasts differ from Excel's by the optimiser's last digits to a few
+percent. What it does: starting states by least squares (one solve for the
+level, trend and season indices at fixed parameters), alternated twice with
+coordinate descent on the parameters from three starts; the time line may be
+unsorted and has a constant step (the smallest gap; larger gaps are missing
+points, filled by interpolation, `data_completion` 1, or zeros, 0; Excel's 30 %
+limit is not enforced) or is a series of dates on one day of the month
+(monthly, quarterly, yearly: the step is counted in months); duplicate time
+stamps are aggregated (`aggregation` 1 to 7: AVERAGE, COUNT, COUNTA, MAX,
+MEDIAN, MIN, SUM). Seasonality 1 detects the season length: for each
+length of 2 to n/2 the series is detrended by a centred moving average
+that long and the phase means tested (F test, Bonferroni, 1 % overall);
+the best-explained length is taken, or a shorter one it is nearly a
+multiple of; "none" is 1. It needs more than two seasons of data to find
+one (a given `seasonality` needs two); seasons longer than 64 keep their
+heuristic starting states. A target before the end of the timeline is
+`#NUM!` (Microsoft's help; LibreOffice answers a fitted value); at the last
+date it is the model's one-step forecast for that date, and between two steps
+the forecast is interpolated. `FORECAST.ETS.STAT` returns α, β, γ,
+MASE (against repeating the value one season, or one step, back), SMAPE (a
+fraction), MAE, RMSE of the in-sample one-step forecasts, and the step;
+`FORECAST.ETS.CONFINT` is the normal quantile times the RMSE times
+sqrt(1 + Σ c_j²), c_j = α + jαβ (+ (1-α)γ at a whole season). Fits are kept
+for the last eight data sets per thread, so a column of forecasts over one
+series fits once.
+
+**File spelling.** The dotted 2010 names, `GAUSS`, `PHI` and the four
+`FORECAST.ETS` names are stored with `_xlfn.`; `LINEST`, `LOGEST`, `TREND`,
+`GROWTH`, `PROB`, `STEYX`, `STDEVPA`, `VARPA` and the compatibility names
+are not. Both directions are covered by `tst_calc_io_stats`.
+
+**Fixed on the way.** `BINOM.DIST` (M69) summed products of binomial
+coefficients: `nan` from 1000 trials and quadratic time; it now uses the same
+exact density and incomplete beta as `BINOM.INV`.
+
+**Honest limits.** The forecast numbers on noisy data are not Excel's (above).
+`FORECAST.ETS` gives a fitted value for a target date before the end of the
+timeline in LibreOffice but `#NUM!` here and in Microsoft's help. The
+accuracy of the incomplete beta falls to about 1e-9 relative at 10^10 degrees
+of freedom. Season detection is a statistical test, so a weak pattern in a
+short series is reported as none and a noisy series can report a multiple.
+The pre-2010 names follow Microsoft's rules even where LibreOffice's
+differ (`BETADIST(1.5, …)`, `CHIDIST(-1, …)` are `#NUM!`).
+
 ## Verification
 
 Synthetic test files contain no owner records. Run the calc_engine,

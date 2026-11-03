@@ -6032,3 +6032,69 @@ Drive server on 127.0.0.1, in-memory keyring; no real Google request):
   clips.
 
 Manual live checklist: [drive.md](drive.md#gates) (eight steps, real account).
+
+## M101 statistics gates (D-117)
+
+Headless, on qinda: `cmake --build --preset dev … -- -j24 -l24` (the configured
+`MAKEOPTS`), offscreen, software Quick,
+`QQO_OOXML_SCHEMA_DIR=/home/cabewse/scratch/qqo/ecma-xsd`. There is no Excel
+here, so the references are Microsoft's printed examples, hand-worked values,
+exact arithmetic and LibreOffice 25.2; no live session was touched.
+
+- `tst_calc_functions`: `functions_m101.tsv`, 587 expressions evaluated by
+  LibreOffice 25.2 through `tools/lo_oracle.py` (the 64 new functions bar
+  `BINOM.DIST.RANGE` and `FORECAST.ETS*`, which LibreOffice cannot answer;
+  edge and error rows included), all agree at 1e-9 relative. The rows where
+  LibreOffice departs from Microsoft's help are left out and asserted by hand
+  (listed in the fixture header).
+- `tst_calc_stats` (10 cases): Microsoft's printed example for every
+  distribution and test; `BINOM.DIST.RANGE` (documentation values and the
+  identities with `BINOM.DIST`); the legacy names' own rules; degenerate
+  arguments; the tests' error rules; inverses 1e-9 deep in the tails put back
+  through their distribution; degrees of freedom to 10^10 against 60-digit
+  Decimal references (T, chi-square, gamma, beta, binomial range); `MODE.MULT`
+  and the population deviations; lifting and spilling in a workbook; the
+  formula bar's argument names.
+- `tst_calc_regression` (9 cases): Microsoft's LINEST example (all 25 printed
+  numbers), the five-point regression worked by hand, no intercept, collinear
+  and constant columns, LOGEST and GROWTH (months 11 to 16, then 17 and 18),
+  every shape and error, spills in the sheet and the legacy first element.
+- `tst_calc_forecast` (10 cases): exact series continued exactly (line, line
+  plus a repeating pattern, 36 months), season detection (4, 7, 12, 2, none),
+  timelines (unsorted, weekly, half steps, monthly / quarterly / yearly
+  dates, month ends), gaps and data completion, the seven aggregations, the
+  statistics against their definitions computed independently, the interval
+  formula, every documented error, spilled targets. Checked against
+  LibreOffice 25.2: 43, 42, 52 (seasonal) and 27, 31 (line) agree.
+- `tst_calc_io_stats` (4 cases): every `_xlfn.` name loads, evaluates and is
+  written back with its prefix; the older names without; a typed
+  `=TDIST(…)` stays plain and `=T.DIST.2T(…)` gets `_xlfn.`; a spilled
+  `TREND` and a `LINEST` block saved as dynamic arrays and reopened; the
+  `FORECAST.ETS` family; every package valid against ECMA-376.
+- Outside the suite (not committed): 508 random arguments across the
+  distribution families compared with LibreOffice: one difference
+  (`F.DIST(5.2005,400,3,FALSE)`, which LibreOffice answers `#NUM!`); 28000
+  random quantile problems (df to 2e6, shapes to 5e3, probabilities from 1e-300
+  to 1 - 1e-16) put back through their distribution: none inaccurate; of
+  400000 lower-tail problems every one that returned no value is a quantile
+  below 1e-290, beyond double range; season detection over 40 synthetic
+  series per case: every period of 3 to 24 found in noise-free series of
+  three cycles or more, 92 to 98 % at five cycles with noise at 30 % of the
+  amplitude, and 5 to 6 % false positives on white noise, random walks and
+  trend plus noise.
+- Whole calc suite, `ctest --preset dev -R tst_calc -j24`: **79 of 79 targets
+  passed** (72 s), engine, calc_io with the schema gate, and every
+  `qindacalc` UI, ribbon-squeeze, menu-export and completion test. An earlier
+  run at the same functions had `tst_calc_recalc`'s 3000-formula timing test
+  at 4.5 s against its 3 s budget while 24 jobs and other lanes' builds shared
+  the machine (load average 24); it passes alone in 1.6 to 2.8 s and in the
+  final run.
+- Other users of the calc libraries (`tst_pptx_charts`, `tst_pptx_chart_combo`,
+  `tst_plan_output*`, `tst_books_io_reports`, `tst_books_io_export`, and the
+  QindaBase and QindaWrite executables): 6 of 6 tests passed, both executables
+  link.
+- Not applicable: no UI changed, so no grabs and no fixture regeneration;
+  the ribbon, menu-export and completion UI gates ran in the suite unchanged.
+
+Limit: `FORECAST.ETS` numbers on noisy data are the engine's own, exact only
+where the series is fitted exactly (docs/qindacalc.md, "M101 statistics").

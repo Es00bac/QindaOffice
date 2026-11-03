@@ -69,3 +69,11 @@ qqo_add_calc_test(tst_calc_sparklines)
 qqo_add_calc_test(tst_calc_aggregate_visibility)
 
 qqo_add_calc_test(tst_calc_pivot_m90)
+
+# M101 (D-117): the statistical functions Excel has that QindaCalc lacked -
+# Microsoft's printed examples, the rows LibreOffice cannot answer, inverses
+# in the tails, large degrees of freedom, dynamic-array behaviour; regression
+# (LINEST, LOGEST, TREND, GROWTH) and FORECAST.ETS in their own suites.
+qqo_add_calc_test(tst_calc_stats)
+qqo_add_calc_test(tst_calc_regression)
+qqo_add_calc_test(tst_calc_forecast)

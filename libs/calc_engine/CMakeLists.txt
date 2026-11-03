@@ -185,6 +185,28 @@ target_include_directories(calc_engine
 
 target_link_libraries(calc_engine PUBLIC Qt6::Core)
 
+# M101 (D-117): the statistical functions Excel has that QindaCalc lacked
+# (distributions and inverses, tests, regression, forecasting).
+target_sources(calc_engine PRIVATE
+    src/functions/forecast_ets.cpp
+    src/functions/forecast_ets.h
+    src/functions/forecast_ets_model.cpp
+    src/functions/forecast_ets_series.cpp
+    src/functions/regression_fit.cpp
+    src/functions/regression_fit.h
+    src/functions/regression_m101.cpp
+    src/functions/stats_args.h
+    src/functions/stats_discrete.cpp
+    src/functions/stats_discrete_m101.cpp
+    src/functions/stats_dist_m101.cpp
+    src/functions/stats_distributions.cpp
+    src/functions/stats_m101.cpp
+    src/functions/stats_m101.h
+    src/functions/stats_math.h
+    src/functions/stats_special.cpp
+    src/functions/stats_tests_m101.cpp
+)
+
 qqo_set_strict_warnings(calc_engine)
 
 
