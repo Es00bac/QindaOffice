@@ -12,6 +12,8 @@
 
 #include <QRegularExpression>
 
+#include <algorithm>
+
 namespace QindaOffice::Calc {
 
 namespace {
@@ -182,6 +184,29 @@ void registerLookupMoreFunctions(QHash<QString, FunctionSpec> &r)
                  if (!isText(v)) return Err::NA;
                  const qint32 index = ctx.host->sheetIndex(std::get<QString>(v));
                  return index < 0 ? Value(Err::NA) : Value(double(index + 1));
+             }, true});
+    // PHONETIC(reference): the phonetic guide (furigana) of the text in a
+    // cell, or the cell's own text when it has none, as Excel answers (M99,
+    // D-115). Over a range the cells' answers are joined in row order.
+    r.insert(QStringLiteral("PHONETIC"),
+             FunctionSpec{1, 1, false, [](EvalContext &ctx, const QVector<Arg> &args) -> Value {
+                 const auto *view = std::get_if<RangeView>(&args.at(0));
+                 if (view == nullptr) {
+                     const Value v = scalarOrValue(args.at(0));
+                     return isErr(v) ? v : Value(toText(v));
+                 }
+                 if (!view->isValid()) return Err::Ref;
+                 QVector<QPair<CellAddr, Value>> cells = ctx.host->nonBlankCellsIn(view->sheet, view->range);
+                 std::sort(cells.begin(), cells.end(), [](const auto &a, const auto &b) {
+                     return a.first.row != b.first.row ? a.first.row < b.first.row : a.first.col < b.first.col;
+                 });
+                 QString out;
+                 for (const auto &[at, value] : std::as_const(cells)) {
+                     if (isErr(value)) return value;
+                     const std::optional<QString> guide = ctx.host->phoneticText(view->sheet, at.row, at.col);
+                     out += guide.has_value() ? *guide : toText(value);
+                 }
+                 return out;
              }, true});
     r.insert(QStringLiteral("SHEETS"),
              FunctionSpec{0, 1, false, [](EvalContext &ctx, const QVector<Arg> &args) -> Value {

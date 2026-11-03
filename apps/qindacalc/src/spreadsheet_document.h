@@ -36,6 +36,7 @@ namespace QindaOffice::Apps::QindaCalc {
 
 struct WorkbookSnapshot;
 struct StylePatch;
+struct BorderPlan;
 
 class SpreadsheetDocument final : public Core::Document {
     Q_OBJECT
@@ -81,6 +82,21 @@ public:
     void pasteCells(const CalcEng::CellAddr &at, const QStringList &rows);
     void restyleRange(const CalcEng::CellRange &range, const StylePatch &patch,
                       const QString &undoText);
+    // M99 (D-115), calc_border_ops.cpp: a Borders command over `range` — the
+    // edges the plan names set (or cleared) on the cells that bound them,
+    // the same line mirrored on the neighbours across the selection's
+    // outline, as Excel keeps a shared edge on both cells. One undo step.
+    void applyBorders(const CalcEng::CellRange &range, const BorderPlan &plan, const QString &undoText);
+    // The colour of a sheet's tab (nullopt: none); one undo step.
+    void setSheetTabColor(qint32 index, const std::optional<CalcEng::StyleColor> &color);
+    // Paste with formats (the clipboard's rich form): the inputs as pasteCells
+    // takes them, then each cell's format and runs, in one undo step. A null
+    // format leaves the target's alone.
+    void pasteCellsWithFormats(const CalcEng::CellAddr &at, const QStringList &rows,
+                               const QList<QList<std::optional<CalcEng::CellStyle>>> &styles,
+                               const QList<QList<CalcEng::RichTextPtr>> &runs);
+    // The runs a cell carries (null: plain text or not text).
+    [[nodiscard]] CalcEng::RichTextPtr richTextAt(const CalcEng::CellAddr &addr) const;
     void insertSheet(const QString &name);
 
     // Structural edits (calc_structure_ops.cpp). Each is ONE undo step and
@@ -324,11 +340,14 @@ private:
 
 // A partial update to the CellStyle of every cell in a range: each set
 // field overrides, fg/bg accept a nested optional to also *clear* a color.
+// Setting `bg` is a solid fill of that colour (patterns and gradients go);
+// clearing it is "No Fill".
 struct StylePatch {
     std::optional<bool> bold;
     std::optional<bool> italic;
-    std::optional<bool> underline;
+    std::optional<CalcEng::Underline> underline; // `= true` is a single underline
     std::optional<bool> strikeout;
+    std::optional<CalcEng::FontScript> script;
     std::optional<int> alignment;
     std::optional<int> vAlign;
     std::optional<QString> numberFormat;
@@ -337,12 +356,31 @@ struct StylePatch {
     std::optional<std::optional<CalcEng::Rgb>> fg;
     std::optional<std::optional<CalcEng::Rgb>> bg;
     std::optional<bool> wrap;
-    // Border bit field (bit0 left, bit1 right, bit2 top, bit3 bottom), as
-    // CellStyle stores it. Set to 0 to clear every edge.
-    std::optional<int> borders;
+    // M99 (D-115): Excel's indent (an absolute value, or a step added to what
+    // each cell has — Increase / Decrease Indent), the angle in Excel's
+    // encoding, shrink to fit.
+    std::optional<int> indent;
+    std::optional<int> indentStep;
+    std::optional<int> rotation;
+    std::optional<bool> shrinkToFit;
     // Cell protection (M66): in force once the sheet is protected.
     std::optional<bool> locked;
     std::optional<bool> hiddenFormula;
+};
+
+// What a Borders command does (applyBorders): each edge it names is set to
+// a line — a style None clears it — and the ones it leaves out stay. The
+// outside edges bound the selection; the inside ones run between its cells.
+struct BorderPlan {
+    std::optional<CalcEng::BorderEdge> left;
+    std::optional<CalcEng::BorderEdge> right;
+    std::optional<CalcEng::BorderEdge> top;
+    std::optional<CalcEng::BorderEdge> bottom;
+    std::optional<CalcEng::BorderEdge> insideVertical;
+    std::optional<CalcEng::BorderEdge> insideHorizontal;
+    std::optional<CalcEng::BorderEdge> diagonalUp;
+    std::optional<CalcEng::BorderEdge> diagonalDown;
+    bool clearAll = false; // No Border: every edge and diagonal of the selection, and the shared edges beyond
 };
 
 } // namespace QindaOffice::Apps::QindaCalc

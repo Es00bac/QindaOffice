@@ -38,6 +38,7 @@ struct SheetSnapshot {
     qint32 freezeRows = 0;
     qint32 freezeCols = 0;
     bool hidden = false;
+    std::optional<CalcEng::StyleColor> tabColor; // M99 (D-115)
     CalcEng::CellAddr cursor{0, 0};
     std::optional<CalcEng::CellRange> printArea;
     std::optional<CalcEng::CellRange> printTitleRows;

@@ -314,6 +314,50 @@ QList<CalcEng::DefinedName> definedNamesFromJson(const QJsonArray &array)
     return names;
 }
 
+QJsonObject stylesKeptToJson(const CalcEng::StylesKept &kept)
+{
+    QJsonObject numFmts;
+    for (auto it = kept.numFmts.constBegin(); it != kept.numFmts.constEnd(); ++it) {
+        numFmts.insert(QString::number(it.key()), it.value());
+    }
+    return QJsonObject{
+        {QStringLiteral("fonts"), QJsonArray::fromStringList(kept.fonts)},
+        {QStringLiteral("fills"), QJsonArray::fromStringList(kept.fills)},
+        {QStringLiteral("borders"), QJsonArray::fromStringList(kept.borders)},
+        {QStringLiteral("cellStyleXfs"), kept.cellStyleXfs},
+        {QStringLiteral("cellStyles"), kept.cellStyles},
+        {QStringLiteral("tableStyles"), kept.tableStyles},
+        {QStringLiteral("colors"), kept.colors},
+        {QStringLiteral("extLst"), kept.extLst},
+        {QStringLiteral("numFmts"), numFmts},
+    };
+}
+
+CalcEng::StylesKept stylesKeptFromJson(const QJsonObject &object)
+{
+    CalcEng::StylesKept kept;
+    const auto list = [&object](const char *name) {
+        QStringList out;
+        for (const QJsonValue &entry : object.value(QString::fromLatin1(name)).toArray()) {
+            out.append(entry.toString());
+        }
+        return out;
+    };
+    kept.fonts = list("fonts");
+    kept.fills = list("fills");
+    kept.borders = list("borders");
+    kept.cellStyleXfs = object.value(QStringLiteral("cellStyleXfs")).toString();
+    kept.cellStyles = object.value(QStringLiteral("cellStyles")).toString();
+    kept.tableStyles = object.value(QStringLiteral("tableStyles")).toString();
+    kept.colors = object.value(QStringLiteral("colors")).toString();
+    kept.extLst = object.value(QStringLiteral("extLst")).toString();
+    const QJsonObject numFmts = object.value(QStringLiteral("numFmts")).toObject();
+    for (auto it = numFmts.constBegin(); it != numFmts.constEnd(); ++it) {
+        kept.numFmts.insert(it.key().toInt(), it.value().toString());
+    }
+    return kept;
+}
+
 QJsonObject sourceToJson(const CalcEng::WorkbookSource &source)
 {
     return QJsonObject{
@@ -334,6 +378,9 @@ QJsonObject sourceToJson(const CalcEng::WorkbookSource &source)
         {QStringLiteral("pivotParts"), QJsonArray::fromStringList(source.pivotParts)},
         // M78 (D-087): the source's dxf table, which kept rules name.
         {QStringLiteral("dxfs"), QJsonArray::fromStringList(source.dxfs)},
+        // M99 (D-115): the styles part's font, fill and border tables and
+        // the named cell styles, which a save gives back as written.
+        {QStringLiteral("styles"), stylesKeptToJson(source.styles)},
     };
 }
 
@@ -357,6 +404,7 @@ CalcEng::WorkbookSource sourceFromJson(const QJsonObject &object)
     for (const QJsonValue &dxf : object.value(QStringLiteral("dxfs")).toArray()) {
         source.dxfs.append(dxf.toString());
     }
+    source.styles = stylesKeptFromJson(object.value(QStringLiteral("styles")).toObject());
     return source;
 }
 

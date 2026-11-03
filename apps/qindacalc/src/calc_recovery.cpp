@@ -2,6 +2,7 @@
 #include "calc_recovery.h"
 
 #include "calc_recovery_m78.h"
+#include "calc_style_json.h"
 
 #include "calc_recovery_features.h"
 #include "calc_recovery_pivots.h"
@@ -55,63 +56,6 @@ CalcEng::Value valueFromJson(const QJsonObject &object)
         return CalcEng::errFromExport(object.value(QStringLiteral("e")).toString());
     }
     return CalcEng::Value{};
-}
-
-// --- CellStyle --------------------------------------------------------
-QJsonObject styleToJson(const CalcEng::CellStyle &style)
-{
-    QJsonObject out;
-    out.insert(QStringLiteral("fmt"), style.numberFormat);
-    if (!style.fontFamily.isEmpty()) out.insert(QStringLiteral("font"), style.fontFamily);
-    if (style.fontSize > 0) out.insert(QStringLiteral("size"), style.fontSize);
-    if (style.bold) out.insert(QStringLiteral("b"), true);
-    if (style.italic) out.insert(QStringLiteral("i"), true);
-    if (style.underline) out.insert(QStringLiteral("u"), true);
-    if (style.strikeout) out.insert(QStringLiteral("strike"), true);
-    if (style.wrap) out.insert(QStringLiteral("wrap"), true);
-    if (style.alignment != 0) out.insert(QStringLiteral("align"), style.alignment);
-    if (style.vAlign != 1) out.insert(QStringLiteral("valign"), style.vAlign);
-    if (style.borders != 0) out.insert(QStringLiteral("borders"), style.borders);
-    if (!style.locked) out.insert(QStringLiteral("unlocked"), true);          // M66
-    if (style.hiddenFormula) out.insert(QStringLiteral("hiddenFormula"), true);
-    const auto rgb = [](const CalcEng::Rgb &c) {
-        return QJsonArray{c.r, c.g, c.b};
-    };
-    if (style.fg.has_value()) out.insert(QStringLiteral("fg"), rgb(*style.fg));
-    if (style.bg.has_value()) out.insert(QStringLiteral("bg"), rgb(*style.bg));
-    return out;
-}
-
-CalcEng::CellStyle styleFromJson(const QJsonObject &object)
-{
-    CalcEng::CellStyle style;
-    style.numberFormat = object.value(QStringLiteral("fmt")).toString(
-        QStringLiteral("General"));
-    style.fontFamily = object.value(QStringLiteral("font")).toString();
-    style.fontSize = object.value(QStringLiteral("size")).toDouble(0);
-    style.bold = object.value(QStringLiteral("b")).toBool(false);
-    style.italic = object.value(QStringLiteral("i")).toBool(false);
-    style.underline = object.value(QStringLiteral("u")).toBool(false);
-    style.strikeout = object.value(QStringLiteral("strike")).toBool(false);
-    style.wrap = object.value(QStringLiteral("wrap")).toBool(false);
-    style.alignment = object.value(QStringLiteral("align")).toInt(0);
-    // Absent means centered: payloads from before vAlign existed must not
-    // flip every cell to the top.
-    style.vAlign = object.value(QStringLiteral("valign")).toInt(1);
-    style.borders = object.value(QStringLiteral("borders")).toInt(0);
-    style.locked = !object.value(QStringLiteral("unlocked")).toBool(false);
-    style.hiddenFormula = object.value(QStringLiteral("hiddenFormula")).toBool(false);
-    const auto rgb = [&object](const QString &key) -> std::optional<CalcEng::Rgb> {
-        const QJsonArray array = object.value(key).toArray();
-        if (array.size() != 3) {
-            return std::nullopt;
-        }
-        return CalcEng::Rgb{quint8(array.at(0).toInt()), quint8(array.at(1).toInt()),
-                            quint8(array.at(2).toInt())};
-    };
-    style.fg = rgb(QStringLiteral("fg"));
-    style.bg = rgb(QStringLiteral("bg"));
-    return style;
 }
 
 // --- ChartSpec --------------------------------------------------------
@@ -222,6 +166,9 @@ QJsonObject cellToJson(quint64 key, const CalcEng::Cell &cell)
     for (auto it = value.constBegin(); it != value.constEnd(); ++it) {
         out.insert(it.key(), it.value());
     }
+    if (cell.rich != nullptr) {
+        out.insert(QStringLiteral("rich"), richToJson(*cell.rich));
+    }
     return out;
 }
 
@@ -241,6 +188,9 @@ CalcEng::Cell cellFromJson(const QJsonObject &object)
         return cell;
     }
     cell.value = valueFromJson(object);
+    if (object.contains(QStringLiteral("rich"))) {
+        cell.rich = richFromJson(object.value(QStringLiteral("rich")).toObject()); // M99: runs, phonetic guides
+    }
     return cell;
 }
 
@@ -337,6 +287,9 @@ QByteArray snapshotToJson(const WorkbookSnapshot &snapshot)
         }
         if (sheet.hidden) {
             out.insert(QStringLiteral("hidden"), true);
+        }
+        if (sheet.tabColor.has_value()) {
+            out.insert(QStringLiteral("tabColor"), colorToJson(*sheet.tabColor)); // M99
         }
         if (sheet.chartSheet) {
             out.insert(QStringLiteral("chartSheet"), true); // M69: a chart sheet
@@ -488,6 +441,7 @@ bool snapshotFromJson(const QByteArray &json, WorkbookSnapshot *out, QString *er
             sheet.freezeCols = freeze.at(1).toInt();
         }
         sheet.hidden = object.value(QStringLiteral("hidden")).toBool(false);
+        sheet.tabColor = colorFromJson(object.value(QStringLiteral("tabColor"))); // absent before M99
         sheet.chartSheet = object.value(QStringLiteral("chartSheet")).toBool(false);
         const QJsonArray cursor = object.value(QStringLiteral("cursor")).toArray();
         if (cursor.size() == 2) {

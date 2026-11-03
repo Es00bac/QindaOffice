@@ -27,9 +27,10 @@ constexpr int kMaxSpillColumns = 2048;
 // merge list is searched linearly).
 class RowStops {
 public:
-    RowStops(const Sheet &sheet, qint32 row)
+    RowStops(const Sheet &sheet, qint32 row, SpillJoin joins = {})
         : m_sheet(sheet)
         , m_row(row)
+        , m_joins(std::move(joins))
     {
         for (const CellRange &merge : sheet.merges()) {
             if (merge.topLeft.row <= row && merge.bottomRight.row >= row) {
@@ -46,12 +47,17 @@ public:
             }
         }
         const Cell *cell = m_sheet.cellAt({m_row, col});
-        return cell != nullptr && (cell->hasFormula() || !isBlank(cell->value));
+        if (cell != nullptr && (cell->hasFormula() || !isBlank(cell->value))) {
+            return true;
+        }
+        // Center Across Selection runs on only over cells formatted to take it.
+        return m_joins && !m_joins({m_row, col});
     }
 
 private:
     const Sheet &m_sheet;
     qint32 m_row;
+    SpillJoin m_joins;
     QList<QPair<qint32, qint32>> m_merged;
 };
 
@@ -121,24 +127,43 @@ CellHorizontal horizontalLayout(const Value &value, const CellStyle *style, bool
 {
     CellHorizontal out;
     out.numeric = isNumber(value);
-    const int alignment = style != nullptr ? style->alignment : 0;
+    const int alignment = style != nullptr ? style->alignment : kAlignGeneral;
     if (alignment == kAlignFill) {
         out.fill = true;
         return out; // repeated from the left edge; never spills
     }
-    if (alignment == 1) {
+    switch (alignment) {
+    case kAlignCenter:
+    case kAlignCenterContinuous:
         out.align = Qt::AlignHCenter;
-    } else if (alignment == 2) {
+        break;
+    case kAlignRight:
         out.align = Qt::AlignRight;
-    } else if (out.numeric) {
-        out.align = Qt::AlignRight; // General: numbers right,
-    } else if (isBool(value) || isErr(value)) {
-        out.align = Qt::AlignHCenter; // booleans and errors in the middle,
-    } else {
-        out.align = Qt::AlignLeft; // text left
+        break;
+    case kAlignLeft:
+    case kAlignJustify:
+        out.align = Qt::AlignLeft;
+        break;
+    case kAlignDistributed:
+        out.align = Qt::AlignHCenter; // the text fills the cell's width
+        out.distribute = true;
+        break;
+    default:
+        if (out.numeric) {
+            out.align = Qt::AlignRight; // General: numbers right,
+        } else if (isBool(value) || isErr(value)) {
+            out.align = Qt::AlignHCenter; // booleans and errors in the middle,
+        } else {
+            // text left, or right in a right-to-left reading order
+            out.align = style != nullptr && style->readingOrder == 2 ? Qt::AlignRight : Qt::AlignLeft;
+        }
+        break;
     }
-    // Only text spills: never wrapped, merged or filled text.
-    if (!isText(value) || merged || (style != nullptr && style->wrap)) {
+    out.across = alignment == kAlignCenterContinuous;
+    // Only text spills — and not wrapped, merged, turned, shrunk or
+    // distributed text, which Excel keeps inside its cell.
+    if (!isText(value) || merged || out.distribute
+        || (style != nullptr && (style->wrap || style->rotation != 0 || style->shrinkToFit))) {
         return out;
     }
     out.spill = out.align == Qt::AlignHCenter ? SpillDirection::Both
@@ -153,14 +178,14 @@ bool stopsSpill(const Sheet &sheet, const CellAddr &addr)
 }
 
 SpillSpan spillSpan(const Sheet &sheet, const CellAddr &addr, SpillDirection direction, qreal need,
-                    const ColumnWidth &width, qint32 minCol, qint32 maxCol)
+                    const ColumnWidth &width, qint32 minCol, qint32 maxCol, const SpillJoin &joins)
 {
     SpillSpan span{addr.col, addr.col};
     const qreal own = width(addr.col);
     if (direction == SpillDirection::None || need <= own) {
         return span;
     }
-    const RowStops stops(sheet, addr.row);
+    const RowStops stops(sheet, addr.row, joins);
     const qreal overflow = need - own;
     switch (direction) {
     case SpillDirection::Right:

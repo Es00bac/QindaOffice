@@ -292,6 +292,85 @@ LAMBDA's `comment` attribute (kept as read). Manual Excel
 comparison is not an open item: the evidence is the hand-built packages and
 LibreOffice rows in [verification](verification.md#m102-gates-d-118).
 
+## D-115: QindaCalc keeps and shows every cell format Excel stores
+
+**Date:** 2026-11-03 · **Status:** accepted (owner request: "finish adding
+the missing Microsoft Excel features to QindaCalc") · **Amends:** D-033,
+D-069, D-075, D-087, D-091
+
+**Context.** A save damaged Excel files. `CellStyle` knew bold, italic and a
+single underline, two colours, four alignments and a four-bit border
+*presence* mask; `xlsx_style.cpp` read any border as "present" and wrote it
+back thin and black, and dropped indent, rotation, justify, distributed,
+shrink to fit, double underline, scripts, pattern and gradient fills, theme
+references and the runs inside a cell. QXlsx's `Format` could not say most of
+it (a font size is an int, no gradients, no theme colour), so the loss was
+in the library QindaCalc went through, not only in the model.
+
+**Decision.**
+
+1. **The model is the file's vocabulary** (`libs/calc_engine/src/cell_style.h`).
+   A colour (`StyleColor`) keeps the theme slot and tint, the indexed entry or
+   `auto`, and the RGB it paints as. A border is one of Excel's 13 styles with
+   a colour per side and a diagonal (up, down, both). A fill is a solid
+   colour, one of the 18 patterns over a paper colour, or a linear or path
+   gradient with stops. Alignment holds all eight horizontal and five
+   vertical placements, indent, Excel's rotation encoding (0–180, 255
+   stacked), shrink to fit, reading order. A font has the four underline
+   kinds, super/subscript and the traits that have no screen effect but must
+   come back (family class, charset, scheme). A cell's text keeps its runs
+   (`RichText`, `Cell::rich`) and phonetic guides; `Sheet::tabColor` is the
+   tab's colour. `CellStyle` is compared and hashed as a whole; the older
+   `bool underline`, `int borders` mask and `std::optional<Rgb>` colours keep
+   working for callers that predate the kinds (`Underline`, `CellBorders`,
+   `StyleColor` convert).
+2. **`Workbook::addStyle` deduplicates**: equal styles share an id, a style
+   equal to the default is id 0. The undo snapshot and recovery journal
+   restore the exact table (`replaceStyles`).
+3. **calc_io reads and writes `xl/styles.xml` itself.** QXlsx only numbers the
+   formats (each cell gets a discriminated `Format`, the xf order is read
+   back) and writes the cells; the post-pass writes the styles part
+   (`xlsx_styles_write`) and swaps rich strings into
+   `xl/sharedStrings.xml` (`xlsx_strings_write`; a cell with runs holds a
+   marker text until then). The source's font, fill and border tables, named
+   cell styles, table-style defaults, custom palette and extensions are kept
+   as written (`StylesKept`): their rows keep their index (the named styles
+   name them), a format needing a font, fill or border the source has uses
+   that row, and only what an edit adds is appended. Numbers (a theme tint,
+   a half-point size) are written as the shortest text that reads back equal.
+   The `QXlsx::Document` entry points (`readXlsx`, `writeXlsx`) nobody used
+   are gone.
+4. **One painter for screen and paper** (`calc_cell_paint`, `calc_cell_text`):
+   fills with the 18 patterns as 8×8 tiles and gradients, borders with the
+   winner of a shared edge (the heavier line wins, the later cell — below or
+   to the right — wins a tie, as Excel draws it) and the diagonals, and the
+   text through one `QTextLayout` per cell: aligned, justified, distributed,
+   indented, wrapped, shrunk, turned or stacked, runs in their own fonts,
+   Excel's four underlines drawn by the layout. Center Across Selection
+   spans the empty, alike-formatted cells to its right (`calc_text_overflow`).
+5. **Commands** on the Home tab and the Format menu: Excel's Borders list
+   (shared edges set on both cells, one undo step) with the Line Style and
+   Line Color the next command draws, Increase / Decrease Indent,
+   Orientation, Top / Middle / Bottom Align and the other placements, Shrink
+   to Fit, Double Underline; Tab Color on the Sheet tab and the sheet-tab
+   menu. PHONETIC(ref) answers the guide text, or the cell's own text.
+6. **Clipboard v2** carries each cell's format and runs (shared codec with
+   the recovery journal, `calc_style_json`); retyping a cell replaces its
+   runs, committing an unchanged text keeps them.
+
+**Consequences.** What the file says survives a round trip and shows on
+screen, in print and in LibreOffice. The Format Cells dialog, Cell Styles
+gallery and Format Painter (M107) sit on this model. Limits, said plainly:
+the in-cell editor is a `Tk.TextField` (plain text), so a character selection
+cannot be formatted while editing — runs come from files, the clipboard and
+undo, and the toolkit's `RichTextEditor` (a paragraph and page document with
+its own undo) is a different editing surface that would need its own
+bridge; the default formats of whole rows and columns (`<row s>`,
+`<col style>`) are still not modelled — as before M99 a save drops them and
+empty cells in them show unformatted; LibreOffice has no cell gradients or
+patterns, so its own rendering shows them as the blend of their colours;
+`slantDashDot` is drawn as the medium dash-dot it is without the slant.
+
 ## D-114: One Google sign-in covers mail, calendar, contacts, tasks and Drive
 
 **Date:** 2026-10-20 · **Status:** accepted (owner request: "make the

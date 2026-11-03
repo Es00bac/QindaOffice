@@ -19,9 +19,4 @@ namespace QindaOffice::Calc::IO {
 
 [[nodiscard]] bool applyM78SheetPatch(QByteArray *sheetXml, const PatchManifest::SheetPatch &patch, QString *error);
 
-// Replaces the <dxfs> element QXlsx wrote (M78: the manifest's own, whose
-// first entries are the source package's dxfs as read). No-op for an empty
-// `dxfsXml`.
-[[nodiscard]] bool applyDxfs(QByteArray *stylesXml, const QByteArray &dxfsXml);
-
 } // namespace QindaOffice::Calc::IO

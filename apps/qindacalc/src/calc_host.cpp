@@ -49,6 +49,8 @@ CalcHost::CalcHost()
     setDocument(m_document);
     createFormatActions();
     createStructureActions();
+    createBorderActions();     // Borders, line style and colour (M99)
+    createAlignActions();      // alignment, indent, orientation, tab colour (M99)
     createRuleActions();
     createTextActions();
     createFeatureActions(); // links, outline, protection (M66)
@@ -62,6 +64,7 @@ CalcHost::CalcHost()
     createM90Actions();        // Solver, sparklines, table design (M90)
     createAssistant();
     insertMenus();
+    insertLookMenus();         // M99
     insertFeatureMenus();
     insertTableMenus();
     insertPivotMenus();

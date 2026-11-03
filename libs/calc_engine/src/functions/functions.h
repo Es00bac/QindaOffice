@@ -121,6 +121,16 @@ public:
         Q_UNUSED(col);
         return {};
     }
+    // PHONETIC's guide text of a cell (M99, D-115): the furigana of a text
+    // that carries phonetic runs; nullopt when the cell has none (PHONETIC
+    // then answers the cell's text, as Excel does).
+    [[nodiscard]] virtual std::optional<QString> phoneticText(qint32 sheet, qint32 row, qint32 col) const
+    {
+        Q_UNUSED(sheet);
+        Q_UNUSED(row);
+        Q_UNUSED(col);
+        return std::nullopt;
+    }
     // Visibility affects SUBTOTAL/AGGREGATE (D-098); synthetic hosts default
     // to visible rows. The workbook implementation reads filters and outlines.
     [[nodiscard]] virtual bool rowExcluded(qint32 sheet, qint32 row, bool includeHidden) const

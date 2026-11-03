@@ -3,10 +3,10 @@
 
 // The read half of M66 (D-075): a sheet's hyperlinks, outline and hidden
 // lines, protection and code name; the workbook's structure lock, code
-// name and VBA project; which cells are dynamic-array anchors; and the
-// protection of cell formats (QXlsx reads no <protection>). Straight from
+// name and VBA project; which cells are dynamic-array anchors. Straight from
 // the NORMALIZED package (xlsx_package.h), element names compared as local
-// names.
+// names. (The protection of cell formats is part of the styles part since
+// M99: xlsx_styles_read.)
 
 #include "xlsx_read_cells.h"
 
@@ -25,22 +25,15 @@ class Workbook;
 
 namespace QindaOffice::Calc::IO {
 
-// Per xf of styles.xml's cellXfs, in order, what QXlsx does not read: bit 1
-// unlocked, bit 2 formula hidden (0 = Excel's default: locked, shown), and
-// (M82) bit 4 Excel's Fill alignment (QXlsx writes horizontal="fill" but
-// reads it as General).
-[[nodiscard]] QVector<quint8> readXfProtection(QXlsx::ZipReader &zip);
-// Those flags onto a cell's style (locked, hiddenFormula, alignment).
-void applyXfFlags(quint8 flags, CellStyle *style);
-
 // The cm values (1-based cell-metadata blocks of xl/metadata.xml) that
 // name a dynamic array: an XLDAPR block whose dynamicArrayProperties say
 // fDynamic="1".
 [[nodiscard]] QSet<int> readDynamicArrayCms(QXlsx::ZipReader &zip);
 
 // Hyperlinks (external targets through the sheet's rels), row and column
-// outline state, <outlinePr>, <sheetProtection> and the sheet's code name.
-void readSheetFeatures(QXlsx::ZipReader &zip, const QString &sheetPart, Sheet *sheet);
+// outline state, <outlinePr>, <sheetProtection>, the sheet's code name and
+// its tab colour (M99).
+void readSheetFeatures(QXlsx::ZipReader &zip, const QString &sheetPart, Sheet *sheet, const ColorContext &colors);
 
 // After the cell walk of a bulk load: dynamic-array anchors become
 // dynamic formulas and the cached values in their spill ranges are marked

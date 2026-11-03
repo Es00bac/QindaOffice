@@ -18,19 +18,16 @@ class Document;
 
 namespace QindaOffice::Calc::IO {
 
-// Reads a workbook from an xlsx document. Returns false with `error` set on
-// structural failure; features the engine does not model are dropped,
-// never fatal.
-[[nodiscard]] bool readXlsx(QXlsx::Document &doc, Workbook *out, QString *error = nullptr);
+// AGENT-NOTE (M99, D-115): the entry points that read from and returned a
+// QXlsx::Document are gone. A document carries only what QXlsx models, and
+// the cell formats, rich text and tab colours of a workbook come from the
+// package itself (xlsx_styles_read, xlsx_read_cells); nothing used them.
 
 // Convenience: read from a file path. `warnings` (M66, D-075) receives what
 // the file holds that a save cannot keep — the app shows it after opening
 // (honest, D-069); empty when everything travels.
 [[nodiscard]] bool readXlsxFile(const QString &path, Workbook *out, QString *error = nullptr,
                                 QStringList *warnings = nullptr);
-
-// Writes a workbook into a new xlsx document (owned by the caller).
-[[nodiscard]] std::unique_ptr<QXlsx::Document> writeXlsx(const Workbook &wb, QString *error = nullptr);
 
 // Convenience: write to a file path. A path ending in .xlsm writes a macro-
 // enabled workbook (keeping the source's VBA project, never running it);

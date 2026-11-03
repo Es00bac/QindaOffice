@@ -111,6 +111,24 @@ Tk.Box {
                         }
                     }
                 }
+                // M99 (D-115): a sheet's tab colour, a bar along the foot of its tab.
+                Repeater {
+                    model: bar.host.sheetTabColors
+                    delegate: Rectangle {
+                        required property int index
+                        required property string modelData
+                        objectName: "sheetTabColor_" + index
+                        // The tab's geometry moves with the strip's width and the names.
+                        readonly property Item tab: { strip.implicitWidth; bar.host.sheetNames; return strip.tabItem(index) }
+                        visible: modelData.length > 0 && tab !== null
+                        color: modelData.length > 0 ? modelData : "transparent"
+                        x: tab !== null ? tab.x : 0
+                        y: tab !== null ? tab.y + tab.height - height : 0
+                        width: tab !== null ? tab.width : 0
+                        height: 4
+                        z: 2
+                    }
+                }
                 function indexAt(point) {
                     for (let i = 0; i < strip.count; ++i) {
                         const tab = strip.tabItem(i)

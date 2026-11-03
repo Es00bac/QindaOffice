@@ -58,15 +58,6 @@ qint32 formatStyle(Workbook &book, const QString &format)
     if (format.isEmpty() || format.compare(QLatin1String("General"), Qt::CaseInsensitive) == 0) {
         return 0;
     }
-    const CellStyle plain;
-    for (qint32 id = 1; id < book.styleCount(); ++id) {
-        const CellStyle *s = book.style(id);
-        if (s != nullptr && s->numberFormat == format && s->fontFamily == plain.fontFamily && s->fontSize == 0
-            && !s->bold && !s->italic && !s->underline && !s->strikeout && !s->fg && !s->bg && s->alignment == 0
-            && s->vAlign == plain.vAlign && !s->wrap && s->borders == 0 && s->locked && !s->hiddenFormula) {
-            return id;
-        }
-    }
     CellStyle style;
     style.numberFormat = format;
     return book.addStyle(style);

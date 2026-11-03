@@ -89,14 +89,43 @@ QtObject {
             { id: "font", label: qsTr("Font"), rows: [
                 [{ id: "fontFamily", component: fontSlot }, { id: "fontSize", component: sizeSlot }],
                 [{ action: "formatBoldAction", size: "icon" }, { action: "formatItalicAction", size: "icon" },
-                 { action: "formatUnderlineAction", size: "icon" }, { action: "formatStrikeOutAction", size: "icon" },
+                 // M99 (D-115): Underline with Excel's Double Underline beside it.
+                 { id: "formatUnderlineAction", action: "formatUnderlineAction", split: true, size: "icon",
+                   menu: ["formatUnderlineAction", "calcUnderlineDoubleAction"] },
+                 { action: "formatStrikeOutAction", size: "icon" },
+                 // Excel's Borders list; the line it draws is chosen beside it.
                  { id: "borders", label: qsTr("Borders"), iconName: "grid-2x2", size: "icon",
-                   menu: ["calcBordersAllAction", "calcBordersOutlineAction", "calcBordersNoneAction"] },
+                   menu: ["calcBorderBottomAction", "calcBorderTopAction", "calcBorderLeftAction", "calcBorderRightAction",
+                          "|", "calcBordersNoneAction", "calcBordersAllAction", "calcBordersOutlineAction",
+                          "calcBorderThickOutsideAction", "|", "calcBorderBottomDoubleAction", "calcBorderBottomThickAction",
+                          "calcBorderTopBottomAction", "calcBorderTopThickBottomAction", "calcBorderTopDoubleBottomAction"] },
+                 { id: "borderStyle", label: qsTr("Border Line Style"), iconName: "minus", size: "icon",
+                   menu: ["calcBorderStyle_thin", "calcBorderStyle_hair", "calcBorderStyle_dotted", "calcBorderStyle_dashDotDot",
+                          "calcBorderStyle_dashDot", "calcBorderStyle_dashed", "calcBorderStyle_medium",
+                          "calcBorderStyle_mediumDashDotDot", "calcBorderStyle_mediumDashDot", "calcBorderStyle_mediumDashed",
+                          "calcBorderStyle_thick", "calcBorderStyle_double", "calcBorderStyle_slantDashDot"] },
+                 { id: "borderColor", label: qsTr("Border Line Color"), iconName: "pipette", size: "icon",
+                   menu: ["calcBorderColor_auto", "calcBorderColor_black", "calcBorderColor_gray", "calcBorderColor_darkRed",
+                          "calcBorderColor_red", "calcBorderColor_orange", "calcBorderColor_yellow", "calcBorderColor_lightGreen",
+                          "calcBorderColor_green", "calcBorderColor_lightBlue", "calcBorderColor_blue", "calcBorderColor_darkBlue",
+                          "calcBorderColor_purple", "calcBorderColorMoreAction"] },
                  { id: "textColor", component: textColorSlot }, { id: "fillColor", component: fillColorSlot }]] },
             { id: "alignment", label: qsTr("Alignment"), rows: [
+                [{ action: "calcAlignTopAction", size: "icon" }, { action: "calcAlignMiddleAction", size: "icon" },
+                 { action: "calcAlignBottomAction", size: "icon" },
+                 { id: "orientation", label: qsTr("Orientation"), iconName: "rotate-ccw", size: "icon",
+                   menu: ["calcOrientCounterclockwiseAction", "calcOrientClockwiseAction", "calcOrientVerticalAction",
+                          "calcOrientUpAction", "calcOrientDownAction"] },
+                 { action: "calcWrapTextAction", size: "icon" }],
                 [{ action: "formatAlignLeftAction", size: "icon" }, { action: "formatAlignCenterAction", size: "icon" },
-                 { action: "formatAlignRightAction", size: "icon" }, { action: "calcWrapTextAction", size: "icon" }],
-                [{ action: "calcMergeCellsAction", iconName: "table-cells-merge" },
+                 { action: "formatAlignRightAction", size: "icon" },
+                 { action: "calcIndentDecreaseAction", size: "icon" }, { action: "calcIndentIncreaseAction", size: "icon" },
+                 // Excel keeps these in Format Cells ▸ Alignment; the dialog is a later lane.
+                 { id: "horizontalAlignment", label: qsTr("More Alignment"), iconName: "align-justify", size: "icon",
+                   menu: ["calcAlignGeneralAction", "calcAlignFillAction", "calcAlignJustifyAction", "calcAlignCenterAcrossAction",
+                          "calcAlignDistributedAction", "|", "calcAlignVJustifyAction", "calcAlignVDistributedAction", "|",
+                          "calcShrinkToFitAction"] },
+                 { action: "calcMergeCellsAction", iconName: "table-cells-merge" },
                  { action: "calcUnmergeCellsAction", size: "icon", iconName: "table-cells-split" }]] },
             { id: "number", label: qsTr("Number"), rows: [
                 [{ id: "numberFormat", component: numberFormatSlot }],
@@ -216,7 +245,13 @@ QtObject {
                 { action: "calcSheetMoveRightAction", iconName: "arrow-right" }] },
             { id: "sheetVisibility", label: qsTr("Visibility"), items: [
                 { action: "calcSheetHideAction", iconName: "eye-off" },
-                { action: "calcSheetUnhideAction", iconName: "eye" }] }
+                { action: "calcSheetUnhideAction", iconName: "eye" }] },
+            // M99 (D-115): Excel's Tab Color.
+            { id: "sheetTabColor", label: qsTr("Tab Color"), items: [
+                { id: "tabColor", label: qsTr("Tab Color"), iconName: "palette", size: "large",
+                  menu: ["calcTabColor_darkRed", "calcTabColor_red", "calcTabColor_orange", "calcTabColor_yellow",
+                         "calcTabColor_lightGreen", "calcTabColor_green", "calcTabColor_lightBlue", "calcTabColor_blue",
+                         "calcTabColor_darkBlue", "calcTabColor_purple", "calcTabColorNoneAction", "calcTabColorMoreAction"] }] }
         ] },
         StandardRibbon.viewTab([
             { id: "workbookViews", label: qsTr("Workbook Views"), items: [

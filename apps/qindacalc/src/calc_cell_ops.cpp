@@ -37,6 +37,13 @@ void SpreadsheetDocument::applyInput(const CalcEng::CellAddr &addr, const QStrin
     if (refuseCellEdit({addr, addr})) {
         return;
     }
+    // M99 (D-115): committing the editor with a rich text cell's text as it
+    // was is no edit — Excel keeps the runs (F2, Enter); other text replaces them.
+    if (const CalcEng::Cell *existing = m_workbook.sheetAt(m_activeSheet).cellAt(addr);
+        existing != nullptr && existing->rich != nullptr && !existing->hasFormula() && CalcEng::isText(existing->value)
+        && std::get<QString>(existing->value) == input) {
+        return;
+    }
     // AGENT-GUARD: validation is enforced HERE, on the one path every UI
     // edit takes (in-cell editor, formula bar, paste of a single cell, AI
     // apply). Checking it in the view would leave the other paths open.
@@ -244,6 +251,9 @@ void SpreadsheetDocument::restyleCells(const CalcEng::CellRange &range, const St
             if (patch.underline) {
                 style.underline = *patch.underline;
             }
+            if (patch.script) {
+                style.script = *patch.script;
+            }
             if (patch.strikeout) {
                 style.strikeout = *patch.strikeout;
             }
@@ -266,13 +276,39 @@ void SpreadsheetDocument::restyleCells(const CalcEng::CellRange &range, const St
                 style.fg = *patch.fg;
             }
             if (patch.bg) {
+                // A solid fill of the colour (or none): the patterns and the
+                // gradient the cell had go with it.
                 style.bg = *patch.bg;
+                style.pattern = CalcEng::FillPattern::Solid;
+                style.patternBg.reset();
+                style.gradient.reset();
             }
             if (patch.wrap) {
                 style.wrap = *patch.wrap;
+                if (*patch.wrap) {
+                    style.shrinkToFit = false; // Excel keeps the two apart
+                }
             }
-            if (patch.borders) {
-                style.borders = *patch.borders;
+            if (patch.indent) {
+                style.indent = qBound(0, *patch.indent, 250);
+            }
+            if (patch.indentStep) {
+                style.indent = qBound(0, style.indent + *patch.indentStep, 250);
+            }
+            if ((patch.indent || patch.indentStep) && style.indent > 0 && style.alignment != CalcEng::kAlignLeft
+                && style.alignment != CalcEng::kAlignRight && style.alignment != CalcEng::kAlignDistributed) {
+                // An indent needs an alignment it applies to: Excel switches a
+                // General (or centred) cell to Left.
+                style.alignment = CalcEng::kAlignLeft;
+            }
+            if (patch.rotation) {
+                style.rotation = *patch.rotation;
+            }
+            if (patch.shrinkToFit) {
+                style.shrinkToFit = *patch.shrinkToFit;
+                if (*patch.shrinkToFit) {
+                    style.wrap = false;
+                }
             }
             if (patch.locked) {
                 style.locked = *patch.locked;

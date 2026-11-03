@@ -117,6 +117,10 @@ public:
     }
     [[nodiscard]] bool isHidden() const { return m_hidden; }
     void setHidden(bool hidden) { m_hidden = hidden; }
+    // M99 (D-115): the colour of the sheet's tab (<sheetPr><tabColor>), with
+    // the theme slot and tint a file named; none: Excel's plain tab.
+    [[nodiscard]] const std::optional<StyleColor> &tabColor() const { return m_tabColor; }
+    void setTabColor(std::optional<StyleColor> color) { m_tabColor = std::move(color); }
     // The cursor the sheet restores when activated (persisted per sheet).
     [[nodiscard]] CellAddr cursor() const { return m_cursor; }
     void setCursor(const CellAddr &addr) { m_cursor = addr; }
@@ -311,6 +315,7 @@ private:
     qint32 m_freezeRows = 0;
     qint32 m_freezeCols = 0;
     bool m_hidden = false;
+    std::optional<StyleColor> m_tabColor; // M99
     CellAddr m_cursor{0, 0};
     std::optional<CellRange> m_printArea;
     std::optional<CellRange> m_printTitleRows;

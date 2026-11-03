@@ -198,37 +198,35 @@ bool readXlsxImpl(QXlsx::Document &doc, Workbook *out, const ThemePalette &palet
     // why QXlsx's own value model cannot be used for them).
     std::optional<QXlsx::ZipReader> package;
     QVector<QString> sheetParts;
-    QStringList sharedStrings;
-    // M66 (D-075): cell-format protection (QXlsx reads none) and which cm
-    // values name a dynamic array.
-    QVector<quint8> xfProtection;
-    QSet<int> watchedXfs;
+    QList<SharedString> sharedStrings;
+    // M99 (D-115): the cell formats come from the styles part itself
+    // (xlsx_styles_read.h), not from QXlsx's Format, which loses most of
+    // what one says; M66 (D-075): which cm values name a dynamic array.
+    StyleSheet styles;
+    ColorContext colors;
     QSet<int> dynamicCms;
     if (!packagePath.isEmpty()) {
         package.emplace(packagePath);
         sheetParts = sheetPartMap(*package);
-        xfProtection = readXfProtection(*package);
-        for (int xf = 0; xf < xfProtection.size(); ++xf) {
-            if (xfProtection.at(xf) != 0) {
-                watchedXfs.insert(xf);
-            }
-        }
         dynamicCms = readDynamicArrayCms(*package);
+        const QByteArray stylesXml = package->fileData(QStringLiteral("xl/styles.xml"));
+        colors = ColorContext::forPackage(out->source.themeXml, stylesXml);
+        styles = readStyleSheet(stylesXml, colors);
+        out->source.styles = styles.kept;
         QString sstPart = QStringLiteral("xl/sharedStrings.xml");
         for (const auto &[type, target] : readRels(*package, QStringLiteral("xl/_rels/workbook.xml.rels"))) {
             if (type.endsWith(QLatin1String("/sharedStrings"))) {
                 sstPart = resolveTarget(QStringLiteral("xl"), target);
             }
         }
-        sharedStrings = readSharedStrings(package->fileData(sstPart));
+        sharedStrings = readSharedStrings(package->fileData(sstPart), colors, styles.fonts);
     }
     // One recalc for the whole workbook, at the end (Workbook::beginBulkLoad).
     out->beginBulkLoad();
-    // AGENT-NOTE: style dedup is workbook-wide and keyed by QXlsx's own
-    // formatKey, which covers EVERY attribute — the old hand-built key let
-    // bold-only and italic-only cells collide, and a per-sheet table minted
-    // duplicate styles for one format used on two sheets.
-    QHash<QByteArray, qint32> styleIds;
+    // AGENT-NOTE: style ids are workbook-wide: an xf index maps to one id
+    // (Workbook::addStyle deduplicates equal formats, so two xfs that mean
+    // the same thing share it too), however many sheets use it.
+    QHash<int, qint32> styleIds;
     for (int sheetIndex = 0; sheetIndex < names.size(); ++sheetIndex) {
         if (!doc.selectSheet(sheetIndex)) {
             continue;
@@ -255,7 +253,7 @@ bool readXlsxImpl(QXlsx::Document &doc, Workbook *out, const ThemePalette &palet
         }
         auto *worksheet = static_cast<QXlsx::Worksheet *>(abstract);
         const CellScan scan = package.has_value() && !sheetParts.value(sheetIndex).isEmpty()
-            ? scanSheetCells(package->fileData(sheetParts.value(sheetIndex)), sharedStrings, watchedXfs)
+            ? scanSheetCells(package->fileData(sheetParts.value(sheetIndex)), sharedStrings, colors, styles.fonts)
             : CellScan();
         // The sheet's tables before its formulas (M69, D-078): a structured
         // reference to the table a formula sits in reads without the
@@ -363,19 +361,19 @@ bool readXlsxImpl(QXlsx::Document &doc, Workbook *out, const ThemePalette &palet
                     value = valueFromCell(cell, date1904);
                 }
                 out->setCellValue(sheetIndex, addr, value);
-            }
-            const QXlsx::Format format = cell->format();
-            // A format's protection is not in QXlsx's key: it joins it.
-            const auto watched = scan.watchedCells.constFind(addr.key());
-            const quint8 protection = watched != scan.watchedCells.constEnd() ? xfProtection.value(watched.value()) : 0;
-            if (!format.isEmpty() || protection != 0) {
-                const QByteArray key = format.formatKey() + QByteArrayLiteral("|p") + QByteArray::number(protection);
-                if (!styleIds.contains(key)) {
-                    CellStyle style = styleFromFormat(format, palette);
-                    applyXfFlags(protection, &style); // locked, hidden formula, Fill (M82)
-                    styleIds.insert(key, out->addStyle(style));
+                if (const auto rich = typed.constFind(addr.key()); rich != typed.constEnd() && rich->rich) {
+                    out->setRichText(sheetIndex, addr, rich->rich); // runs and phonetic guides (M99)
                 }
-                sheet.setStyleIdAt(addr, styleIds.value(key));
+            }
+            if (const auto xf = scan.cellXfs.constFind(addr.key());
+                xf != scan.cellXfs.constEnd() && xf.value() < styles.xfs.size()) {
+                auto cached = styleIds.constFind(xf.value());
+                if (cached == styleIds.constEnd()) {
+                    cached = styleIds.insert(xf.value(), out->addStyle(styles.xfs.at(xf.value())));
+                }
+                if (cached.value() != 0) {
+                    sheet.setStyleIdAt(addr, cached.value());
+                }
             }
         }
         // Sizes from the part itself when it was scanned (M69, found by
@@ -413,7 +411,7 @@ bool readXlsxImpl(QXlsx::Document &doc, Workbook *out, const ThemePalette &palet
             readSheetExtras(packagePath, sheetIndex, palette, out->source.dxfs, &sheet);
             readSheetDrawings(packagePath, out, sheetIndex);
             if (!sheetParts.value(sheetIndex).isEmpty()) {
-                readSheetFeatures(*package, sheetParts.value(sheetIndex), &sheet); // M66
+                readSheetFeatures(*package, sheetParts.value(sheetIndex), &sheet, colors); // M66
                 readSparklines(*package, sheetParts.value(sheetIndex), &sheet);     // M90
             }
             markDynamicArrays(out, sheetIndex, scan, dynamicCms);
@@ -466,14 +464,6 @@ bool readXlsxImpl(QXlsx::Document &doc, Workbook *out, const ThemePalette &palet
 }
 
 } // namespace
-
-bool readXlsx(QXlsx::Document &doc, Workbook *out, QString *error)
-{
-    // No package in hand (the document came from the caller): the stock
-    // palette is the best available reading of its theme colours, and the
-    // package-level extras cannot be reached.
-    return readXlsxImpl(doc, out, ThemePalette::officeDefault(), QString(), error);
-}
 
 bool readXlsxFile(const QString &path, Workbook *out, QString *error, QStringList *warnings)
 {

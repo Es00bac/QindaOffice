@@ -92,3 +92,5 @@ qqo_add_calc_test(tst_calc_refops)
 qqo_add_calc_test(tst_calc_text_m102)
 qqo_add_calc_test(tst_calc_info_m102)
 qqo_add_calc_test(tst_calc_groupby)
+# M99 (D-115): the cell format model, rich text, PHONETIC, tab colours.
+qqo_add_calc_test(tst_calc_style_model)

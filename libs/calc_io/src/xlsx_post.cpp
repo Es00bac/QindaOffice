@@ -4,6 +4,8 @@
 #include "xlsx_post_book.h"
 #include "xlsx_post_cells.h"
 #include "xlsx_post_images.h"
+#include "xlsx_strings_write.h"
+#include "xlsx_styles_write.h"
 #include "xlsx_post_m78.h"
 #include "xlsx_post_sheet.h"
 #include "xlsx_carry.h"
@@ -214,23 +216,24 @@ bool applyPatchManifest(QByteArray *package, const PatchManifest &manifest, QStr
         }
     }
 
-    // Cell formats whose protection QXlsx could not write (M66).
-    QHash<int, quint8> xfProtection;
-    for (const PatchManifest::SheetPatch &patch : manifest.sheets) {
-        collectXfProtection(parts.value(patch.sheetPart), patch.protectionCells, &xfProtection);
-    }
-    if (!applyXfProtection(&parts[QStringLiteral("xl/styles.xml")], xfProtection)) {
-        if (error != nullptr) {
-            *error = QStringLiteral("post-pass: no <cellXfs> in xl/styles.xml");
+    // M99 (D-115): the cell formats. QXlsx only numbered them (xf indices);
+    // xl/styles.xml is written here from the model — borders per side,
+    // gradients, theme colours, half-point sizes — together with the
+    // dxf table the conditional formats name (M78, D-087) and the rich
+    // strings (their phonetic fonts join the font table first).
+    {
+        StylesWriter styles(manifest.source.styles);
+        for (const CellStyle &style : manifest.xfStyles) {
+            styles.addXf(style);
         }
-        return false;
-    }
-    // The dxf table the conditional formats name (M78, D-087).
-    if (!applyDxfs(&parts[QStringLiteral("xl/styles.xml")], manifest.dxfsXml)) {
-        if (error != nullptr) {
-            *error = QStringLiteral("post-pass: no place for <dxfs> in xl/styles.xml");
+        if (!manifest.richStrings.isEmpty()
+            && !applyRichStrings(&parts[QStringLiteral("xl/sharedStrings.xml")], manifest.richStrings, &styles)) {
+            if (error != nullptr) {
+                *error = QStringLiteral("post-pass: a rich string is missing from xl/sharedStrings.xml");
+            }
+            return false;
         }
-        return false;
+        parts.insert(QStringLiteral("xl/styles.xml"), styles.xml(manifest.dxfsXml));
     }
 
     // Workbook-level parts: defined names, calcPr, properties, theme.

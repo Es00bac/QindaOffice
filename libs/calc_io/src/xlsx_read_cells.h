@@ -11,7 +11,9 @@
 // ISO-8601 t="d" cell reads as 0. Formulas, styles and geometry still come
 // from QXlsx: only literal values are taken from here.
 
+#include "cell_style.h"
 #include "value.h"
+#include "xlsx_styles_read.h"
 
 #include <QByteArray>
 #include <QHash>
@@ -25,25 +27,36 @@ struct TypedCell {
     // A t="d" cell already carries an absolute date (converted to a 1900
     // serial here); the 1904 date-system shift must not apply to it.
     bool isoDate = false;
+    // M99 (D-115): a text cell's runs and phonetic guides, when it has any.
+    RichTextPtr rich = nullptr;
 };
 
-// The shared string table: each <si>'s text with every rich run joined,
-// phonetic guides (<rPh>) left out and _xHHHH_ escapes decoded.
-[[nodiscard]] QStringList readSharedStrings(const QByteArray &sstXml);
+// A shared string: its text (every rich run joined, phonetic guides left
+// out, _xHHHH_ escapes decoded) and, when the item has runs in their own
+// fonts or phonetic guides, those (M99, D-115).
+struct SharedString {
+    QString text;
+    RichTextPtr rich = nullptr;
+};
+
+// The shared string table. `fonts` is the styles part's font table, which a
+// <phoneticPr fontId> indexes.
+[[nodiscard]] QList<SharedString> readSharedStrings(const QByteArray &sstXml, const ColorContext &colors,
+                                                    const QVector<RunFont> &fonts);
 
 // The literal (non-formula) cells of one worksheet part, keyed by
 // CellAddr::key(). Cells without a value — styled blanks — are absent.
 [[nodiscard]] QHash<quint64, TypedCell> readTypedCells(const QByteArray &sheetXml,
-                                                      const QStringList &sharedStrings);
+                                                      const QList<SharedString> &sharedStrings,
+                                                      const ColorContext &colors, const QVector<RunFont> &fonts);
 
-// The same walk, also reporting what M66 (D-075) needs from the cells:
-// array formulas (<f t="array" ref> with the cell's cm, which names a
-// dynamic array when it points at metadata.xml's XLDAPR block) and the
-// cells whose format (s) is one of `watchedXfs` — the formats with a
-// protection QXlsx cannot read.
+// The same walk, also reporting what the read needs from the cells: every
+// cell's format (the s attribute, M99), and array formulas (<f t="array"
+// ref> with the cell's cm, which names a dynamic array when it points at
+// metadata.xml's XLDAPR block, M66 D-075).
 struct CellScan {
     QHash<quint64, TypedCell> literals;
-    QHash<quint64, int> watchedCells; // cell key → its xf index
+    QHash<quint64, int> cellXfs; // cell key → its xf index (cells with s > 0 only)
     struct ArrayFormula {
         CellAddr anchor;
         CellRange ref;
@@ -64,8 +77,8 @@ struct CellScan {
     QList<ColumnSpan> columnWidths;
     double defaultColumnWidth = 8.43;
 };
-[[nodiscard]] CellScan scanSheetCells(const QByteArray &sheetXml, const QStringList &sharedStrings,
-                                      const QSet<int> &watchedXfs);
+[[nodiscard]] CellScan scanSheetCells(const QByteArray &sheetXml, const QList<SharedString> &sharedStrings,
+                                      const ColorContext &colors, const QVector<RunFont> &fonts);
 
 // The width of a 1-based column by the scan's rules, in characters.
 [[nodiscard]] double scannedColumnWidth(const CellScan &scan, int column);

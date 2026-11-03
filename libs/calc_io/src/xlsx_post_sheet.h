@@ -24,11 +24,4 @@ void openSheetData(QByteArray *sheetXml);
 [[nodiscard]] bool applySheetFeatures(QHash<QString, QByteArray> *parts, const PatchManifest::SheetPatch &patch,
                                       QString *error);
 
-// The xf index each listed cell uses in the written sheet → the cell's
-// protection bits (bit 1 unlocked, bit 2 formula hidden).
-void collectXfProtection(const QByteArray &sheetXml, const QHash<QString, quint8> &cells, QHash<int, quint8> *xfs);
-
-// Adds <protection> (and applyProtection) to the listed xfs of styles.xml.
-[[nodiscard]] bool applyXfProtection(QByteArray *stylesXml, const QHash<int, quint8> &xfs);
-
 } // namespace QindaOffice::Calc::IO

@@ -1,15 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
-// CellStyle <-> QXlsx::Format mapping, and the colour resolution the import
-// side needs: xlsx colours may be literal RGB, theme+tint, or legacy indexed,
-// and QXlsx only surfaces the RGB case through its public accessors — the raw
-// XlsxColor comes out of Format::property() (a public accessor returning a
-// registered metatype; the FormatPrivate ids and XlsxColor live in private
-// headers, the same pattern as xlsxzipreader_p.h).
-//
-// On write every colour serializes as resolved RGB: QXlsx writes its own
-// fixed default theme, so RGB is what every consumer renders identically.
+// The colour resolution the dxf and rule readers need (xlsx colours may be
+// literal RGB, theme+tint, or legacy indexed). M99 (D-115): the cell formats
+// themselves no longer pass through QXlsx's Format — xlsx_styles_read reads
+// the styles part and xlsx_styles_write writes it, keeping theme references —
+// so the CellStyle <-> QXlsx::Format mapping that lived here is gone.
 
 #include "cell.h"
 
@@ -53,9 +49,5 @@ struct ThemePalette {
 // anything shapeless yields nullopt (the default ink/fill then applies).
 [[nodiscard]] std::optional<Rgb> resolveXlsxColor(const QXlsx::XlsxColor &color,
                                                   const ThemePalette &palette);
-
-[[nodiscard]] CellStyle styleFromFormat(const QXlsx::Format &format,
-                                        const ThemePalette &palette);
-[[nodiscard]] QXlsx::Format formatFromStyle(const CellStyle &style);
 
 } // namespace QindaOffice::Calc::IO

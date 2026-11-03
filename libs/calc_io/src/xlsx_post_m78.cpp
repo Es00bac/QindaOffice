@@ -108,25 +108,4 @@ bool applyM78SheetPatch(QByteArray *sheetXml, const PatchManifest::SheetPatch &p
     return true;
 }
 
-bool applyDxfs(QByteArray *stylesXml, const QByteArray &dxfsXml)
-{
-    if (dxfsXml.isEmpty()) {
-        return true;
-    }
-    const qsizetype open = topLevelTagOffset(*stylesXml, {QStringLiteral("dxfs")});
-    if (open >= 0) {
-        const qsizetype tagEnd = stylesXml->indexOf('>', open);
-        const qsizetype close = stylesXml->at(tagEnd - 1) == '/' ? tagEnd + 1
-                                                                  : stylesXml->indexOf("</dxfs>", tagEnd) + 7;
-        stylesXml->replace(open, close - open, dxfsXml);
-        return true;
-    }
-    // CT_Stylesheet: dxfs follow cellStyles and precede tableStyles, colors
-    // and extLst.
-    return insertBeforeAny(stylesXml,
-                           {QStringLiteral("tableStyles"), QStringLiteral("colors"), QStringLiteral("extLst"),
-                            QStringLiteral("/styleSheet")},
-                           dxfsXml);
-}
-
 } // namespace QindaOffice::Calc::IO

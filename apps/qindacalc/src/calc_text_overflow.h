@@ -34,23 +34,30 @@ namespace QindaOffice::Apps::QindaCalc {
 
 namespace CalcEng = QindaOffice::Calc;
 
-// Excel's Fill horizontal alignment (CellStyle::alignment 3, read and
-// written as horizontal="fill").
-inline constexpr int kAlignFill = 3;
+// The alignment values (kAlignFill, kAlignJustify, …) are the model's
+// (cell_style.h); Fill repeats the text across the cell, never spilled.
+using CalcEng::kAlignFill;
 
 enum class SpillDirection { None, Right, Left, Both };
 
 struct CellHorizontal {
     Qt::Alignment align = Qt::AlignLeft; // AlignLeft, AlignRight or AlignHCenter
     SpillDirection spill = SpillDirection::None;
-    bool fill = false;    // the text is repeated across the cell
-    bool numeric = false; // a number: it fits, gives up digits, or shows ####
+    bool fill = false;       // the text is repeated across the cell
+    bool numeric = false;    // a number: it fits, gives up digits, or shows ####
+    // M99 (D-115): Center Across Selection — the text is centred over the
+    // cell and the empty cells beside it that are formatted the same way —
+    // and Distributed, which spreads the text over the cell's width.
+    bool across = false;
+    bool distribute = false;
 };
 
 // How `value` lays out in a cell styled `style` (nullptr = no style).
 // `merged`: the cell anchors a merged range (its text stays inside it).
-// General alignment puts numbers right, text left, booleans and errors in
-// the middle (Excel's default).
+// General alignment puts numbers right, text left (right in a right-to-left
+// reading order), booleans and errors in the middle (Excel's default).
+// Wrapped, merged, turned, shrunk and distributed text, like a number, stays
+// in its cell.
 [[nodiscard]] CellHorizontal horizontalLayout(const CalcEng::Value &value, const CalcEng::CellStyle *style,
                                               bool merged);
 
@@ -74,9 +81,13 @@ using ColumnWidth = std::function<qreal(qint32)>;
 // side; a side that is stopped is cut there (the text stays centred, as in
 // Excel). `minCol` / `maxCol` bound the search (a pane's columns, or the
 // sheet's).
+// M99 (D-115): `joins`, for Center Across Selection, says whether an empty
+// cell is formatted to take the text; without it every empty cell is.
+using SpillJoin = std::function<bool(const CalcEng::CellAddr &)>;
 [[nodiscard]] SpillSpan spillSpan(const CalcEng::Sheet &sheet, const CalcEng::CellAddr &addr,
                                   SpillDirection direction, qreal need, const ColumnWidth &width,
-                                  qint32 minCol = 0, qint32 maxCol = CalcEng::Sheet::kMaxCols - 1);
+                                  qint32 minCol = 0, qint32 maxCol = CalcEng::Sheet::kMaxCols - 1,
+                                  const SpillJoin &joins = {});
 
 // The nearest cell that stops a spill in row `row`, walking from column
 // `from` by `step` (-1 left, +1 right) down to `bound` (inclusive), across

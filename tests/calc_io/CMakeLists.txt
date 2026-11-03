@@ -50,6 +50,13 @@ qqo_add_calc_io_test(tst_calc_io_corpus Qt6::Gui)
 # ODS headless, svp, private profile) and keeps links, outlines,
 # protection, spills and the carried pivot table. Skips without soffice.
 qqo_add_calc_io_test(tst_calc_io_libre)
+# M99 (D-115): cell formatting fidelity — borders, alignment, fonts, fills, rich text,
+# phonetic guides and tab colours from Excel-shaped markup, saved, validated and read back;
+# LibreOffice renders the result (skips without soffice / pdftoppm).
+qqo_add_calc_io_test(tst_calc_io_format Qt6::Gui)
+qqo_add_calc_io_test(tst_calc_io_format_made Qt6::Gui)
+set_tests_properties(tst_calc_io_format PROPERTIES TIMEOUT 600)
+set_tests_properties(tst_calc_io_format_made PROPERTIES TIMEOUT 600)
 set_tests_properties(tst_calc_io_libre PROPERTIES TIMEOUT 900)
 # M78 (D-087): every print setting read, written and read back from an
 # Excel-shaped package (schema-valid, printer settings carried and linked),

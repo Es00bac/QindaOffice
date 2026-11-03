@@ -7,7 +7,8 @@
 //    any app back into the grid);
 //  - application/x-qindacalc-cells: JSON of the raw cell inputs, so a
 //    copy/paste inside QindaCalc keeps formulas exact ("=A1*2" stays a
-//    formula; cell styles are not carried yet - documented limitation).
+//    formula) and, since M99 (D-115), the cells' formats and runs: borders,
+//    fills, alignment, rich text inside a cell travel with the inputs (v2).
 
 #include "value.h"
 #include "workbook.h"

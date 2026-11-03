@@ -70,7 +70,7 @@ void CalcHost::createFormatActions()
         const char *text;
         const char *icon;
         int alignment;
-    } aligns[] = {{ActionId::kFormatAlignLeft, QT_TR_NOOP("Align &Left"), "align-left", 0},
+    } aligns[] = {{ActionId::kFormatAlignLeft, QT_TR_NOOP("Align &Left"), "align-left", kAlignLeft},
                   {ActionId::kFormatAlignCenter, QT_TR_NOOP("Align &Center"), "align-center", 1},
                   {ActionId::kFormatAlignRight, QT_TR_NOOP("Align &Right"), "align-right", 2}};
     for (const auto &align : aligns) {
@@ -227,13 +227,15 @@ void CalcHost::syncFormatFromCursor()
     Quick::ActionModel *model = actions();
     model->setChecked(QString::fromLatin1(ActionId::kFormatBold), style != nullptr && style->bold);
     model->setChecked(QString::fromLatin1(ActionId::kFormatItalic), style != nullptr && style->italic);
-    model->setChecked(QString::fromLatin1(ActionId::kFormatUnderline), style != nullptr && style->underline);
+    model->setChecked(QString::fromLatin1(ActionId::kFormatUnderline), style != nullptr && style->underline.kind() == Underline::Single);
     model->setChecked(QString::fromLatin1(ActionId::kFormatStrikeOut), style != nullptr && style->strikeout);
-    const int alignment = style != nullptr ? style->alignment : 0;
-    model->setChecked(QString::fromLatin1(ActionId::kFormatAlignLeft), alignment == 0);
-    model->setChecked(QString::fromLatin1(ActionId::kFormatAlignCenter), alignment == 1);
-    model->setChecked(QString::fromLatin1(ActionId::kFormatAlignRight), alignment == 2);
+    // Align Left is an explicit Left; General (a cell never aligned) shows none.
+    const int alignment = style != nullptr ? style->alignment : kAlignGeneral;
+    model->setChecked(QString::fromLatin1(ActionId::kFormatAlignLeft), alignment == kAlignLeft);
+    model->setChecked(QString::fromLatin1(ActionId::kFormatAlignCenter), alignment == kAlignCenter);
+    model->setChecked(QString::fromLatin1(ActionId::kFormatAlignRight), alignment == kAlignRight);
     m_syncing = false;
+    syncLookFromCursor(); // M99: the rest of the alignment, orientation, borders
 }
 
 } // namespace QindaOffice::Apps::QindaCalc

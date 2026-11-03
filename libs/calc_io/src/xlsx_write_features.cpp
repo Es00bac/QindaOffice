@@ -3,6 +3,8 @@
 
 #include "xlsx_write_features.h"
 
+#include "xlsx_styles_elements.h"
+
 #include <QXmlStreamWriter>
 
 namespace QindaOffice::Calc::IO {
@@ -164,16 +166,8 @@ void fillSheetFeatures(const Workbook &wb, const Sheet &sheet, PatchManifest::Sh
             patch->hyperlinks.append(out);
         }
     }
-    // One cell for each cell format whose protection is not the default.
-    QSet<qint32> seen;
-    for (auto it = sheet.styleIds().constBegin(); it != sheet.styleIds().constEnd(); ++it) {
-        const CellStyle *style = wb.style(it.value());
-        if (style == nullptr || (style->locked && !style->hiddenFormula) || seen.contains(it.value())) {
-            continue;
-        }
-        seen.insert(it.value());
-        const CellAddr addr{qint32(it.key() & 0xffffffffu), qint32(it.key() >> 32)};
-        patch->protectionCells.insert(addrText(addr), quint8((style->locked ? 0 : 1) | (style->hiddenFormula ? 2 : 0)));
+    if (sheet.tabColor().has_value()) {
+        patch->tabColorXml = colorXml("tabColor", *sheet.tabColor()); // M99 (D-115)
     }
     for (const TableSpec &table : sheet.tables()) {
         patch->tableSources.append(table.sourcePart);

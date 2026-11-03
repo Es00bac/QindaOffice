@@ -368,6 +368,64 @@ file from Excel that spells them otherwise keeps the call it has and shows
 the function name). Formula completion offers LAMBDA, LET and ISOMITTED
 and every defined name that holds a LAMBDA, with its parameters.
 
+## Cell formatting (M99, D-115)
+
+QindaCalc keeps what Excel stores about a cell's look, shows it, prints it and
+writes it back.
+
+**Borders.** Excel's 13 line styles in a colour per side (theme, indexed,
+literal or automatic) and the diagonals up, down and both. Where two cells
+share an edge the heavier line wins and the later cell (below, to the right)
+wins a tie, as Excel draws it; a double line is two lines, dashes and dots
+are drawn as such. Home ▸ Borders (and Format ▸ Borders) lists Bottom, Top,
+Left, Right, No Border, All Borders, Outside Borders, Thick Outside Borders,
+Bottom Double, Thick Bottom, Top and Bottom, Top and Thick Bottom, Top and
+Double Bottom; the Line Style and Line Color beside it choose the line the
+next command draws (Automatic is the ink). A command sets the same line on
+the cell across the selection's outline, so the edge is stored on both
+cells, and is one undo step.
+
+**Alignment.** General, Left, Center, Right, Fill, Justify, Center Across
+Selection and Distributed; Top, Middle, Bottom, Justify and Distributed;
+indent (three spaces of the Normal font a step), text turned 1°–180° or
+stacked upright, wrap, shrink to fit, reading order. The Home tab's
+Alignment group has the horizontal-alignment and Orientation dropdowns
+(Angle Counterclockwise and Clockwise, Vertical Text, Rotate Text Up and
+Down), Increase and Decrease Indent and Top / Middle / Bottom Align; Format ▸
+Alignment and Format ▸ Orientation list the same commands, and the Format
+Cells dialog (M107) will be the other way to the same values. Wrap Text and
+Shrink to Fit exclude each other, as in Excel (choosing one clears the
+other); an indent on a General cell makes it Left, as Excel does.
+
+**Font and fill.** Single, double and the two accounting underlines
+(accounting ones run the cell's whole width), superscript and subscript,
+theme colours that keep their slot and tint while the resolved colour is
+painted. All 18 patterns over a paper colour, linear gradients at an angle
+and path gradients with stops.
+
+**Rich text and phonetic guides.** A text cell's runs (shared strings,
+inline strings) keep their fonts, are painted and printed run by run, and
+travel through undo, the clipboard and the recovery journal. Retyping a cell
+replaces its runs, as in Excel; committing the editor with the text unchanged
+keeps them. Phonetic runs and settings round-trip, and `PHONETIC(ref)`
+returns the guide text, or the cell's own text when it has none. The in-cell
+editor is plain text: runs cannot yet be edited character by character.
+
+**Tab colour.** `<sheetPr><tabColor>` (rgb or theme) is read and written;
+the colour shows as a bar on the tab; Sheet ▸ Tab Color and the sheet-tab
+menu offer Excel's ten standard colours, No Color and More Colors…
+(undoable).
+
+**Files.** `xl/styles.xml` is written by QindaCalc, not QXlsx: the font,
+fill and border rows of the source keep their index, so named cell styles
+stay valid, and only what an edited format needs is appended. See
+[decisions.md](decisions.md#d-115-qindacalc-keeps-and-shows-every-cell-format-excel-stores)
+for the model and the limits: the default formats of whole rows and columns
+(`<row s>`, `<col style>`) are still not modelled (a save drops them, as it
+did before), `slantDashDot` is drawn as the medium dash-dot without the
+slant, and LibreOffice draws a pattern or gradient as the blend of its
+colours.
+
 ## Verification
 
 Synthetic test files contain no owner records. Run the calc_engine,
