@@ -85,3 +85,10 @@ qqo_add_calc_io_test(tst_calc_io_solver)
 qqo_add_calc_io_test(tst_calc_io_sparklines)
 
 qqo_add_calc_io_test(tst_calc_io_pivot_m90)
+
+# M103 (D-119): 3-D references and external links over Excel-shaped packages
+# (schema-valid, byte-identical untouched parts, rewritten caches, new parts
+# with resolving relationships) and LibreOffice re-opening the outputs.
+qqo_add_calc_io_test(tst_calc_io_extlinks)
+qqo_add_calc_io_test(tst_calc_io_extlinks_libre)
+set_tests_properties(tst_calc_io_extlinks tst_calc_io_extlinks_libre PROPERTIES TIMEOUT 600)

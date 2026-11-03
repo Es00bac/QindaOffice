@@ -251,6 +251,19 @@ public:
     // What the last opened file holds that a save cannot keep (calc_io's
     // open warnings), for the window to show once.
     [[nodiscard]] QStringList openWarnings() const { return m_openWarnings; }
+    // ---- M103 (D-119): links to other workbooks, calc_link_ops.cpp. One
+    // undo step each. `read` hands over the source workbook of link `index`
+    // (the Edit Links dialog reads the file; a failure says why). ----
+    using LinkSource = std::function<bool(qint32 index, CalcEng::Workbook *source, QString *error)>;
+    // Update Values for the links in `indexes`: how many were refreshed;
+    // each one that could not be read is marked "source not found" and its
+    // reason added to `problems`.
+    int updateExternalLinks(const QList<qint32> &indexes, const LinkSource &read, QStringList *problems);
+    // Change Source: link `index` names `target` (a relationship Target) and
+    // is updated from it; false when there is no such workbook link.
+    bool changeExternalSource(qint32 index, const QString &target, const LinkSource &read, QString *problem);
+    // Break Link: the formulas that use the link become their values.
+    bool breakExternalLink(qint32 index);
 
     // Undo seam: the command object restores a snapshot through here so
     // dirty/content/structure notifications stay uniform.

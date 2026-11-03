@@ -2,6 +2,7 @@
 #include "parser.h"
 
 #include "lexer.h"
+#include "sheet_qualifier.h"
 
 namespace QindaOffice::Calc {
 
@@ -280,6 +281,11 @@ struct Parser {
         case Token::Type::QuotedSheetName: {
             take();
             QString sheet = token.text;
+            if (sheet.contains(QLatin1Char(':')) || sheet.contains(QLatin1Char('['))) {
+                if (NodePtr qualified = parseQualified(sheet)) {
+                    return qualified;
+                }
+            }
             if (peek().type == Token::Type::Ref) {
                 const Token refTok = take();
                 return Node::makeRef(parseRefText(refTok.text, sheet,
@@ -318,6 +324,27 @@ struct Parser {
         }
         failed = true;
         return Node::makeError(Err::Value);
+    }
+
+    // M103 (D-119): what follows a qualifier that names a 3-D span or another
+    // workbook — a reference ([1]Sheet1!A1, Sheet1:Sheet3!A1:B5) or an external
+    // name ([1]!Total). Null when the text is neither (a sheet whose name
+    // merely holds a bracket): the ordinary path then applies.
+    NodePtr parseQualified(const QString &text)
+    {
+        const std::optional<SheetQualifier> q = splitSheetQualifier(text);
+        if (!q || (!q->external() && q->last.isEmpty())) {
+            return nullptr;
+        }
+        if (peek().type == Token::Type::Ref) {
+            RangeRef ref = parseRefText(take().text, QString(), QString());
+            applySheetQualifier(&ref, *q);
+            return Node::makeRef(ref);
+        }
+        if (q->external() && q->last.isEmpty() && peek().type == Token::Type::Identifier) {
+            return Node::makeName(externalNameText(*q, take().text));
+        }
+        return Node::makeError(Err::Ref);
     }
 
     // {1,2;3,4} after its '{': literal elements only (a sign may precede a

@@ -445,6 +445,107 @@ it with `QQO_GRAB_DIR=~/.local/share/qindaoffice-validation-gallery/inbox
 QQO_GRAB_PREFIX=M40-`; captures are archived by content hash, so later
 runs never overwrite earlier evidence.
 
+## M103 Calc 3-D and external reference gates (D-119)
+
+Qualified on 2026-11-03 in worktree `QindaOffice-xl-3d` (branch `feat/xl-3d`)
+with the existing `dev` preset (`-O0`, ccache), every build `cmake --build
+--preset dev --target … -- -j24 -l24` (the configured `MAKEOPTS`, nothing
+reduced), `QQO_OOXML_SCHEMA_DIR=/home/cabewse/scratch/qqo/ecma-xsd` and
+xmllint, LibreOffice 25.2.7 headless. No software was installed, no live
+desktop app was launched, and no Excel was involved: every package is built
+by hand in the tests the way Excel writes it (`excel_package.h`,
+`extlink_fixtures.h`).
+
+- **82/82 CTest targets** (`ctest --preset dev -R 'tst_calc|calc_agent_process'
+  -j24`): 30 calc_engine, 29 calc_io, 22 QindaCalc UI and
+  `calc_agent_process`. The consumers of calc_io also pass: `tst_docx_graphics`,
+  `tst_plan_output`, `tst_plan_output_m83`, `tst_pptx_charts`,
+  `tst_pptx_chart_combo`, `tst_books_io_reports`, `tst_books_io_orders`,
+  `tst_qindabase_interchange`, `tst_diagram_m87_data` (**9/9**). The one
+  timing test in the suite, `tst_calc_recalc`'s three-second ordering
+  benchmark, passes alone in 1.7 s (its threshold is unchanged); it exceeded
+  the threshold once under concurrent load from the other lanes' builds.
+- **3-D references** — `tst_calc_3d` (20 QtTest cases): every form parses and
+  prints as Excel prints it (quoted pair, absolute, ranges, whole rows and
+  columns, `'Bob''s:Sheet3'`); the 22 functions Excel allows over a span,
+  worked by hand (SUM 6, STDEV 1, STDEVP √(2/3), AVERAGEA 7/5, VARA 1.3, VARPA
+  1.04, …); thirteen refusals (`=Sheet1:Sheet3!A1`, ROUND, COUNTIF, SUMIF,
+  VLOOKUP, INDEX, ROWS, MEDIAN, SUBTOTAL, SUMPRODUCT, an operator, INDIRECT)
+  `#VALUE!` / `#REF!`; a missing end sheet; every sheet of the span a
+  dependency (a middle sheet's edit recalculates the sum); insert between the
+  ends joins, before and after does not; a middle sheet moved out and back; a
+  moved end past the other written first sheet first; deleting the first end,
+  the last end and every sheet (`#REF!`); renames of either end and of a
+  middle sheet; row and column edits leave a span alone; filling shifts the
+  relative axes only; spans in a range name and a formula name (dependencies,
+  rename, `#VALUE!` outside a function); a span over its own cell is a cycle;
+  hidden sheets are in the span.
+- **External references** — `tst_calc_extlinks` (17): the file spellings
+  (`[1]Sheet1!A1`, `'[1]Q1 Sales'!A1`, `[1]!Total`, `[1]Sheet1:Sheet2!A1`) and
+  the screen spellings (`[Book2.xlsx]…`, `'/dir/[Book2.xlsx]Sheet1'!A1`,
+  `'C:\…\[Book2.xlsx]…'`) round-trip; values, text, booleans and errors read
+  from the cache, an absent cache `#REF!`; typed spellings resolve to the
+  link (a new link when no file matches); names from the cache; spans of
+  another workbook; renames and row edits never touch an external reference;
+  refresh reads only the cells the formulas use, scoped names and sheets,
+  reports a missing sheet; Change Source keeps the cache; Break Link turns
+  formulas, names and arrays or spills into values and renumbers later links.
+- **Interchange** — `tst_calc_io_extlinks` (13): spans and span names read,
+  evaluate and are written in Excel's spelling (`_xlfn.STDEV.S` over a span
+  keeps its prefix); the externalLink part evaluates from its cache; an
+  untouched part is saved **byte for byte** under the right
+  `<externalReferences>` slot (directly after `</sheets>`, before
+  `<definedNames>`); a refreshed link is written as Excel writes it
+  (`sheetNames`, `definedNames`, `sheetDataSet` with `t="str"`, `"e"`, an
+  escaped `&`/`<`) and reads back equal; Change Source rewrites the
+  relationship; a new reference makes three valid parts whose relationships
+  resolve; Break Link leaves no part behind and renumbers; a DDE link beside
+  a workbook link is listed, never updated or broken, and saved byte for byte;
+  `refreshError="1"` makes the cells a cache lacks `#REF!` and survives a
+  rewrite. Every saved
+  package passes the ECMA-376 schema gate and the dangling-relationship
+  check. `tst_calc_io_extlinks_libre` (4): LibreOffice re-opens the span
+  workbook (600, 101, 6 and `$'Jan 2026'.B2:$'Mar 2026'.B2`) and the linked
+  workbook (200, 600 and the file name in its formula).
+- **Oracle** — `tools/lo_oracle.py exprs_m103.txt functions_m103.tsv`: 29 rows
+  of STDEVPA, VARPA and the *A and deviation functions over several arguments
+  evaluate in LibreOffice as the engine does (`tst_calc_functions`).
+- **Real window** — `tst_calc_3d_ui` (5): 3-D references through Duplicate
+  Sheet, Move Sheet, delete and rename with undo and recovery; Insert Sheet
+  after the active sheet; sheet names `: \ / ? * [ ]` refused; the name box
+  does not try to go to a span. `tst_calc_links_ui` (12): a workbook with
+  links opens **without reading any other file** (Book2.xlsx
+  sits beside it with different numbers) and shows the notice bar; Update
+  and Don't Update; Edit Links with Update Values, Change Source (kept
+  relative), Open Source (the application's open signal) and Break Link
+  after confirmation, each one undo step; a missing source says so and
+  keeps the values; a DDE link is listed as not supported and left alone; a
+  typed `[Book3.xlsx]Sheet1!A2` makes a link that is saved and read back;
+  links carried by recovery; Edit Links on the Data tab at 1280 and 520 px
+  and the notice bar and dialog on the light preset.
+- **Public corpus** (`tst_calc_io_corpus` over the 482 Excel-written
+  workbooks vendored with QXlsx, `data03.xlsx` left out as in D-078): 482
+  read, 482 written and re-read, **0 cells and 0 formula texts changed**, 0
+  schema-invalid, 271 charts and 48 pictures kept, 47 sheets with print
+  settings unchanged — the same counts as before M103. None of those files
+  holds a 3-D or external reference, so this gates the lexer and reader
+  changes, not the new features.
+- Ribbon squeeze and the desktop menu validator pass with the new command
+  (`calcEditLinksAction`, Data menu and Data ▸ Queries & Connections). The
+  structural fixtures `qindacalc_{1280,520}.txt` were deliberately
+  regenerated; the diff is the hidden `Notice#linksNotice` and its parts.
+- **10 PNGs** were read with the image viewer and published to the gallery
+  inbox as `M103-*.png`: the notice bar at 1280 and 520 px (it wraps to
+  three lines and nothing clips) and on the light preset, Edit Links before
+  and after an update (dark and light), with a missing source, the Break Link
+  confirmation, and the Data tab at 1280 and 520 px (the Queries &
+  Connections group wraps with Analyze).
+
+Not covered here: Microsoft Excel itself (not available; the interchange
+gates above are the stand-in), sources other than `.xlsx`/`.xlsm`, DDE and
+OLE links beyond keeping them, and external references in conditional
+formats, validations and charts; see [QindaCalc](qindacalc.md#limits).
+
 ## M90 Calc gates (D-098)
 
 Qualified on qinda on 2026-10-10 with Portage QindaTK 0.1.0-r17 and

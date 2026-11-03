@@ -90,6 +90,12 @@ struct Band {
 [[nodiscard]] inline bool refTargetsEditedSheet(const RangeRef &ref, bool ownerIsEdited,
                                          const QString &editedSheetName)
 {
+    // M103 (D-119): a 3-D reference names the same cells on every sheet it
+    // reaches and another workbook's reference is none of this workbook's
+    // cells: row and column edits move neither (structure_spans.cpp).
+    if (ref.isSpan() || ref.isExternal()) {
+        return false;
+    }
     if (ref.sheet.isEmpty()) {
         return ownerIsEdited;
     }
@@ -120,6 +126,19 @@ struct Band {
     }
     return movedSpan(ref.range.topLeft.col, ref.range.bottomRight.col, band);
 }
+
+// M103 (D-119), structure_spans.cpp: sheet-list edits and 3-D references.
+// A rename (`to` the new name) or a removal (`to` empty) of the sheet `from`
+// through one reference: untouched, changed in place, or dead (#REF!). A
+// reference into another workbook is never touched.
+enum class RefFate { Untouched, Changed, Dead };
+[[nodiscard]] RefFate requalifyRef(RangeRef *ref, const QString &from, const QString &to);
+// Before sheet `index` is removed: each 3-D reference that ends on it ends
+// one sheet inward instead (a span left on one sheet becomes that sheet's
+// ordinary reference).
+void shrinkSpansForRemoval(Workbook &book, qint32 index);
+// After a move: each 3-D reference names its first sheet first again.
+void orderSpans(Workbook &book);
 
 // M66 (D-075), structure_features.cpp: moves the edited sheet's
 // hyperlinks and outline levels, follows internal link locations on every

@@ -193,7 +193,10 @@ QtObject {
                 { action: "calcUngroupAction", size: "large" },
                 "calcShowDetailAction", "calcHideDetailAction"] },
             // M90 (D-098): Excel's Analyze group (the Solver add-in).
-            { id: "analyze", label: qsTr("Analyze"), items: [{ action: "calcSolverAction", size: "large" }] }
+            { id: "analyze", label: qsTr("Analyze"), items: [{ action: "calcSolverAction", size: "large" }] },
+            // M103 (D-119): Excel's Queries & Connections group, which holds Edit Links.
+            { id: "queriesConnections", label: qsTr("Queries & Connections"), items: [
+                { action: "calcEditLinksAction", size: "large", iconName: "link-2" }] }
         ] },
         { id: "review", label: qsTr("Review"), keyTip: "R", groups: [
             { id: "reviewNotes", label: qsTr("Notes"), items: [

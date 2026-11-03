@@ -45,6 +45,11 @@ void applyStructureEdit(Workbook &book, const StructureEdit &edit);
 bool removeSheet(Workbook &book, qint32 index);
 bool renameSheet(Workbook &book, qint32 index, const QString &newName);
 bool moveSheet(Workbook &book, qint32 from, qint32 to);
+// A new empty sheet at `index` (clamped) with its scoped names, charts and
+// pictures following the sheets it pushes along. Sheet names are unique:
+// false for a taken or empty one. A 3-D reference whose ends lie either side
+// of the new sheet reaches it (M103, D-119).
+bool insertSheetAt(Workbook &book, qint32 index, const QString &name);
 
 // Sorts the rows of `range` by the values in column `keyColumn` (an
 // absolute column index, which must lie inside the range). Cell content,

@@ -5,6 +5,87 @@ Durable cross-cutting choices, newest first. Each entry: context, decision,
 consequences. For desktop-level architecture see
 `container-wm/docs/wiki/adr/`.
 
+## D-119: 3-D references and links to other workbooks in QindaCalc (M103)
+
+**Date:** 2026-11-03 · **Status:** accepted (owner request: finish adding the
+missing Excel features to QindaCalc). See
+[QindaCalc](qindacalc.md#m103-3-d-and-external-references).
+
+**Context.** `=SUM(Sheet1:Sheet3!A1)` was an error: the lexer had no
+sheet-span reference and the evaluator refused a range whose ends were on
+different sheets. `[1]Sheet1!A1` did not parse either; a workbook's
+`externalLink` parts were carried verbatim, so a formula that used one kept
+its saved value as `#NAME?` and could not be edited, refreshed or broken.
+
+**Decision.**
+
+1. **A span is part of the reference.** `RangeRef::sheetEnd` names the last
+   sheet (`sheet` the first; both plain names). Nothing stores the sheets
+   in between: a span reaches the sheets from its first end to its last in
+   the workbook's order *now*. An insert, copy or move needs no rewrite; a
+   rename rewrites an end's name; deleting an end moves it one sheet inward
+   (a span left on one sheet is an ordinary reference); a move that carries
+   an end past the other writes the first sheet first. Row and column edits
+   never touch a span. Excel's text is the engine's text: one pair of quotes
+   round both names when either needs them.
+2. **A span is expanded where arguments are made.** `buildCallArgs` turns it
+   into one ordinary `RangeView` per sheet, which is what the functions Excel
+   allows it in compute over: SUM, AVERAGE(A), COUNT(A), MAX(A), MIN(A),
+   PRODUCT, STDEV, STDEVP, STDEV.S/.P, STDEVA/PA, VAR, VARP, VAR.S/.P, VARA/PA.
+   Every other function, a bare span and a span in an operator are `#VALUE!`
+   (INDIRECT: `#REF!`); a call of a function outside the list is refused
+   whole, so COUNTIF cannot swallow the error. AVERAGEA, MAXA, MINA, STDEVA
+   and VARA read every argument (they read only the first before) and
+   STDEVPA and VARPA were added. Dependencies are collected for every sheet
+   of the span.
+3. **Another workbook is a sheet number the host answers.** `RangeRef::book`
+   is the link's number as a file spells it (`[1]`), `bookFile` the file as
+   typed until `Workbook::installFormula` (and `defineName`) resolves it,
+   making a link when none names the file. Sheet numbers from
+   `kExternalSheetBase` up are the cached sheets of the links, so every
+   function reads `[1]Sheet1!A1:B9` through the ordinary `RangeView`,
+   `cellValue` and `nonBlankCellsIn`. A sheet without a cache is `#REF!`
+   (the host does not number it); a cell a cached sheet lacks is blank.
+   External formulas carry no dependency edges: an update recalculates them.
+   An external name is a `Name` node `[1]!Total`; `refersTo` that is a
+   reference evaluates, anything else is `#NAME?`. The formula text is the
+   file's (`[1]…`); the formula bar, the clipboard and FORMULATEXT show the
+   file by name. Row and column edits and sheet renames never touch an
+   external reference.
+4. **The model is the file's order.** `Workbook::externalLinks` (document
+   state in undo and recovery) is `externalReferences` in order; Break Link
+   renumbers in the same call. calc_io reads each part into it
+   (`xlsx_read_extlinks.cpp`) and writes it last in the carry stage
+   (`xlsx_write_extlinks.cpp`): an untouched link's part and relationships
+   byte for byte from the carried package, a refreshed, re-pointed or new
+   one from the model in Excel's shape. The carry stage no longer copies the
+   link parts itself.
+5. **The sheet edits the app offers put a sheet between the ends.** Insert
+   Sheet adds the new sheet after the active one (Excel's new-sheet button;
+   with the last sheet active, the end), Duplicate Sheet puts the copy after
+   its source and Move Sheet moves one; a sheet name cannot hold `: \ / ? *
+   [ ]` (Excel's rule — a ':' would read as a span in every formula that
+   names the sheet).
+6. **No file is read without the user.** The cache is what a workbook shows
+   when it opens; the notice bar asks Update / Don't Update. Update Values,
+   Change Source and Break Link (Data ▸ Queries & Connections ▸ Edit Links,
+   `calcEditLinksAction`) are one undo step each. calc_io reads the source
+   (`.xlsx`/`.xlsm`); the engine's `refreshExternalLink` takes a workbook,
+   so the engine stays Qt Core only.
+
+**Consequences.** Updating caches only the cells the workbook's formulas use,
+as Excel does; a reference typed to another cell of a linked sheet is blank
+until the next update. DDE and OLE links are kept and listed, never
+updated. `.xls`, `.ods` and web sources are not read. A name that points
+into a broken link becomes `#REF!` (the link goes with it). Moving an end
+sheet follows Microsoft's description of 3-D references ("Excel adjusts the
+calculation to accommodate the new range of sheets between them"); a row or
+column edit on one sheet leaves a span alone because it names the same cells
+on every sheet it reaches and has no single place to move to. Gates:
+`tst_calc_3d`, `tst_calc_extlinks`, `tst_calc_io_extlinks` (schema) and
+`_libre` (LibreOffice), `tst_calc_3d_ui`, `tst_calc_links_ui`, and the oracle
+rows `functions_m103.tsv`.
+
 ## D-114: One Google sign-in covers mail, calendar, contacts, tasks and Drive
 
 **Date:** 2026-10-20 · **Status:** accepted (owner request: "make the

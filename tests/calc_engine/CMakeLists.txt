@@ -69,3 +69,8 @@ qqo_add_calc_test(tst_calc_sparklines)
 qqo_add_calc_test(tst_calc_aggregate_visibility)
 
 qqo_add_calc_test(tst_calc_pivot_m90)
+
+# M103 (D-119): 3-D references (tst_calc_3d) and external workbook links
+# (tst_calc_extlinks).
+qqo_add_calc_test(tst_calc_3d)
+qqo_add_calc_test(tst_calc_extlinks)

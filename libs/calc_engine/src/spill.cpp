@@ -350,12 +350,14 @@ void Workbook::releaseArrayBlock(qint32 sheetIndex, const CellAddr &addr, QSet<C
     }
 }
 
-void Workbook::installArrayFormula(qint32 sheetIndex, const CellRange &block, const NodePtr &ast,
-                                   const QString &formula)
+void Workbook::installArrayFormula(qint32 sheetIndex, const CellRange &block, const NodePtr &typed,
+                                   const QString &typedText)
 {
     if (!block.isValid()) {
         return;
     }
+    const NodePtr ast = resolveExternalBooks(*this, typed); // M103 (D-119)
+    const QString formula = ast == typed ? typedText : nodeText(ast);
     QSet<CellKey> changed;
     Sheet &sheet = sheetAt(sheetIndex);
     // Whatever the block held goes: other blocks' anchors inside it let go

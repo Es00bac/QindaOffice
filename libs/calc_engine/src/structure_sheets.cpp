@@ -37,15 +37,18 @@ namespace {
     case Node::Kind::StructRef: // follows its table by name (structure_tables.cpp)
         return node;
     case Node::Kind::Ref: {
-        // Unquote first: 'Q1 Sales'!A1 names the sheet Q1 Sales (M61).
-        if (unquotedSheetName(node->ref.sheet).compare(from, Qt::CaseInsensitive) != 0) {
-            return node;
-        }
-        if (to.isEmpty()) {
-            return Node::makeError(Err::Ref);
-        }
+        // Unquote first: 'Q1 Sales'!A1 names the sheet Q1 Sales (M61). Both
+        // ends of a 3-D reference are looked at, another workbook's sheets
+        // never (M103, D-119).
         RangeRef ref = node->ref;
-        ref.sheet = to;
+        switch (StructureMath::requalifyRef(&ref, from, to)) {
+        case StructureMath::RefFate::Untouched:
+            return node;
+        case StructureMath::RefFate::Dead:
+            return Node::makeError(Err::Ref);
+        case StructureMath::RefFate::Changed:
+            break;
+        }
         return Node::makeRef(ref);
     }
     case Node::Kind::Unary:
@@ -91,16 +94,17 @@ void requalifyWorkbook(Workbook &book, const QString &from, const QString &to)
     }
     const QHash<QString, RangeRef> names = book.namedRanges();
     for (const auto &[name, target] : names.asKeyValueRange()) {
-        if (unquotedSheetName(target.sheet).compare(from, Qt::CaseInsensitive) != 0) {
+        RangeRef ref = target;
+        switch (StructureMath::requalifyRef(&ref, from, to)) {
+        case StructureMath::RefFate::Untouched:
             continue;
-        }
-        if (to.isEmpty()) {
+        case StructureMath::RefFate::Dead:
             book.removeName(name);
             continue;
+        case StructureMath::RefFate::Changed:
+            book.defineName(name, ref);
+            break;
         }
-        RangeRef ref = target;
-        ref.sheet = to;
-        book.defineName(name, ref);
     }
     // Validation list sources (D-069) follow the sheet, or lose it.
     for (qint32 s = 0; s < book.sheetCount(); ++s) {
@@ -164,6 +168,8 @@ bool removeSheet(Workbook &book, qint32 index)
         return false;
     }
     const QString gone = book.sheetName(index);
+    // A 3-D reference that ends on the sheet ends one sheet inward (M103).
+    StructureMath::shrinkSpansForRemoval(book, index);
     // Formulas are requalified while the sheet still exists, so every
     // reference to it can be found by name before the indices shift.
     requalifyWorkbook(book, gone, QString());
@@ -281,8 +287,23 @@ bool moveSheet(Workbook &book, qint32 from, qint32 to)
         }
     }
     book.setDefinedNames(defined);
+    // An end sheet may have gone past the other: first first again (M103).
+    StructureMath::orderSpans(book);
     book.reindexAll();
     return true;
+}
+
+bool insertSheetAt(Workbook &book, qint32 index, const QString &name)
+{
+    if (name.isEmpty() || book.sheetIndex(name) >= 0) {
+        return false;
+    }
+    // Added at the end and moved: the move already carries every sheet
+    // number (scoped names, charts, pictures) and reindexes (M103, D-119).
+    book.addSheet(name);
+    const qint32 last = book.sheetCount() - 1;
+    const qint32 at = qBound(qint32(0), index, last);
+    return at == last || moveSheet(book, last, at);
 }
 
 void sortRange(Workbook &book, qint32 sheet, const CellRange &range, qint32 keyColumn,

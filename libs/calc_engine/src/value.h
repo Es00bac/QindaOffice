@@ -64,6 +64,12 @@ using Value = std::variant<std::monostate, double, QString, bool, Err>;
 // Total order for comparisons: number < text < bool (plan section 7.2).
 [[nodiscard]] int compareValues(const Value &a, const Value &b);
 
+// M103 (D-119): a sheet number at or above this is not a sheet of the
+// workbook but one of an external link's sheets (external_links.h says how
+// the number is made). It lets every function read [1]Sheet1!A1:B9 through the
+// ordinary RangeView, cellValue and nonBlankCellsIn, from the link's cache.
+inline constexpr qint32 kExternalSheetBase = qint32(1) << 24;
+
 // 0-based cell address. row/col are qint32 so 32-bit shift packing stays
 // exact; the workbook bounds usable space far below 2^31.
 struct CellAddr {
@@ -115,11 +121,26 @@ struct RangeRef {
     bool absCol1 = false;
     bool wholeRows = false;
     bool wholeCols = false;
+    // M103 (D-119): the last sheet of a 3-D reference, Sheet1:Sheet3!A1 (the
+    // first is `sheet`); empty for an ordinary one. AGENT-NOTE: both ends are
+    // plain names, never quoted, and a span covers every sheet from the
+    // first to the last in the workbook's CURRENT order — nothing stores the
+    // sheets in between, so inserting, moving or deleting a sheet changes
+    // what the reference reaches exactly as it does in Excel.
+    QString sheetEnd = {};
+    // M103: a reference into another workbook. `book` is the number a file
+    // spells ([1]Sheet1!A1 is Workbook::externalLinks[0]); `bookFile` is the
+    // workbook as typed on screen ([Book2.xlsx]Sheet1!A1, with a directory
+    // when quoted) until Workbook resolves it to a link number and clears it.
+    qint32 book = 0;
+    QString bookFile = {};
 
     [[nodiscard]] bool isSingleCell() const
     {
         return !wholeRows && !wholeCols && range.topLeft == range.bottomRight;
     }
+    [[nodiscard]] bool isSpan() const { return !sheetEnd.isEmpty(); }
+    [[nodiscard]] bool isExternal() const { return book > 0 || !bookFile.isEmpty(); }
     bool operator==(const RangeRef &) const = default;
 };
 

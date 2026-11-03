@@ -19,7 +19,8 @@ foreach(name IN ITEMS tst_calc_window tst_calc_sample tst_calc_ui tst_calc_rules
                       tst_calc_tables_ui tst_calc_pivot_ui
                       tst_calc_whatif_ui tst_calc_print_ui tst_calc_datatools_ui tst_calc_condformat_ui
                       tst_calc_overflow_ui tst_calc_views_ui tst_calc_completion_ui
-                      tst_calc_solver_ui tst_calc_sparklines_ui tst_calc_m90_ui)
+                      tst_calc_solver_ui tst_calc_sparklines_ui tst_calc_m90_ui
+                      tst_calc_links_ui tst_calc_3d_ui)
     add_executable(${name} ${name}.cpp calc_test_support.h calc_m78_support.h)
     target_link_libraries(${name} PRIVATE qindacalc_app qindacalc_appplugin Qt6::Test)
     target_include_directories(${name} PRIVATE ${PROJECT_SOURCE_DIR}/apps ${PROJECT_SOURCE_DIR}/tests)
@@ -58,3 +59,5 @@ foreach(name IN ITEMS tst_calc_window tst_calc_print_ui tst_calc_overflow_ui tst
 endforeach()
 
 target_link_libraries(tst_calc_m90_ui PRIVATE office_ooxml KF6::Archive)
+# M103 (D-119): the notice bar and Edit Links over hand-built Excel packages.
+target_link_libraries(tst_calc_links_ui PRIVATE office_ooxml KF6::Archive)

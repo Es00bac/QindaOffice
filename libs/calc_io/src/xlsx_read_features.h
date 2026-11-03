@@ -50,7 +50,12 @@ void readSheetFeatures(QXlsx::ZipReader &zip, const QString &sheetPart, Sheet *s
 // Cell::arrayRange), its other cells marked the same way.
 void markDynamicArrays(Workbook *wb, qint32 sheetIndex, const CellScan &scan, const QSet<int> &dynamicCms);
 
-// <workbookProtection>, <workbookPr codeName> and a VBA project.
+// <workbookProtection>, <workbookPr codeName> and a VBA project — and the
+// workbook's links to other workbooks (M103, D-119), which formulas read
+// from the first cell on.
 void readWorkbookFeatures(QXlsx::ZipReader &zip, Workbook *wb);
+// xlsx_read_extlinks.cpp: each externalLink part into Workbook::externalLinks
+// (xlsx_extlinks.h); nothing is read from the other workbooks' files.
+void readExternalLinks(QXlsx::ZipReader &zip, Workbook *out);
 
 } // namespace QindaOffice::Calc::IO

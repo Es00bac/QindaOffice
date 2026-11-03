@@ -73,6 +73,7 @@ WorkbookSnapshot takeSnapshot(const CalcEng::Workbook &workbook, qint32 activeSh
     snap.protection = workbook.protection;
     snap.pivotCaches = workbook.pivotCaches;
     snap.customViews = workbook.customViews;
+    snap.externalLinks = workbook.externalLinks; // M103
     return snap;
 }
 
@@ -139,6 +140,7 @@ void restoreSnapshot(CalcEng::Workbook *workbook, const WorkbookSnapshot &snapsh
     fresh.protection = snapshot.protection;
     fresh.pivotCaches = snapshot.pivotCaches;
     fresh.customViews = snapshot.customViews;
+    fresh.externalLinks = snapshot.externalLinks; // before the recalculation below reads their caches (M103)
 
     // Re-register the dependency index from the restored ASTs and recalc
     // everything once (restores volatile and cycle-detected state).

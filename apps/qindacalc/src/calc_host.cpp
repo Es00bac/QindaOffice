@@ -16,6 +16,8 @@
 #include <QRegularExpression>
 #include <QUndoStack>
 
+#include <algorithm>
+
 namespace QindaOffice::Apps::QindaCalc {
 
 using namespace CalcEng;
@@ -60,6 +62,8 @@ CalcHost::CalcHost()
     createCondFormatActions(); // every conditional-format command (M78)
     createViewActions();       // Split, New Window, Custom Views (M82)
     createM90Actions();        // Solver, sparklines, table design (M90)
+    m_links = new CalcLinks(this); // Edit Links (M103, D-119)
+    m_links->createActions(actions());
     createAssistant();
     insertMenus();
     insertFeatureMenus();
@@ -69,6 +73,7 @@ CalcHost::CalcHost()
     insertDataToolMenus();
     insertViewMenus();
     insertM90Menus();
+    m_links->insertMenus(menuTree());
     wireEditCommands();
     // Undo of a sheet insert/delete (or a load) changes the sheet list.
     connect(m_document, &SpreadsheetDocument::structureChanged, this, [this] {
@@ -204,14 +209,21 @@ void CalcHost::syncFromCursor()
     syncDataToolsFromCursor();  // M78
     syncViewsFromCursor();      // M82
     syncM90FromCursor();        // M90
+    m_links->sync(actions());   // M103: Edit Links needs a link
 }
 
 void CalcHost::commitInput(const CellAddr &addr, const QString &input)
 {
+    const qsizetype links = m_document->workbook()->externalLinks.size();
     if (!commitArrayInput(addr, input)) { // "{=…}" (M69, calc_host_tables.cpp)
         m_document->applyInput(addr, input);
     }
     refreshGrid();
+    // A typed reference to another workbook makes a link; its file is read
+    // only when the user asks (M103, D-119).
+    if (m_document->workbook()->externalLinks.size() > links) {
+        showStatusMessage(tr("Linked to another workbook. Use Data ▸ Edit Links ▸ Update Values to read its values."), 10000);
+    }
 }
 
 void CalcHost::documentReplaced()
@@ -232,6 +244,7 @@ void CalcHost::documentReplaced()
     if (!warnings.isEmpty()) {
         showStatusMessage(warnings.join(QLatin1Char(' ')), 15000);
     }
+    m_links->documentOpened(); // links to other workbooks: ask before reading any (M103)
 }
 
 // ---- sheets --------------------------------------------------------------------
@@ -334,6 +347,14 @@ void CalcHost::renameSheet(int index, const QString &rawName)
     if (engineIndex < 0 || name.isEmpty()) {
         return;
     }
+    // Excel's rule for a sheet name. A ':' would also read as the span of a
+    // 3-D reference in every formula that names the sheet (M103, D-119).
+    static const QString kForbidden = QStringLiteral(":\\/?*[]");
+    if (std::any_of(name.begin(), name.end(), [](QChar c) { return kForbidden.contains(c); })
+        || name.startsWith(QLatin1Char('\'')) || name.endsWith(QLatin1Char('\'')) || name.size() > 31) {
+        showStatusMessage(tr("A sheet name has at most 31 characters, cannot start or end with an apostrophe and cannot contain : \\ / ? * [ ]"), 10000);
+        return;
+    }
     if (wb->sheetIndex(name) >= 0 && wb->sheetIndex(name) != engineIndex) {
         showStatusMessage(tr("A sheet called “%1” already exists.").arg(name), 8000);
         return;
@@ -409,13 +430,24 @@ void CalcHost::commitNameBox(const QString &rawText)
     }
     // Name-box semantics: a reference or an existing name navigates;
     // anything else that is a legal name defines one over the selection.
+    // A reference across sheets or into another workbook (M103) has no
+    // one place to go to.
+    const QString several = tr("A reference to several sheets or to another workbook can't be selected.");
     const ParseResult parsed = parseFormula(text);
     if (parsed.root && parsed.root->kind == Node::Kind::Ref) {
+        if (parsed.root->ref.isSpan() || parsed.root->ref.isExternal()) {
+            showStatusMessage(several, 8000);
+            return;
+        }
         goToRange(parsed.root->ref);
         return;
     }
     const auto existing = m_document->workbook()->namedRange(text.toUpper());
     if (existing.has_value()) {
+        if (existing->isSpan() || existing->isExternal()) {
+            showStatusMessage(tr("%1 = %2").arg(text.toUpper(), rangeRefText(*existing)));
+            return;
+        }
         goToRange(*existing);
         showStatusMessage(tr("%1 = %2").arg(text.toUpper(), rangeRefText(*existing)));
         return;

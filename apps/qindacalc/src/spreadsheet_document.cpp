@@ -5,6 +5,7 @@
 #include "calc_undo.h"
 #include "csv.h"
 #include "number_format.h"
+#include "structure.h"
 
 #include "libre_office_converter.h"
 #include "recovery_journal.h"
@@ -295,8 +296,13 @@ void SpreadsheetDocument::insertSheet(const QString &name)
         return;
     }
     const WorkbookSnapshot before = takeSnapshot(m_workbook, m_activeSheet);
-    m_workbook.addSheet(name);
-    m_activeSheet = m_workbook.sheetCount() - 1;
+    // After the active sheet, as Excel's new-sheet button puts it (M103,
+    // D-119): a sheet added between the two ends of a 3-D reference joins
+    // it. With the last sheet active — every older caller — that is the end.
+    if (!CalcEng::insertSheetAt(m_workbook, m_activeSheet + 1, name)) {
+        return;
+    }
+    m_activeSheet = qBound(qint32(0), m_workbook.sheetIndex(name), m_workbook.sheetCount() - 1);
     pushUndo(before, tr("Insert sheet"));
     setDirty(true);
     emit contentChanged();
@@ -351,7 +357,7 @@ QString SpreadsheetDocument::inputTextAt(const CalcEng::CellAddr &addr) const
     if (const auto block = m_workbook.arrayBlockAt(m_activeSheet, addr)) {
         const CalcEng::Cell *anchor = m_workbook.sheetAt(m_activeSheet).cellAt(block->topLeft);
         if (anchor != nullptr && !m_workbook.isFormulaHidden(m_activeSheet, block->topLeft)) {
-            return QStringLiteral("{=") + anchor->formula + QLatin1Char('}');
+            return QStringLiteral("{=") + CalcEng::externalFormulaForDisplay(m_workbook, anchor->formula) + QLatin1Char('}');
         }
     }
     // A data table's results show its {=TABLE(r,c)} (M78, D-087).
@@ -366,7 +372,8 @@ QString SpreadsheetDocument::inputTextAt(const CalcEng::CellAddr &addr) const
     if (cell->hasFormula() && m_workbook.isFormulaHidden(m_activeSheet, addr)) {
         return CalcEng::toText(cell->value);
     }
-    return cell->hasFormula() ? QStringLiteral("=") + cell->formula
+    // Another workbook shows by its file's name, not its number (M103).
+    return cell->hasFormula() ? QStringLiteral("=") + CalcEng::externalFormulaForDisplay(m_workbook, cell->formula)
                               : CalcEng::toText(cell->value);
 }
 

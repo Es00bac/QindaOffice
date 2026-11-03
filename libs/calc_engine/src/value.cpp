@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "value.h"
 
+#include "sheet_qualifier.h"
+
 #include <QRegularExpression>
 
 #include <algorithm>
@@ -183,7 +185,10 @@ QString addrText(const CellAddr &addr, bool absRow, bool absCol)
 
 QString rangeRefText(const RangeRef &ref)
 {
-    QString out = ref.sheet.isEmpty() ? QString() : quotedSheetName(ref.sheet) + QStringLiteral("!");
+    // A span or another workbook has its own qualifier (M103, D-119).
+    QString out = ref.isSpan() || ref.isExternal()
+        ? sheetQualifierText(ref) + QStringLiteral("!")
+        : (ref.sheet.isEmpty() ? QString() : quotedSheetName(ref.sheet) + QStringLiteral("!"));
     const auto anchor = [](bool absolute) { return absolute ? QStringLiteral("$") : QString(); };
     if (ref.wholeCols) {
         return out + anchor(ref.absCol0) + colName(ref.range.topLeft.col) + QStringLiteral(":")

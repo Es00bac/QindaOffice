@@ -5,11 +5,14 @@
 // the D-068 rule 2 the Word mapper follows): pivot tables and their caches
 // (marked refreshOnLoad, so Excel recomputes them from the edited data),
 // slicers and timelines with their caches, query tables and connections,
-// external links, the data model, custom XML, threaded comments and their
+// the data model, custom XML, threaded comments and their
 // persons, form and ActiveX controls, OLE objects, printer settings and
 // page setup, sheet backgrounds, the drawing objects the engine does not
 // model (shapes, text boxes, the slicer and timeline frames), and a
-// macro-enabled workbook's VBA project (kept, never run).
+// macro-enabled workbook's VBA project (kept, never run). The links to other
+// workbooks are no longer carried verbatim: the model holds them and
+// xlsx_write_extlinks.cpp writes them (M103, D-119), an untouched part byte
+// for byte out of the same copy.
 //
 // Read side: buildCarriedPackage keeps a reduced copy of the source
 // package (WorkbookSource::carried — the workbook and sheet parts with
