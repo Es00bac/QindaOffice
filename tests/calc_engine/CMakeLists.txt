@@ -69,3 +69,12 @@ qqo_add_calc_test(tst_calc_sparklines)
 qqo_add_calc_test(tst_calc_aggregate_visibility)
 
 qqo_add_calc_test(tst_calc_pivot_m90)
+
+# M102 (D-118): LAMBDA and the 365 formula language - closures, defined-name
+# LAMBDAs and recursion, the helpers (MAP ... MAKEARRAY), the union /
+# intersection / trim reference operators.
+qqo_add_calc_test(tst_calc_lambda)
+qqo_add_calc_test(tst_calc_refops)
+qqo_add_calc_test(tst_calc_text_m102)
+qqo_add_calc_test(tst_calc_info_m102)
+qqo_add_calc_test(tst_calc_groupby)

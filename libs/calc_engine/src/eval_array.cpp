@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "eval_array.h"
 
+#include "eval_lambda.h"
+
 #include <cmath>
 
 namespace QindaOffice::Calc {
@@ -34,9 +36,15 @@ Value arrayFromArg(const EvalContext &ctx, const Arg &arg, ArrayValue *out)
         *out = *array;
         return Value();
     }
+    if (const auto *fn = std::get_if<LambdaValue>(&arg)) {
+        return lambdaAsValue(*fn); // M102 (D-118): a function is no array
+    }
     if (const auto *view = std::get_if<RangeView>(&arg)) {
         if (ctx.host == nullptr || !view->isValid()) {
             return Err::Ref;
+        }
+        if (view->isUnion()) {
+            return Err::Value; // a union reference is not a rectangle (M102)
         }
         const qint64 count = view->range.cellCount();
         if (count > kMaxArrayCells) {
@@ -229,6 +237,9 @@ Value flatArgValues(const EvalContext &ctx, const Arg &arg, QVector<Value> *out)
     if (const auto *array = std::get_if<ArrayValue>(&arg)) {
         return appendArrayCells(*array, out, false);
     }
+    if (const auto *fn = std::get_if<LambdaValue>(&arg)) {
+        return lambdaAsValue(*fn);
+    }
     const Value &scalar = std::get<Value>(arg);
     if (isErr(scalar)) {
         return scalar;
@@ -245,6 +256,9 @@ Value sparseArgValues(const EvalContext &ctx, const Arg &arg, QVector<Value> *ou
     out->clear();
     if (const auto *array = std::get_if<ArrayValue>(&arg)) {
         return appendArrayCells(*array, out, true);
+    }
+    if (const auto *fn = std::get_if<LambdaValue>(&arg)) {
+        return lambdaAsValue(*fn);
     }
     const Value &scalar = std::get<Value>(arg);
     if (isErr(scalar)) {

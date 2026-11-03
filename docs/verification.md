@@ -6032,3 +6032,78 @@ Drive server on 127.0.0.1, in-memory keyring; no real Google request):
   clips.
 
 Manual live checklist: [drive.md](drive.md#gates) (eight steps, real account).
+
+## M102 gates (D-118)
+
+Headless on qinda, in the `feat/xl-lambda` worktree, offscreen with software
+Quick; every build used the configured `-j24 -l24`. No software was
+installed and no app was launched into a live session. The ECMA-376 schema
+gate was active (`QQO_OOXML_SCHEMA_DIR=/home/cabewse/scratch/qqo/ecma-xsd`).
+
+- **Engine, hand-worked from Microsoft's documentation:** `tst_calc_lambda`
+  (19 cases: parse and print round trips, immediate and curried application,
+  `#CALC!` for an uncalled LAMBDA, optional parameters and ISOMITTED, LET
+  closures, arity errors, every helper and its errors, eta-reduced names,
+  defined-name LAMBDAs with recursion, the recursion limit — also in a thread
+  with a 6 MB stack for three body shapes —, dependencies when a named
+  LAMBDA's cells or definition change, structural edits through bodies and
+  names, spills that resize, completion), `tst_calc_refops` (12: union as a
+  multi-area reference, AREAS and INDEX's area number, every function that
+  takes a union checked against the same cells as one range and the three
+  that read one rectangle refused, intersection incl. names and unions, the
+  trim operators and TRIMRANGE on references and arrays, trimmed ranges that
+  follow their data, fills), `tst_calc_text_m102` (14: TEXTSPLIT, REGEX*,
+  ARRAYTOTEXT, VALUETOTEXT, ENCODEURL, the byte functions without and with a
+  Japanese, Korean and Chinese locale, ASC / JIS / DBCS, BAHTTEXT),
+  `tst_calc_info_m102` (13: every CELL type and format code, INFO, EUROCONVERT,
+  FILTERXML over axes, predicates, functions, namespaces, refusals and depth
+  limits), `tst_calc_groupby` (13: every GROUPBY and PIVOTBY argument,
+  PERCENTOF and relative_to, spills following the data).
+- **LibreOffice oracle:** `functions_m102.tsv`, 89 rows from LibreOffice
+  25.2.7 (`tools/lo_oracle.py exprs_m102.txt functions_m102.tsv`) for the byte
+  functions, ASC / JIS, BAHTTEXT, ENCODEURL, EUROCONVERT, FILTERXML, AREAS and
+  CELL / INFO, run by `tst_calc_functions`. The rows where LibreOffice departs
+  from Excel's documentation (BAHTTEXT 101, the `.` and `~` of ENCODEURL, a
+  space in ASC / JIS, EUROCONVERT's triangulation digits and its `#NUM!`,
+  FILTERXML finding nothing, CELL("format") of General, INFO("system")) are
+  hand-worked in the tests instead and named in the fixture's header.
+- **calc_io:** `tst_calc_io_lambda` (6): the spelling table in both directions
+  for every new function, `_xlpm.` parameters and `[_xlpm.y]`, the trim
+  calls, then a hand-built Excel package (a named LAMBDA with a `comment`,
+  LAMBDA applied, LET with a LAMBDA, MAP as an array formula, REDUCE, BYROW,
+  an optional parameter, a trimmed range) read, evaluated, saved schema-valid,
+  its `<f>` and `definedName` text asserted exactly as Excel writes it, and
+  read back equal; a named LAMBDA redefined and recalculated.
+- **Real window:** `tst_calc_lambda_ui` through `CalcWindow.qml` at 1280 and
+  520 px: MAP, a named LAMBDA with and without its optional argument, an
+  uncalled LAMBDA, GROUPBY and TEXTSPLIT typed into the formula bar and
+  spilled, undo and redo, Save then `CELL("filename")` and `INFO("directory")`,
+  Open reading the Excel-spelled file back to the same formulas, and the
+  formula bar's completion of LAMBDA and of a name holding one. Grabs were
+  read with the image viewer (spills, `#CALC!`, the `#N/A` pad, the completion
+  row with its parameters; nothing clips at 520 px) and are in the validation
+  gallery as `M102-lambda-formulas-{1280,520}.png` and
+  `M102-lambda-completion-1280.png`.
+- **A fixture that changed:** `kept_fixtures.h` used the space intersection
+  operator as its example of a formula the engine cannot parse; it parses now
+  (D-118), so the fixture uses an external-workbook index (`[1]Sheet1!`),
+  which the lexer still refuses on purpose.
+- **Suite:** `ctest --preset dev -R tst_calc -j24`: 82 targets (33
+  calc_engine, 28 calc_io, 21 QindaCalc windows — one of each new) passed
+  **82/82 in 71 s**. An earlier run, while other builds were swapping the
+  machine (load average 40+), failed only `tst_calc_io`'s 30-second
+  large-sheet bound (108 s that time; 2.8 s alone, 5.3 s through ctest).
+- **Public QXlsx corpus** (`tst_calc_io_corpus`, `QQO_XLSX_CORPUS` naming the
+  482 vendored workbooks, `data03.xlsx` left out as in D-078): **482/482**
+  read, written and re-read in 144 s with zero changed cells or formula
+  texts, zero lost charts (271) or pictures (48), print settings (47 sheets)
+  or rules, zero schema-invalid outputs — the same figures as M90's gate; the
+  corpus holds only 25 formulas, so it proves the lexer's new space operator
+  and the formula transforms disturb nothing, not that they are right (the
+  tests above do that). One earlier run of it, started while the machine was
+  swapping, ended in a fatal-signal stack trace; two reruns of the same
+  binary passed and nothing in the code path was found to explain it.
+Limits that stay: the trim operators on whole rows and function results,
+WEBSERVICE, XPath variables / `id()` / namespace axes, and the stored spelling
+of the trim operators (`_xlfn._TRO_*`), which is the engine's own convention
+and round-trips with itself.

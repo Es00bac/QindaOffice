@@ -4,6 +4,7 @@
 // formula_completion.h for the contract.
 #include "formula_completion.h"
 
+#include "eval_lambda.h"
 #include "functions/functions.h"
 #include "sheet.h"
 #include "sheet_rules.h"
@@ -22,6 +23,26 @@ namespace {
 
 // Engine-only functions Excel shows as operators (@ and #), never typed.
 const QSet<QString> kHidden{QStringLiteral("SINGLE"), QStringLiteral("ANCHORARRAY")};
+
+// Functions the evaluator handles itself (they take their arguments
+// unevaluated, so they are not in the registry) but a user types (M102).
+const QStringList kSpecialForms{QStringLiteral("LAMBDA"), QStringLiteral("LET"), QStringLiteral("ISOMITTED")};
+
+// A defined name whose body is LAMBDA(…): its signature as the formula bar
+// shows a function's, "MYFN(x, y, [z])"; empty for any other name (M102).
+QString lambdaSignature(const DefinedName &name)
+{
+    if (!name.ast || !isLambdaCall(name.ast)) {
+        return {};
+    }
+    QStringList parameters;
+    for (qsizetype i = 0; i + 1 < name.ast->args.size(); ++i) {
+        const NodePtr &parameter = name.ast->args.at(i);
+        parameters.append(parameter && parameter->boolean ? QLatin1Char('[') + parameter->text + QLatin1Char(']')
+                                                          : (parameter ? parameter->text : QString()));
+    }
+    return name.name + QLatin1Char('(') + parameters.join(QStringLiteral(", ")) + QLatin1Char(')');
+}
 
 bool isNameChar(QChar c)
 {
@@ -240,10 +261,20 @@ CompletionContext formulaCompletions(const Workbook &book, qint32 sheet, const C
             out.entries.append({QStringLiteral("function"), it.key(), functionSignature(it.key()), it.key() + QLatin1Char('(')});
         }
     }
+    for (const QString &form : kSpecialForms) {
+        if (startsWithCi(form, token)) {
+            out.entries.append({QStringLiteral("function"), form, signatures().value(form), form + QLatin1Char('(')});
+        }
+    }
     for (const DefinedName &n : book.definedNames()) {
         if ((n.sheet < 0 || n.sheet == sheet) && !n.hidden && !n.name.startsWith(QLatin1String("_xlnm."))
             && startsWithCi(n.name, token)) {
-            out.entries.append({QStringLiteral("name"), n.name, QLatin1Char('=') + n.formula, n.name});
+            // A name holding a LAMBDA is called like a function (M102, D-118).
+            if (const QString signature = lambdaSignature(n); !signature.isEmpty()) {
+                out.entries.append({QStringLiteral("function"), n.name, signature, n.name + QLatin1Char('(')});
+            } else {
+                out.entries.append({QStringLiteral("name"), n.name, QLatin1Char('=') + n.formula, n.name});
+            }
         }
     }
     for (qint32 s = 0; s < book.sheetCount(); ++s) {

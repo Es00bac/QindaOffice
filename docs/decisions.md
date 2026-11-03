@@ -5,6 +5,83 @@ Durable cross-cutting choices, newest first. Each entry: context, decision,
 consequences. For desktop-level architecture see
 `container-wm/docs/wiki/adr/`.
 
+## D-118: LAMBDA and the Excel 365 formula language in QindaCalc (M102)
+
+**Date:** 2026-11-03 · **Status:** accepted (owner request: finish the
+missing Excel features in QindaCalc; lane xl-lambda). See
+[QindaCalc](qindacalc.md#m102-lambda-and-the-365-formula-language).
+
+**Context.** QindaCalc had LET and dynamic arrays but no function-valued
+formulas, none of the 365 text and aggregation functions after TEXTBEFORE,
+no union or intersection operator (the union summed its operands' bounding
+box), and CELL, INFO, AREAS, FILTERXML and EUROCONVERT were missing. Excel
+files using them showed `#NAME?`.
+
+**Decision.**
+
+1. **A function is an `Arg`, not a `Value`.** `LambdaValue` is a fourth
+   alternative of the evaluator's `Arg` beside a value, a range and an array
+   (`eval_lambda.h`): a closure over the LET names in scope, an eta-reduced
+   worksheet function name, or a list of them (`HSTACK(SUM,COUNT)`, for
+   GROUPBY). It never reaches a cell: every place that turns an `Arg` into a
+   value answers a function with `lambdaAsValue` — `#CALC!` for a LAMBDA,
+   `#NAME?` for a bare function name — so an uncalled LAMBDA shows `#CALC!`
+   as in Excel. Application is `applyLambda`; wrong arity is `#VALUE!`.
+2. **One call node for every application.** `callee(args)` parses to the
+   call `(CALL)` whose first argument is the callee (a name the lexer cannot
+   make), so structural edits, sheet renames, the printer and the dependency
+   walk, which rebuild calls generically, needed no new node kind. A call of
+   an unknown function name is looked up as a LET name holding a function,
+   then as a defined name (a Name Manager LAMBDA); `makeCall` keeps the
+   spelling of such a name.
+3. **Recursion is bounded twice.** A named LAMBDA may call itself; the
+   application depth stops at 1,024 with `#NUM!`, and so does the stack the
+   applications have used passing 4 MB (a debug frame costs a few KB and a
+   body with LET and MAP several times that). IF, IFS, IFERROR, IFNA, CHOOSE
+   and SWITCH became lazy for a one-value deciding argument (`eval_lazy.cpp`)
+   — a recursive IF evaluated its recursive branch unconditionally, and
+   FIB(n-1)+FIB(n-2) never ended; array-valued deciders keep the lifting
+   path of D-078. Dependency collection walks a name's body once per
+   formula (a recursive name made the old depth cap visit 2^32 paths).
+4. **Reference operators.** `RangeView::more` carries the further areas of
+   a union; `buildCallArgs` gives `#VALUE!` for one to every function that
+   does not declare `FunctionSpec::acceptsAreas` (the aggregations, AREAS
+   and INDEX, each tested against the same cells as one range). A space is
+   `Op::Intersect` (lexed only between two operands). The trim operators
+   parse to the internal calls `_TRO_TRAILING/_LEADING/_ALL` of the range
+   and print back as dots.
+5. **File spelling.** LAMBDA, ISOMITTED, MAP … MAKEARRAY, GROUPBY, PIVOTBY,
+   PERCENTOF, TRIMRANGE, TEXTSPLIT, REGEX*, ARRAYTOTEXT, VALUETOTEXT,
+   ENCODEURL, FILTERXML, DBCS as `_xlfn.NAME`; every parameter `_xlpm.name`,
+   an optional one `[_xlpm.name]`; a named LAMBDA a `definedName` with the
+   same text; a worksheet function named as a helper's argument gets its
+   prefix; the trim operators are `_xlfn._TRO_ALL/_LEADING/_TRAILING(range)`.
+   The last is the one spelling reconstructed from convention rather than a
+   file: it round-trips with itself, and a different spelling in an Excel
+   file survives as the call it is.
+6. **Where Excel's documentation is silent the engine chose, and says so.**
+   GROUPBY/PIVOTBY layout (outer labels once per group, `Sum of Sales`
+   headers, one label row per column field), REGEXEXTRACT modes 1 and 2 as a
+   row, TEXTSPLIT's longest-delimiter rule, byte functions counting two
+   only under a Japanese, Chinese or Korean application locale, ASC/JIS in
+   every locale, EUROCONVERT's triangulation digits as significant digits
+   (LibreOffice reads decimals) and GRD/PTE with two decimals (LibreOffice's
+   table), BAHTTEXT's เอ็ด after any higher digit (LibreOffice differs),
+   FILTERXML finding nothing as `#VALUE!` (LibreOffice `#N/A`), ENCODEURL
+   keeping `.` and `~` (LibreOffice encodes both). Each is a hand-worked
+   expectation in the tests, not an oracle row.
+
+**Consequences.** `Arg` grew an alternative: any new code that unpacks an
+`Arg` must answer a `LambdaValue`. CELL needed two host hooks
+(`EvalHost::cellFacts`, `documentPath`; `Workbook::setDocumentPath`, set by
+`SpreadsheetDocument` on load, save, recovery and undo). Not done: WEBSERVICE
+(needs the network in the app layer), PHONETIC (another lane), the trim
+operators on whole rows or function results, XPath variables, `id()` and
+namespace axes, editing the parameter descriptions Excel keeps in a named
+LAMBDA's `comment` attribute (kept as read). Manual Excel
+comparison is not an open item: the evidence is the hand-built packages and
+LibreOffice rows in [verification](verification.md#m102-gates-d-118).
+
 ## D-114: One Google sign-in covers mail, calendar, contacts, tasks and Drive
 
 **Date:** 2026-10-20 · **Status:** accepted (owner request: "make the

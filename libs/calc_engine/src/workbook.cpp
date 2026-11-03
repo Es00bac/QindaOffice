@@ -415,6 +415,23 @@ QString Workbook::cellFormula(qint32 sheet, qint32 row, qint32 col) const
     return cell != nullptr && cell->ast ? cell->formula : QString();
 }
 
+CellFacts Workbook::cellFacts(qint32 sheet, qint32 row, qint32 col) const
+{
+    CellFacts facts;
+    if (sheet < 0 || sheet >= qint32(m_sheets.size()) || row < 0 || col < 0) {
+        return facts;
+    }
+    const Sheet &s = *m_sheets.at(size_t(sheet));
+    if (const CellStyle *cellStyle = style(s.styleIdAt({row, col}))) {
+        facts.numberFormat = cellStyle->numberFormat;
+        facts.locked = cellStyle->locked;
+        facts.alignment = cellStyle->alignment;
+    }
+    facts.columnWidthPx = s.columnWidth(col);
+    facts.defaultColumnWidth = !s.columnWidths().contains(col);
+    return facts;
+}
+
 std::optional<RangeRef> Workbook::namedRange(const QString &name) const
 {
     const auto it = m_names.constFind(m_nameSpelling.value(name.toUpper()));

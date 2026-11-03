@@ -2,6 +2,7 @@
 #include "eval.h"
 
 #include "eval_array.h"
+#include "eval_lambda.h"
 #include "eval_lift.h"
 #include "eval_refs.h"
 
@@ -15,6 +16,9 @@ namespace {
 
 Value scalarFromArg(const EvalContext &ctx, const Arg &arg)
 {
+    if (const auto *fn = std::get_if<LambdaValue>(&arg)) {
+        return lambdaAsValue(*fn); // an uncalled LAMBDA in a cell: #CALC!
+    }
     const auto *view = std::get_if<RangeView>(&arg);
     if (view != nullptr) {
         // A range-valued function result (OFFSET/INDIRECT) in scalar
@@ -23,6 +27,9 @@ Value scalarFromArg(const EvalContext &ctx, const Arg &arg)
         // is what a Dynamic formula's one-value slot still does).
         if (!view->isValid()) {
             return Err::Ref;
+        }
+        if (view->isUnion()) {
+            return Err::Value; // M102: several areas are not one value
         }
         if (ctx.mode == ArrayMode::Legacy) {
             return implicitIntersection(ctx, arg);
@@ -71,7 +78,13 @@ bool callView(const NodePtr &node, EvalContext &ctx, RangeView *view)
 // A one-cell reference is its value in arithmetic (INDEX(…)*2 is no array).
 Arg oneCellAsValue(const Arg &arg, const EvalContext &ctx)
 {
+    if (const auto *fn = std::get_if<LambdaValue>(&arg)) {
+        return lambdaAsValue(*fn);
+    }
     const auto *view = std::get_if<RangeView>(&arg);
+    if (view != nullptr && view->isUnion()) {
+        return Value(Err::Value); // several areas are not an operand (M102)
+    }
     if (view != nullptr && view->isValid() && view->range.cellCount() == 1) {
         return ctx.host->cellValue(view->sheet, view->range.topLeft.row, view->range.topLeft.col);
     }
@@ -101,6 +114,12 @@ QVector<Arg> buildCallArgs(const NodePtr &node, const FunctionSpec &spec, EvalCo
         } else {
             args.append(evalArg(argNode, use));
         }
+        // A union reference, (A1:A2,C1:C2), is an argument only the
+        // functions that declare it take; Excel gives the others #VALUE!
+        // (M102, D-118).
+        if (const auto *area = std::get_if<RangeView>(&args.last()); area != nullptr && area->isUnion() && !spec.acceptsAreas) {
+            args.last() = Value(Err::Value);
+        }
     }
     return args;
 }
@@ -121,7 +140,9 @@ Arg evalLet(const NodePtr &node, EvalContext &ctx)
         if (!nameNode || nameNode->kind != Node::Kind::Name) {
             return Err::Value;
         }
-        scope.locals.insert(nameNode->text.toUpper(), evalArg(node->args.at(int(i) + 1), scope));
+        const QString upper = nameNode->text.toUpper();
+        scope.locals.insert(upper, evalArg(node->args.at(int(i) + 1), scope));
+        scope.omitted.remove(upper); // M102: a LET name is never an omitted parameter
     }
     return evalArg(node->args.at(int(count) - 1), scope);
 }
@@ -137,6 +158,13 @@ Arg evalCallArg(const NodePtr &node, EvalContext &ctx)
 {
     if (isLetCall(node)) {
         return evalLet(node, ctx);
+    }
+    // LAMBDA, ISOMITTED, applications and calls of names (M102, D-118).
+    if (Arg special; evalSpecialCall(node, ctx, &special)) {
+        return special;
+    }
+    if (Arg lazy; evalLazyCall(node, ctx, &lazy)) {
+        return lazy; // IF and friends work out only the branch they return (M102)
     }
     const QHash<QString, FunctionSpec> &registry = functionRegistry();
     const auto it = registry.constFind(node->text.toUpper());
@@ -193,6 +221,11 @@ Arg evalArg(const NodePtr &node, EvalContext &ctx)
         }
         const auto target = namedTarget(node, ctx);
         if (!target.has_value()) {
+            // A worksheet function's bare name is a function value
+            // (BYROW(A1:C3, SUM) — Excel's eta-reduced lambda, M102).
+            if (Arg eta; etaReduced(node->text, &eta)) {
+                return eta;
+            }
             return Err::Name;
         }
         const RangeView view = viewFromRef(*target, ctx);
@@ -205,9 +238,14 @@ Arg evalArg(const NodePtr &node, EvalContext &ctx)
         }
         return view;
     }
-    if (node->kind == Node::Kind::Binary
-        && (node->op == Op::Range || node->op == Op::Union)) {
-        // ':' and ',' in argument position build/extend ranges. Operands
+    if (node->kind == Node::Kind::Binary && node->op == Op::Union) {
+        return unionOf(node, ctx); // (A1:B2,C3): a reference of several areas (M102)
+    }
+    if (node->kind == Node::Kind::Binary && node->op == Op::Intersect) {
+        return intersectionOf(node, ctx); // A1:C3 B2:D4 (M102)
+    }
+    if (node->kind == Node::Kind::Binary && node->op == Op::Range) {
+        // ':' in argument position builds a range. Operands
         // that are references keep their addresses (a single cell becomes a
         // one-cell view); anything else must evaluate cleanly to a value or
         // the range construction fails with #VALUE!.
@@ -325,7 +363,7 @@ Value evalNode(const NodePtr &node, EvalContext &ctx)
     case Node::Kind::Unary:
         return applyUnaryOp(node->op, evalNode(node->left, ctx));
     case Node::Kind::Binary: {
-        if (node->op == Op::Range || node->op == Op::Union) {
+        if (node->op == Op::Range || node->op == Op::Union || node->op == Op::Intersect) {
             // A range built in one-value position: intersected in a Legacy
             // formula (M69), #VALUE! otherwise.
             return scalarFromArg(ctx, evalArg(node, ctx));
@@ -337,6 +375,12 @@ Value evalNode(const NodePtr &node, EvalContext &ctx)
     case Node::Kind::Call: {
         if (isLetCall(node)) {
             return scalarFromArg(ctx, evalLet(node, ctx));
+        }
+        if (Arg special; evalSpecialCall(node, ctx, &special)) {
+            return scalarFromArg(ctx, special); // M102 (D-118)
+        }
+        if (Arg lazy; evalLazyCall(node, ctx, &lazy)) {
+            return scalarFromArg(ctx, lazy);
         }
         const QHash<QString, FunctionSpec> &registry = functionRegistry();
         const auto it = registry.constFind(node->text.toUpper());

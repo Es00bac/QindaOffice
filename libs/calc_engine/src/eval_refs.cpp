@@ -3,6 +3,8 @@
 // eval_refs.h. collectTargets/containsVolatileCall are declared in eval.h.
 #include "eval_refs.h"
 
+#include "eval_lambda.h"
+
 #include <functional>
 
 namespace QindaOffice::Calc {
@@ -112,6 +114,11 @@ QVector<DepTarget> collectTargets(const NodePtr &node, const EvalContext &ctx)
         return out;
     }
     int nameDepth = 0;
+    // The defined names whose bodies were walked (M102, D-118): a name
+    // used twice, or a recursive LAMBDA name calling itself, adds its
+    // body's targets once. The old depth cap alone made a name with two
+    // recursive calls walk 2^32 paths.
+    QSet<QString> walkedNames;
     std::function<void(const NodePtr &)> walk = [&](const NodePtr &n) {
         if (!n) {
             return;
@@ -129,7 +136,8 @@ QVector<DepTarget> collectTargets(const NodePtr &node, const EvalContext &ctx)
             // A name with a formula or constant body depends on whatever
             // its body references (D-069).
             if (const NodePtr body = ctx.host->nameFormula(n->text, ctx.sheet)) {
-                if (nameDepth < kMaxNameDepth) {
+                if (nameDepth < kMaxNameDepth && !walkedNames.contains(n->text.toUpper())) {
+                    walkedNames.insert(n->text.toUpper());
                     ++nameDepth;
                     walk(shiftNodeWrapped(body, ctx.here.row, ctx.here.col));
                     --nameDepth;
@@ -166,11 +174,27 @@ QVector<DepTarget> collectTargets(const NodePtr &node, const EvalContext &ctx)
             walk(n->left);
             walk(n->right);
             break;
-        case Node::Kind::Call:
+        case Node::Kind::Call: {
+            // A call of a defined name — a named LAMBDA, M102 (D-118) —
+            // reads what the name's body reads (and, through the arguments,
+            // whatever it is applied to).
+            const QString upper = n->text.toUpper();
+            if (ctx.host != nullptr && n->text != kInvokeName && upper != QLatin1String("LET")
+                && upper != QLatin1String("LAMBDA") && upper != QLatin1String("ISOMITTED")
+                && !functionRegistry().contains(upper)) {
+                if (const NodePtr body = ctx.host->nameFormula(n->text, ctx.sheet);
+                    body && nameDepth < kMaxNameDepth && !walkedNames.contains(upper)) {
+                    walkedNames.insert(upper);
+                    ++nameDepth;
+                    walk(shiftNodeWrapped(body, ctx.here.row, ctx.here.col));
+                    --nameDepth;
+                }
+            }
             for (const NodePtr &arg : n->args) {
                 walk(arg);
             }
             break;
+        }
         default:
             break;
         }

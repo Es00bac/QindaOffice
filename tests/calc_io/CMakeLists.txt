@@ -85,3 +85,8 @@ qqo_add_calc_io_test(tst_calc_io_solver)
 qqo_add_calc_io_test(tst_calc_io_sparklines)
 
 qqo_add_calc_io_test(tst_calc_io_pivot_m90)
+
+# M102 (D-118): LAMBDA, _xlpm. parameters, named LAMBDAs, the trim operators'
+# _TRO_ calls and the 365 functions' _xlfn. spellings, in a hand-built
+# Excel-shaped package: read, evaluate, save schema-valid, read back equal.
+qqo_add_calc_io_test(tst_calc_io_lambda)

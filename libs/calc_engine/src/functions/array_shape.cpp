@@ -8,6 +8,7 @@
 #include "functions.h"
 
 #include "../eval_array.h"
+#include "../eval_lambda.h"
 
 #include <cmath>
 
@@ -138,6 +139,19 @@ FunctionSpec takeOrDrop(bool take)
 FunctionSpec stack(bool vertical)
 {
     return FunctionSpec{1, 254, false, [vertical](EvalContext &ctx, const QVector<Arg> &args) -> Arg {
+        // HSTACK(SUM, COUNT): functions side by side, the way GROUPBY and
+        // PIVOTBY take several aggregations at once (M102, D-118).
+        if (!vertical && std::holds_alternative<LambdaValue>(args.first())) {
+            QVector<LambdaValue> parts;
+            for (const Arg &arg : args) {
+                const auto *fn = std::get_if<LambdaValue>(&arg);
+                if (fn == nullptr) {
+                    return Value(Err::Value);
+                }
+                parts.append(*fn);
+            }
+            return lambdaList(parts);
+        }
         QVector<ArrayValue> grids;
         qint32 across = 0;
         qint32 along = 0;
@@ -330,7 +344,8 @@ FunctionSpec extent(bool rows)
         if (const auto *array = std::get_if<ArrayValue>(&args.at(0))) {
             return double(rows ? array->rows : array->cols); // ROWS({1;2;3}) — M69
         }
-        return isErr(std::get<Value>(args.at(0))) ? std::get<Value>(args.at(0)) : Value(1.0);
+        const Value *value = std::get_if<Value>(&args.at(0));
+        return value != nullptr && isErr(*value) ? *value : Value(1.0);
     }};
     spec.preserveRefArgs = true;
     return spec;

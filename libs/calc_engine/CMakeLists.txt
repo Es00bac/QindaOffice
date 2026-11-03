@@ -175,6 +175,37 @@ add_library(calc_engine STATIC
     src/table_design.h
     src/theme_colors.cpp
     src/theme_colors.h
+    # M102 (D-118): LAMBDA and the 365 formula language - closures and their
+    # application, the union / intersection reference operators, the
+    # LAMBDA helpers; later files of this milestone are listed below them.
+    src/eval_lambda.cpp
+    src/eval_lambda.h
+    src/eval_lazy.cpp
+    src/eval_refops.cpp
+    src/node.cpp
+    src/functions/lambda_helpers.cpp
+    src/functions/areas.cpp
+    src/functions/trimrange.cpp
+    src/functions/text_split.cpp
+    src/functions/regex.cpp
+    src/functions/text_bytes.cpp
+    src/functions/text_width.cpp
+    src/functions/text_m102.h
+    src/functions/bahttext.cpp
+    src/functions/cell_info.cpp
+    src/functions/euro.cpp
+    src/functions/filterxml.cpp
+    src/functions/groupby.cpp
+    src/functions/groupby_axis.cpp
+    src/functions/groupby_axis.h
+    src/functions/groupby_common.cpp
+    src/functions/groupby_common.h
+    src/functions/pivotby.cpp
+    src/functions/xml_tree.cpp
+    src/functions/xpath.h
+    src/functions/xpath_ast.h
+    src/functions/xpath_eval.cpp
+    src/functions/xpath_parse.cpp
 )
 
 target_include_directories(calc_engine

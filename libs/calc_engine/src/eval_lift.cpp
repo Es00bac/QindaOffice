@@ -5,6 +5,7 @@
 
 #include "eval.h"
 #include "eval_array.h"
+#include "eval_lambda.h"
 
 namespace QindaOffice::Calc {
 
@@ -129,9 +130,15 @@ Value implicitIntersection(const EvalContext &ctx, const Arg &arg)
     if (const auto *array = std::get_if<ArrayValue>(&arg)) {
         return array->cells.isEmpty() ? Value(Err::Value) : array->cells.first();
     }
+    if (const auto *fn = std::get_if<LambdaValue>(&arg)) {
+        return lambdaAsValue(*fn);
+    }
     const RangeView &view = std::get<RangeView>(arg);
     if (!view.isValid() || ctx.host == nullptr) {
         return Err::Ref;
+    }
+    if (view.isUnion()) {
+        return Err::Value; // M102: a union is not one rectangle to intersect with
     }
     const CellRange &range = view.range;
     const auto read = [&ctx, &view](qint32 row, qint32 col) { return ctx.host->cellValue(view.sheet, row, col); };

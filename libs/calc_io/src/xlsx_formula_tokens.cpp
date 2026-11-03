@@ -8,6 +8,8 @@
 #include "parser.h"
 #include "structured_ref.h"
 
+#include <algorithm>
+
 namespace QindaOffice::Calc::IO {
 
 namespace {
@@ -93,6 +95,50 @@ qsizetype rangeOperandEnd(const QVector<Token> &tokens, qsizetype k)
     return -1;
 }
 
+} // namespace
+
+bool isOptionalLambdaParameter(const QVector<Token> &tokens, qsizetype i)
+{
+    if (i <= 0 || i + 1 >= tokens.size() || tokens.at(i).type != Token::Type::StructRef) {
+        return false;
+    }
+    const QString &raw = tokens.at(i).text;
+    QString name = raw.mid(1, raw.size() - 2).trimmed();
+    if (name.startsWith(QLatin1String("_xlpm."), Qt::CaseInsensitive)) {
+        name.remove(0, 6);
+    }
+    if (name.isEmpty() || !(name.front().isLetter() || name.front() == QLatin1Char('_'))
+        || !std::all_of(name.begin(), name.end(), [](QChar c) {
+               return c.isLetterOrNumber() || c == QLatin1Char('_') || c == QLatin1Char('.');
+           })) {
+        return false;
+    }
+    const Token &before = tokens.at(i - 1);
+    const Token &after = tokens.at(i + 1);
+    const bool opens = isOp(before, QLatin1StringView("(")) || isOp(before, QLatin1StringView(","))
+        || isOp(before, QLatin1StringView(";"));
+    if (!opens || !(isOp(after, QLatin1StringView(",")) || isOp(after, QLatin1StringView(";")))) {
+        return false;
+    }
+    // The call whose argument it is must be LAMBDA.
+    int depth = 0;
+    for (qsizetype j = i - 1; j >= 0; --j) {
+        if (isOp(tokens.at(j), QLatin1StringView(")"))) {
+            ++depth;
+        } else if (isOp(tokens.at(j), QLatin1StringView("("))) {
+            if (depth == 0) {
+                return j > 0 && tokens.at(j - 1).type == Token::Type::Identifier
+                    && (tokens.at(j - 1).text.compare(QLatin1String("LAMBDA"), Qt::CaseInsensitive) == 0
+                        || tokens.at(j - 1).text.compare(QLatin1String("_xlfn.LAMBDA"), Qt::CaseInsensitive) == 0);
+            }
+            --depth;
+        }
+    }
+    return false;
+}
+
+namespace {
+
 QString structRefs(const QString &text, const QString &containingTable, bool display)
 {
     if (!text.contains(QLatin1Char('['))) {
@@ -101,9 +147,10 @@ QString structRefs(const QString &text, const QString &containingTable, bool dis
     const QVector<Token> tokens = lexFormula(text);
     QString out;
     qsizetype copied = 0;
-    for (const Token &token : tokens) {
-        if (token.type != Token::Type::StructRef) {
-            continue;
+    for (qsizetype index = 0; index < tokens.size(); ++index) {
+        const Token &token = tokens.at(index);
+        if (token.type != Token::Type::StructRef || isOptionalLambdaParameter(tokens, index)) {
+            continue; // [y] in LAMBDA(x,[y],…) names a parameter, not a column (M102)
         }
         std::optional<StructRef> ref = parseStructRef(token.text);
         if (!ref) {
@@ -201,6 +248,88 @@ QString atAsSingle(const QString &text)
         out += region.mid(inner.size()); // the space after it (the region starts at a token)
         copied = tokens.at(end).pos;
         i = end - 1;
+    }
+    out += QStringView(text).mid(copied);
+    return out;
+}
+
+namespace {
+
+QString trimCallName(bool leading, bool trailing)
+{
+    return leading && trailing ? QStringLiteral("_TRO_ALL")
+                               : (leading ? QStringLiteral("_TRO_LEADING") : QStringLiteral("_TRO_TRAILING"));
+}
+
+bool isSheetToken(const Token &token)
+{
+    return token.type == Token::Type::SheetName || token.type == Token::Type::QuotedSheetName;
+}
+
+} // namespace
+
+QString trimOperatorsForFile(const QString &text)
+{
+    if (!text.contains(QLatin1String(".:")) && !text.contains(QLatin1String(":."))) {
+        return text;
+    }
+    const QVector<Token> tokens = lexFormula(text);
+    QString out;
+    qsizetype copied = 0;
+    for (qsizetype i = 0; i < tokens.size(); ++i) {
+        const Token &token = tokens.at(i);
+        const bool leading = token.text.contains(QLatin1String(".:"));
+        const bool trailing = token.text.contains(QLatin1String(":."));
+        if (token.type != Token::Type::Ref || (!leading && !trailing)) {
+            continue;
+        }
+        QString plain = token.text;
+        plain.remove(QLatin1Char('.'));
+        const qsizetype start = i > 0 && isSheetToken(tokens.at(i - 1)) ? tokens.at(i - 1).pos : token.pos;
+        out += QStringView(text).mid(copied, start - copied);
+        out += trimCallName(leading, trailing) + QLatin1Char('(') + text.mid(start, token.pos - start) + plain
+            + QLatin1Char(')');
+        copied = token.pos + token.text.size();
+    }
+    out += QStringView(text).mid(copied);
+    return out;
+}
+
+QString trimCallsForDisplay(const QString &text)
+{
+    if (!text.contains(QLatin1String("_TRO_"), Qt::CaseInsensitive)) {
+        return text;
+    }
+    const QVector<Token> tokens = lexFormula(text);
+    QString out;
+    qsizetype copied = 0;
+    for (qsizetype i = 0; i + 3 < tokens.size(); ++i) {
+        const Token &name = tokens.at(i);
+        if (name.type != Token::Type::Identifier || !isOp(tokens.at(i + 1), QLatin1StringView("("))) {
+            continue;
+        }
+        const QString upper = name.text.toUpper();
+        if (upper != QLatin1String("_TRO_ALL") && upper != QLatin1String("_TRO_LEADING")
+            && upper != QLatin1String("_TRO_TRAILING")) {
+            continue;
+        }
+        qsizetype ref = i + 2;
+        if (isSheetToken(tokens.at(ref))) {
+            ++ref;
+        }
+        if (ref + 1 >= tokens.size() || tokens.at(ref).type != Token::Type::Ref
+            || !isOp(tokens.at(ref + 1), QLatin1StringView(")")) || !tokens.at(ref).text.contains(QLatin1Char(':'))
+            || tokens.at(ref).text.contains(QLatin1Char('.'))) {
+            continue; // not a plain range: the call stays a call
+        }
+        const qsizetype colon = tokens.at(ref).text.indexOf(QLatin1Char(':'));
+        const QString range = tokens.at(ref).text;
+        out += QStringView(text).mid(copied, name.pos - copied);
+        out += text.mid(tokens.at(i + 2).pos, tokens.at(ref).pos - tokens.at(i + 2).pos) + range.left(colon)
+            + (upper != QLatin1String("_TRO_TRAILING") ? QStringLiteral(".") : QString()) + QLatin1Char(':')
+            + (upper != QLatin1String("_TRO_LEADING") ? QStringLiteral(".") : QString()) + range.mid(colon + 1);
+        copied = tokens.at(ref + 1).pos + 1;
+        i = ref + 1;
     }
     out += QStringView(text).mid(copied);
     return out;

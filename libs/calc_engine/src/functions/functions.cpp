@@ -2,6 +2,7 @@
 #include "functions.h"
 
 #include "../eval_array.h"
+#include "../eval_lambda.h"
 #include "../eval_lift.h"
 #include <QDateTime>
 
@@ -44,6 +45,16 @@ const QHash<QString, FunctionSpec> &functionRegistry()
         registerEngineeringFunctions(r);
         registerDatabaseFunctions(r);
         registerPivotFunctions(r);
+        registerLambdaFunctions(r);
+        registerGroupByFunctions(r);
+        registerTrimRangeFunctions(r);
+        registerAreaFunctions(r);
+        registerTextSplitFunctions(r);
+        registerRegexFunctions(r);
+        registerByteTextFunctions(r);
+        registerCellInfoFunctions(r);
+        registerEuroFunctions(r);
+        registerXmlFunctions(r);
         // Excel's array-typed parameters (FunctionSpec::arrayParams, M69).
         const QList<QPair<const char *, quint64>> arrayParams{
             {"SUMPRODUCT", ~quint64(0)}, {"MMULT", 3}, {"MDETERM", 1}, {"MINVERSE", 1}, {"TRANSPOSE", 1},
@@ -64,6 +75,9 @@ Value scalarOrValue(const Arg &arg)
 {
     if (const auto *value = std::get_if<Value>(&arg)) {
         return *value;
+    }
+    if (const auto *fn = std::get_if<LambdaValue>(&arg)) {
+        return lambdaAsValue(*fn); // M102 (D-118): a function where a value is wanted
     }
     // M69 (D-078): a range or an array where one value is wanted. Inside a
     // function call the request is recorded for callFunction to lift or
@@ -90,6 +104,9 @@ Value scalarOrValue(const Arg &arg)
     if (!view.isValid()) {
         return Err::Ref;
     }
+    if (view.isUnion()) {
+        return Err::Value; // a union reference is not one value (M102)
+    }
     if (ctx == nullptr || ctx->host == nullptr) {
         return Err::Value;
     }
@@ -109,6 +126,9 @@ Value flatRangeValues(const EvalContext &ctx, const RangeView &view, QVector<Val
     out->clear();
     if (!ctx.host || !view.isValid()) {
         return Err::Ref;
+    }
+    if (view.isUnion()) {
+        return Err::Value; // an ordered grid needs one rectangle (M102)
     }
     const qint64 count = view.range.cellCount();
     if (count > (1 << 22)) {
@@ -133,14 +153,17 @@ Value sparseRangeValues(const EvalContext &ctx, const RangeView &view, QVector<V
     if (!ctx.host || !view.isValid()) {
         return Err::Ref;
     }
-    const auto cells = ctx.host->nonBlankCellsIn(view.sheet, view.range);
-    out->reserve(cells.size());
-    for (const auto &[addr, value] : cells) {
-        Q_UNUSED(addr);
-        if (isErr(value)) {
-            return value;
+    // M102 (D-118): every area of a union reference, in the order written.
+    for (qsizetype area = 0; area < view.areaCount(); ++area) {
+        const auto cells = ctx.host->nonBlankCellsIn(view.sheet, area == 0 ? view.range : view.more->at(area - 1));
+        out->reserve(out->size() + cells.size());
+        for (const auto &[addr, value] : cells) {
+            Q_UNUSED(addr);
+            if (isErr(value)) {
+                return value;
+            }
+            out->append(value);
         }
-        out->append(value);
     }
     return Value();
 }

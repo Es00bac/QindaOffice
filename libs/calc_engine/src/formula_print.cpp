@@ -13,6 +13,8 @@
 
 #include "parser.h"
 
+#include "eval_lambda.h"
+
 #include <algorithm>
 
 namespace QindaOffice::Calc {
@@ -27,11 +29,13 @@ constexpr int kAtom = 100;
 constexpr int kPercent = 90;
 constexpr int kPrefix = 80;
 constexpr int kRange = 70;
+constexpr int kIntersect = 60; // M102: the space operator sits between ':' and the arithmetic ladder
 
 int binaryLevel(Op op)
 {
     switch (op) {
     case Op::Range: return kRange;
+    case Op::Intersect: return kIntersect;
     case Op::Pow: return 35;
     case Op::Mul:
     case Op::Div: return 30;
@@ -70,6 +74,7 @@ QString binaryOpText(Op op)
 {
     switch (op) {
     case Op::Range: return QStringLiteral(":");
+    case Op::Intersect: return QStringLiteral(" ");
     case Op::Union: return QStringLiteral(",");
     case Op::Add: return QStringLiteral("+");
     case Op::Sub: return QStringLiteral("-");
@@ -207,6 +212,37 @@ QString nodeText(const NodePtr &node)
             && node->args.first() && node->args.first()->kind == Node::Kind::Ref) {
             return nodeText(node->args.first()) + QLatin1Char('#');
         }
+        // callee(args): an application (M102, D-118). A callee that is a
+        // call prints as it is; anything else goes in brackets.
+        if (node->text == kInvokeName && !node->args.isEmpty()) {
+            const NodePtr &callee = node->args.first();
+            QString out = callee && callee->kind == Node::Kind::Call
+                ? nodeText(callee)
+                : QLatin1Char('(') + nodeText(callee) + QLatin1Char(')');
+            out += QLatin1Char('(');
+            for (int i = 1; i < node->args.size(); ++i) {
+                if (i > 1) {
+                    out += QLatin1Char(',');
+                }
+                out += nodeText(node->args.at(i));
+            }
+            return out + QLatin1Char(')');
+        }
+        // _TRO_TRAILING(A1:E10) is the trim reference A1:.E10 (and
+        // _TRO_LEADING A1.:E10, _TRO_ALL A1.:.E10) — M102, D-118.
+        if (node->args.size() == 1 && node->args.first() && node->args.first()->kind == Node::Kind::Ref
+            && !node->args.first()->ref.isSingleCell()
+            && (node->text == QLatin1String("_TRO_TRAILING") || node->text == QLatin1String("_TRO_LEADING")
+                || node->text == QLatin1String("_TRO_ALL"))) {
+            const QString range = rangeRefText(node->args.first()->ref);
+            const qsizetype colon = range.indexOf(QLatin1Char(':'));
+            if (colon > 0) {
+                const bool leading = node->text != QLatin1String("_TRO_TRAILING");
+                const bool trailing = node->text != QLatin1String("_TRO_LEADING");
+                return range.left(colon) + (leading ? QStringLiteral(".") : QString()) + QLatin1Char(':')
+                    + (trailing ? QStringLiteral(".") : QString()) + range.mid(colon + 1);
+            }
+        }
         // SINGLE(x) is the '@' operator (M69, D-078); it takes the range
         // operand after it, anything looser goes in brackets.
         if (node->text.compare(QLatin1String("SINGLE"), Qt::CaseInsensitive) == 0 && node->args.size() == 1) {
@@ -222,7 +258,7 @@ QString nodeText(const NodePtr &node)
         return out + QStringLiteral(")");
     }
     case Node::Kind::Name:
-        return node->text;
+        return node->boolean ? QLatin1Char('[') + node->text + QLatin1Char(']') : node->text; // [name]: an optional LAMBDA parameter
     case Node::Kind::StructRef:
         return node->structRef ? structRefText(*node->structRef, StructRefSpelling::Display) : errText(Err::Ref);
     case Node::Kind::Array:
