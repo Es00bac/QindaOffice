@@ -148,7 +148,7 @@ void CalcIoKeptTest::unmodelledRulesSurviveByteIdentical()
     QVERIFY(xml.contains(QString::fromUtf8(Kept::keptX14Block())));
     QVERIFY(xml.contains(QString::fromUtf8(Kept::kKeptValidation)));
     QVERIFY(xml.contains(QString::fromUtf8(Kept::kKeptX14Validation)));
-    QCOMPARE(countOf(xml, QStringLiteral("SUM([1]Sheet1!$J$1:$J$3)")), 1); // never twice
+    QCOMPARE(countOf(xml, QStringLiteral("SUM(Excel|Book1!$J$1:$J$3)")), 1); // never twice
     // The dxf table: the source's three, unchanged, at their own indexes.
     QCOMPARE(dxfsOf(saved), QString::fromUtf8(Kept::dxfs()));
     // The modelled rules keep their priorities and dxfIds.

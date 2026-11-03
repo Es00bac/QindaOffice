@@ -38,16 +38,17 @@ inline QByteArray stylesWithDxfs()
     return styles;
 }
 
-// A rule whose formula the engine cannot parse (an external-workbook index,
-// [1]Sheet1!, which the lexer deliberately refuses; it was the space
-// intersection operator until M102 taught the parser that), in a block with
-// one it models.
+// A rule whose formula the engine cannot parse — Excel's DDE
+// application|topic!item syntax, which the lexer refuses (DDE is Windows
+// IPC, outside the suite: docs/plans/excel-parity.md). It was the space
+// intersection operator until M102 and the external index [1]Sheet1! until
+// M103 taught the parser those. In a block with one rule the model handles.
 inline const char kKeptExpression[] =
-    "<cfRule type=\"expression\" dxfId=\"1\" priority=\"2\"><formula>SUM([1]Sheet1!$A$1:$A$3)&gt;0</formula></cfRule>";
+    "<cfRule type=\"expression\" dxfId=\"1\" priority=\"2\"><formula>SUM(Excel|Book1!$A$1:$A$3)&gt;0</formula></cfRule>";
 // A block the model keeps whole: its only rule is out of reach too.
 inline const char kKeptBlock[] =
     "<conditionalFormatting sqref=\"J1:J10\"><cfRule type=\"expression\" dxfId=\"1\" priority=\"6\">"
-    "<formula>SUM([1]Sheet1!$J$1:$J$3)&gt;1</formula></cfRule></conditionalFormatting>";
+    "<formula>SUM(Excel|Book1!$J$1:$J$3)&gt;1</formula></cfRule></conditionalFormatting>";
 // Excel 2010's icon set with an icon of its own per threshold.
 inline QByteArray keptX14Block()
 {
