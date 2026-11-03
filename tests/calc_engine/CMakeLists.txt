@@ -75,3 +75,11 @@ qqo_add_calc_test(tst_calc_pivot_m90)
 # engineering and maths functions the same way.
 qqo_add_calc_test(tst_calc_functions_m100)
 qqo_add_calc_test(tst_calc_functions_m100_eng)
+
+# M101 (D-117): the statistical functions Excel has that QindaCalc lacked -
+# Microsoft's printed examples, the rows LibreOffice cannot answer, inverses
+# in the tails, large degrees of freedom, dynamic-array behaviour; regression
+# (LINEST, LOGEST, TREND, GROWTH) and FORECAST.ETS in their own suites.
+qqo_add_calc_test(tst_calc_stats)
+qqo_add_calc_test(tst_calc_regression)
+qqo_add_calc_test(tst_calc_forecast)

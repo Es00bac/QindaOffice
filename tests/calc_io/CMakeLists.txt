@@ -90,3 +90,8 @@ qqo_add_calc_io_test(tst_calc_io_pivot_m90)
 # (_xlfn. on the 2013-and-later ones, ISO.CEILING bare) - loaded from an
 # Excel-shaped package, recalculated, saved schema-valid, read back equal.
 qqo_add_calc_io_test(tst_calc_io_m100)
+
+# M101 (D-117): the new statistical functions as Excel stores them - _xlfn.
+# prefixes on the 2010 names, none on the older ones, a spilled TREND and a
+# LINEST block as dynamic arrays; schema-valid and read back equal.
+qqo_add_calc_io_test(tst_calc_io_stats)

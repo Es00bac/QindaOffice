@@ -259,4 +259,9 @@ void registerSpecialFunctions(QHash<QString, FunctionSpec> &registry);
 void registerConvertFunctions(QHash<QString, FunctionSpec> &registry);
 void registerMathM100Functions(QHash<QString, FunctionSpec> &registry);
 
+// M101 (D-117): the statistical functions Excel has that QindaCalc lacked —
+// distributions and their inverses, the significance tests, LINEST / LOGEST /
+// TREND / GROWTH, FORECAST.ETS and its companions, and the pre-2010 names.
+void registerStatisticalM101Functions(QHash<QString, FunctionSpec> &registry);
+
 } // namespace QindaOffice::Calc

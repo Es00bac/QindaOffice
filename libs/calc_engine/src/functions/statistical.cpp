@@ -293,37 +293,8 @@ void registerStatisticalFunctions(QHash<QString, FunctionSpec> &r)
     r.insert(QStringLiteral("AVERAGEA"), aggA(true, false, false));
     r.insert(QStringLiteral("MAXA"), aggA(false, true, true));
     r.insert(QStringLiteral("MINA"), aggA(false, true, false));
-    const auto devA = [](bool variance) {
-        return FunctionSpec{1, 255, false,
-                            [variance](EvalContext &ctx, const QVector<Arg> &args) -> Value {
-                                const auto *rangeView = std::get_if<RangeView>(&args.at(0));
-                                if (!rangeView) return Err::Value;
-                                QVector<Value> values;
-                                const Value err = sparseRangeValues(ctx, *rangeView, &values);
-                                if (isErr(err)) return err;
-                                if (values.size() < 2) return Err::Div0;
-                                QVector<double> nums;
-                                for (const Value &v : values) {
-                                    if (isBool(v)) {
-                                        nums.append(std::get<bool>(v) ? 1.0 : 0.0);
-                                    } else if (!isText(v)) {
-                                        const auto n = toNumber(v);
-                                        nums.append(n.value_or(0.0));
-                                    } else {
-                                        nums.append(0.0);
-                                    }
-                                }
-                                const double mean =
-                                    std::accumulate(nums.begin(), nums.end(), 0.0)
-                                    / double(nums.size());
-                                double acc = 0;
-                                for (double x : nums) acc += (x - mean) * (x - mean);
-                                return variance ? acc / double(nums.size() - 1)
-                                                : std::sqrt(acc / double(nums.size() - 1));
-                            }};
-    };
-    r.insert(QStringLiteral("STDEVA"), devA(false));
-    r.insert(QStringLiteral("VARA"), devA(true));
+    // STDEVA / VARA are registered with STDEVPA / VARPA (stats_tests_m101.cpp, M101):
+    // the old versions read only a range in the first argument.
     // Percentile-style: sorted rank with linear interpolation (INC rule).
     const auto percentile = [](const QVector<double> &sorted, double k) -> Value {
         if (sorted.isEmpty() || k < 0.0 || k > 1.0) return Err::Num;
