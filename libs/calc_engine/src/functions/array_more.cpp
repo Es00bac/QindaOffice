@@ -51,8 +51,8 @@ QPair<qint32, qint32> shapeOf(const Arg &arg)
 // INDEX(array, row, [column], [area]): the cell, row or column picked out
 // of a range — as a REFERENCE, so INDEX(…):INDEX(…) and SUM(INDEX(A:C,0,2))
 // work — or out of an array. Row (column) 0 is the whole column (row); a
-// single row takes its one index as the column (Excel's rules). One area
-// only: area 1.
+// single row takes its one index as the column (Excel's rules). A union
+// reference takes area_num to pick its area; otherwise only area 1 exists.
 Arg indexOf(EvalContext &ctx, const QVector<Arg> &args)
 {
     const auto number = [&args](int i, qint32 *out) -> std::optional<Value> {
@@ -78,7 +78,17 @@ Arg indexOf(EvalContext &ctx, const QVector<Arg> &args)
             return *error;
         }
     }
-    const auto [rows, cols] = shapeOf(args.at(0));
+    // A union reference, INDEX((A1:A2,C1:C2),1,1,2), picks its area_num-th
+    // area first (M102, D-118); any other reference has the one area.
+    Arg source = args.at(0);
+    if (const auto *view = std::get_if<RangeView>(&source); view != nullptr && view->isUnion()) {
+        if (area < 1 || area > view->areaCount()) {
+            return Value(Err::Ref);
+        }
+        source = view->area(area - 1);
+        area = 1;
+    }
+    const auto [rows, cols] = shapeOf(source);
     if (args.size() == 2 && rows == 1) {
         col = row; // INDEX(A1:C1, 2) is B1
         row = 1;
@@ -93,12 +103,12 @@ Arg indexOf(EvalContext &ctx, const QVector<Arg> &args)
     const qint32 r1 = row == 0 ? rows - 1 : row - 1;
     const qint32 c0 = col == 0 ? 0 : col - 1;
     const qint32 c1 = col == 0 ? cols - 1 : col - 1;
-    if (const auto *view = std::get_if<RangeView>(&args.at(0))) {
+    if (const auto *view = std::get_if<RangeView>(&source)) {
         const CellAddr origin = view->range.topLeft;
         return RangeView{view->sheet, {{origin.row + r0, origin.col + c0}, {origin.row + r1, origin.col + c1}}};
     }
     ArrayValue grid;
-    if (const Value failed = arrayFromArg(ctx, args.at(0), &grid); isErr(failed)) {
+    if (const Value failed = arrayFromArg(ctx, source, &grid); isErr(failed)) {
         return failed;
     }
     ArrayValue out;

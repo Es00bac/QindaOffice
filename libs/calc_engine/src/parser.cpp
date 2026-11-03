@@ -1,97 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "parser.h"
 
+#include "eval_lambda.h"
 #include "lexer.h"
 
 namespace QindaOffice::Calc {
 
-NodePtr Node::makeNumber(double v)
-{
-    auto n = std::make_shared<Node>();
-    n->kind = Kind::Number;
-    n->number = v;
-    return n;
-}
-NodePtr Node::makeText(const QString &s)
-{
-    auto n = std::make_shared<Node>();
-    n->kind = Kind::Text;
-    n->text = s;
-    return n;
-}
-NodePtr Node::makeBool(bool b)
-{
-    auto n = std::make_shared<Node>();
-    n->kind = Kind::Bool;
-    n->boolean = b;
-    return n;
-}
-NodePtr Node::makeError(Err e)
-{
-    auto n = std::make_shared<Node>();
-    n->kind = Kind::Error;
-    n->error = e;
-    return n;
-}
-NodePtr Node::makeRef(const RangeRef &r)
-{
-    auto n = std::make_shared<Node>();
-    n->kind = Kind::Ref;
-    n->ref = r;
-    return n;
-}
-NodePtr Node::makeUnary(Op op, NodePtr operand)
-{
-    auto n = std::make_shared<Node>();
-    n->kind = Kind::Unary;
-    n->op = op;
-    n->left = std::move(operand);
-    return n;
-}
-NodePtr Node::makeBinary(Op op, NodePtr lhs, NodePtr rhs)
-{
-    auto n = std::make_shared<Node>();
-    n->kind = Kind::Binary;
-    n->op = op;
-    n->left = std::move(lhs);
-    n->right = std::move(rhs);
-    return n;
-}
-NodePtr Node::makeCall(const QString &name, QVector<NodePtr> args)
-{
-    auto n = std::make_shared<Node>();
-    n->kind = Kind::Call;
-    n->text = name.toUpper();
-    n->args = std::move(args);
-    return n;
-}
-NodePtr Node::makeName(const QString &identifier)
-{
-    auto n = std::make_shared<Node>();
-    n->kind = Kind::Name;
-    n->text = identifier;
-    return n;
-}
-NodePtr Node::makeStructRef(const StructRef &ref)
-{
-    auto n = std::make_shared<Node>();
-    n->kind = Kind::StructRef;
-    n->structRef = std::make_shared<const StructRef>(ref);
-    return n;
-}
-NodePtr Node::makeMissing()
-{
-    auto n = std::make_shared<Node>();
-    n->kind = Kind::Missing;
-    return n;
-}
-NodePtr Node::makeArray(const ArrayConstant &array)
-{
-    auto n = std::make_shared<Node>();
-    n->kind = Kind::Array;
-    n->array = std::make_shared<const ArrayConstant>(array);
-    return n;
-}
+// The Node::make* factories live in node.cpp (M102: parser.cpp outgrew its
+// line budget).
 
 namespace {
 
@@ -114,6 +30,11 @@ struct Parser {
     bool isOp(const QString &op) const
     {
         return peek().type == Token::Type::Op && peek().text == op;
+    }
+    bool isOp(const char *op, qsizetype ahead) const
+    {
+        const Token &token = tokens[qMin(pos + ahead, qsizetype(tokens.size()) - 1)];
+        return token.type == Token::Type::Op && token.text == QLatin1String(op);
     }
 
     static int binaryPrecedence(const QString &op)
@@ -149,9 +70,23 @@ struct Parser {
         return left;
     }
 
-    NodePtr parseBinary(int minPrec)
+    // Excel's space operator (M102, D-118): the lexer makes it an Op " "
+    // between two references. It binds looser than ':' and tighter than
+    // every arithmetic operator — Excel's order of the reference operators.
+    NodePtr parseIntersection()
     {
         NodePtr left = parseRangeOperand();
+        while (isOp(QStringLiteral(" "))) {
+            take();
+            NodePtr right = parseRangeOperand();
+            left = Node::makeBinary(Op::Intersect, std::move(left), std::move(right));
+        }
+        return left;
+    }
+
+    NodePtr parseBinary(int minPrec)
+    {
+        NodePtr left = parseIntersection();
         while (true) {
             const int prec = binaryPrecedence(peek().text);
             if (peek().type != Token::Type::Op || prec < minPrec || prec <= 0) {
@@ -211,7 +146,84 @@ struct Parser {
         return node;
     }
 
+    // The arguments of a call after its '(' has been taken, up to and
+    // including the ')'. False (failed set) when the list is malformed.
+    // `lambda`: the call is LAMBDA(…), whose [name] arguments are optional
+    // parameters (M102, D-118).
+    bool parseArguments(QVector<NodePtr> &args, bool lambda)
+    {
+        if (!isOp(QStringLiteral(")"))) {
+            while (true) {
+                // An omitted argument — IF(A1,,1), VLOOKUP(…,2,)
+                // — is a blank (M69: these were parse errors).
+                if (isOp(QStringLiteral(",")) || isOp(QStringLiteral(";")) || isOp(QStringLiteral(")"))) {
+                    args.append(Node::makeMissing());
+                } else if (lambda && peek().type == Token::Type::StructRef && optionalParameter(peek().text)
+                           && (isOp(",", 1) || isOp(";", 1))) {
+                    // [y]: the lexer reads it as an unqualified structured
+                    // reference; in a LAMBDA parameter list — before the
+                    // last argument, which is the calculation — it is not one.
+                    NodePtr param = Node::makeName(peek().text.mid(1, peek().text.size() - 2).trimmed());
+                    auto optional = std::make_shared<Node>(*param);
+                    optional->boolean = true;
+                    take();
+                    args.append(optional);
+                } else {
+                    // AGENT-NOTE: min precedence 6 keeps ',' out of
+                    // the arg (it is the separator here, not the
+                    // union operator, which lives only in non-call
+                    // parens).
+                    args.append(parseBinary(6));
+                }
+                if (isOp(QStringLiteral(",")) || isOp(QStringLiteral(";"))) {
+                    take();
+                    continue;
+                }
+                break;
+            }
+        }
+        if (!isOp(QStringLiteral(")"))) {
+            failed = true;
+            return false;
+        }
+        take();
+        return true;
+    }
+
+    // "[name]" with a plain identifier inside.
+    static bool optionalParameter(const QString &text)
+    {
+        if (text.size() < 3 || text.front() != QLatin1Char('[') || text.back() != QLatin1Char(']')) {
+            return false;
+        }
+        const QString name = text.mid(1, text.size() - 2).trimmed();
+        if (name.isEmpty() || !(name.front().isLetter() || name.front() == QLatin1Char('_'))) {
+            return false;
+        }
+        return std::all_of(name.begin(), name.end(), [](QChar c) {
+            return c.isLetterOrNumber() || c == QLatin1Char('_') || c == QLatin1Char('.');
+        });
+    }
+
+    // A primary and the applications that follow it, glued on with no space
+    // between the ')' and the '(': LAMBDA(x,x+1)(3), (f)(3), f(1)(2) — a
+    // call applied to the value of an expression (M102, D-118).
     NodePtr parsePrimary()
+    {
+        NodePtr node = parseAtom();
+        while (!failed && pos > 0 && isOp(QStringLiteral("(")) && tokens[pos - 1].type == Token::Type::Op
+               && tokens[pos - 1].text == QLatin1String(")") && tokens[pos].pos == tokens[pos - 1].pos + 1) {
+            take();
+            QVector<NodePtr> args{node};
+            if (!parseArguments(args, false)) {
+                return Node::makeError(Err::Value);
+            }
+            node = Node::makeCall(kInvokeName, std::move(args));
+        }
+        return node;
+    }
+
+    NodePtr parseAtom()
     {
         const Token token = peek();
         switch (token.type) {
@@ -226,7 +238,7 @@ struct Parser {
             return Node::makeError(errFromExport(token.text));
         case Token::Type::Ref:
             take();
-            return Node::makeRef(parseRefText(token.text, QString(), QString()));
+            return refNode(token.text, QString(), QString());
         case Token::Type::StructRef: {
             take();
             const std::optional<StructRef> ref = parseStructRef(token.text);
@@ -241,31 +253,9 @@ struct Parser {
             if (isOp(QStringLiteral("("))) {
                 take();
                 QVector<NodePtr> args;
-                if (!isOp(QStringLiteral(")"))) {
-                    while (true) {
-                        // An omitted argument — IF(A1,,1), VLOOKUP(…,2,)
-                        // — is a blank (M69: these were parse errors).
-                        if (isOp(QStringLiteral(",")) || isOp(QStringLiteral(";")) || isOp(QStringLiteral(")"))) {
-                            args.append(Node::makeMissing());
-                        } else {
-                            // AGENT-NOTE: min precedence 6 keeps ',' out of
-                            // the arg (it is the separator here, not the
-                            // union operator, which lives only in non-call
-                            // parens).
-                            args.append(parseBinary(6));
-                        }
-                        if (isOp(QStringLiteral(",")) || isOp(QStringLiteral(";"))) {
-                            take();
-                            continue;
-                        }
-                        break;
-                    }
-                }
-                if (!isOp(QStringLiteral(")"))) {
-                    failed = true;
+                if (!parseArguments(args, token.text.compare(QLatin1String("LAMBDA"), Qt::CaseInsensitive) == 0)) {
                     return Node::makeError(Err::Value);
                 }
-                take();
                 return Node::makeCall(token.text, std::move(args));
             }
             if (token.text.compare(QLatin1String("TRUE"), Qt::CaseInsensitive) == 0) {
@@ -282,10 +272,10 @@ struct Parser {
             QString sheet = token.text;
             if (peek().type == Token::Type::Ref) {
                 const Token refTok = take();
-                return Node::makeRef(parseRefText(refTok.text, sheet,
-                                                  token.type == Token::Type::QuotedSheetName
-                                                      ? QStringLiteral("'") + sheet + QStringLiteral("'")
-                                                      : sheet));
+                return refNode(refTok.text, sheet,
+                               token.type == Token::Type::QuotedSheetName
+                                   ? QStringLiteral("'") + sheet + QStringLiteral("'")
+                                   : sheet);
             }
             return Node::makeError(Err::Ref);
         }
@@ -373,6 +363,26 @@ struct Parser {
                 return Node::makeError(Err::Value);
             }
         }
+    }
+
+    // A Ref token as a node. A range written with the reference-trim
+    // operator's dots beside its colon (A1:.E10, A1.:E10, A1.:.E10 — M102,
+    // D-118) is the internal call _TRO_TRAILING / _TRO_LEADING / _TRO_ALL
+    // of the plain range, which is also how Excel files store it
+    // (xlsx_formula.cpp); nodeText prints the dots again.
+    static NodePtr refNode(const QString &text, const QString &sheetName, const QString &sheetDisplay)
+    {
+        const bool leading = text.contains(QLatin1String(".:"));
+        const bool trailing = text.contains(QLatin1String(":."));
+        if (!leading && !trailing) {
+            return Node::makeRef(parseRefText(text, sheetName, sheetDisplay));
+        }
+        QString plain = text;
+        plain.remove(QLatin1Char('.'));
+        const NodePtr ref = Node::makeRef(parseRefText(plain, sheetName, sheetDisplay));
+        return Node::makeCall(leading && trailing ? QStringLiteral("_TRO_ALL")
+                                                  : (leading ? QStringLiteral("_TRO_LEADING") : QStringLiteral("_TRO_TRAILING")),
+                              {ref});
     }
 
     static RangeRef parseRefText(const QString &text, const QString &sheetName,

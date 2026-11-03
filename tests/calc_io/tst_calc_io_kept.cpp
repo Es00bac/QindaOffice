@@ -148,7 +148,7 @@ void CalcIoKeptTest::unmodelledRulesSurviveByteIdentical()
     QVERIFY(xml.contains(QString::fromUtf8(Kept::keptX14Block())));
     QVERIFY(xml.contains(QString::fromUtf8(Kept::kKeptValidation)));
     QVERIFY(xml.contains(QString::fromUtf8(Kept::kKeptX14Validation)));
-    QCOMPARE(countOf(xml, QStringLiteral("SUM(J1:J3 J2:K2)")), 1); // never twice
+    QCOMPARE(countOf(xml, QStringLiteral("SUM([1]Sheet1!$J$1:$J$3)")), 1); // never twice
     // The dxf table: the source's three, unchanged, at their own indexes.
     QCOMPARE(dxfsOf(saved), QString::fromUtf8(Kept::dxfs()));
     // The modelled rules keep their priorities and dxfIds.
@@ -191,7 +191,7 @@ void CalcIoKeptTest::keptRulesFollowAnInsertedRow()
     QString validation = QString::fromUtf8(Kept::kKeptValidation);
     validation.replace(QStringLiteral("E1:E5"), QStringLiteral("E3:E7"));
     QVERIFY(xml.contains(validation));
-    // Space-intersection formulas are still unsupported: preserve them and warn.
+    // External-workbook formulas are still unsupported: preserve them and warn.
     QVERIFY(std::any_of(warnings.begin(), warnings.end(),
                         [](const QString &note) { return note.contains(QLatin1String("cannot read")) && note.contains(QLatin1String("still names the")); }));
     // The modelled rules moved with their cells.

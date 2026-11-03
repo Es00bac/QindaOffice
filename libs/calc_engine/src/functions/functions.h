@@ -12,6 +12,7 @@
 
 #include <QDate>
 #include <QHash>
+#include <QSet>
 
 #include <functional>
 #include <memory>
@@ -26,7 +27,20 @@ class Workbook;
 struct RangeView {
     qint32 sheet = 0;
     CellRange range;
+    // M102 (D-118): a union reference, (A1:B2,C3) — the areas after the
+    // first, all on `sheet`. Null for the ordinary single-area view. Only a
+    // function declared acceptsAreas receives one (buildCallArgs turns it
+    // into #VALUE! for every other); the aggregations read every area
+    // (sparseRangeValues) and AREAS / INDEX count and pick them.
+    std::shared_ptr<const QVector<CellRange>> more = nullptr;
     [[nodiscard]] bool isValid() const { return range.isValid(); }
+    [[nodiscard]] bool isUnion() const { return more != nullptr && !more->isEmpty(); }
+    [[nodiscard]] qsizetype areaCount() const { return 1 + (more ? more->size() : 0); }
+    // Area `index` (0-based) as an ordinary single-area view.
+    [[nodiscard]] RangeView area(qsizetype index) const
+    {
+        return {sheet, index == 0 ? range : more->at(index - 1)};
+    }
 };
 
 // A materialized array: the result of array arithmetic in an argument
@@ -41,7 +55,30 @@ struct ArrayValue {
     [[nodiscard]] bool isSingleCell() const { return rows == 1 && cols == 1; }
 };
 
-using Arg = std::variant<Value, RangeView, ArrayValue>;
+// M102 (D-118): LAMBDA. A callable — LAMBDA(x, …) itself, an eta-reduced
+// function name (BYROW(A1:C3, SUM)), or a list of those (HSTACK(SUM, COUNT)
+// as GROUPBY takes it). It lives only inside evaluation, like ArrayValue,
+// and is not a cell Value: a cell whose result is one shows #CALC!. The
+// closure is defined in eval_lambda.h; a copy shares it.
+struct LambdaClosure;
+struct LambdaValue {
+    std::shared_ptr<const LambdaClosure> closure;
+};
+
+using Arg = std::variant<Value, RangeView, ArrayValue, LambdaValue>;
+
+// What CELL() asks about a cell besides its value (M102, D-118): its number
+// format (Excel's format code), whether it is locked, how its text is
+// aligned (CellStyle::alignment: 0 general, 1 center, 2 right, 3 fill) and
+// the width of its column in pixels at 96 dpi, with whether the width is the
+// sheet's default.
+struct CellFacts {
+    QString numberFormat = QStringLiteral("General");
+    bool locked = true;
+    int alignment = 0;
+    qreal columnWidthPx = 96;
+    bool defaultColumnWidth = true;
+};
 
 // Abstract cell access so eval stays workbook-implementation-agnostic.
 class EvalHost {
@@ -109,6 +146,18 @@ public:
         Q_UNUSED(addr);
         return nullptr;
     }
+    // CELL (M102, D-118): the format, protection, alignment and column width
+    // of a cell; a host with none answers the defaults.
+    [[nodiscard]] virtual CellFacts cellFacts(qint32 sheet, qint32 row, qint32 col) const
+    {
+        Q_UNUSED(sheet);
+        Q_UNUSED(row);
+        Q_UNUSED(col);
+        return {};
+    }
+    // CELL("filename") and INFO("directory"): the full path of the file the
+    // workbook was opened from or saved to; empty for one never saved.
+    [[nodiscard]] virtual QString documentPath() const { return {}; }
     // GETPIVOTDATA (M74, D-083): the value the PivotTable covering (sheet,
     // addr) shows for a data field where each named field shows the named
     // item; #REF! when nothing answers.
@@ -146,6 +195,12 @@ struct EvalContext {
     // instead of recursing until the stack runs out.
     int nameDepth = 0;
     ArrayMode mode = ArrayMode::Legacy;
+    // M102 (D-118): how many LAMBDA applications enclose this evaluation
+    // (recursion stops at kMaxLambdaDepth with #NUM!), and the optional
+    // LAMBDA parameters (upper-case) the innermost call left out — what
+    // ISOMITTED reads.
+    int lambdaDepth = 0;
+    QSet<QString> omitted = {};
 };
 
 struct FunctionSpec {
@@ -160,6 +215,10 @@ struct FunctionSpec {
     // every later one): SUMPRODUCT(LEN(A1:A3)), LOOKUP(2,1/(A1:A9<>""),…)
     // and INDEX(…,0) work without Ctrl+Shift+Enter in every Excel.
     quint64 arrayParams = 0;
+    // M102 (D-118): the function takes a union reference, (A1:A2,C1:C2),
+    // as one argument (SUM, COUNT, LARGE, AREAS, INDEX, …). Every other
+    // function gets #VALUE! for it, as Excel does.
+    bool acceptsAreas = false;
     [[nodiscard]] bool takesArrayAt(int index) const { return ((arrayParams >> qMin(index, 63)) & 1) != 0; }
     std::function<Arg(EvalContext &, const QVector<Arg> &)> fn;
 
@@ -263,5 +322,20 @@ void registerMathM100Functions(QHash<QString, FunctionSpec> &registry);
 // distributions and their inverses, the significance tests, LINEST / LOGEST /
 // TREND / GROWTH, FORECAST.ETS and its companions, and the pre-2010 names.
 void registerStatisticalM101Functions(QHash<QString, FunctionSpec> &registry);
+
+// M102 (D-118): LAMBDA's helpers (MAP … MAKEARRAY), GROUPBY / PIVOTBY /
+// PERCENTOF, TRIMRANGE, the text functions Excel 365 added (TEXTSPLIT,
+// REGEX*, ARRAYTOTEXT, VALUETOTEXT) and the byte / width / web text
+// functions, CELL / INFO / AREAS, FILTERXML and EUROCONVERT.
+void registerLambdaFunctions(QHash<QString, FunctionSpec> &registry);
+void registerGroupByFunctions(QHash<QString, FunctionSpec> &registry);
+void registerTrimRangeFunctions(QHash<QString, FunctionSpec> &registry);
+void registerAreaFunctions(QHash<QString, FunctionSpec> &registry);
+void registerTextSplitFunctions(QHash<QString, FunctionSpec> &registry);
+void registerRegexFunctions(QHash<QString, FunctionSpec> &registry);
+void registerByteTextFunctions(QHash<QString, FunctionSpec> &registry);
+void registerCellInfoFunctions(QHash<QString, FunctionSpec> &registry);
+void registerXmlFunctions(QHash<QString, FunctionSpec> &registry);
+void registerEuroFunctions(QHash<QString, FunctionSpec> &registry);
 
 } // namespace QindaOffice::Calc

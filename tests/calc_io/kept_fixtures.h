@@ -38,14 +38,16 @@ inline QByteArray stylesWithDxfs()
     return styles;
 }
 
-// A rule whose formula the engine cannot parse (the space intersection
-// operator), in a block with one it models.
+// A rule whose formula the engine cannot parse (an external-workbook index,
+// [1]Sheet1!, which the lexer deliberately refuses; it was the space
+// intersection operator until M102 taught the parser that), in a block with
+// one it models.
 inline const char kKeptExpression[] =
-    "<cfRule type=\"expression\" dxfId=\"1\" priority=\"2\"><formula>SUM(A1:A3 A2:B2)&gt;0</formula></cfRule>";
+    "<cfRule type=\"expression\" dxfId=\"1\" priority=\"2\"><formula>SUM([1]Sheet1!$A$1:$A$3)&gt;0</formula></cfRule>";
 // A block the model keeps whole: its only rule is out of reach too.
 inline const char kKeptBlock[] =
     "<conditionalFormatting sqref=\"J1:J10\"><cfRule type=\"expression\" dxfId=\"1\" priority=\"6\">"
-    "<formula>SUM(J1:J3 J2:K2)&gt;1</formula></cfRule></conditionalFormatting>";
+    "<formula>SUM([1]Sheet1!$J$1:$J$3)&gt;1</formula></cfRule></conditionalFormatting>";
 // Excel 2010's icon set with an icon of its own per threshold.
 inline QByteArray keptX14Block()
 {

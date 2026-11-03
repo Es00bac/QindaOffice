@@ -77,6 +77,13 @@ const QHash<QString, QString> &prefixTable()
         }
         t.insert(QStringLiteral("FILTER"), kXlws);
         t.insert(QStringLiteral("SORT"), kXlws);
+        // M102 (D-118): DBCS joined the language in Excel 2013, and the
+        // reference-trim operators A1:.E10 / A1.:E10 / A1.:.E10 are stored
+        // as calls of internal functions (the engine's parser makes the
+        // same calls of them, so the names are the engine's own).
+        for (const char *name : {"DBCS", "_TRO_ALL", "_TRO_LEADING", "_TRO_TRAILING"}) {
+            t.insert(QString::fromLatin1(name), kXlfn);
+        }
         return t;
     }();
     return table;
@@ -161,14 +168,14 @@ QString formulaFromFile(const QString &text, const QString &containingTable)
 {
     // M69 (D-078): the prefixes go first, so _xlfn.SINGLE is SINGLE by the
     // time it becomes '@'.
-    return singleAsAt(structRefsForDisplay(withoutPrefixes(text), containingTable));
+    return trimCallsForDisplay(singleAsAt(structRefsForDisplay(withoutPrefixes(text), containingTable)));
 }
 
 QString formulaForFile(const QString &text, const QString &containingTable)
 {
     // M69 (D-078): structured references and '@' in the file's spelling
     // first; the walk below then gives SINGLE its _xlfn. prefix.
-    return withPrefixes(atAsSingle(structRefsForFile(text, containingTable)));
+    return withPrefixes(atAsSingle(structRefsForFile(trimOperatorsForFile(text), containingTable)));
 }
 
 namespace {
@@ -178,8 +185,15 @@ QString withoutPrefixes(const QString &text)
     const QVector<Token> tokens = lexFormula(text);
     Splicer splice{text, {}};
     int brackets = 0;
-    for (const Token &token : tokens) {
+    for (qsizetype index = 0; index < tokens.size(); ++index) {
+        const Token &token = tokens.at(index);
         brackets += bracketDelta(token);
+        if (token.type == Token::Type::StructRef && token.text.startsWith(QLatin1String("[_xlpm."), Qt::CaseInsensitive)
+            && isOptionalLambdaParameter(tokens, index)) {
+            // LAMBDA(_xlpm.x,[_xlpm.y],…): an optional parameter (M102).
+            splice.replace(token.pos, token.text.size(), QLatin1Char('[') + token.text.mid(7));
+            continue;
+        }
         if (token.type != Token::Type::Identifier || brackets > 0) {
             continue;
         }
@@ -206,6 +220,14 @@ QString withPrefixes(const QString &text)
     int depth = 0;
     int braces = 0;
     int brackets = 0;
+    // The function each open bracket belongs to (empty for plain grouping):
+    // a bare worksheet-function name that is an argument of MAP, REDUCE, …
+    // is an eta-reduced function and carries its prefix like a call does.
+    QStringList calls;
+    QString pendingCall;
+    static const QSet<QString> kHelpers{QStringLiteral("MAP"),    QStringLiteral("REDUCE"),    QStringLiteral("SCAN"),
+                                        QStringLiteral("BYROW"),  QStringLiteral("BYCOL"),     QStringLiteral("MAKEARRAY"),
+                                        QStringLiteral("GROUPBY"), QStringLiteral("PIVOTBY"),  QStringLiteral("HSTACK")};
     const auto inScope = [&scopes](const QString &upper) {
         for (const Scope &scope : std::as_const(scopes)) {
             if (scope.parameters.contains(upper)) {
@@ -229,9 +251,14 @@ QString withPrefixes(const QString &text)
                 --braces;
             } else if (isOp(token, QLatin1StringView("("))) {
                 ++depth;
+                calls.append(pendingCall);
+                pendingCall.clear();
             } else if (isOp(token, QLatin1StringView(")"))) {
                 if (!scopes.isEmpty() && scopes.last().depth == depth) {
                     scopes.removeLast();
+                }
+                if (!calls.isEmpty()) {
+                    calls.removeLast();
                 }
                 --depth;
             } else if (isOp(token, QLatin1StringView(",")) || isOp(token, QLatin1StringView(";"))) {
@@ -242,6 +269,18 @@ QString withPrefixes(const QString &text)
                     splice.replace(token.pos, 1, QStringLiteral(","));
                 }
             }
+            continue;
+        }
+        if (token.type == Token::Type::StructRef && !scopes.isEmpty() && scopes.last().lambda
+            && scopes.last().depth == depth && isOptionalLambdaParameter(tokens, i)) {
+            // LAMBDA(x,[y],…): the optional parameter is declared, and
+            // written [_xlpm.y] (M102, D-118).
+            QString name = token.text.mid(1, token.text.size() - 2).trimmed();
+            if (const QString bare = afterPrefix(name, kXlpm); !bare.isEmpty()) {
+                name = bare;
+            }
+            scopes.last().parameters.insert(name.toUpper());
+            splice.replace(token.pos, token.text.size(), QLatin1Char('[') + kXlpm + name + QLatin1Char(']'));
             continue;
         }
         if (token.type != Token::Type::Identifier) {
@@ -267,6 +306,7 @@ QString withPrefixes(const QString &text)
                 }
             }
             const QString upper = bare.toUpper();
+            pendingCall = upper;
             const bool known = functionRegistry().contains(upper) || prefixTable().contains(upper);
             if (prefix.isEmpty()) {
                 prefix = futureFunctionPrefix(upper);
@@ -302,6 +342,15 @@ QString withPrefixes(const QString &text)
         }
         if (parameter || inScope(upper)) {
             splice.replace(token.pos, token.text.size(), kXlpm + bare);
+            continue;
+        }
+        // BYROW(A1:C3,CONCAT): a worksheet function named as an argument of
+        // one of the helpers that take functions (M102, D-118).
+        const bool argument = (isOp(previous, QLatin1StringView("(")) || isOp(previous, QLatin1StringView(",")))
+            && (isOp(next, QLatin1StringView(",")) || isOp(next, QLatin1StringView(")")));
+        if (argument && !calls.isEmpty() && kHelpers.contains(calls.last()) && !futureFunctionPrefix(upper).isEmpty()
+            && functionRegistry().contains(upper)) {
+            splice.replace(token.pos, token.text.size(), futureFunctionPrefix(upper) + upper);
         }
     }
     return splice.finish();

@@ -27,6 +27,7 @@ enum class Op {
     Eq, Ne, Lt, Le, Gt, Ge,
     Neg, Pos,   // unary
     Percent,    // postfix
+    Intersect,  // ' ' between two references (M102, D-118): the cells both cover
 };
 
 // An array constant, {1,2;3,4} (M69, D-078): rows of literal values —
@@ -45,6 +46,8 @@ struct Node {
     Kind kind = Kind::Number;
     double number = 0;
     QString text;        // Text value; Call: function name; Name: identifier
+    // Bool: the value. Name (M102): written [name] — an optional LAMBDA
+    // parameter.
     bool boolean = false;
     Err error = Err::NA;
     RangeRef ref;        // Ref (cell or range)

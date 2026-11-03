@@ -43,4 +43,13 @@ bool refView(const NodePtr &node, const EvalContext &ctx, RangeView *view);
 // the table's bare name; nullopt for neither.
 [[nodiscard]] std::optional<RangeRef> namedTarget(const NodePtr &node, const EvalContext &ctx);
 
+// The reference operators beyond ':' (M102, D-118; eval_refops.cpp).
+// (A1:B2,C3) is one reference of several areas — RangeView::more — on one
+// sheet; a space, A1:C3 B2:D4, is the cells both cover (#NULL! when none).
+// Operands are references: cells, ranges, names, structured references, or
+// the results of INDEX / OFFSET / INDIRECT / another operator; anything
+// else is #VALUE!.
+[[nodiscard]] Arg unionOf(const NodePtr &node, EvalContext &ctx);
+[[nodiscard]] Arg intersectionOf(const NodePtr &node, EvalContext &ctx);
+
 } // namespace QindaOffice::Calc::EvalRefs

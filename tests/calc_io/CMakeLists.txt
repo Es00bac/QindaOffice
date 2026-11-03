@@ -95,3 +95,8 @@ qqo_add_calc_io_test(tst_calc_io_m100)
 # prefixes on the 2010 names, none on the older ones, a spilled TREND and a
 # LINEST block as dynamic arrays; schema-valid and read back equal.
 qqo_add_calc_io_test(tst_calc_io_stats)
+
+# M102 (D-118): LAMBDA, _xlpm. parameters, named LAMBDAs, the trim operators'
+# _TRO_ calls and the 365 functions' _xlfn. spellings, in a hand-built
+# Excel-shaped package: read, evaluate, save schema-valid, read back equal.
+qqo_add_calc_io_test(tst_calc_io_lambda)

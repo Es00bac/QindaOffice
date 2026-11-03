@@ -42,7 +42,16 @@ class SpreadsheetDocument final : public Core::Document {
 public:
     SpreadsheetDocument();
 
-    [[nodiscard]] CalcEng::Workbook *workbook() { return &m_workbook; }
+    // AGENT-NOTE (M102, D-118): the workbook knows the file it belongs to
+    // for CELL("filename") and INFO("directory"). The path is the document's
+    // (Document::canonicalPath), copied in whenever the workbook is handed
+    // out and whenever it is replaced (load, recovery, undo) or the path
+    // changes (save): a swapped-in Workbook starts with none.
+    [[nodiscard]] CalcEng::Workbook *workbook()
+    {
+        m_workbook.setDocumentPath(canonicalPath());
+        return &m_workbook;
+    }
     [[nodiscard]] const CalcEng::Workbook *workbook() const { return &m_workbook; }
 
     bool load(const QString &path, QString *error = nullptr) override;

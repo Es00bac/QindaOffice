@@ -90,6 +90,7 @@ void SpreadsheetDocument::adoptStagedLoad(const QString &path)
     // A loaded document starts with empty history (like every editor).
     m_undoStack.clear();
     setCanonicalPath(path);
+    m_workbook.setDocumentPath(path); // CELL("filename"), M102
     refreshByteRevision();
     setDirty(false);
     emit contentChanged();
@@ -221,6 +222,7 @@ bool SpreadsheetDocument::save(const QString &path, QString *error)
         return false;
     }
     setCanonicalPath(path);
+    m_workbook.setDocumentPath(path);
     refreshByteRevision();
     // The current stack position IS the on-disk state now; undoing back here
     // must clear the dirty mark again.
@@ -279,6 +281,7 @@ bool SpreadsheetDocument::loadRecovery(const QByteArray &snapshot, QString *erro
         return false;
     }
     restoreSnapshot(&m_workbook, restored);
+    m_workbook.setDocumentPath(canonicalPath());
     m_activeSheet = qBound(qint32(0), restored.activeSheet, m_workbook.sheetCount() - 1);
     // Recovered content is by definition unsaved: start a fresh history whose
     // clean position is "saved", which this state is not.
@@ -326,6 +329,7 @@ void SpreadsheetDocument::defineName(const QString &name, const CalcEng::RangeRe
 void SpreadsheetDocument::applySnapshot(const WorkbookSnapshot &snapshot)
 {
     restoreSnapshot(&m_workbook, snapshot);
+    m_workbook.setDocumentPath(canonicalPath());
     noteSnapshotApplied(snapshot);
 }
 

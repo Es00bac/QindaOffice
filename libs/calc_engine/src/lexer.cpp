@@ -95,6 +95,17 @@ int bracketGroupEnd(const QString &s, int i)
     return -1;
 }
 
+// The reference-trim operators (M102, D-118) spell a dot beside the ':' of
+// a range: A1:.E10 trims trailing blanks, A1.:E10 leading, A1.:.E10 both.
+// The lexer keeps the dots in the Ref token's text (the parser reads the
+// mode from them) and classifies the range without them.
+QString withoutTrimDots(QString word)
+{
+    word.replace(QStringLiteral(".:"), QStringLiteral(":"));
+    word.replace(QStringLiteral(":."), QStringLiteral(":"));
+    return word;
+}
+
 bool lexesAsWholeRow(const QString &word)
 {
     // \$?[0-9]+:\$?[0-9]+
@@ -110,6 +121,40 @@ bool lexesAsWholeRow(const QString &word)
     return allDigits(a) && allDigits(b);
 }
 
+// True when `token` can end a reference operand: a reference, a name (an
+// identifier the lexer did not take for a function call), a structured
+// reference, or a closing bracket.
+bool endsOperand(const Token &token)
+{
+    switch (token.type) {
+    case Token::Type::Ref:
+    case Token::Type::StructRef:
+    case Token::Type::Identifier:
+        return true;
+    case Token::Type::Op:
+        return token.text == QLatin1String(")");
+    default:
+        return false;
+    }
+}
+
+// True when the text at `i` starts a reference operand: a name, a cell, a
+// quoted sheet name, a structured reference, a bracket — or a whole-row
+// reference (2:2), the one operand that starts with a digit.
+bool startsOperand(const QString &input, int i)
+{
+    const QChar c = input[i];
+    if (c.isDigit()) {
+        int j = i;
+        while (j < input.size() && input[j].isDigit()) {
+            ++j;
+        }
+        return j + 1 < input.size() && input[j] == QLatin1Char(':') && (input[j + 1].isDigit() || input[j + 1] == QLatin1Char('$'));
+    }
+    return c.isLetter() || c == QLatin1Char('_') || c == QLatin1Char('$') || c == QLatin1Char('\'')
+        || c == QLatin1Char('[') || c == QLatin1Char('(');
+}
+
 } // namespace
 
 QVector<Token> lexFormula(const QString &input)
@@ -120,7 +165,17 @@ QVector<Token> lexFormula(const QString &input)
     while (i < n) {
         const QChar c = input[i];
         if (c.isSpace()) {
-            ++i;
+            // AGENT-NOTE (M102, D-118): a space between two references is
+            // Excel's intersection operator (SUM(A1:C3 B2:D4)). It is an
+            // Op token " " only where an operand ends and another starts;
+            // everywhere else whitespace stays insignificant.
+            const int spaceAt = i;
+            while (i < n && input[i].isSpace()) {
+                ++i;
+            }
+            if (!out.isEmpty() && i < n && endsOperand(out.last()) && startsOperand(input, i)) {
+                out.append({Token::Type::Op, QStringLiteral(" "), spaceAt});
+            }
             continue;
         }
         const int start = i;
@@ -269,20 +324,24 @@ QVector<Token> lexFormula(const QString &input)
                 }
                 const QString candidate =
                     word + QLatin1Char(':') + input.mid(i + 1, j - i - 1);
-                if (lexesAsCellRange(candidate) || lexesAsWholeCol(candidate)
-                    || lexesAsWholeRow(candidate)) {
+                // A trim operator's dots (A1.:E10, A1:.E10, A1.:.E10) are
+                // beside the colon and nowhere else (M102, D-118).
+                const QString plain = withoutTrimDots(candidate);
+                if (!plain.contains(QLatin1Char('.'))
+                    && (lexesAsCellRange(plain) || lexesAsWholeCol(plain) || lexesAsWholeRow(plain))) {
                     word = candidate;
                     i = j;
                 } else {
                     break;
                 }
             }
+            const QString plainWord = withoutTrimDots(word);
             if (i < n && input[i] == QLatin1Char('(')) {
                 // A name followed by '(' is a function call even when the
                 // word also spells a cell address (LOG10(...)).
                 out.append({Token::Type::Identifier, word, start});
-            } else if (lexesAsCellRef(word) || lexesAsCellRange(word) || lexesAsWholeCol(word)
-                || lexesAsWholeRow(word)) {
+            } else if (lexesAsCellRef(word) || lexesAsCellRange(plainWord) || lexesAsWholeCol(plainWord)
+                || lexesAsWholeRow(plainWord)) {
                 out.append({Token::Type::Ref, word, start});
             } else if (i < n && input[i] == QLatin1Char('!')) {
                 out.append({Token::Type::SheetName, word, start});

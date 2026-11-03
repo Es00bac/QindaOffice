@@ -180,6 +180,13 @@ public:
     [[nodiscard]] NodePtr nameFormula(const QString &name, qint32 sheet) const override;
     // EvalHost: the formula text of a cell (ISFORMULA, FORMULATEXT).
     [[nodiscard]] QString cellFormula(qint32 sheet, qint32 row, qint32 col) const override;
+    // EvalHost (M102, D-118): CELL's format / protection / alignment / width,
+    // and the file path CELL("filename") and INFO("directory") name. The
+    // path is set by the document layer (opened or saved to); it is not part
+    // of the content, so snapshots and recovery leave it to that layer.
+    [[nodiscard]] CellFacts cellFacts(qint32 sheet, qint32 row, qint32 col) const override;
+    [[nodiscard]] QString documentPath() const override { return m_documentPath; }
+    void setDocumentPath(const QString &path) { m_documentPath = path; }
 
     [[nodiscard]] bool rowExcluded(qint32 sheet, qint32 row, bool includeHidden) const override;
 
@@ -303,6 +310,7 @@ private:
     QList<DefinedName> m_definedNames;
     QHash<QString, QList<qsizetype>> m_definedIndex; // upper-case name -> entries
     DependencyGraph m_dependencies;
+    QString m_documentPath;
     bool m_bulkLoading = false;
     // The statistics conditional formats measure against (data-bar and
     // colour-scale extremes, Top 10, averages, duplicates — M78), cleared on

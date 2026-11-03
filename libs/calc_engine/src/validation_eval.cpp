@@ -57,8 +57,8 @@ Value evalRuleValue(const QString &formula, const NodePtr &prepared, const Valid
         return view->isValid() ? host.cellValue(view->sheet, view->range.topLeft.row, view->range.topLeft.col)
                                : Value(Err::Ref);
     }
-    const auto &array = std::get<ArrayValue>(arg);
-    return array.cells.isEmpty() ? Value(Err::Value) : array.cells.first();
+    const auto *array = std::get_if<ArrayValue>(&arg);
+    return array == nullptr || array->cells.isEmpty() ? Value(Err::Value) : array->cells.first();
 }
 
 // An operand: its formula's value, or the number.

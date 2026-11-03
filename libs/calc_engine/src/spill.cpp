@@ -16,6 +16,7 @@
 #include "workbook.h"
 
 #include "eval_array.h"
+#include "eval_lambda.h"
 
 namespace QindaOffice::Calc {
 
@@ -135,6 +136,12 @@ void Workbook::applySpill(qint32 sheetIndex, const CellAddr &anchor, const Arg &
         }
     };
     ArrayValue grid;
+    if (const auto *view = std::get_if<RangeView>(&result); view != nullptr && view->isValid() && view->isUnion()) {
+        // Several areas are no value and no array (M102).
+        dropSpill(key, changed);
+        setAnchorValue(Err::Value);
+        return;
+    }
     if (const auto *view = std::get_if<RangeView>(&result); view != nullptr && view->isValid()
         && view->range.cellCount() == 1) {
         // A one-cell reference (INDEX(…), OFFSET(…)) is a value, not an
@@ -160,6 +167,11 @@ void Workbook::applySpill(qint32 sheetIndex, const CellAddr &anchor, const Arg &
         }
     } else if (const auto *array = std::get_if<ArrayValue>(&result)) {
         grid = *array;
+    } else if (const auto *fn = std::get_if<LambdaValue>(&result)) {
+        // An uncalled LAMBDA is no value: #CALC!, as Excel shows (M102).
+        dropSpill(key, changed);
+        setAnchorValue(lambdaAsValue(*fn));
+        return;
     } else {
         // A scalar result does not spill.
         dropSpill(key, changed);
