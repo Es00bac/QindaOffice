@@ -5,6 +5,30 @@ Durable cross-cutting choices, newest first. Each entry: context, decision,
 consequences. For desktop-level architecture see
 `container-wm/docs/wiki/adr/`.
 
+## D-120: Office interchange is verified without Microsoft Office
+
+**Date:** 2026-11-03 · **Status:** accepted (owner: "Verifying against Excel
+is not an option, I don't have Excel, and this is Linux") · **Supersedes:**
+the "owner's check in Excel / Word / PowerPoint / Project / Access / Visio"
+manual gates named in D-079 to D-096 and their parity rows.
+
+**Context.** Every parity milestone since M70 listed a check in the
+Microsoft application itself as open work. The owner has no Microsoft
+Office and works on Linux, so those items could never close and kept
+reading as unfinished verification.
+
+**Decision.** No gate or open item asks for a Microsoft Office check.
+Interchange is verified with the ECMA-376 schema gate, hand-built packages
+written the way Office writes them, headless LibreOffice re-opening and
+rendering the outputs (and `tools/lo_oracle.py` for function values, with
+Excel's documentation winning where LibreOffice differs), and Office-made
+files the owner already has, read in place as input only.
+
+**Consequences.** The open lists in `docs/plans/office-parity.md` and the
+Word page-count note in `docs/verification.md` no longer name an Office
+check. The Excel parity program ([excel-parity.md](plans/excel-parity.md),
+M99–M116) is planned on these gates from the start.
+
 ## D-114: One Google sign-in covers mail, calendar, contacts, tasks and Drive
 
 **Date:** 2026-10-20 · **Status:** accepted (owner request: "make the

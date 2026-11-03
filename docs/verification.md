@@ -315,7 +315,7 @@ count. Before and after M88, the same comparison gives two exact, three off
 by one and three longer by at least two pages: 143 pages recorded by Word,
 186 by Write, with no unreadable inputs. Section layout is improved, but
 this corpus does not demonstrate aggregate page-count parity. Physical
-printing and a final check in Word remain manual gates.
+printing remains a manual gate; Word itself is not available here (D-120).
 
 - `tst_write_probe_sections` records the Qt frame, line and table pagination
   behavior behind the flat document layout.

@@ -17,6 +17,9 @@ lists what exists today.
   Office and QuickBooks interchange, measured gaps per app, milestones; the
   QindaPlan survey against Microsoft Project with its ranked gaps (M79,
   updated by M83).
+- [Excel parity program](plans/excel-parity.md) — D-120: the 2026-11-03
+  survey of what QindaCalc lacks next to Excel, how it is verified without
+  Excel, milestones M99–M116 and what stays outside the suite.
 - [QindaCalc](qindacalc.md) — M90/D-098: Solver, sparklines, table design,
   visibility-sensitive totals, calculated pivot fields, date filters and print assets.
 - [Word interchange](word-interchange.md) — M60/D-068: QindaWrite's native

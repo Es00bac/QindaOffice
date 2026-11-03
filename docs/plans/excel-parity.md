@@ -1,0 +1,81 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+# Excel parity: the features QindaCalc still lacks
+
+**Owner request (2026-11-03):** "finish adding missing Excel features to
+QindaCalc", after a survey of what Microsoft Excel has that QindaCalc does
+not. This page is that program: the survey, how the work is verified, the
+milestones that close it and what stays outside the suite, with the reason.
+It continues [office-parity.md](office-parity.md) (M60–M98); decisions
+D-115 onward.
+
+## How it is verified (D-120)
+
+The owner has no Microsoft Excel and works on Linux, so no milestone has a
+"check in Excel" gate. Interchange is verified with what exists here:
+
+- the ECMA-376 Transitional schema gate (`QQO_OOXML_SCHEMA_DIR`) on every
+  package a test saves;
+- hand-built packages written the way Excel writes them (ECMA-376,
+  [MS-XLSX], [MS-OI29500]), read, edited, saved and read back;
+- headless LibreOffice re-opening and rendering the outputs, and
+  `tools/lo_oracle.py` evaluating function fixtures (Excel's documentation
+  wins where LibreOffice differs; such cases are hand-worked in the test);
+- Excel-made workbooks the owner already has, read in place as input only.
+
+## The survey (2026-11-03, `main` at 12f2328)
+
+Damaging on save: per-side border styles written back as thin lines;
+indent, rotation, justify/distributed, shrink-to-fit, double underline,
+super/subscript, pattern and gradient fills and rich text inside a cell not
+modelled; embedded charts re-generated from a six-kind model (other kinds
+became bar charts); 3-D references (`Sheet1:Sheet3!A1`) an error; external
+workbook references refused; ~175 of Excel's ~500 functions `#NAME?`.
+
+Missing tools: the Formulas tab (Name Manager, Insert Function, formula
+auditing, Evaluate Formula, Watch Window, error checking, calculation
+options); Paste Special, Format Painter, the Format Cells dialog, cell
+styles; the fill handle and series; Custom Sort, Advanced Filter, Subtotal,
+Forecast Sheet, the Analysis ToolPak; shapes, text boxes, WordArt, SmartArt,
+icons, symbols, equations, checkboxes and pictures in cells; most chart
+types and chart elements; spelling, threaded comments, accessibility
+checker; Get & Transform; slicers, timelines and PivotCharts made here;
+Page Layout view, themes, the status-bar statistics; macros.
+
+## Milestones
+
+Each is one branch and one milestone commit (AGENTS.md). Lanes marked
+*parallel* ran at the same time in separate worktrees.
+
+| Milestone | Scope | Depends on |
+| --- | --- | --- |
+| **M99** (D-115) Cell formatting fidelity | border styles, colours and diagonals; full alignment (indent, rotation, justify, distributed, centre across selection, shrink to fit); underline kinds, super/subscript, theme colours; pattern and gradient fills; rich text and phonetic runs (PHONETIC); sheet tab colours; the Home tab's border, indent and orientation commands | — (parallel) |
+| **M100** (D-116) Financial, engineering and math functions | bond and coupon family, T-bills, VDB, AMOR*, DOLLARDE/FR; complex numbers (IM*), Bessel, ERF, CONVERT; ACOT, ACOTH, FACTDOUBLE, ISO.CEILING, MULTINOMIAL, ROMAN, SERIESSUM | — (parallel) |
+| **M101** (D-117) Statistical functions | T/F/χ²/β/γ/log-normal/Weibull/hypergeometric/negative-binomial families and tests, LINEST, LOGEST, TREND, GROWTH, FORECAST.ETS*, MODE.MULT, STEYX, PROB, the 20 compatibility names | — (parallel) |
+| **M102** (D-118) LAMBDA and the 365 formula language | LAMBDA, named LAMBDAs, MAP/REDUCE/SCAN/BYROW/BYCOL/MAKEARRAY, ISOMITTED; GROUPBY, PIVOTBY, PERCENTOF, TRIMRANGE and trim references; TEXTSPLIT, REGEX*, ARRAYTOTEXT, VALUETOTEXT, byte and width functions, BAHTTEXT, ENCODEURL; CELL, INFO, AREAS and the union operator; FILTERXML, EUROCONVERT | — (parallel) |
+| **M103** (D-119) 3-D and external references | sheet spans in formulas and names through sheet edits; external workbook references evaluated from their caches; Data ▸ Edit Links (update, change source, open, break) | — (parallel) |
+| **M104** (D-121) The Formulas tab | Name Manager, Create from Selection, Insert Function and Function Arguments, Trace Precedents/Dependents, Show Formulas, Error Checking, Evaluate Formula, Watch Window, calculation options (manual, iterative) | M102 |
+| **M105** (D-122) Charts | charts on one DrawingML chart model shared with QindaShow and QindaWrite: every classic Excel chart type, combo and secondary axes, chart elements (titles, axis titles, labels, data table, error bars, trendlines, lines and bars), formatting, Chart Design and Format tabs, Select Data, Move Chart; untouched chart parts byte for byte | — |
+| **M106** (D-123) Everyday editing | Paste Special and the Paste gallery, the fill handle with series and custom lists, Fill Series, Insert/Delete Cells, Go To and Go To Special, the Clear menu, Find and Replace options | M99 |
+| **M107** (D-124) Format Cells and styles | the Format Cells dialog, Cell Styles gallery and named styles, Format Painter, number-format commands, Format as Table styles, the Format menu | M99 |
+| **M108** (D-125) Data tools | Sort dialog, filter by colour and the filter menus, Advanced Filter, Subtotal, Auto Outline, Forecast Sheet, the Analysis ToolPak, text/CSV import with refreshable connections | M101 |
+| **M109** (D-126) Drawing objects | shapes, text boxes, WordArt, SmartArt, icons, Symbol, equations, the Draw tab, checkboxes in cells, pictures in cells and IMAGE | M105 |
+| **M110** (D-127) Statistical and hierarchical charts | histogram, Pareto, box and whisker, waterfall, funnel, treemap, sunburst (ChartEx), Recommended Charts | M105 |
+| **M111** (D-128) Review | spelling, threaded comments with replies and resolve, notes to comments, accessibility checker, workbook statistics, Allow Edit Ranges | M99 |
+| **M112** (D-129) PivotTable completion | calculated items, slicers and timelines made and edited here, PivotCharts, Recommended PivotTables, report filter pages | M105 |
+| **M113** (D-130) Views, themes and workbook | Page Layout view, view toggles, Zoom to Selection, sheet background, document themes, status-bar statistics, Quick Analysis, properties, templates, Options | M105 |
+| **M114** (D-131) Macros and the Developer tab | VBA projects read and written, the Visual Basic editor, a bounded VBA runtime over the Excel object model with macro security, user-defined functions, Record Macro, form controls | — |
+| **M115** (D-132) Connected data, bring your own key | WEBSERVICE, IMAGE from the web, STOCKHISTORY and stock/currency data types from a provider the owner chooses, COPILOT/TRANSLATE/DETECTLANGUAGE through the owner's own AI providers (D-052) | M102 |
+| **M116** (D-133) Get & Transform | Power Query editor over a documented M subset, DataMashup read and written, queries loaded to tables and refreshed | M108 |
+
+## Outside the suite, and why
+
+- **Data Model, Power Pivot, OLAP and the CUBE functions**: they need the
+  Analysis Services (VertiPaq) engine and DAX. Workbooks that hold them keep
+  those parts byte for byte (D-075) and say so read-only.
+- **RTD, CALL, REGISTER.ID and COM/XLL add-ins**: Windows COM servers and
+  DLLs; they cannot exist on Linux.
+- **PY (Python in Excel)**: runs workbook code in Microsoft's cloud
+  container; running it locally would execute untrusted workbook code.
+- **ActiveX controls**: Windows COM; form controls are covered by M114.
+- **Microsoft 365 co-authoring and the OneDrive version history**:
+  Microsoft's service; the suite's cloud path is Google Drive (D-114).
