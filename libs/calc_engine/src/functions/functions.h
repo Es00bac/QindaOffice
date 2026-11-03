@@ -242,5 +242,21 @@ void registerEngineeringFunctions(QHash<QString, FunctionSpec> &registry);
 void registerDatabaseFunctions(QHash<QString, FunctionSpec> &registry);
 // M74 (D-083): GETPIVOTDATA.
 void registerPivotFunctions(QHash<QString, FunctionSpec> &registry);
+// M100 (D-116): the Excel worksheet functions of three categories the engine
+// lacked. Financial: the coupon, bond and discount-security functions
+// (financial_bonds.cpp), the odd-coupon ones and ACCRINT (financial_odd.cpp)
+// and depreciation with DOLLARDE/DOLLARFR (financial_depr.cpp). Engineering:
+// COMPLEX and the IM* family (engineering_complex.cpp), Bessel and error
+// functions (engineering_special.cpp), CONVERT (engineering_convert.cpp).
+// Maths: ACOT, ACOTH, FACTDOUBLE, ISO.CEILING, MULTINOMIAL, ROMAN, SERIESSUM
+// (math_m100.cpp; registered after math_more.cpp, whose CEILING.PRECISE
+// ISO.CEILING copies).
+void registerBondFunctions(QHash<QString, FunctionSpec> &registry);
+void registerOddCouponFunctions(QHash<QString, FunctionSpec> &registry);
+void registerDepreciationFunctions(QHash<QString, FunctionSpec> &registry);
+void registerComplexFunctions(QHash<QString, FunctionSpec> &registry);
+void registerSpecialFunctions(QHash<QString, FunctionSpec> &registry);
+void registerConvertFunctions(QHash<QString, FunctionSpec> &registry);
+void registerMathM100Functions(QHash<QString, FunctionSpec> &registry);
 
 } // namespace QindaOffice::Calc

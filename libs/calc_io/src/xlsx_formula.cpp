@@ -29,6 +29,21 @@ const QString kXlpm = QStringLiteral("_xlpm.");
 // Adding a name here is safe for round trips (read strips exactly what
 // write adds back); leaving one out only costs a user-typed formula its
 // prefix, and an unknown prefixed function in a file is kept verbatim.
+//
+// AGENT-NOTE (M100, D-116): ISO.CEILING is NOT in this list. It is the name
+// ISO/IEC 29500 gives the function that Excel 2010 also offers as
+// CEILING.PRECISE (Microsoft's own, prefixed name), and LibreOffice's xlsx
+// export, which follows Excel's files, writes it bare while writing
+// _xlfn.CEILING.PRECISE (checked headless in M100). No Excel-made file was at
+// hand to confirm the spelling, so reading is lenient (readPrefixed below):
+// a file with _xlfn.ISO.CEILING opens, and is written back bare. The 2013
+// complex functions (IMCOSH IMCOT IMCSC IMCSCH IMSEC IMSECH IMSINH IMTAN),
+// ACOT, ACOTH, ERF.PRECISE and ERFC.PRECISE are in the list - Microsoft's
+// "Issue: An _xlfn. prefix is displayed in front of a formula" and XlsxWriter's
+// future-function list give them the prefix; the older Analysis ToolPak names
+// (BESSEL*, CONVERT, COMPLEX, ERF, ERFC, IM*, the bond and depreciation
+// functions, ROMAN, SERIESSUM, MULTINOMIAL, FACTDOUBLE) are Excel 2007
+// functions and are bare.
 const QHash<QString, QString> &prefixTable()
 {
     static const QHash<QString, QString> table = [] {
@@ -45,7 +60,7 @@ const QHash<QString, QString> &prefixTable()
             "FORECAST.ETS.SEASONALITY", "FORECAST.ETS.STAT", "FORECAST.LINEAR", "FORMULATEXT", "GAMMA",
             "GAMMA.DIST", "GAMMA.INV", "GAMMALN.PRECISE", "GAUSS", "GROUPBY", "HSTACK", "HYPGEOM.DIST", "IFNA",
             "IFS", "IMAGE", "IMCOSH", "IMCOT", "IMCSC", "IMCSCH", "IMSEC", "IMSECH", "IMSINH", "IMTAN",
-            "ISFORMULA", "ISO.CEILING", "ISOMITTED", "ISOWEEKNUM", "LAMBDA", "LET", "LOGNORM.DIST",
+            "ISFORMULA", "ISOMITTED", "ISOWEEKNUM", "LAMBDA", "LET", "LOGNORM.DIST",
             "LOGNORM.INV", "MAKEARRAY", "MAP", "MAXIFS", "MINIFS", "MODE.MULT", "MODE.SNGL", "MUNIT",
             "NEGBINOM.DIST", "NETWORKDAYS.INTL", "NORM.DIST", "NORM.INV", "NORM.S.DIST", "NORM.S.INV",
             "NUMBERVALUE", "PDURATION", "PERCENTILE.EXC", "PERCENTILE.INC", "PERCENTOF", "PERCENTRANK.EXC",
@@ -65,6 +80,13 @@ const QHash<QString, QString> &prefixTable()
         return t;
     }();
     return table;
+}
+
+// Names a file may carry with _xlfn. although Excel writes them bare (see the
+// AGENT-NOTE above): read strips the prefix, write never adds it.
+bool readPrefixed(const QString &upperName)
+{
+    return upperName == QLatin1String("ISO.CEILING");
 }
 
 bool isOp(const Token &token, QLatin1StringView op)
@@ -167,7 +189,7 @@ QString withoutPrefixes(const QString &text)
         } else if (const QString ws = afterPrefix(token.text, kXlws); !ws.isEmpty()) {
             bare = prefixTable().value(ws.toUpper()) == kXlws ? ws : QString();
         } else if (const QString fn = afterPrefix(token.text, kXlfn); !fn.isEmpty()) {
-            bare = prefixTable().value(fn.toUpper()) == kXlfn ? fn : QString();
+            bare = prefixTable().value(fn.toUpper()) == kXlfn || readPrefixed(fn.toUpper()) ? fn : QString();
         }
         if (!bare.isEmpty()) {
             splice.replace(token.pos, token.text.size(), bare);
