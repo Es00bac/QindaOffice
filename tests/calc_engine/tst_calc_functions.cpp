@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Fixture-driven function suite (plan section 7.2): every row of
-// tests/fixtures/functions/functions.tsv (and functions_m61.tsv, M61) is an
-// expression whose expected value was produced by tools/lo_oracle.py
-// through headless LibreOffice.
+// tests/fixtures/functions/functions.tsv (and functions_m61.tsv, M61;
+// functions_m69.tsv, M69; functions_m100.tsv, M100) is an expression whose
+// expected value was produced by tools/lo_oracle.py through headless
+// LibreOffice.
 // Error classes are compared after normalization (LibreOffice exports some
 // errors as Err:5xx in CSV form).
 
 #include "eval.h"
+#include "functions/complex_number.h"
 #include "functions/functions.h"
 #include "parser.h"
 #include "workbook.h"
@@ -117,7 +119,9 @@ static bool valueMatches(const Value &got, const QString &expectedRaw)
         return normalizeError(errText(std::get<Err>(got))) == errClass;
     }
     if (expected.isEmpty()) {
-        return isBlank(got);
+        // An empty cell in the oracle's CSV: blank, or text of no characters
+        // (ROMAN(0) is "" in Excel).
+        return isBlank(got) || (isText(got) && std::get<QString>(got).isEmpty());
     }
     if (const auto *b = std::get_if<bool>(&got)) {
         // LibreOffice exports booleans as 1/0 through the CSV oracle.
@@ -131,7 +135,22 @@ static bool valueMatches(const Value &got, const QString &expectedRaw)
         const double have = std::get<double>(got);
         return std::abs(have - want) <= qMax(1e-6, std::abs(want) * 1e-9);
     }
-    return toText(got) == expected;
+    if (toText(got) == expected) {
+        return true;
+    }
+    // M100: the IM* functions answer complex numbers as text. LibreOffice
+    // writes them with a lower-case e and now and then a different last
+    // digit, so two complex numbers match when they agree to 1e-12 of the
+    // expected modulus (a result without an imaginary unit fits either).
+    if (const auto *text = std::get_if<QString>(&got)) {
+        const auto have = Complex::parse(*text);
+        const auto wanted = Complex::parse(expected);
+        if (have && wanted && (have->unit == wanted->unit || have->unit == 0 || wanted->unit == 0)) {
+            const double modulus = std::hypot(wanted->re, wanted->im);
+            return std::hypot(have->re - wanted->re, have->im - wanted->im) <= 1e-12 * qMax(modulus, 1e-300);
+        }
+    }
+    return false;
 }
 
 void CalcFunctionsTest::fixtureRows()
@@ -147,7 +166,8 @@ void CalcFunctionsTest::fixtureRows()
     int failed = 0;
     for (const char *fixture : {SOURCE_DIR "/../fixtures/functions/functions.tsv",
                                 SOURCE_DIR "/../fixtures/functions/functions_m61.tsv",
-                                SOURCE_DIR "/../fixtures/functions/functions_m69.tsv"}) {
+                                SOURCE_DIR "/../fixtures/functions/functions_m69.tsv",
+                                SOURCE_DIR "/../fixtures/functions/functions_m100.tsv"}) {
         QFile file(QString::fromLatin1(fixture));
         QVERIFY2(file.open(QIODevice::ReadOnly | QIODevice::Text), qPrintable(file.fileName()));
         while (!file.atEnd()) {

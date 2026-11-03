@@ -45,6 +45,24 @@ add_library(calc_engine STATIC
     src/functions/financial_more.cpp
     src/functions/functions.cpp
     src/functions/functions.h
+    # M100 (D-116): bond, discount-security and depreciation functions, the
+    # complex-number, Bessel and CONVERT engineering functions, and the maths
+    # additions; day_count is the one copy of Excel's day-count conventions.
+    src/functions/convert_units.cpp
+    src/functions/convert_units.h
+    src/functions/complex_number.cpp
+    src/functions/complex_number.h
+    src/functions/day_count.cpp
+    src/functions/day_count.h
+    src/functions/engineering_complex.cpp
+    src/functions/engineering_convert.cpp
+    src/functions/engineering_special.cpp
+    src/functions/financial_bonds.cpp
+    src/functions/financial_depr.cpp
+    src/functions/financial_odd.cpp
+    src/functions/m100_args.h
+    src/functions/math_m100.cpp
+    src/functions/yield_solver.h
     src/functions/logical.cpp
     src/chart_spec.cpp
     src/chart_spec.h

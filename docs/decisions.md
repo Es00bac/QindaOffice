@@ -29,6 +29,118 @@ Word page-count note in `docs/verification.md` no longer name an Office
 check. The Excel parity program ([excel-parity.md](plans/excel-parity.md),
 M99–M116) is planned on these gates from the start.
 
+## D-116: Excel's bond, engineering and maths worksheet functions (M100)
+
+**Date:** 2026-11-03 · **Status:** accepted (owner request: "finish adding the
+missing Microsoft Excel features to QindaCalc"; lane `xl-fin-eng`) ·
+**Amends:** D-069 (the `_xlfn.` function list)
+
+**Context.** A formula using ACCRINT, PRICE, CONVERT, IMSUM, BESSELJ, ROMAN
+and 68 more of Excel's worksheet functions evaluated to `#NAME?` because the
+registry had no entry. There is no Microsoft Excel on the owner's machines, so
+behaviour comes from Microsoft's function pages and their examples, from
+ISO/IEC 29500 and `[MS-XLSX]`, and from LibreOffice as an oracle
+(`tools/lo_oracle.py`) wherever it agrees with them. Where it does not, the
+documentation wins and the case is asserted by hand.
+
+**Decision.**
+
+1. **One day-count module.** `functions/day_count.{h,cpp}` holds Excel's five
+   conventions (`days`, `yearFrac`), the coupon schedule (`coupon`) and the
+   quasi-coupon grid (`Grid`). `YEARFRAC` calls it, so a bond function and
+   `YEARFRAC` cannot disagree about two dates; this fixes `YEARFRAC`'s
+   30/360 handling of a start on the last day of February and its
+   actual/actual year over more than a year (6/1/2011 to 6/1/2012 was 1.0016,
+   it is 1).
+2. **Coupons.** Dates run back from maturity in steps of 12/frequency months,
+   all on month ends when the maturity is one. A, E, DSC and N follow the
+   basis: E is the actual days of the period on basis 1 and 360/f or 365/f
+   otherwise; on the 30/360 bases DSC is E - A. Frequency and basis are
+   truncated; a date is the whole-day part; text dates go through `DATEVALUE`.
+3. **PRICE and YIELD.** Microsoft's formula; with one coupon left the last
+   period accrues simple interest (the closed form the YIELD page gives for
+   "one coupon period or less"; LibreOffice compounds it). YIELD and ODDFYIELD
+   solve the price equation (bracketed Newton, full precision) and answer
+   `#NUM!` when no yield produces the price.
+4. **DURATION and MDURATION** discount the cash flows at (k - 1 + DSC/E)
+   periods, which reproduces Microsoft's 5.993775 (LibreOffice: 5.99195).
+5. **Discount securities** (DISC, PRICEDISC, YIELDDISC, INTRATE, RECEIVED,
+   ACCRINTM, PRICEMAT, YIELDMAT) use `yearFrac`. **T-bills** count actual
+   days and refuse a maturity more than a calendar year out (LibreOffice
+   counts 30/360 days plus one).
+6. **ACCRINT, ODDF*, ODDL*** sum over quasi-coupon periods as Microsoft's
+   formulas do (A_i/NL_i); the sum is the days between the two dates over the
+   normal length for bases 0, 2, 3, 4 and period by period on basis 1, so
+   30/360 counts stay additive. `calc_method` FALSE counts from
+   first_interest. ACCRINT on basis 1 is therefore 61/184 of a coupon in
+   Microsoft's own example, not 61/366 of a year.
+7. **Depreciation.** AMORDEGRC rounds each charge to a whole number at 15
+   digits and steps its coefficient with the asset's life; AMORLINC and
+   AMORDEGRC refuse basis 2 (Microsoft's basis table omits it). VDB charges
+   every period it touches its share (VDB(...,1.13,4.06) is 0.87 of period 2,
+   periods 3 and 4, 0.06 of period 5), with the straight-line switch or none;
+   400 random calls agree with LibreOffice. ISPMT over 0 periods is `#DIV/0!`;
+   DOLLARDE/DOLLARFR split fraction < 0 (`#NUM!`) from 0 (`#DIV/0!`).
+8. **Bessel functions are Excel's own, inexact, values.** Microsoft prints
+   BESSELJ(1.9,2) = 0.329925829 (exact 0.329925728), BESSELI(1.5,1) =
+   0.981666428 and BESSELK(1.5,1) = 0.277387804; those are what the
+   Abramowitz & Stegun polynomials (orders 0 and 1) with Miller's downward
+   recurrence (J, I) and the upward one (Y, K) give, and the implementation
+   reproduces them digit for digit. Exact values differ in the 7th-9th digit;
+   BESSELI of order 2 and up strays further as x grows (1e-7 at x = 30,
+   1e-5 at 50, 5e-4 at 100 against the exact function), as the published
+   starting index for the recurrence does. **ERF/ERFC** accept negative limits
+   (Excel 2010 and later), `ERF.PRECISE`/`ERFC.PRECISE` are one-argument.
+9. **Complex numbers** are Excel's text (`3+4i`, `j` kept, 15 significant
+   digits, `E` notation, zero parts left out). A logical is `#VALUE!`, text
+   that is no complex number `#NUM!`, `i` mixed with `j` `#VALUE!`,
+   `IMARGUMENT(0)` `#DIV/0!`; overflow, ln 0, 0^(n <= 0) and division by zero
+   are `#NUM!`. Whole powers are exact products ((2+3i)^3 is -46+9i as on
+   Microsoft's page), other powers and functions go through polar form and
+   keep their 1e-16 noise.
+10. **CONVERT** has the unit table of Microsoft's page (13 groups,
+    case-sensitive), metric prefixes (`da` and `e` both deka), squared and
+    cubed prefixes on area and volume units, binary prefixes on bit and byte,
+    temperature through Celsius. Microsoft publishes no constants, so the
+    sizes are the reference engine's to 15 digits, quirks included (1 lbm =
+    453.592309748811 g, 1 atm = 101324.996583 Pa). An unknown unit or a mix of
+    groups is `#N/A`.
+11. **Maths.** ROMAN has all five forms (`TRUE` classic, `FALSE` simplified,
+    out-of-range `#VALUE!`); MULTINOMIAL is exact until it leaves a double;
+    SERIESSUM is `#VALUE!` for a text coefficient and for x = n = 0 (the
+    reference engine's answer); ACOT uses atan(1/x); ISO.CEILING is
+    CEILING.PRECISE.
+12. **Arguments** are read left to right: the first error value or text that
+    is no number stops the read; only then do range checks answer `#NUM!`.
+13. **File spelling.** ISO.CEILING is **not** written `_xlfn.`: it is the
+    name ISO/IEC 29500 gives the function Excel 2010 also calls
+    CEILING.PRECISE (Microsoft's own name, which keeps the prefix), and
+    LibreOffice's export writes it bare (checked headless). No Excel-made file
+    was at hand to confirm it, so a file with `_xlfn.ISO.CEILING` still reads
+    and is written bare. ACOT, ACOTH, ERF.PRECISE, ERFC.PRECISE and the eight
+    2013 complex functions (IMCOSH, IMCOT, IMCSC, IMCSCH, IMSEC, IMSECH,
+    IMSINH, IMTAN) keep the prefix; the other Analysis ToolPak names are bare.
+
+**Consequences.**
+- `tst_calc_functions` reads `functions_m100.tsv` (1,117 oracle rows; complex
+  results compare as numbers to 1e-12 of the modulus, an empty oracle cell
+  matches empty text); `tst_calc_functions_m100` and `_m100_eng` assert
+  Microsoft's examples to their printed digits, the identities (PRICE and
+  YIELD invert, MDURATION is the price's slope, an odd first coupon of one
+  period equals PRICE, ARABIC reads ROMAN's five forms), every error kind the
+  pages specify and the cases LibreOffice answers differently;
+  `tst_calc_io_m100` loads an Excel-shaped package with the 74 formulas,
+  saves it schema-valid with Excel's `<f>` spelling and reads it back equal.
+- Rows LibreOffice gets differently are out of the oracle fixture and listed
+  in its header: the last coupon period, DURATION, ACCRINT's first_interest
+  and calc_method, T-bills, AMOR basis 2, error kinds, mixed units and
+  BESSELI above 3.75. LibreOffice has no ODDFPRICE/ODDFYIELD at all.
+- Open: STOCKHISTORY (needs a data provider); the odd-coupon functions are
+  checked against Microsoft's examples and identities, not another
+  implementation; the CONVERT constants and the Bessel values are as faithful
+  as the documentation and the reference engine allow; MULTINOMIAL past a
+  sum of 170, which Excel's factorials may refuse, is computed here.
+
 ## D-114: One Google sign-in covers mail, calendar, contacts, tasks and Drive
 
 **Date:** 2026-10-20 · **Status:** accepted (owner request: "make the

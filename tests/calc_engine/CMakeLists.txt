@@ -69,3 +69,9 @@ qqo_add_calc_test(tst_calc_sparklines)
 qqo_add_calc_test(tst_calc_aggregate_visibility)
 
 qqo_add_calc_test(tst_calc_pivot_m90)
+
+# M100 (D-116): the financial functions - Microsoft's examples, the identities
+# they keep and the hand-worked rows where LibreOffice differs - and the
+# engineering and maths functions the same way.
+qqo_add_calc_test(tst_calc_functions_m100)
+qqo_add_calc_test(tst_calc_functions_m100_eng)

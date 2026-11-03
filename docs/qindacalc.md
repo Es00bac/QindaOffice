@@ -75,6 +75,67 @@ fractions. Notes with no anchor fall back to the cell's right edge. Modern
 threaded comment layouts remain open. First/even VML image variants require manual
 Excel corpus comparison.
 
+## M100 functions
+
+M100 / D-116 adds 74 Excel worksheet functions that a formula could not use
+(it evaluated to `#NAME?`): 32 financial, 35 engineering and 7 maths. Each is
+a registry entry in `libs/calc_engine/src/functions/` with a completion
+signature, and each reads and writes as Excel spells it in a file (`_xlfn.`
+only on the 2013-and-later names).
+
+**Financial.** The coupon functions (`COUPDAYBS`, `COUPDAYS`, `COUPDAYSNC`,
+`COUPNCD`, `COUPNUM`, `COUPPCD`), `PRICE`, `YIELD`, `DURATION`, `MDURATION`,
+the discount securities (`DISC`, `PRICEDISC`, `YIELDDISC`, `INTRATE`,
+`RECEIVED`), `ACCRINT`, `ACCRINTM`, `PRICEMAT`, `YIELDMAT`, the odd-coupon
+pair `ODDFPRICE`/`ODDFYIELD` and `ODDLPRICE`/`ODDLYIELD`, `TBILLEQ`,
+`TBILLPRICE`, `TBILLYIELD`, `AMORDEGRC`, `AMORLINC`, `VDB`, `ISPMT`,
+`DOLLARDE` and `DOLLARFR`. Day counts for `basis` 0-4 come from one module
+(`day_count.h`) that `YEARFRAC` now shares, so a bond function and
+`YEARFRAC` can no longer disagree about two dates; this also corrects
+`YEARFRAC`'s 30/360 end-of-February cases and its actual/actual year over
+more than a year. Coupon dates run back from maturity in steps of 12/frequency
+months (a maturity on a month's last day keeps every coupon there). A
+security with one coupon left accrues simple interest to its redemption, as
+Microsoft's `YIELD` page writes it; `YIELD` and `ODDFYIELD` are solved to full
+precision from the price formula and are `#NUM!` when no yield reaches the
+price. `ACCRINT`, `ODDF*` and `ODDL*` sum over the quasi-coupon periods the
+Microsoft formulas name (`A_i/NL_i`), so a long odd period and `calc_method`
+work. Frequency and basis are truncated; an error value or text argument
+stops the read left to right before any range check gives `#NUM!`; date
+arguments may be text that `DATEVALUE` reads.
+
+**Engineering.** `COMPLEX` and the complex family `IMABS`, `IMARGUMENT`,
+`IMREAL`, `IMAGINARY`, `IMCONJUGATE`, `IMEXP`, `IMLN`, `IMLOG10`, `IMLOG2`,
+`IMSQRT`, `IMPOWER`, the trigonometric and hyperbolic functions with their
+reciprocals, `IMSUM`, `IMSUB`, `IMPRODUCT` and `IMDIV` work on Excel's text
+form (`3+4i`, `j` kept, 15 significant digits, `E` notation, `#NUM!` for text
+that is no complex number, `#VALUE!` for a logical or for `i` and `j`
+mixed); `IMSUM`/`IMPRODUCT` take ranges. `BESSELI/J/K/Y` reproduce Excel's own
+values, which come from the classic polynomial approximations and are not
+exact (`BESSELJ(1.9,2)` is `0.329925829`, not `0.329925728`). `ERF` (any
+limits, also negative), `ERF.PRECISE`, `ERFC`, `ERFC.PRECISE` use the C
+library's. `CONVERT` has Excel's unit table (13 groups, case-sensitive,
+metric prefixes `Y` to `y` and `da`/`e`, squared and cubed on area and volume
+units, binary prefixes `Yi` to `ki` on bit and byte, temperature through
+Celsius); an unknown unit or a mix of groups is `#N/A`.
+
+**Maths.** `ACOT`, `ACOTH`, `FACTDOUBLE`, `ISO.CEILING` (`CEILING.PRECISE`
+under the name ISO/IEC 29500 gives it), `MULTINOMIAL` (exact until it leaves
+a double), `ROMAN` (all five forms; `TRUE` classic, `FALSE` simplified) and
+`SERIESSUM`.
+
+**Honest limits.** `STOCKHISTORY` is not here (it needs a data provider).
+Microsoft publishes no constants for `CONVERT`: the table is the reference
+engine's, to 15 digits, with its quirks (1 lbm = 453.592309748811 g). The
+odd-coupon functions are checked against Microsoft's examples and identities
+(an odd first coupon of exactly one period equals `PRICE`), not against
+another implementation, because LibreOffice has none; `PRICE`, `DURATION`,
+the T-bill functions, `ACCRINT` and the AMOR functions are hand-worked where
+LibreOffice differs from Microsoft's pages (`docs/decisions.md`, D-116, lists
+each). No Microsoft Excel was available: every claim of Excel behaviour is
+from Microsoft's documentation or from the ISO/IEC 29500 and `[MS-XLSX]`
+function lists.
+
 ## Verification
 
 Synthetic test files contain no owner records. Run the calc_engine,

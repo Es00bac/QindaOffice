@@ -1,6 +1,84 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 # Verification
 
+## M100 gates (D-116)
+
+Excel's financial, engineering and maths worksheet functions (74 new
+registry entries). Headless, synthetic data only, no live desktop app, no
+Microsoft Excel (none exists on these machines); builds and tests used the
+configured parallelism (`-j24 -l24`) with
+`QQO_OOXML_SCHEMA_DIR=/home/cabewse/scratch/qqo/ecma-xsd`:
+
+```
+cmake --build --preset dev --target tst_calc_functions tst_calc_functions_m100 \
+    tst_calc_functions_m100_eng tst_calc_completion tst_calc_io_m100 -- -j24 -l24
+ctest --preset dev -R 'tst_calc' -j24 --output-on-failure
+```
+
+- **Oracle fixture.** `tests/fixtures/functions/functions_m100.tsv`
+  (`tools/lo_oracle.py exprs_m100.txt functions_m100.tsv`): **1,117** rows
+  evaluated by LibreOffice 25.2.7, every function with an oracle answer
+  covered (coupons across all bases and month ends, PRICE/YIELD, the
+  discount securities, ACCRINT, ODDL*, DURATION on coupon dates, AMOR*,
+  VDB whole and fractional, DOLLARDE/FR, Bessel, ERF, COMPLEX and every IM*
+  function, CONVERT in every group with prefixes, ROMAN in all forms,
+  SERIESSUM, MULTINOMIAL, YEARFRAC). Complex results compare as numbers (the
+  oracle writes a lower-case `e` and differs in a last digit now and then).
+  The header lists what the oracle answers differently from Microsoft and
+  what is therefore asserted by hand instead.
+- **Beyond the fixture, against the oracle, not committed:** 3,200 random
+  COUP*/PRICE/YIELD calls (only the one-coupon PRICE/YIELD differ, by
+  design), 2,400 discount-security calls (the older LibreOffice day count
+  differs on 30/360 spans starting in February and on actual/actual leap
+  years), 1,450 ACCRINT/ODDL*/VDB/AMOR* calls (three ACCRINT differ through
+  that same day count), 6,000 complex-number calls (agree to 3e-14 of the
+  modulus), 20,000 ROMAN (number, form) pairs
+  (identical), 4,054 CONVERT unit pairs and prefixes (identical but for the
+  `p` alias LibreOffice lacks), 2,501 calls of the simpler maths functions
+  (identical to 1e-9).
+- **Microsoft's examples** (`tst_calc_functions_m100`, `_m100_eng`): 42
+  financial, 25 numeric and 29 text examples from the function pages,
+  each to the digits the page prints, including ODDFPRICE 113.597717,
+  DURATION 5.993775 and Excel's inexact Bessel digits (BESSELJ(1.9,2) =
+  0.329925829).
+- **Identities:** PRICE then YIELD returns the yield on every basis,
+  frequency and month end (single coupon and zero coupon included);
+  MDURATION equals minus the slope of the full price; an odd first or last
+  coupon of exactly one period equals PRICE on bases 0, 1 and 4; ODDFYIELD
+  and ODDLYIELD invert their prices; ARABIC reads ROMAN's five forms for
+  every 37th number.
+- **Hand-worked where the oracle differs:** the last coupon period (simple
+  interest), DURATION off a coupon date, ACCRINT on actual/actual and with
+  calc_method FALSE, a long odd first and last coupon, T-bills on actual
+  days, AMORDEGRC's 15-digit rounding and the AMOR functions' basis 2, VDB's
+  fractional periods, every error kind Microsoft's pages specify (CONVERT
+  `#N/A`, COMPLEX/ROMAN `#VALUE!`, IMARGUMENT(0) `#DIV/0!`, DOLLARDE/FR,
+  ISPMT), `i` mixed with `j`, the E notation and the exact whole powers of
+  complex results, ranges for IMSUM/IMPRODUCT, left-to-right argument errors
+  and text dates.
+- **Interchange.** `tst_calc_io_m100` builds an Excel-shaped package with
+  one formula per new function (cached values 0, spelled as Excel writes
+  them: `_xlfn.` on ACOT, ACOTH, ERF.PRECISE, ERFC.PRECISE, IMCOSH, IMCOT,
+  IMCSC, IMCSCH, IMSEC, IMSECH, IMSINH and IMTAN; ISO.CEILING and the
+  Analysis ToolPak names bare), loads it (the recalculation produces every
+  value), saves it schema-valid, checks the `<f>` text and the cached
+  values, loads it again and compares cell for cell; 49 more names go both
+  ways through `formulaForFile`/`formulaFromFile`; a file with
+  `_xlfn.ISO.CEILING` reads and is written bare.
+- **Whole calc suite:** `ctest --preset dev -R 'tst_calc' -j24` passes
+  **78/78** in 88.8 s (30 calc_engine, 28 calc_io, 20 QindaCalc), the schema
+  gate active; the new binaries add 28 QtTest cases (13 financial, 12
+  engineering and maths, 3 interchange). The owner-workbook and corpus cases
+  skip without `QQO_XLSX_SAMPLE` / `QQO_XLSX_CORPUS`. No UI changed, so no
+  grabs and no fixture regeneration; the ribbon-squeeze and menu-export tests
+  pass unchanged.
+
+Open (also in [QindaCalc](qindacalc.md)): STOCKHISTORY needs a data
+provider; the odd-coupon functions have Microsoft's examples and the
+identities above but no second implementation to compare with; the CONVERT
+constants and Bessel digits are as faithful as Microsoft's pages and the
+reference engine allow.
+
 ## Printing reliability (D-110)
 
 The focused gates are `tst_print_service` and `tst_write_print`; the latter

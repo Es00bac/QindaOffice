@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "functions.h"
 
+#include "day_count.h"
+#include "m100_args.h"
+
 #include <QSet>
 
 #include <QDateTime>
@@ -194,6 +197,7 @@ void registerDateFunctions(QHash<QString, FunctionSpec> &r)
                                   QStringLiteral("dd.MM.yyyy"), QStringLiteral("d.M.yyyy"),
                                   QStringLiteral("MM/dd/yyyy"), QStringLiteral("dd/MM/yyyy"),
                                   QStringLiteral("d. MMMM yyyy"), QStringLiteral("MMMM d, yyyy"),
+                                  QStringLiteral("M/d/yyyy"), // unpadded US dates: "1/25/2011" (M100)
                               };
                               for (const QString &pattern : kPatterns) {
                                   const QDate date = QDate::fromString(s, pattern);
@@ -265,70 +269,22 @@ void registerDateExtraFunctions(QHash<QString, FunctionSpec> &r)
                               if (!s) return Err::Value;
                               return double(dateFromSerial(*s).weekNumber());
                           }});
+    // YEARFRAC counts days through day_count.h, the one copy of Excel's five
+    // conventions that the bond and discount-security functions share (M100,
+    // D-116). Before M100 the 30/360 February cases and actual/actual over
+    // more than a year were answered here with rules of their own.
     r.insert(QStringLiteral("YEARFRAC"),
              FunctionSpec{2, 3, false, [](EvalContext &, const QVector<Arg> &args) -> Value {
-                              const auto s = scalarNumber(args.at(0));
-                              const auto e = scalarNumber(args.at(1));
-                              if (!s || !e) return Err::Value;
-                              int basis = 0;
-                              if (args.size() > 2) {
-                                  const auto b = scalarNumber(args.at(2));
-                                  if (!b) return Err::Value;
-                                  basis = int(*b);
-                                  if (basis < 0 || basis > 4) return Err::Num;
-                              }
-                              QDate start = dateFromSerial(*s);
-                              QDate end = dateFromSerial(*e);
-                              // Excel swaps reversed dates and returns positive fraction
-                              if (start > end) {
-                                  std::swap(start, end);
-                              }
-                              if (basis == 0 || basis == 4) {
-                                  // 30/360 US (basis 0) or 30E/360 (4).
-                                  int d1 = start.day();
-                                  int d2 = end.day();
-                                  if (basis == 0) {
-                                      // US method: last day of Feb -> 30
-                                      if (d1 == 31) d1 = 30;
-                                      if (start.month() == 2 && d1 == start.daysInMonth()) d1 = 30;
-                                      if (d2 == 31 && d1 == 30) d2 = 30;
-                                      if (end.month() == 2 && d2 == end.daysInMonth() && d1 == 30) d2 = 30;
-                                  } else {
-                                      d1 = qMin(d1, 30);
-                                      d2 = qMin(d2, 30);
-                                  }
-                                  return double((end.year() - start.year()) * 360
-                                                + (end.month() - start.month()) * 30
-                                                + (d2 - d1))
-                                      / 360.0;
-                              }
-                              if (basis == 1) {
-                                  // Actual/actual: the year count is 366
-                                  // when the interval contains Feb 29.
-                                  double years = 0;
-                                  QDate cursor = start;
-                                  while (cursor < end) {
-                                      const int y = cursor.year();
-                                      const QDate feb29(y, 2, 29);
-                                      const QDate boundary = feb29.isValid() && feb29 > cursor
-                                          ? feb29
-                                          : QDate(y + 1, 1, 1);
-                                      const QDate stop = qMin(boundary, end);
-                                      years += double(stop.toJulianDay() - cursor.toJulianDay())
-                                          / (feb29.isValid() && cursor <= feb29 && stop > feb29
-                                                 || (feb29.isValid() && boundary == feb29
-                                                     && feb29.isValid() && cursor.year() == y
-                                                     && feb29 > cursor && stop >= feb29)
-                                                 ? 366.0
-                                                 : 365.0);
-                                      cursor = stop;
-                                  }
-                                  return years;
-                              }
-                              if (basis == 2) {
-                                  return (end.toJulianDay() - start.toJulianDay()) / 360.0;
-                              }
-                              return (end.toJulianDay() - start.toJulianDay()) / 365.0;
+                              M100::ArgReader in(args);
+                              const double startSerial = in.date(0);
+                              const double endSerial = in.date(1);
+                              const int basis = M100::wholeNumber(in.numberOr(2, 0.0));
+                              if (!in.ok()) return in.error();
+                              bool valid = true;
+                              const QDate start = M100::wholeDate(startSerial, &valid);
+                              const QDate end = M100::wholeDate(endSerial, &valid);
+                              if (!valid || !DayCount::validBasis(basis)) return Err::Num;
+                              return DayCount::yearFrac(start, end, basis);
                           }});
     const auto holidaySet = [](EvalContext &ctx, const QVector<Arg> &args, int index) {
         QSet<qint64> holidays;

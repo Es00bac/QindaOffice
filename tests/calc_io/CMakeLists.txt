@@ -85,3 +85,8 @@ qqo_add_calc_io_test(tst_calc_io_solver)
 qqo_add_calc_io_test(tst_calc_io_sparklines)
 
 qqo_add_calc_io_test(tst_calc_io_pivot_m90)
+
+# M100 (D-116): the 74 new worksheet functions as Excel spells them in a file
+# (_xlfn. on the 2013-and-later ones, ISO.CEILING bare) - loaded from an
+# Excel-shaped package, recalculated, saved schema-valid, read back equal.
+qqo_add_calc_io_test(tst_calc_io_m100)
