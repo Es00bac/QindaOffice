@@ -119,6 +119,11 @@ struct PatchManifest {
         QHash<QString, QByteArray> cellFormulaXml;
         // M82 (D-091): the sheet's <customSheetViews> (xlsx_views.h).
         QByteArray customViewsXml;
+        // M104 (D-121): the Formulas tab's per-sheet state (xlsx_formulas.h):
+        // <sheetView showFormulas="1">, <ignoredErrors> and <cellWatches>.
+        bool showFormulas = false;
+        QByteArray ignoredErrorsXml;
+        QByteArray cellWatchesXml;
     };
     QList<SheetPatch> sheets;
 
@@ -142,6 +147,7 @@ struct PatchManifest {
 
     // ---- M66 (D-075) ----
     WorkbookProtection protection; // <workbookProtection>, written when set
+    CalcSettings calc;             // M104 (D-121): <calcPr>, written whole (xlsx_formulas.h)
     bool dynamicArrays = false;    // some cell spills: xl/metadata.xml with XLDAPR
     // The file is a macro-enabled workbook (.xlsm): the main part's content
     // type says so and the source's VBA project is carried. For .xlsx the

@@ -287,3 +287,34 @@ target_sources(calc_engine PRIVATE
     src/sheet_qualifier.h
     src/structure_spans.cpp
 )
+# M104 (D-121): the Formulas tab's engine — calculation modes, iterative
+# calculation and precision as displayed (calc_iterate), the catalogue of
+# every function with its category and description (function_catalogue,
+# data/function_catalogue.txt), audit queries, Excel's error-checking rules,
+# the stepping evaluator behind Evaluate Formula, and defined-name edits.
+target_sources(calc_engine PRIVATE
+    src/calc_iterate.cpp
+    src/calc_settings.h
+    src/function_catalogue.cpp
+    src/function_catalogue.h
+    src/audit.cpp
+    src/audit.h
+    src/defined_names.cpp
+    src/defined_names_labels.cpp
+    src/defined_names_internal.h
+    src/defined_names.h
+    src/error_check.cpp
+    src/error_check.h
+    src/error_rules.h
+    src/eval_steps.cpp
+    src/eval_steps_find.cpp
+    src/eval_steps_text.cpp
+    src/eval_steps_internal.h
+    src/eval_steps.h
+    src/structure_audit.cpp
+)
+qt_add_resources(calc_engine calc_function_catalogue
+    PREFIX /qindaoffice/calc
+    BASE data
+    FILES data/function_catalogue.txt
+)

@@ -14,6 +14,7 @@ QQuickRootItem#CalcWindow
               ChartItem#chartSheetChart [hidden]
               QQuickRectangle#boxFocusRing [hidden]
             Box#formulaBar
+              Button#insertFunctionButton
               QQuickRectangle#boxFocusRing [hidden]
               TextField#formulaField
                 IconButton#fieldClear [hidden]
@@ -129,6 +130,7 @@ QQuickRootItem#CalcWindow
               IconButton#fieldClear [hidden]
           QQuickTabButton#ribbonTab_data
           QQuickTabButton#ribbonTab_file
+          QQuickTabButton#ribbonTab_formulas
           QQuickTabButton#ribbonTab_home
           QQuickTabButton#ribbonTab_insert
           QQuickTabButton#ribbonTab_pageLayout

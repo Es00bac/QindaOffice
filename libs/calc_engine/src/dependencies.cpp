@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "dependencies.h"
 
+#include <algorithm>
+
 namespace QindaOffice::Calc {
 
 namespace {
@@ -227,6 +229,99 @@ QVector<CellKey> topoOrder(const QSet<CellKey> &dirty, const DependencyGraph &gr
         }
     }
     return order;
+}
+
+QVector<CycleComponent> orderComponents(const QSet<CellKey> &nodes, const DependencyGraph &graph)
+{
+    // dependency -> dependent edges among `nodes`.
+    QHash<CellKey, QVector<CellKey>> readers;
+    QHash<qint64, QVector<CellKey>> byBand;
+    for (const CellKey &cell : nodes) {
+        byBand[DependencyGraph::bandOf(cell)].append(cell);
+    }
+    for (auto band = byBand.constBegin(); band != byBand.constEnd(); ++band) {
+        const QSet<CellKey> *candidates = graph.bandDependents(band.key());
+        if (candidates == nullptr) {
+            continue;
+        }
+        for (const CellKey &candidate : *candidates) {
+            const QVector<DepTarget> *targets = nodes.contains(candidate) ? graph.targetsFor(candidate) : nullptr;
+            if (targets == nullptr) {
+                continue;
+            }
+            for (const CellKey &cell : band.value()) {
+                if (std::any_of(targets->cbegin(), targets->cend(),
+                                [&cell](const DepTarget &t) { return targetCovers(t, cell); })) {
+                    readers[cell].append(candidate);
+                }
+            }
+        }
+    }
+    // Tarjan's algorithm, iteratively (a chain of a hundred thousand
+    // dependents must not recurse). A component is closed after everything
+    // it reaches, so the components come out downstream first.
+    QVector<CellKey> roots(nodes.constBegin(), nodes.constEnd());
+    std::sort(roots.begin(), roots.end(), [](const CellKey &a, const CellKey &b) { return a.packed < b.packed; });
+    QHash<CellKey, int> order;
+    QHash<CellKey, int> low;
+    QSet<CellKey> onStack;
+    QVector<CellKey> stack;
+    QVector<CycleComponent> out;
+    int counter = 0;
+    struct Frame {
+        CellKey cell;
+        qsizetype next = 0;
+    };
+    for (const CellKey &root : std::as_const(roots)) {
+        if (order.contains(root)) {
+            continue;
+        }
+        QVector<Frame> calls{{root, 0}};
+        order.insert(root, counter);
+        low.insert(root, counter++);
+        stack.append(root);
+        onStack.insert(root);
+        while (!calls.isEmpty()) {
+            Frame &frame = calls.last();
+            const QVector<CellKey> next = readers.value(frame.cell);
+            if (frame.next < next.size()) {
+                const CellKey reader = next.at(frame.next++);
+                if (!order.contains(reader)) {
+                    order.insert(reader, counter);
+                    low.insert(reader, counter++);
+                    stack.append(reader);
+                    onStack.insert(reader);
+                    calls.append({reader, 0});
+                } else if (onStack.contains(reader)) {
+                    low[frame.cell] = qMin(low.value(frame.cell), order.value(reader));
+                }
+                continue;
+            }
+            const CellKey done = frame.cell;
+            calls.removeLast();
+            if (!calls.isEmpty()) {
+                low[calls.last().cell] = qMin(low.value(calls.last().cell), low.value(done));
+            }
+            if (low.value(done) != order.value(done)) {
+                continue;
+            }
+            CycleComponent component;
+            for (;;) {
+                const CellKey member = stack.takeLast();
+                onStack.remove(member);
+                component.cells.append(member);
+                if (member == done) {
+                    break;
+                }
+            }
+            std::sort(component.cells.begin(), component.cells.end(),
+                      [](const CellKey &a, const CellKey &b) { return a.packed < b.packed; });
+            component.cyclic = component.cells.size() > 1 || readers.value(done).contains(done);
+            out.append(std::move(component));
+        }
+    }
+    std::reverse(out.begin(), out.end()); // upstream first
+    return out;
 }
 
 } // namespace QindaOffice::Calc

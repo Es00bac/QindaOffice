@@ -91,6 +91,7 @@ struct ExcelWorkbook {
     QByteArray workbookPr = QByteArrayLiteral("<workbookPr/>");
     QByteArray beforeBookViews; // workbookProtection
     QByteArray afterSheets;     // externalReferences (before definedNames)
+    QByteArray calcPrAttributes; // M104 (D-121): extra attributes of <calcPr> (calcMode, iterate, …)
     QByteArray afterCalcPr;     // pivotCaches … extLst
     QByteArray workbookRootAttributes;
     QList<ExcelRel> workbookRels; // fixed ids, after the generated ones
@@ -198,7 +199,7 @@ struct ExcelWorkbook {
                            + (definedNames.isEmpty() ? QByteArray()
                                                      : QByteArrayLiteral("<definedNames>") + definedNames
                                                            + QByteArrayLiteral("</definedNames>"))
-                           + QByteArrayLiteral("<calcPr calcId=\"191029\"/>") + afterCalcPr
+                           + QByteArrayLiteral("<calcPr calcId=\"191029\"") + calcPrAttributes + QByteArrayLiteral("/>") + afterCalcPr
                            + QByteArrayLiteral("</workbook>"),
                        mainContentType.isEmpty() ? ct + QStringLiteral("sheet.main+xml") : mainContentType);
         return writer.toZip();

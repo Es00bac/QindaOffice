@@ -2,9 +2,11 @@
 #include "calc_host.h"
 
 #include "calc_clipboard.h"
+#include "calc_formulas.h"
 #include "spreadsheet_item.h"
 #include "standard_actions.h"
 
+#include "defined_names.h"
 #include "parser.h"
 #include "preferences.h"
 #include "sheet.h"
@@ -66,6 +68,8 @@ CalcHost::CalcHost()
     createM90Actions();        // Solver, sparklines, table design (M90)
     m_links = new CalcLinks(this); // Edit Links (M103, D-119)
     m_links->createActions(actions());
+    m_formulas = new CalcFormulas(this); // the Formulas tab (M104, D-121)
+    m_formulas->createActions(actions());
     createAssistant();
     insertMenus();
     insertLookMenus();         // M99
@@ -77,6 +81,7 @@ CalcHost::CalcHost()
     insertViewMenus();
     insertM90Menus();
     m_links->insertMenus(menuTree());
+    m_formulas->insertMenus(menuTree());
     wireEditCommands();
     // Undo of a sheet insert/delete (or a load) changes the sheet list.
     connect(m_document, &SpreadsheetDocument::structureChanged, this, [this] {
@@ -194,6 +199,7 @@ void CalcHost::wireGrid()
     });
     connect(m_grid, &SpreadsheetItem::outlineLevelClicked, this, &CalcHost::showOutlineLevel);
     wirePivotGrid(); // M74: a double click on a PivotTable value drills down
+    m_formulas->gridAttached(m_grid); // M104: arrows, error indicators, range picking
     connect(m_grid, &SpreadsheetItem::outlineToggled, this, &CalcHost::toggleOutlineGroup);
 }
 
@@ -213,6 +219,9 @@ void CalcHost::syncFromCursor()
     syncViewsFromCursor();      // M82
     syncM90FromCursor();        // M90
     m_links->sync(actions());   // M103: Edit Links needs a link
+    m_syncing = true;
+    m_formulas->sync(actions()); // M104
+    m_syncing = false;
 }
 
 void CalcHost::commitInput(const CellAddr &addr, const QString &input)
@@ -231,6 +240,7 @@ void CalcHost::commitInput(const CellAddr &addr, const QString &input)
 
 void CalcHost::documentReplaced()
 {
+    m_formulas->resetSession(); // M104
     if (m_document->activeSheet() >= m_document->workbook()->sheetCount()) {
         m_document->setActiveSheet(0);
     }
@@ -455,8 +465,18 @@ void CalcHost::commitNameBox(const QString &rawText)
         showStatusMessage(tr("%1 = %2").arg(text.toUpper(), rangeRefText(*existing)));
         return;
     }
+    // A name scoped to this sheet, a constant, formula or LAMBDA name: where it points, if it points anywhere (M104).
+    if (const auto target = nameRangeTarget(*m_document->workbook(), text, m_document->activeSheet(), cursor())) {
+        goToRange(*target);
+        showStatusMessage(tr("%1 = %2").arg(text, rangeRefText(*target)));
+        return;
+    }
     if (!isDefinableName(text)) {
         showStatusMessage(tr("“%1” is not a cell reference or a usable name.").arg(text), 8000);
+        return;
+    }
+    if (const QString problem = nameProblem(*m_document->workbook(), text, -1); !problem.isEmpty()) {
+        showStatusMessage(problem, 8000);
         return;
     }
     RangeRef target;
@@ -504,6 +524,10 @@ void CalcHost::updateSelectionStatus()
     }
     const qreal zoom = m_grid != nullptr ? m_grid->zoom() : 1.0;
     summary += tr("   Zoom: %1%").arg(qRound(zoom * 100));
+    // M104 (D-121): "Calculate" while a manual workbook has stale cells, and the circular references.
+    if (const QString formulas = m_formulas != nullptr ? m_formulas->statusText() : QString(); !formulas.isEmpty()) {
+        summary += QStringLiteral("   ") + formulas;
+    }
     setStatusInfo(summary);
 }
 

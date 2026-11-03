@@ -62,6 +62,20 @@ set(qindacalc_qml
     qml/SparklineHiddenDialog.qml
     # M103 (D-119): Data ▸ Edit Links.
     qml/EditLinksDialog.qml
+    # M104 (D-121): the Formulas tab.
+    qml/AddWatchDialog.qml
+    qml/CalcFormulaDialogs.qml
+    qml/CreateNamesDialog.qml
+    qml/ErrorCheckingDialog.qml
+    qml/EvaluateFormulaDialog.qml
+    qml/FormulaOptionsDialog.qml
+    qml/FunctionArgumentsDialog.qml
+    qml/InsertFunctionDialog.qml
+    qml/NameEditDialog.qml
+    qml/NameManagerDialog.qml
+    qml/PasteNamesDialog.qml
+    qml/ReferenceField.qml
+    qml/WatchWindow.qml
 )
 foreach(qml_file IN LISTS qindacalc_qml)
     get_filename_component(qml_name "${qml_file}" NAME)
@@ -155,6 +169,17 @@ qt_add_qml_module(qindacalc_app
         src/calc_links.cpp src/calc_links.h
         src/calc_recovery_links.cpp src/calc_recovery_links.h
         src/calc_recovery_values.cpp src/calc_recovery_values.h
+        # M104 (D-121): the Formulas tab - the controller, its document operations and recovery
+        src/calc_formulas_ops.cpp
+        src/calc_formulas.cpp src/calc_formulas.h
+        src/calc_formulas_library.cpp
+        src/calc_formulas_names.cpp
+        src/calc_formulas_audit.cpp
+        src/calc_formulas_errors.cpp
+        src/calc_formulas_calc.cpp
+        src/calc_audit_view.h
+        src/spreadsheet_item_audit.cpp
+        src/calc_recovery_formulas.cpp src/calc_recovery_formulas.h
     QML_FILES ${qindacalc_qml}
 )
 target_include_directories(qindacalc_app PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)

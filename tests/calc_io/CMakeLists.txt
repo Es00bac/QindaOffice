@@ -113,3 +113,7 @@ qqo_add_calc_io_test(tst_calc_io_lambda)
 qqo_add_calc_io_test(tst_calc_io_extlinks)
 qqo_add_calc_io_test(tst_calc_io_extlinks_libre)
 set_tests_properties(tst_calc_io_extlinks tst_calc_io_extlinks_libre PROPERTIES TIMEOUT 600)
+# M104 (D-121): <calcPr> (mode, iteration, precision), Show Formulas, Ignore
+# Error and the Watch Window's cells, and defined names' comments — from
+# Excel-shaped packages, through a save, schema-valid.
+qqo_add_calc_io_test(tst_calc_io_formulas)

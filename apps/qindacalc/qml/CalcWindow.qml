@@ -179,7 +179,18 @@ OfficeWindow {
                         Keys.onEscapePressed: { text = window.calc.cursorText; gridHost.grid.forceActiveFocus() }
                         Connections { target: window.calc; function onCursorChanged() { if (!nameBox.activeFocus) nameBox.text = window.calc.cursorText } }
                     }
-                    Tk.Mono { text: "fx"; Tk.Flex.shrink: 0 }
+                    // M104 (D-121): Excel's fx — Function Arguments for the call under the caret, or Insert
+                    // Function. It takes no focus, so the caret stays where it was in the formula bar.
+                    Tk.Button {
+                        objectName: "insertFunctionButton"
+                        small: true
+                        variant: "ghost"
+                        text: "fx"
+                        tooltip: qsTr("Insert Function (Shift+F3)")
+                        focusPolicy: Qt.NoFocus
+                        Tk.Flex.shrink: 0
+                        onClicked: window.host.actions.trigger("calcInsertFunctionAction")
+                    }
                     Tk.TextField {
                         id: formulaField
                         objectName: "formulaField"
@@ -435,6 +446,8 @@ OfficeWindow {
         target: window.calc.links
         function onEditLinksRequested() { editLinks.load(); editLinks.open() }
     }
+    // M104 (D-121): the Formulas tab's dialogs, the pick bar and the Watch Window.
+    CalcFormulaDialogs { host: window.calc; hostItem: window.contentItem; formulaField: formulaField; parentWindow: window }
     ValidationDialog { id: validation; host: window.calc }
     CommentDialog { id: commentDialog; onCommentApplied: function(text) { window.calc.setCommentText(text) } }
     FilterPopover { id: filterPopover; onFilterApplied: function(column, kept) { window.calc.applyFilterValues(column, kept) } }

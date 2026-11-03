@@ -53,6 +53,9 @@ WorkbookSnapshot takeSnapshot(const CalcEng::Workbook &workbook, qint32 activeSh
         ss.keptRules = sheet.keptRules();
         ss.customViews = sheet.customViews();
         ss.sparklines = sheet.sparklineGroups();
+        ss.showFormulas = sheet.showFormulas();    // M104 (D-121)
+        ss.ignoredErrors = sheet.ignoredErrors();
+        ss.watches = sheet.watches();
         snap.sheets.append(ss);
     }
     // The style table is indexed by position; copy through the public
@@ -75,6 +78,7 @@ WorkbookSnapshot takeSnapshot(const CalcEng::Workbook &workbook, qint32 activeSh
     snap.pivotCaches = workbook.pivotCaches;
     snap.customViews = workbook.customViews;
     snap.externalLinks = workbook.externalLinks; // M103
+    snap.calc = workbook.calcSettings();
     return snap;
 }
 
@@ -124,6 +128,9 @@ void restoreSnapshot(CalcEng::Workbook *workbook, const WorkbookSnapshot &snapsh
         sheet.setKeptRules(ss.keptRules);
         sheet.setCustomViews(ss.customViews);
         sheet.setSparklineGroups(ss.sparklines);
+        sheet.setShowFormulas(ss.showFormulas);
+        sheet.setIgnoredErrors(ss.ignoredErrors);
+        sheet.setWatches(ss.watches);
     }
     fresh.replaceStyles(snapshot.styles); // the exact table the style ids index
     // Named ranges: defineName resolves through the host; the fresh book
@@ -141,6 +148,8 @@ void restoreSnapshot(CalcEng::Workbook *workbook, const WorkbookSnapshot &snapsh
     fresh.pivotCaches = snapshot.pivotCaches;
     fresh.customViews = snapshot.customViews;
     fresh.externalLinks = snapshot.externalLinks; // before the recalculation below reads their caches (M103)
+    // The settings before the recalculation below: iteration decides what a cycle becomes (M104).
+    fresh.setCalcSettings(snapshot.calc);
 
     // Re-register the dependency index from the restored ASTs and recalc
     // everything once (restores volatile and cycle-detected state).

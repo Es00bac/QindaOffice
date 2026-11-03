@@ -3,6 +3,7 @@
 
 #include "cell.h"
 #include "data_table.h"
+#include "error_rules.h"
 #include "hyperlink.h"
 #include "outline.h"
 #include "pivot.h"
@@ -290,6 +291,30 @@ public:
     [[nodiscard]] const QList<PivotTable> &pivots() const { return m_pivots; }
     void setPivots(QList<PivotTable> pivots) { m_pivots = std::move(pivots); }
     [[nodiscard]] QList<PivotTable> &mutablePivots() { return m_pivots; }
+    // ---- M104 (D-121): the Formulas tab's per-sheet state ----
+    // Formulas ▸ Show Formulas (Ctrl+`): the sheet's cells show their
+    // formulas, not their values (<sheetView showFormulas>).
+    [[nodiscard]] bool showFormulas() const { return m_showFormulas; }
+    void setShowFormulas(bool on) { m_showFormulas = on; }
+    // Error Checking ▸ Ignore Error: <ignoredErrors>, the cells and rules the
+    // sheet's green indicators skip. Range-addressed: structural edits move
+    // them, undo and recovery carry them.
+    [[nodiscard]] const QList<IgnoredError> &ignoredErrors() const { return m_ignoredErrors; }
+    void setIgnoredErrors(QList<IgnoredError> errors) { m_ignoredErrors = std::move(errors); }
+    [[nodiscard]] bool isErrorIgnored(const CellAddr &addr, ErrorRule rule) const
+    {
+        for (const IgnoredError &entry : m_ignoredErrors) {
+            if (entry.covers(addr, rule)) {
+                return true;
+            }
+        }
+        return false;
+    }
+    // The Watch Window's cells on this sheet (<cellWatches>), in the order
+    // they were added.
+    [[nodiscard]] const QList<CellAddr> &watches() const { return m_watches; }
+    void setWatches(QList<CellAddr> watches) { m_watches = std::move(watches); }
+
     // Drops a cell's CONTENT, keeping its style (the spill engine removes
     // spilled values from cells the user may have formatted).
     bool dropCellContent(const CellAddr &addr) { return m_cells.remove(addr.key()) > 0; }
@@ -332,6 +357,9 @@ private:
     QList<KeptRule> m_keptRules;       // M78
     QList<CustomView> m_customViews;   // M82
     QList<SparklineGroup> m_sparklines; // M90
+    bool m_showFormulas = false;           // M104
+    QList<IgnoredError> m_ignoredErrors;   // M104
+    QList<CellAddr> m_watches;             // M104
 };
 
 } // namespace QindaOffice::Calc

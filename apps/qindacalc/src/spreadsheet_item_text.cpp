@@ -22,13 +22,22 @@ std::optional<TextPiece> buildTextPiece(const PieceContext &context, const CellL
 {
     const Sheet &sheet = *context.sheet;
     const Cell *cellData = sheet.cellAt(own.addr);
-    if (cellData == nullptr || isBlank(cellData->value) || own.conditional.hideValue) {
+    if (cellData == nullptr || own.conditional.hideValue) {
+        return std::nullopt;
+    }
+    // Show Formulas (M104, D-121): a formula cell shows its formula as text and
+    // every cell its value unformatted — Excel's Ctrl+`.
+    const bool formulaView = sheet.showFormulas();
+    const Value value = formulaView && cellData->hasFormula() ? Value(QStringLiteral("=") + cellData->formula)
+                                                              : cellData->value;
+    if (isBlank(value)) {
         return std::nullopt;
     }
     const CellStyle *style = own.style;
-    const QString code = style != nullptr && !style->numberFormat.isEmpty() ? style->numberFormat : QStringLiteral("General");
+    const QString code = !formulaView && style != nullptr && !style->numberFormat.isEmpty() ? style->numberFormat
+                                                                                            : QStringLiteral("General");
     const NumberFormat format(code);
-    const FormattedText formatted = format.format(cellData->value);
+    const FormattedText formatted = format.format(value);
     TextPiece piece;
     piece.addr = own.addr;
     piece.cell = own.rect;
@@ -86,11 +95,11 @@ std::optional<TextPiece> buildTextPiece(const PieceContext &context, const CellL
         text.ink = kInk;
     }
     piece.onCursor = own.selected && own.cursor;
-    const CellHorizontal layout = horizontalLayout(cellData->value, style, own.merged);
+    const CellHorizontal layout = horizontalLayout(value, style, own.merged);
     text.horizontal = layout.align;
     text.wrap = style != nullptr && style->wrap;
     // The runs apply while the text shown is the cell's own.
-    if (cellData->rich != nullptr && isText(cellData->value) && formatted.text == std::get<QString>(cellData->value)) {
+    if (cellData->rich != nullptr && isText(value) && formatted.text == std::get<QString>(value)) {
         text.rich = cellData->rich.get();
     }
     // A compact form's label sits one indent per level (M74); an icon
@@ -102,7 +111,7 @@ std::optional<TextPiece> buildTextPiece(const PieceContext &context, const CellL
     const qreal room = own.rect.width() - 2 * kInset - extra - indentWidth(text);
     QString shown = formatted.text;
     if (layout.numeric) {
-        shown = fittedNumber(std::get<double>(cellData->value), shown, format.isGeneral(), room, measure);
+        shown = fittedNumber(std::get<double>(value), shown, format.isGeneral(), room, measure);
     }
     if (layout.fill) {
         shown = filledText(shown, room, measure);

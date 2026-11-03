@@ -90,4 +90,20 @@ private:
                                          const DependencyGraph &graph,
                                          QSet<CellKey> *cycles);
 
+// One strongly connected set of formula cells (M104, D-121): `cyclic` when
+// the cells read one another (or one cell reads itself) — a circular
+// reference — and false for a cell no cycle holds.
+struct CycleComponent {
+    QVector<CellKey> cells; // in sheet, row, column order
+    bool cyclic = false;
+};
+
+// The graph restricted to `nodes`, cut into strongly connected components
+// and ordered upstream first: a component follows every component whose
+// cells it reads. Edges are the exact ones topoOrder uses (a dependent's
+// recorded targets cover the cell), so a band's over-approximation never
+// makes a cycle. Used for what topoOrder leaves over: the circular cells
+// and everything that reads them.
+[[nodiscard]] QVector<CycleComponent> orderComponents(const QSet<CellKey> &nodes, const DependencyGraph &graph);
+
 } // namespace QindaOffice::Calc

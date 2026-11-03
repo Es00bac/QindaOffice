@@ -522,6 +522,119 @@ workbook without links.
 - External references in conditional formats, validations and charts are
   not evaluated.
 
+## M104 the Formulas tab
+
+M104 / D-121 adds Excel's Formulas tab, between Page Layout and Data, with
+Excel's four groups. Every command is an action with a stable id and is in the
+panel's **Formulas** menu. The 505 function commands (`calcFunction_<NAME>`,
+`.` written `_`) are in the ribbon's category drop-downs and Insert Function
+only: the desktop's menu validator takes 1,024 items in a whole tree, and every
+function would have used half of them (the panel and Search Commands are built
+from the menu tree). The panel has Formulas ▸ Function Library with the twelve
+categories (`calcFunctionCategory_<Category>`), each opening Insert Function on
+its list, and AutoSum's Average, Count, Max, Min and More Functions (Sum is the
+Data menu's existing item: an id may appear once in the panel). F3 is Paste
+Names here, as in Excel, so Find Next moved to Shift+F4 (Ctrl+Shift+F4 for
+Previous). **Formula Options…** (under Calculation Options) holds the
+per-workbook settings of Excel's File ▸ Options ▸ Formulas — calculation,
+iteration, precision as displayed, the error-checking rules; Preferences stay
+the per-user ones.
+
+**Function Library.** *Insert Function* (Shift+F3, the fx button) searches the
+names and descriptions of every function or lists a category (Most Recently
+Used, All, Financial, Date & Time, Math & Trig, Statistical, Lookup &
+Reference, Database, Text, Logical, Information, Engineering, Compatibility,
+Web), with the syntax and a one-line description; OK opens *Function
+Arguments*: a field per argument from `function_signatures.txt` (a field more
+once the last one is used, up to the function's limit), each argument's
+value, the result and the formula OK enters in the cell as one undo step. A
+call already in the formula reopens with its arguments — the innermost call
+the formula bar's caret is in (fx on a cell holds no caret, so it takes the
+call at the start of the formula; with none, Insert Function opens). Every
+reference field has Excel's collapse button: the dialog hides, a small pick bar
+that does not block the grid shows the selection as a reference (with the
+sheet's name when another sheet is on show), and Done returns to the
+dialog and the formula's sheet. The category drop-downs list every function of
+the category; Recently Used (the last ten, in the app's `functions.json` under
+its config dir) and AutoSum's Sum, Average, Count Numbers, Max and Min work
+like the Home tab's AutoSum. The
+catalogue is `libs/calc_engine/data/function_catalogue.txt` (category and
+description for each of the 505 functions the engine registers, LAMBDA, LET
+and ISOMITTED among them); `tst_calc_catalogue` fails for a registered
+function without a line and for a line without a function. Cube functions do
+not exist here, so there is no Cube category.
+
+**Defined Names.** *Name Manager* (Ctrl+F3) lists every name and table —
+Name, Value, Refers To, Scope, Comment — with New…, Edit… and Delete (each its
+own undo step) and Excel's filters; its Refers-to box edits the selected name
+in place. *Define Name* checks Excel's rules (a letter, `_` or `\` first;
+letters, digits, `.` and `_`; no spaces; not a cell reference in A1 or R1C1
+style, not TRUE/FALSE, not a table's name; 255 characters) and takes a scope,
+a comment and what it refers to — a reference picked on the sheet, a value, a
+formula or a LAMBDA. A relative reference is counted from the active cell and
+stored as Excel stores it. Renaming a name rewrites the cells, other names,
+conditional formats and validations that use it; deleting leaves `#NAME?`.
+*Use in Formula* lists the names a formula on the sheet can use; *Paste Names*
+(F3) pastes one into the formula bar or writes the whole list. *Create from
+Selection* makes names from the labels of the top row, left column, bottom row
+and right column, saying how many it makes and which it replaces. Comments are
+`definedName@comment`; the name box goes to scoped and constant names too.
+
+**Formula Auditing.** *Trace Precedents / Dependents* draw Excel's arrows over
+the grid — a dot where a range starts, a box round a block, blue arrows, red
+where the source shows an error, dashed black to or from a worksheet icon for
+another sheet — and each repeat goes one level further; *Remove Arrows* takes
+all, precedent or dependent ones off. An arrow set is dropped when the cell it
+was drawn for no longer holds the formula it had (edited, or moved by an insert
+or delete), and is drawn again from the model after any other edit. *Show Formulas* (Ctrl+`) is per sheet
+(`sheetView@showFormulas`). *Error Checking* paints Excel's green triangles
+(background checking) and steps through the sheet's errors with the fix of
+each rule, Help on this error, Show Calculation Steps, Ignore Error
+(`<ignoredErrors>`, read and written) and Edit in Formula Bar; the nine rules
+and their switches are in Formula Options. *Trace Error* draws the chain back
+to the source; *Circular References* lists the cells of each cycle and goes to
+one; *Evaluate Formula* underlines the next part, replaces it with its value
+and has Step In, Step Out and Restart over the engine's real evaluator
+(`eval_steps.h`: every step is what `evalNode`/`evalArg` answer, so the last is
+the cell's value — checked on a corpus including LET, LAMBDA, arrays and
+errors). The *Watch Window* is a window of its own listing Book, Sheet, Name,
+Cell, Value and Formula that follow every recalculation; watches are the
+sheets' `<cellWatches>`, undoable and recovered.
+
+**Calculation.** Automatic, Automatic Except for Data Tables and Manual are
+`<calcPr calcMode>`; in Manual an edit calculates the formula it wrote and
+leaves what reads it (and every volatile cell) stale — the status bar says
+*Calculate* — until Calculate Now (F9) or Calculate Sheet (Shift+F9);
+*Recalculate workbook before saving* (`calcOnSave`) does it on save.
+**Iterative calculation** (`iterate`, `iterateCount` 100, `iterateDelta`
+0.001): with it on, a circular reference is calculated again and again — in
+sheet, row, column order, each cell reading the newest value of the others —
+until no cell of it moved by more than Maximum Change or Maximum Iterations
+sweeps were made, and what only reads the cycle is calculated once after it;
+the cycle's cells are calculated by every calculation, so a counter
+`=A1+1` steps by the iteration count, and the status bar does not name them
+(it says `Circular References: B2` only while iteration is off). With it off
+the cycle (and what reads it) is the error value `Err:522`, as before M104
+(Excel shows 0 where this shows an error), and a new cycle shows Excel's
+warning once per workbook session. **Precision as displayed** (`fullPrecision="0"`) rounds the numbers
+to their formats, permanently, after a warning.
+
+**Honest limits.** R1C1 reference style is not implemented (no partial option:
+the workbook's `refMode` is kept as read). Define Name has no Apply Names, and
+Excel's smart tag next to an error cell is replaced by the Error Checking
+dialog. Error Checking's rules are the engine's reading of Excel's nine (they
+are listed in `error_check.h`; Excel does not publish its algorithms) — in
+particular "inconsistent formula" needs formulas on both sides of the cell,
+"omits adjacent cells" looks at one-row and one-column ranges only, and a
+two-digit year is recognised in m/d/yy, d-Mon-yy and Mon d, yy text. Evaluate
+Formula does not step into a LAMBDA's body (an application is one part) or
+into names. Show Formulas does not widen the columns and does not print
+formulas. Precision as displayed rounds General-format numbers not at all and
+date-and-time or scientific formats not at all; a number format changed
+afterwards does not round what is already stored. Calculate Sheet brings the
+active sheet up to date and leaves the other sheets' stale cells marked
+(*Calculate*) until Calculate Now, as in Excel.
+
 ## Verification
 
 Synthetic test files contain no owner records. Run the calc_engine,

@@ -84,7 +84,7 @@ struct CarriedElement {
 // in a VML part of their own (legacyDrawingHF, carried with its shapes in a
 // fresh id block by xlsx_carry_sheet.cpp) or a drawing (drawingHF).
 inline constexpr CarriedElement kCarriedSheetElements[] = {
-    {"customProperties", false}, {"ignoredErrors", true}, {"drawingHF", false},
+    {"customProperties", false}, {"drawingHF", false}, // ignoredErrors is modelled since M104 (xlsx_formulas.h)
     {"picture", false}, {"oleObjects", false}, {"controls", false}, {"webPublishItems", false},
 };
 

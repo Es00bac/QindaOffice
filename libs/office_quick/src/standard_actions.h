@@ -296,6 +296,38 @@ inline const char kCalcTableResize[] = "calcTableResizeAction";
 inline const char kCalcPivotCalculatedField[] = "calcPivotCalculatedFieldAction";
 // M103 (D-119): Data ▸ Queries & Connections ▸ Edit Links.
 inline const char kCalcEditLinks[] = "calcEditLinksAction";
+// M104 (D-121): the Formulas tab. A function of the Function Library's
+// drop-downs is calcFunction_<NAME with '.' as '_'>, and the panel's Function
+// Library entries are calcFunctionCategory_<Financial|Logical|Text|DateTime|
+// LookupReference|MathTrig|Statistical|Engineering|Database|Information|
+// Compatibility|Web>: app-scoped literals (calcPivotStyle_* is the precedent).
+inline const char kCalcInsertFunction[] = "calcInsertFunctionAction";
+inline const char kCalcAutoSumAverage[] = "calcAutoSumAverageAction";
+inline const char kCalcAutoSumCount[] = "calcAutoSumCountAction";
+inline const char kCalcAutoSumMax[] = "calcAutoSumMaxAction";
+inline const char kCalcAutoSumMin[] = "calcAutoSumMinAction";
+inline const char kCalcAutoSumMore[] = "calcAutoSumMoreAction";
+inline const char kCalcNameManager[] = "calcNameManagerAction";
+inline const char kCalcDefineName[] = "calcDefineNameAction";
+inline const char kCalcPasteNames[] = "calcPasteNamesAction";
+inline const char kCalcCreateNames[] = "calcCreateNamesAction";
+inline const char kCalcTracePrecedents[] = "calcTracePrecedentsAction";
+inline const char kCalcTraceDependents[] = "calcTraceDependentsAction";
+inline const char kCalcRemoveArrows[] = "calcRemoveArrowsAction";
+inline const char kCalcRemovePrecedentArrows[] = "calcRemovePrecedentArrowsAction";
+inline const char kCalcRemoveDependentArrows[] = "calcRemoveDependentArrowsAction";
+inline const char kCalcShowFormulas[] = "calcShowFormulasAction";
+inline const char kCalcErrorChecking[] = "calcErrorCheckingAction";
+inline const char kCalcTraceError[] = "calcTraceErrorAction";
+inline const char kCalcCircularReferences[] = "calcCircularReferencesAction";
+inline const char kCalcEvaluateFormula[] = "calcEvaluateFormulaAction";
+inline const char kCalcWatchWindow[] = "calcWatchWindowAction";
+inline const char kCalcCalcAutomatic[] = "calcCalcAutomaticAction";
+inline const char kCalcCalcExceptTables[] = "calcCalcExceptTablesAction";
+inline const char kCalcCalcManual[] = "calcCalcManualAction";
+inline const char kCalcCalculateNow[] = "calcCalculateNowAction";
+inline const char kCalcCalculateSheet[] = "calcCalculateSheetAction";
+inline const char kCalcFormulaOptions[] = "calcFormulaOptionsAction";
 
 // QindaShow commands.
 inline const char kShowFillColor[] = "showFillColorAction";

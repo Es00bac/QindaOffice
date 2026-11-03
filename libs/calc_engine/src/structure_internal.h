@@ -146,6 +146,9 @@ void orderSpans(Workbook &book);
 // applyStructureEdit BEFORE the cells move (it reads the pre-edit sheet
 // name) and before the reindex.
 void moveSheetFeatures(Workbook &book, const StructureEdit &edit);
+// M104 (D-121), structure_audit.cpp: the edited sheet's ignored errors
+// and watched cells move with their rows and columns.
+void moveAuditState(Workbook &book, const StructureEdit &edit);
 // A sheet rename re-points internal link locations; a removal (`to`
 // empty) leaves them as they are — a dead link, the way Excel keeps one.
 void requalifyLinkLocations(Workbook &book, const QString &from, const QString &to);

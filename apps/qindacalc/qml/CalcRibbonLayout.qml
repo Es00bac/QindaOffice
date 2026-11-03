@@ -81,6 +81,72 @@ QtObject {
         }
     }
 
+    // M104 (D-121): the Formulas tab. A function drop-down lists the functions
+    // of a category as the app's calcFunction_* actions and ends, as Excel's do,
+    // with the entry that opens Insert Function on that category (the panel's
+    // Function Library item: calcFunctionCategory_<Category>); Recently Used and
+    // Use in Formula are drop-downs over live lists (the functions last used, the
+    // names a formula can use), so they are slots, like the font box.
+    function functionMenu(category) {
+        if (layout.host === null) return []
+        const opener = "calcFunctionCategory_" + category.replace(/\s*&\s*/g, "").replace(/\s+/g, "")
+        return layout.host.formulas.categoryActionIds(category).concat(["|", opener])
+    }
+    property Component recentSlot: Component {
+        Tk.RibbonButton {
+            id: button
+            objectName: "recentFunctionsButton"
+            size: "small"
+            iconName: "history"
+            hasMenu: true
+            text: qsTr("Recently Used")
+            enabled: layout.host !== null && layout.host.formulas.recentFunctions.length > 0
+            onClicked: menu.popup(button, Qt.point(0, button.height))
+            Tk.Menu {
+                id: menu
+                Repeater {
+                    model: layout.host !== null ? layout.host.formulas.recentFunctions : []
+                    Tk.MenuItem {
+                        required property string modelData
+                        objectName: "recentFunction_" + modelData
+                        text: modelData
+                        onTriggered: layout.host.formulas.openFunction(modelData)
+                    }
+                }
+            }
+        }
+    }
+    property Component useNameSlot: Component {
+        Tk.RibbonButton {
+            id: button
+            objectName: "useInFormulaButton"
+            size: "small"
+            iconName: "clipboard-paste"
+            hasMenu: true
+            text: qsTr("Use in Formula")
+            onClicked: menu.popup(button, Qt.point(0, button.height))
+            Tk.Menu {
+                id: menu
+                Repeater {
+                    model: layout.host !== null ? layout.host.formulas.nameChoices : []
+                    Tk.MenuItem {
+                        required property var modelData
+                        objectName: "useName_" + modelData.name
+                        text: modelData.name
+                        onTriggered: layout.host.formulas.useName(modelData.name)
+                    }
+                }
+                Tk.MenuSeparator { visible: layout.host !== null && layout.host.formulas.nameChoices.length > 0 }
+                Tk.MenuItem {
+                    objectName: "useNamePasteNames"
+                    text: qsTr("Paste Names…")
+                    shortcut: "F3"
+                    onTriggered: layout.host.actions.trigger("calcPasteNamesAction")
+                }
+            }
+        }
+    }
+
     readonly property var tabs: [
         StandardRibbon.fileTab([], ["calcTemplate_Budget", "calcTemplate_Invoice"], []),
         { id: "home", label: qsTr("Home"), keyTip: "H", groups: [
@@ -199,6 +265,47 @@ QtObject {
                    menu: ["calcScaleNoneAction", "calcScaleFitSheetAction", "calcScaleFitColumnsAction", "calcScaleFitRowsAction"] }]] },
             { id: "sheetOptions", label: qsTr("Sheet Options"), items: [
                 "calcPrintGridlinesAction", "calcPrintHeadingsAction"] }
+        ] },
+        // ---- Formulas (M104, D-121): Excel's tab ----
+        { id: "formulas", label: qsTr("Formulas"), keyTip: "M", groups: [
+            { id: "functionLibrary", label: qsTr("Function Library"), items: [
+                { action: "calcInsertFunctionAction", size: "large", label: qsTr("Insert Function") },
+                { id: "autoSum", action: "calcAutoSumAction", split: true, size: "large", label: qsTr("AutoSum"), iconName: "sigma",
+                  menu: ["calcAutoSumAction", "calcAutoSumAverageAction", "calcAutoSumCountAction", "calcAutoSumMaxAction",
+                         "calcAutoSumMinAction", "|", "calcAutoSumMoreAction"] },
+                { id: "recentFunctions", component: recentSlot },
+                { id: "fnFinancial", label: qsTr("Financial"), iconName: "banknote", menu: layout.functionMenu("Financial") },
+                { id: "fnLogical", label: qsTr("Logical"), iconName: "circle-help", menu: layout.functionMenu("Logical") },
+                { id: "fnText", label: qsTr("Text"), iconName: "type", menu: layout.functionMenu("Text") },
+                { id: "fnDate", label: qsTr("Date && Time"), iconName: "calendar-clock", menu: layout.functionMenu("Date & Time") },
+                { id: "fnLookup", label: qsTr("Lookup && Reference"), iconName: "search", menu: layout.functionMenu("Lookup & Reference") },
+                { id: "fnMath", label: qsTr("Math && Trig"), iconName: "percent", menu: layout.functionMenu("Math & Trig") },
+                { id: "fnStatistical", label: qsTr("Statistical"), iconName: "chart-column", menu: layout.functionMenu("Statistical") },
+                { id: "fnEngineering", label: qsTr("Engineering"), iconName: "wrench", menu: layout.functionMenu("Engineering") },
+                { id: "fnDatabase", label: qsTr("Database"), iconName: "table-2", menu: layout.functionMenu("Database") },
+                { id: "fnInformation", label: qsTr("Information"), iconName: "info", menu: layout.functionMenu("Information") },
+                { id: "fnCompatibility", label: qsTr("Compatibility"), iconName: "history", menu: layout.functionMenu("Compatibility") },
+                { id: "fnWeb", label: qsTr("Web"), iconName: "link", menu: layout.functionMenu("Web") }] },
+            { id: "definedNames", label: qsTr("Defined Names"), items: [
+                { action: "calcNameManagerAction", size: "large", label: qsTr("Name Manager") },
+                { action: "calcDefineNameAction", label: qsTr("Define Name"), iconName: "text-cursor-input" },
+                { id: "useInFormula", action: "calcPasteNamesAction", component: useNameSlot },
+                { action: "calcCreateNamesAction", label: qsTr("Create from Selection"), iconName: "table-cells-split" }] },
+            { id: "formulaAuditing", label: qsTr("Formula Auditing"), items: [
+                { action: "calcTracePrecedentsAction" },
+                { action: "calcTraceDependentsAction" },
+                { id: "removeArrows", action: "calcRemoveArrowsAction", split: true, label: qsTr("Remove Arrows"), iconName: "eraser",
+                  menu: ["calcRemoveArrowsAction", "calcRemovePrecedentArrowsAction", "calcRemoveDependentArrowsAction"] },
+                { action: "calcShowFormulasAction", iconName: "file-text" },
+                { id: "errorChecking", action: "calcErrorCheckingAction", split: true, label: qsTr("Error Checking"), iconName: "circle-alert",
+                  menu: ["calcErrorCheckingAction", "calcTraceErrorAction", "calcCircularReferencesAction"] },
+                { action: "calcEvaluateFormulaAction" },
+                { action: "calcWatchWindowAction" }] },
+            { id: "calculation", label: qsTr("Calculation"), items: [
+                { id: "calcOptions", label: qsTr("Calculation Options"), iconName: "calculator", size: "large",
+                  menu: ["calcCalcAutomaticAction", "calcCalcExceptTablesAction", "calcCalcManualAction", "|", "calcFormulaOptionsAction"] },
+                { action: "calcCalculateNowAction", iconName: "refresh-cw" },
+                { action: "calcCalculateSheetAction", iconName: "list-restart" }] }
         ] },
         { id: "data", label: qsTr("Data"), keyTip: "D", groups: [
             { id: "sortFilter", label: qsTr("Sort & filter"), items: [

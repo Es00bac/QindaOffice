@@ -17,6 +17,7 @@
 #include "xlsx_bridge.h"
 
 #include "xlsx_formula.h"
+#include "xlsx_formulas.h"
 #include "xlsx_manifest.h"
 #include "xlsx_post.h"
 #include "xlsx_print.h"
@@ -406,6 +407,10 @@ std::unique_ptr<QXlsx::Document> buildXlsx(const Workbook &wb, PatchManifest *ma
         fillSheetFeatures(wb, sheet, &patch); // links, outline, protection, source (M66)
         fillWhatIfPatch(wb, s, &patch);       // scenarios and data tables (M78)
         fillSparklinePatch(wb, s, &patch);    // sparklines, after the x14 rules (M90)
+        // M104 (D-121): Show Formulas, ignored errors and the Watch Window's cells.
+        patch.showFormulas = sheet.showFormulas();
+        patch.ignoredErrorsXml = ignoredErrorsXml(sheet);
+        patch.cellWatchesXml = cellWatchesXml(sheet);
         if (manifest != nullptr) {
             // Every sheet: the carry stage and the features need each one.
             manifest->dynamicArrays = manifest->dynamicArrays || !patch.arrayRefs.isEmpty();
@@ -462,6 +467,7 @@ std::unique_ptr<QXlsx::Document> buildXlsx(const Workbook &wb, PatchManifest *ma
         manifest->source = wb.source;
         manifest->protection = wb.protection;
         manifest->externalLinks = wb.externalLinks; // M103 (D-119)
+        manifest->calc = wb.calcSettings(); // M104 (D-121)
     } else {
         // No post-pass: the workbook range names go through QXlsx itself.
         const QHash<QString, RangeRef> &names = wb.namedRanges();

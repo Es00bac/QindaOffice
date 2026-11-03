@@ -5,6 +5,8 @@
 
 #include <QDate>
 
+#include <cmath>
+
 #include <QMap>
 #include <QRegularExpression>
 
@@ -423,6 +425,42 @@ FormattedText NumberFormat::formatNumber(double number) const
     out.text = section->prefix + digits + (section->percent ? QStringLiteral("%") : QString())
                + section->suffix;
     return out;
+}
+
+double NumberFormat::roundedToDisplay(double number) const
+{
+    if (!m_valid || isGeneral() || m_sections.isEmpty() || !std::isfinite(number)) {
+        return number;
+    }
+    const int sectionCount = m_sections.size();
+    const Section *section = nullptr;
+    if (number > 0 || (number == 0 && sectionCount < 3)) {
+        section = &m_sections.first();
+    } else if (number < 0 && sectionCount >= 2) {
+        section = &m_sections.at(1);
+    } else {
+        section = &m_sections.at(qMin(2, sectionCount - 1));
+    }
+    if (section->isText || section->scientific) {
+        return number;
+    }
+    if (section->isDate) {
+        // A date without a time of day shows its day only.
+        const QString pattern = section->datePattern.toLower();
+        const bool hasTime = pattern.contains(QLatin1Char('h')) || pattern.contains(QLatin1Char('s'))
+            || pattern.contains(QLatin1String("am/pm")) || pattern.contains(QLatin1Char('['));
+        return hasTime ? number : std::floor(number);
+    }
+    if (section->integerDigits == 0 && section->decimals == 0) {
+        return number; // a literal section
+    }
+    // Excel works on 15 significant digits: 1.005 shows as 1.01.
+    const auto fifteen = [](double v) { return QString::number(v, 'g', 15).toDouble(); };
+    const double scale = section->percent ? 100.0 : 1.0;
+    const int decimals = qMax(0, section->decimals);
+    const double factor = std::pow(10.0, decimals);
+    const double scaled = fifteen(fifteen(number * scale) * factor);
+    return fifteen(std::round(scaled) / factor / scale);
 }
 
 FormattedText NumberFormat::formatText(const QString &text) const
