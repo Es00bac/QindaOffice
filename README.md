@@ -2,24 +2,51 @@
 # QindaQt Office
 
 The office suite for the [QindaQt](https://github.com/Es00bac/QindaQt)
-desktop — four Qt 6 applications that live in ordinary top-level windows,
-so the desktop's window containers group them into tabs and splits:
+desktop — native Qt 6 applications that live in ordinary top-level windows,
+so the desktop's window containers group them into tabs and splits.
+
+## Screenshots
+
+The suite running on QindaQt with **Signal Garden**, a fictional community event: a written brief, budget, presentation, notebook and mail draft. Click any image for the full-size capture.
+
+[![QindaWrite — formatted project brief](docs/screenshots/office-write.webp)](docs/screenshots/office-write.webp)
+
+QindaWrite — formatted project brief.
+
+| QindaCalc — budget workbook | QindaShow — presentation editor and slide thumbnails |
+| --- | --- |
+| [![QindaCalc — budget workbook](docs/screenshots/office-calc.webp)](docs/screenshots/office-calc.webp) | [![QindaShow — presentation editor and slide thumbnails](docs/screenshots/office-show.webp)](docs/screenshots/office-show.webp) |
+
+| QindaNote — notebook pages and checklist | QindaCalc — workbook chart |
+| --- | --- |
+| [![QindaNote — notebook pages and checklist](docs/screenshots/office-note.webp)](docs/screenshots/office-note.webp) | [![QindaCalc — workbook chart](docs/screenshots/office-chart.webp)](docs/screenshots/office-chart.webp) |
+
+[![QindaMail — local sample draft](docs/screenshots/office-mail-draft.webp)](docs/screenshots/office-mail-draft.webp)
+
+QindaMail — local sample draft.
+
+[Capture notes](docs/screenshots/README.md).
+
+## Applications
 
 | App | Binary | What it is |
 | --- | --- | --- |
-| **QindaWrite** | `qindawrite` | Word processor (milestone M4+) |
-| **QindaCalc** | `qindacalc` | Spreadsheet (M2/M3) |
-| **QindaShow** | `qindashow` | Presentation editor + player (M8/M9) |
-| **QindaNote** | `qindanote` | Notes with pen input (M7) |
-| **QindaOffice** | `qindaoffice` | The suite's launcher: a card per app and the recent documents of all four |
+| **QindaWrite** | `qindawrite` | Word processor |
+| **QindaCalc** | `qindacalc` | Spreadsheet |
+| **QindaShow** | `qindashow` | Presentation editor + player |
+| **QindaNote** | `qindanote` | Notes with pen input |
+| **QindaMail** | `qindamail` | Mail, calendar and tasks |
+| **QindaBooks** | `qindabooks` | Bookkeeping |
+| **QindaPlan** | `qindaplan` | Project planning |
+| **QindaBase** | `qindabase` | Databases |
+| **QindaDiagram** | `qindadiagram` | Diagrams |
+| **QindaOffice** | `qindaoffice` | The suite's launcher: a card per app and the recent documents across the suite |
 
 Every app carries an AI assistant panel and inline AI actions (M6) that run
 through your existing Claude / Codex / Kimi CLI subscriptions or any
 OpenAI-/Anthropic-compatible HTTP endpoint, including local models.
 
-**Status: M21.** All four apps are working office applications with their
-document engines, editing depth and settings; the launcher is the suite's
-front door. See `docs/index.md` for what each part does today, and
+**Under active development.** The suite includes document editors and tools for mail, planning, databases, diagrams and bookkeeping; the launcher is its front door. See `docs/index.md` for what each part does today, and
 `docs/decisions.md` for the durable choices behind it.
 
 ## Building
@@ -39,12 +66,12 @@ emerged (used by M10).
 ## Installing
 
 `packaging/gentoo/` holds the ebuild for the `qindaqt` overlay
-(`gui-apps/qindaoffice`); it installs the four apps plus the launcher, the
+(`gui-apps/qindaoffice`); it installs the suite and launcher, the
 desktop files, icons, and the shared-mime-info package. See `docs/verification.md` for the
 on-desktop checklist (containers, panel menu, single instance).
 
-The repository is not published yet, so the ebuild takes a local snapshot
-tarball rather than a download: `SRC_URI="${PF}.tar.xz"` with
+The snapshot ebuild described here takes a local source
+tarball: `SRC_URI="${PF}.tar.xz"` with
 `RESTRICT="fetch"`. Cut that tarball from the reviewed commit with the
 tree's own script and drop it in `DISTDIR`:
 
