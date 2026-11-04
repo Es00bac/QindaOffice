@@ -36,28 +36,20 @@ void CalcHost::createStructureActions()
     connect(make(ActionId::kCalcInsertRows, tr("Insert &Rows Above"),
                  QKeySequence(QStringLiteral("Ctrl+Shift++")), "between-horizontal-start"),
             &ActionEntry::triggered, this, [this] {
-                const CellRange range = selection();
-                m_document->insertRows(range.topLeft.row, range.bottomRight.row - range.topLeft.row + 1);
-                refreshGrid();
+                m_editing->editLines(true, true);
             });
     connect(make(ActionId::kCalcInsertColumns, tr("Insert &Columns Left"), {}, "between-vertical-start"),
             &ActionEntry::triggered, this, [this] {
-                const CellRange range = selection();
-                m_document->insertColumns(range.topLeft.col, range.bottomRight.col - range.topLeft.col + 1);
-                refreshGrid();
+                m_editing->editLines(false, true);
             });
     connect(make(ActionId::kCalcDeleteRows, tr("&Delete Rows"),
                  QKeySequence(QStringLiteral("Ctrl+Shift+-")), "between-horizontal-end"),
             &ActionEntry::triggered, this, [this] {
-                const CellRange range = selection();
-                m_document->removeRows(range.topLeft.row, range.bottomRight.row - range.topLeft.row + 1);
-                refreshGrid();
+                m_editing->editLines(true, false);
             });
     connect(make(ActionId::kCalcDeleteColumns, tr("Delete Colum&ns"), {}, "between-vertical-end"),
             &ActionEntry::triggered, this, [this] {
-                const CellRange range = selection();
-                m_document->removeColumns(range.topLeft.col, range.bottomRight.col - range.topLeft.col + 1);
-                refreshGrid();
+                m_editing->editLines(false, false);
             });
     connect(make(ActionId::kCalcClearContents, tr("Clear &Contents"), QKeySequence(Qt::Key_Delete),
                  "eraser"),

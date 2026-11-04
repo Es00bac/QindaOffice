@@ -346,11 +346,13 @@ std::unique_ptr<QXlsx::Document> buildXlsx(const Workbook &wb, PatchManifest *ma
                    && sheet.columnStyleId(styledColumns.at(last + 1)) == id) {
                 ++last;
             }
-            worksheet->setColumnFormat(styledColumns.at(i) + 1, styledColumns.at(last) + 1, formatFor(id));
+            worksheet->setColumnFormat(styledColumns.at(i) + 1, styledColumns.at(last) + 1,
+                                       formatFor(id == 0 ? kExplicitDefaultFormat : id));
             i = last + 1;
         }
         for (const qint32 row : sheet.rowStyleIds().keys()) {
-            worksheet->setRowFormat(row + 1, row + 1, formatFor(sheet.rowStyleId(row)));
+            const auto id = sheet.rowStyleId(row);
+            worksheet->setRowFormat(row + 1, row + 1, formatFor(id == 0 ? kExplicitDefaultFormat : id));
         }
         patch.defaultColWidth = sheet.defaultColumnWidth() > 0 ? pxToCharWidth(sheet.defaultColumnWidth()) : 0.0;
         if (manifest == nullptr) {

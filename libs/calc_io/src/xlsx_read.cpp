@@ -260,17 +260,14 @@ bool readXlsxImpl(QXlsx::Document &doc, Workbook *out, const ThemePalette &palet
             }
             return cached.value();
         };
-        for (auto it = scan.rowStyles.cbegin(); it != scan.rowStyles.cend(); ++it) {
-            if (const qint32 id = styleIdOfXf(it.value()); id != 0) {
-                sheet.setRowStyleId(it.key(), id);
-            }
-        }
+        // Explicit Normal is different from no line format: a Normal row
+        // overrides a formatted column, including cells not stored in XML.
+        for (auto it = scan.rowStyles.cbegin(); it != scan.rowStyles.cend(); ++it)
+            sheet.setRowStyleId(it.key(), styleIdOfXf(it.value()));
         for (const CellScan::ColumnStyle &span : scan.columnStyles) {
-            if (const qint32 id = styleIdOfXf(span.xf); id != 0) {
-                for (int col = qMax(1, span.first); col <= qMin(span.last, int(Sheet::kMaxCols)); ++col) {
-                    sheet.setColumnStyleId(col - 1, id);
-                }
-            }
+            const qint32 id = styleIdOfXf(span.xf);
+            for (int col = qMax(1, span.first); col <= qMin(span.last, int(Sheet::kMaxCols)); ++col)
+                sheet.setColumnStyleId(col - 1, id);
         }
         if (scan.defaultColumnWidthGiven) {
             sheet.setDefaultColumnWidth(charWidthToPx(scan.defaultColumnWidth));

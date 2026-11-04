@@ -9,6 +9,7 @@
 
 #include "number_format.h"
 #include "outline.h"
+#include "style_edit.h"
 
 #include <cmath>
 
@@ -40,34 +41,27 @@ void RangeObject::patchStyle(const std::function<void(Calc::CellStyle &)> &patch
 {
     refresh();
     Calc::Sheet &s = sheet();
+    const Calc::CellRange whole{{0, 0}, {kMaxRow, kMaxCol}};
+    const bool all = m_areas.contains(whole);
+    qint64 rowDefaults = s.rowStyleIds().size(), columnDefaults = s.columnStyleIds().size();
+    if (!all) for (const auto &area : m_areas) {
+        if (area.topLeft.col == 0 && area.bottomRight.col == kMaxCol) rowDefaults += area.bottomRight.row-area.topLeft.row+1;
+        if (area.topLeft.row == 0 && area.bottomRight.row == kMaxRow) columnDefaults += area.bottomRight.col-area.topLeft.col+1;
+    }
+    rowDefaults = qMin<qint64>(rowDefaults, kMaxRow+1);
+    columnDefaults = qMin<qint64>(columnDefaults, kMaxCol+1);
+    qint64 expanded = 0;
+    if (!all) for (const auto &area : m_areas) {
+        const qint64 nr = area.bottomRight.row-area.topLeft.row+1, nc = area.bottomRight.col-area.topLeft.col+1;
+        if (area.topLeft.col == 0 && area.bottomRight.col == kMaxCol) expanded += nr * columnDefaults;
+        else if (area.topLeft.row == 0 && area.bottomRight.row == kMaxRow) expanded += nc * rowDefaults;
+        else expanded += nr * nc;
+    }
+    if (expanded > 4'000'000) raise(7, QStringLiteral("This formatting edit would create too many explicit cell formats"));
     m_st->beforeFormatChange(sheetPtr(), m_range, s.protection().formatCells);
-    Calc::Workbook &wb = *m_st->wb;
-    QHash<qint32, qint32> made; // old style → patched style
-    const auto apply = [&](const Calc::CellAddr &addr) {
-        const qint32 old = s.styleIdAt(addr);
-        auto it = made.find(old);
-        if (it == made.end()) {
-            Calc::CellStyle style = old > 0 && wb.style(old) ? *wb.style(old) : Calc::CellStyle();
-            patch(style);
-            it = made.insert(old, wb.addStyle(style));
-        }
-        s.setStyleIdAt(addr, it.value());
-    };
-    // AGENT-NOTE: styles are per cell in the model, so formatting whole
-    // columns or rows formats the cells already in use (docs/qindacalc.md).
-    if (cellCount() > 200000) {
-        QSet<quint64> keys;
-        for (auto it = s.cells().constBegin(); it != s.cells().constEnd(); ++it) keys.insert(it.key());
-        for (auto it = s.styleIds().constBegin(); it != s.styleIds().constEnd(); ++it) keys.insert(it.key());
-        for (const quint64 key : std::as_const(keys)) {
-            const Calc::CellAddr addr{qint32(key & 0xffffffffu), qint32(key >> 32)};
-            if (contains(addr)) apply(addr);
-        }
-        return;
-    }
-    for (const auto &area : m_areas) for (qint32 r = area.topLeft.row; r <= area.bottomRight.row; ++r) {
-        for (qint32 c = area.topLeft.col; c <= area.bottomRight.col; ++c) apply({r, c});
-    }
+    for (const auto &area : all ? QList<Calc::CellRange>{whole} : m_areas)
+        Calc::editUniformStyles(*m_st->wb, sheetIndex(), area, patch);
+
 }
 
 std::optional<Value> RangeObject::styleProperty(const QString &name) const

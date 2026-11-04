@@ -7726,3 +7726,57 @@ source cells cleared, the table and formulas at B9:B10, dependent value 14 at
 F1, and the Table Design context. No new chrome, action IDs or fixture changes.
 Full parity remains open; cross-workbook Cut, grouped transactions, scenario
 relocation, unsupported block metadata and sparse large transfers remain in scope.
+
+## M106/M114 Nonadjacent line-edit gates (D-144)
+
+Headless on qinda, 2026-11-04. The configured `MAKEOPTS` was read as
+`-j24 -l24` and left unchanged; direct builds used the dev preset with no job
+or load override. No software installation, model workers, or live-session
+application launch was used.
+
+- `tst_calc_line_edits`: duplicate/overlapping bands edited once, descending
+  original coordinates, held-formula references, CopyOrigin sparse defaults and
+  explicit overrides, selection geometry, nested bulk operations with exactly
+  one UDF recalculation, cumulative overflow and later-array preflight, explicit
+  edge formats, #REF!/clipped trailing references, whole-sheet sparse formatting
+  and default-style callback coordinates.
+- `tst_calc_vba_structure`: Union row deletion and column insertion, one complete
+  change-event Target, held Range coordinates, entire-row/column and whole-sheet
+  format writes including future blanks, protected deletion of all selected
+  lines before Undo, and explicit refusal of partial disjoint shifts/oversized
+  format expansion.
+- Native regressions: `tst_calc_structure`, `tst_calc_recalc`, `tst_calc_tables`,
+  `tst_calc_cells`, `tst_calc_cross_move`, `tst_calc_vba_areas`,
+  `tst_calc_vba_protection`, `tst_calc_vba_transfer`, and
+  `tst_calc_table_styles_m107`.
+- `tst_calc_group_ui`: real persistent action entries, separated row/column
+  selections and grouped worksheets, generic Insert/Delete Cells routes,
+  one-step Undo/Redo, a later protected-sheet refusal leaving earlier sheets
+  unchanged, and blank locked cells preventing protected row deletion.
+- `tst_calc_io_styles_made_m107` and `tst_calc_io_styles_m107`: explicit Normal
+  row/column defaults (including literal XML style zero versus absent style),
+  two successive save/reopen cycles, opposite-axis precedence on blank cells,
+  existing named/default styles, and the existing LibreOffice headless render.
+  `QQO_OOXML_SCHEMA_DIR=/home/cabewse/scratch/qqo/ecma-xsd` was set: ECMA-376
+  validation was active. The new Normal-default test first failed on the
+  pre-repair writer/reader; both paths now preserve explicit defaults.
+- UI regressions: `tst_calc_window` (unchanged structural fixtures),
+  `tst_calc_menu_export`, `tst_calc_edit_ui`, and `tst_calc_paste_ui`.
+
+The final native cases are in `/tmp/qindacalc-lines-final-gates.log` (11 native
+suites passed). That invocation started while UI executables were still linking,
+so its five UI entries did not run; the completed-build rerun is
+`/tmp/qindacalc-lines-ui-gates.log`. The repaired XLSX suites are in
+`/tmp/qindacalc-lines-io-gates.log` (2/2 passed).
+
+Inspected `M106-nonadjacent-rows-{1280,520}.png` under
+`/home/cabewse/scratch/qqo/xl/review`: inserted rows 2 and 6 remain separated,
+the interior D2 active cell is preserved, original values shift correctly, the
+sheet tabs retain the group, and the narrow strip wraps with visible commands.
+The narrow refusal capture retains both selected cells and the original value.
+No QML tree/menu changes required fixture regeneration.
+
+Partial multi-area cell shifts, exact mixed header/cell selection topology,
+multi-area destination paste, grouped Cut and other grouped transaction
+rollback, sparse transfers, name authoring and the remaining parity milestones
+remain required work. These gates do not close the Excel parity program.

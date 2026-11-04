@@ -121,6 +121,8 @@ public:
     // goes through calc_engine's structure.h, so formulas, named ranges,
     // merges, geometry and charts all follow the move — a plain cell shuffle
     // here would leave every formula pointing at the wrong data.
+    // Whole-selection/group preflight and one Undo; selectionAfter is optional.
+    bool editLines(const QList<CalcEng::CellRange> &, bool rows, bool insert, QList<CalcEng::CellRange> *selectionAfter = nullptr);
     void insertRows(qint32 at, qint32 count);
     void removeRows(qint32 at, qint32 count);
     void insertColumns(qint32 at, qint32 count);

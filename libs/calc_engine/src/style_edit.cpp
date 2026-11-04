@@ -77,18 +77,49 @@ void editStyles(Workbook &book, qint32 sheetIndex, const CellRange &range, LineK
     for (const auto &[at, style] : crossed) {
         sheet.setStyleIdAt(at, book.addStyle(style));
     }
-    // The lines' default formats; one back at the default format is no format at all.
+    // Explicit default (id 0) still overrides the other axis; absence is id -1.
     for (qint32 line = first; line <= last; ++line) {
         const qint32 current = rows ? sheet.rowStyleId(line) : sheet.columnStyleId(line);
         CellStyle style = styleById(book, current);
-        edit(&style, rows ? -1 : line, rows ? line : -1);
+        edit(&style, rows ? line : -1, rows ? -1 : line);
         const qint32 id = book.addStyle(style);
         if (rows) {
-            sheet.setRowStyleId(line, id == 0 ? -1 : id);
+            sheet.setRowStyleId(line, id);
         } else {
-            sheet.setColumnStyleId(line, id == 0 ? -1 : id);
+            sheet.setColumnStyleId(line, id);
         }
     }
+}
+
+void editUniformStyles(Workbook &book, qint32 index, const CellRange &area, const std::function<void(CellStyle &)> &patch)
+{
+    const bool rows = area.topLeft.col == 0 && area.bottomRight.col == Sheet::kMaxCols-1;
+    const bool cols = area.topLeft.row == 0 && area.bottomRight.row == Sheet::kMaxRows-1;
+    if (!rows || !cols) {
+        editStyles(book, index, area, rows ? LineKind::Rows : cols ? LineKind::Columns : LineKind::Cells,
+                   [&patch](CellStyle *style, qint32, qint32) { patch(*style); });
+        return;
+    }
+    auto &sheet = book.sheetAt(index);
+    QHash<qint32, qint32> made;
+    const auto patched = [&](qint32 old) {
+        old = qMax(0, old);
+        if (!made.contains(old)) {
+            auto style = styleById(book, old);
+            patch(style);
+            made.insert(old, book.addStyle(style));
+        }
+        return made.value(old);
+    };
+    // All cells receive the same patch. Patch each stored layer once and use
+    // column defaults for the previously unformatted remainder of the grid.
+    const auto own = sheet.styleIds();
+    for (auto it = own.cbegin(); it != own.cend(); ++it)
+        sheet.setStyleIdAt({qint32(it.key() & 0xffffffffu), qint32(it.key() >> 32)}, patched(it.value()));
+    auto rowStyles = sheet.rowStyleIds();
+    for (auto it = rowStyles.begin(); it != rowStyles.end(); ++it) it.value() = patched(it.value());
+    sheet.setRowStyleIds(rowStyles);
+    for (qint32 col = 0; col < Sheet::kMaxCols; ++col) sheet.setColumnStyleId(col, patched(sheet.columnStyleId(col)));
 }
 
 void applyNamedStyleToRange(Workbook &book, qint32 sheet, const CellRange &range, LineKind kind, qint32 index)

@@ -10,6 +10,7 @@
 #include "filter_model.h"
 #include "parser.h"
 #include "structure.h"
+#include "sheet.h"
 
 #include <QMap>
 #include <optional>
@@ -32,12 +33,14 @@ struct Band {
     qint32 at = 0;
     qint32 count = 1;
     bool insert = true;
+    qint32 limit = Sheet::kMaxRows;
 };
 
 [[nodiscard]] inline Band bandOf(const StructureEdit &edit)
 {
     return {edit.at, edit.count,
-            edit.op == StructureOp::InsertRows || edit.op == StructureOp::InsertColumns};
+            edit.op == StructureOp::InsertRows || edit.op == StructureOp::InsertColumns,
+            (edit.op == StructureOp::InsertRows || edit.op == StructureOp::RemoveRows) ? Sheet::kMaxRows : Sheet::kMaxCols};
 }
 
 [[nodiscard]] inline bool editsRows(const StructureEdit &edit)
@@ -45,11 +48,16 @@ struct Band {
     return edit.op == StructureOp::InsertRows || edit.op == StructureOp::RemoveRows;
 }
 
+// Last line with stored cell content, explicit formats, annotations, dimensions
+// or drawing anchors. Opposite-axis defaults remain in place during the edit.
+[[nodiscard]] qint32 lastOccupiedLine(const Workbook &, qint32 sheet, bool rows);
+
 // Where a single coordinate lands. Returns -1 when the slot itself is gone.
 [[nodiscard]] inline qint32 movedIndex(qint32 value, const Band &band)
 {
     if (band.insert) {
-        return value >= band.at ? value + band.count : value;
+        const qint64 moved = value >= band.at ? qint64(value) + band.count : value;
+        return moved < band.limit ? qint32(moved) : -1;
     }
     if (value >= band.at && value < band.at + band.count) {
         return -1;
@@ -69,7 +77,8 @@ struct Band {
         if (hi >= band.at) {
             hi += band.count;
         }
-        return true;
+        hi = qMin(hi, band.limit - 1);
+        return lo <= hi;
     }
     const qint32 first = band.at;
     const qint32 last = band.at + band.count - 1;

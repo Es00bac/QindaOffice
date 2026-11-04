@@ -216,12 +216,12 @@ public:
 
     // Bulk load: between begin and end, installFormula/setCellValue/
     // setCellInput record dependencies but do NOT recalculate; endBulkLoad
-    // rebuilds the dependency index (references to sheets added later in
+    // supports nesting; the outermost end rebuilds the dependency index (references to sheets added later in
     // the load resolve only then) and recalculates once. AGENT-GUARD: the per-cell recalc re-evaluated
     // every dependent and every volatile cell on EVERY import — a 95k-cell
     // workbook with 10k formulas took minutes to open (quadratic); one pass
     // at the end is what a load needs anyway.
-    void beginBulkLoad() { m_bulkLoading = true; }
+    void beginBulkLoad() { ++m_bulkLoading; }
     void endBulkLoad();
     [[nodiscard]] bool isBulkLoading() const { return m_bulkLoading; }
     // Edits made between beginBatch and endBatch (nesting) record what
@@ -447,7 +447,7 @@ private:
     QHash<QString, QList<qsizetype>> m_definedIndex; // upper-case name -> entries
     DependencyGraph m_dependencies;
     QString m_documentPath;
-    bool m_bulkLoading = false;
+    qint32 m_bulkLoading = 0; // nesting depth; only the outermost end recalculates
     // The statistics conditional formats measure against (data-bar and
     // colour-scale extremes, Top 10, averages, duplicates — M78), cleared on
     // every recalculation. Mutable: condFormatFor is a const evaluation.

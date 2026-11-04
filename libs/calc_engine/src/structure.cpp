@@ -443,11 +443,13 @@ QString structureEditRefusal(const Workbook &book, const StructureEdit &edit)
         || qint64(edit.at) + edit.count > limit) return QStringLiteral("The edit is outside the worksheet.");
     const auto &sheet = book.sheetAt(edit.sheet);
     if (sheet.isChartSheet()) return QStringLiteral("A chart sheet has no rows or columns.");
+    if (pivotSplitBy(book,edit.sheet,rows,edit.at,edit.count,band.insert))
+        return QStringLiteral("We can't make this change because it would affect a PivotTable. Move the PivotTable and try again.");
+    if (dataTableSplitBy(sheet,rows,edit.at,edit.count,band.insert)) return QStringLiteral("Cannot change part of a data table.");
+    if (band.insert && lastOccupiedLine(book, edit.sheet, rows) >= limit - band.count)
+        return QStringLiteral("Cannot shift nonblank cells off of the worksheet.");
     for (auto it = sheet.cells().cbegin(); it != sheet.cells().cend(); ++it) {
-        const qint32 pos = rows ? qint32(it.key() & 0xffffffffu) : qint32(it.key() >> 32);
         const auto &cell = it.value();
-        if (band.insert && pos >= limit - band.count && (cell.hasFormula() || !isBlank(cell.value)))
-            return QStringLiteral("Cannot shift nonblank cells off of the worksheet.");
         if (!cell.isArrayAnchor()) continue;
         const qint32 lo = rows ? cell.arrayRange.topLeft.row : cell.arrayRange.topLeft.col;
         const qint32 hi = rows ? cell.arrayRange.bottomRight.row : cell.arrayRange.bottomRight.col;
@@ -463,6 +465,7 @@ void applyStructureEdit(Workbook &book, const StructureEdit &edit)
     if (edit.count <= 0 || edit.at < 0 || edit.sheet < 0 || edit.sheet >= book.sheetCount()) {
         return;
     }
+    book.beginBulkLoad();
     // AGENT-GUARD: formulas are rewritten BEFORE the cells move, because the
     // rewrite reads the pre-edit sheet name/contents and must see every
     // formula exactly once — including the ones that are about to be
@@ -484,7 +487,6 @@ void applyStructureEdit(Workbook &book, const StructureEdit &edit)
     book.recordRangeEdit(edit);
     // Inserted table columns are named and inserted table rows filled with
     // the calculated columns (M69); endBulkLoad then reindexes once.
-    book.beginBulkLoad();
     fillTablesAfterEdit(book, edit);
     book.endBulkLoad();
 }

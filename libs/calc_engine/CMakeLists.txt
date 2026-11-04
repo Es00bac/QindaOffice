@@ -140,6 +140,8 @@ add_library(calc_engine STATIC
     src/spill.cpp
     src/structure.cpp
     src/structure.h
+    src/insertion_formats.h src/insertion_formats.cpp
+    src/line_edits.h src/line_edits.cpp
     src/structure_features.cpp
     src/structure_internal.h
     src/structure_sheets.cpp

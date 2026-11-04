@@ -20,6 +20,58 @@ class CalcGroupUiTest final : public QObject {
     Q_OBJECT
 
 private slots:
+    void nonadjacentRowsAndColumnsEditEveryGroupedSheetInOneStep()
+    {
+        Scene scene(QSize(1280,760)); QVERIFY2(scene.ready(),qPrintable(scene.error));
+        QVERIFY(QTest::qWaitForWindowExposed(scene.window)); threeSheets(scene);
+        for (int sheet=0;sheet<2;++sheet) for (int row=0;row<7;++row)
+            scene.doc->workbook()->setCellValue(sheet,{row,0},Calc::Value(double(row+1)));
+        scene.doc->setSheetGroup({0,1}); scene.doc->undoStack()->clear();
+        scene.grid->setSelectionState({{{1,0},{1,Calc::Sheet::kMaxCols-1}},{{4,0},{4,Calc::Sheet::kMaxCols-1}}},{1,3});
+        trigger(scene,ActionId::kCalcInsertRows);
+        QCOMPARE(scene.doc->undoStack()->count(),1);
+        for (int sheet=0;sheet<2;++sheet) {
+            QCOMPARE(shown(scene,2,0,sheet),QStringLiteral("2")); QCOMPARE(shown(scene,6,0,sheet),QStringLiteral("5"));
+        }
+        QCOMPARE(scene.grid->selectionAreas().size(),2);
+        grab(scene,QStringLiteral("M106-nonadjacent-rows-1280"));
+        // The generic Delete Cells route recognizes the logical full-row areas.
+        trigger(scene,ActionId::kCalcDeleteCells);
+        QCOMPARE(scene.doc->undoStack()->count(),2);
+        for (int sheet=0;sheet<2;++sheet) QCOMPARE(shown(scene,4,0,sheet),QStringLiteral("5"));
+        scene.doc->undoStack()->undo(); QCOMPARE(shown(scene,6,0,1),QStringLiteral("5"));
+        scene.doc->undoStack()->undo(); QCOMPARE(shown(scene,4,0,1),QStringLiteral("5"));
+        scene.doc->undoStack()->redo(); QCOMPARE(shown(scene,6,0,1),QStringLiteral("5"));
+        scene.grid->setSelectionState({{{0,0},{0,0}},{{0,2},{0,2}}},{0,0});
+        QVERIFY(scene.host.editing()->applyCells(QStringLiteral("insert"),3).isEmpty());
+        QCOMPARE(shown(scene,6,1,1),QStringLiteral("5"));
+        QCOMPARE(scene.grid->selectionAreas().size(),2);
+    }
+    void groupedLineRefusalChangesNothingEvenOnAnEarlierWritableSheet()
+    {
+        Scene scene(QSize(520,760)); QVERIFY2(scene.ready(),qPrintable(scene.error)); threeSheets(scene);
+        auto &book=*scene.doc->workbook();
+        for (int sheet=0;sheet<2;++sheet) book.setCellValue(sheet,{4,0},Calc::Value(5.0));
+        scene.doc->setSheetGroup({0,1}); scene.doc->undoStack()->clear();
+        auto p=book.sheetAt(1).protection(); p.enabled=true; p.deleteRows=false; book.sheetAt(1).setProtection(p);
+        scene.grid->setSelectionState({{{1,0},{1,0}},{{4,0},{4,0}}},{1,0});
+        QVERIFY(!scene.host.editing()->applyCells(QStringLiteral("delete"),2).isEmpty());
+        QCOMPARE(scene.doc->undoStack()->count(),0); QCOMPARE(shown(scene,4,0,0),QStringLiteral("5"));
+        QCOMPARE(shown(scene,4,0,1),QStringLiteral("5"));
+        // An unlocked used cell is insufficient: blank cells in the row remain locked.
+        Calc::CellStyle unlocked; unlocked.locked=false;
+        book.sheetAt(1).setStyleIdAt({4,0},book.addStyle(unlocked));
+        QVERIFY(!scene.doc->editLines({{{4,0},{4,0}}},true,false)); QCOMPARE(scene.doc->undoStack()->count(),0);
+        for (const int row:{1,4}) book.sheetAt(1).setRowStyleId(row,book.addStyle(unlocked));
+        QVERIFY(scene.host.editing()->applyCells(QStringLiteral("delete"),2).isEmpty()); QCOMPARE(scene.doc->undoStack()->count(),1);
+        QVERIFY(Calc::isBlank(book.cellValue(0,4,0))); QVERIFY(Calc::isBlank(book.cellValue(1,4,0)));
+        // Partial disjoint cell shifts must not edit only the primary rectangle.
+        scene.doc->undoStack()->undo(); scene.grid->setSelectionState({{{1,0},{1,0}},{{4,0},{4,0}}},{1,0});
+        QVERIFY(!scene.host.editing()->applyCells(QStringLiteral("delete"),0).isEmpty());
+        QCOMPARE(shown(scene,4,0,0),QStringLiteral("5"));
+        grab(scene,QStringLiteral("M106-nonadjacent-rows-520"));
+    }
+
     // ---- Find and Replace ----
     void ctrlFAndCtrlHOpenTheDialogAndFindAllListsTheHits()
     {

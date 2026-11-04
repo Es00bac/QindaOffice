@@ -35,6 +35,10 @@ using StyleEditFn = std::function<void(CellStyle *style, qint32 row, qint32 col)
 
 void editStyles(Workbook &book, qint32 sheet, const CellRange &range, LineKind kind, const StyleEditFn &edit);
 
+// Coordinate-independent edit, with a sparse whole-sheet path. Caller validates
+// area size/crossing expansion before invoking; no Undo or recalculation here.
+void editUniformStyles(Workbook &, qint32 sheet, const CellRange &, const std::function<void(CellStyle &)> &);
+
 // Applies named style `index` to the range (appliedNamedStyle on each format).
 void applyNamedStyleToRange(Workbook &book, qint32 sheet, const CellRange &range, LineKind kind, qint32 index);
 

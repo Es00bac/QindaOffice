@@ -348,7 +348,8 @@ void Workbook::endBatch()
 
 void Workbook::endBulkLoad()
 {
-    m_bulkLoading = false;
+    if (m_bulkLoading > 0) --m_bulkLoading;
+    if (m_bulkLoading > 0) return;
     // AGENT-GUARD (M61, D-069): rebuild the dependency index, not just the
     // values. A formula installed during the load resolved its sheet
     // references against the sheets that existed THEN — Summary reading

@@ -7,6 +7,7 @@
 // is tst_calc_io_styles_m107.
 
 #include "xlsx_bridge.h"
+#include "xlsx_read_cells.h"
 
 #include "calc_io_schema.h"
 
@@ -82,6 +83,30 @@ const CellStyle &styleOf(const Workbook &wb, int row, int col)
 class CalcIoStylesMadeM107Test : public QObject {
     Q_OBJECT
 private slots:
+    void explicitNormalLineDefaultsSurviveRepeatedSave()
+    {
+        const auto scan = IO::scanSheetCells(QByteArrayLiteral(
+            "<worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\">"
+            "<cols><col min=\"1\" max=\"1\" style=\"0\"/><col min=\"2\" max=\"2\"/></cols>"
+            "<sheetData><row r=\"6\" s=\"0\" customFormat=\"1\"/><row r=\"7\"/></sheetData></worksheet>"), {}, {}, {});
+        QCOMPARE(scan.rowStyles.size(), 1); QCOMPARE(scan.rowStyles.value(5), 0);
+        QCOMPARE(scan.columnStyles.size(), 1); QCOMPARE(scan.columnStyles.first().xf, 0);
+        Workbook wb; auto &sheet=wb.addSheet(QStringLiteral("Lines"));
+        CellStyle bold; bold.bold=true; sheet.setColumnStyleId(2,wb.addStyle(bold));
+        // An explicit Normal row overrides a bold column, including future blanks.
+        sheet.setRowStyleId(5,0); sheet.setColumnStyleId(7,0);
+        QString error;
+        for (int round=0;round<2;++round) {
+            const auto saved=path(QStringLiteral("normal-lines-%1.xlsx").arg(round));
+            QVERIFY2(IO::writeXlsxFile(wb,saved,&error),qPrintable(error));
+            QQO_VERIFY_XLSX_SCHEMA(saved);
+            Workbook back; QVERIFY2(IO::readXlsxFile(saved,&back,&error),qPrintable(error));
+            QVERIFY(back.sheetAt(0).rowStyleId(5)>=0); QVERIFY(back.sheetAt(0).columnStyleId(7)>=0);
+            QVERIFY(!styleOf(back,5,2).bold); QVERIFY(styleOf(back,6,2).bold);
+            QVERIFY(!styleOf(back,800000,7).bold);
+            wb=std::move(back);
+        }
+    }
     void aWorkbookMadeHereWritesItsStyles();
     void libreOfficeRendersTheStyles();
 

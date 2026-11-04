@@ -18,6 +18,7 @@
 #include <QGuiApplication>
 #include <QKeySequence>
 #include <QMimeData>
+#include <algorithm>
 
 namespace QindaOffice::Apps::QindaCalc {
 
@@ -50,31 +51,24 @@ void CalcEditing::createCellsActions(Quick::ActionModel *model)
         });
     };
     make(ActionId::kCalcInsertCells, tr("Insert &Cells…"), QKeySequence(QStringLiteral("Ctrl+Shift++")), "between-horizontal-start", [this] {
-        // Whole rows or columns selected: insert those, no question asked.
+        const auto selected = areas();
         SpreadsheetItem *grid = m_host->grid();
-        const CellRange range = m_host->selection();
-        if (grid != nullptr && grid->selectionKind() == SpreadsheetItem::RowSelection) {
-            m_host->m_document->insertRows(range.topLeft.row, range.bottomRight.row - range.topLeft.row + 1);
-            m_host->refreshGrid();
-        } else if (grid != nullptr && grid->selectionKind() == SpreadsheetItem::ColumnSelection) {
-            m_host->m_document->insertColumns(range.topLeft.col, range.bottomRight.col - range.topLeft.col + 1);
-            m_host->refreshGrid();
-        } else {
-            emit cellsDialogRequested(QStringLiteral("insert"));
-        }
+        const bool rows = (grid && grid->selectionKind() == SpreadsheetItem::RowSelection)
+            || std::all_of(selected.cbegin(), selected.cend(), [](const auto &a) { return a.topLeft.col == 0 && a.bottomRight.col == Sheet::kMaxCols-1; });
+        const bool columns = (grid && grid->selectionKind() == SpreadsheetItem::ColumnSelection)
+            || std::all_of(selected.cbegin(), selected.cend(), [](const auto &a) { return a.topLeft.row == 0 && a.bottomRight.row == Sheet::kMaxRows-1; });
+        if (rows || columns) editLines(rows, true);
+        else emit cellsDialogRequested(QStringLiteral("insert"));
     });
     make(ActionId::kCalcDeleteCells, tr("&Delete Cells…"), QKeySequence(QStringLiteral("Ctrl+-")), "between-horizontal-end", [this] {
+        const auto selected = areas();
         SpreadsheetItem *grid = m_host->grid();
-        const CellRange range = m_host->selection();
-        if (grid != nullptr && grid->selectionKind() == SpreadsheetItem::RowSelection) {
-            m_host->m_document->removeRows(range.topLeft.row, range.bottomRight.row - range.topLeft.row + 1);
-            m_host->refreshGrid();
-        } else if (grid != nullptr && grid->selectionKind() == SpreadsheetItem::ColumnSelection) {
-            m_host->m_document->removeColumns(range.topLeft.col, range.bottomRight.col - range.topLeft.col + 1);
-            m_host->refreshGrid();
-        } else {
-            emit cellsDialogRequested(QStringLiteral("delete"));
-        }
+        const bool rows = (grid && grid->selectionKind() == SpreadsheetItem::RowSelection)
+            || std::all_of(selected.cbegin(), selected.cend(), [](const auto &a) { return a.topLeft.col == 0 && a.bottomRight.col == Sheet::kMaxCols-1; });
+        const bool columns = (grid && grid->selectionKind() == SpreadsheetItem::ColumnSelection)
+            || std::all_of(selected.cbegin(), selected.cend(), [](const auto &a) { return a.topLeft.row == 0 && a.bottomRight.row == Sheet::kMaxRows-1; });
+        if (rows || columns) editLines(rows, false);
+        else emit cellsDialogRequested(QStringLiteral("delete"));
     });
     make(ActionId::kCalcInsertCopiedCells, tr("Insert Co&pied Cells…"), {}, "copy-plus",
          [this] { emit cellsDialogRequested(QStringLiteral("insertCopied")); });
@@ -125,36 +119,52 @@ QString CalcEditing::applyCells(const QString &mode, int choice)
     const QMetaObject::Connection connection =
         connect(doc, &SpreadsheetDocument::editRefused, this, [&refused](const QString &why) { refused = why; });
     bool done = false;
-    if (mode == QLatin1String("insert")) {
-        if (choice == 0 || choice == 1) {
-            done = doc->insertCells(range, choice == 0 ? CellShiftKind::InsertRight : CellShiftKind::InsertDown);
-        } else if (choice == 2) {
-            doc->insertRows(range.topLeft.row, range.bottomRight.row - range.topLeft.row + 1);
-            done = true;
-        } else {
-            doc->insertColumns(range.topLeft.col, range.bottomRight.col - range.topLeft.col + 1);
-            done = true;
-        }
-    } else if (mode == QLatin1String("delete")) {
-        if (choice == 0 || choice == 1) {
-            done = doc->deleteCells(range, choice == 0 ? CellShiftKind::DeleteLeft : CellShiftKind::DeleteUp);
-        } else if (choice == 2) {
-            doc->removeRows(range.topLeft.row, range.bottomRight.row - range.topLeft.row + 1);
-            done = true;
-        } else {
-            doc->removeColumns(range.topLeft.col, range.bottomRight.col - range.topLeft.col + 1);
-            done = true;
+    if (mode == QLatin1String("insert") || mode == QLatin1String("delete")) {
+        const bool insert = mode == QLatin1String("insert");
+        if (choice == 2 || choice == 3) done = editLines(choice == 2, insert);
+        else if (areas().size() > 1) refused = tr("Select one rectangle to shift cells, or choose entire rows or columns.");
+        else if (choice == 0 || choice == 1) {
+            done = insert ? doc->insertCells(range, choice == 0 ? CellShiftKind::InsertRight : CellShiftKind::InsertDown)
+                          : doc->deleteCells(range, choice == 0 ? CellShiftKind::DeleteLeft : CellShiftKind::DeleteUp);
         }
     } else {
-        const PasteOutcome outcome = pasteClipboardInto(doc, range, {}, choice == 0 ? CellShiftKind::InsertRight : CellShiftKind::InsertDown);
-        done = outcome.ok;
-        if (!outcome.refusal.isEmpty()) {
+        if (areas().size() > 1) refused = tr("Select one destination rectangle to insert copied or cut cells.");
+        else {
+            const PasteOutcome outcome = pasteClipboardInto(doc, range, {}, choice == 0 ? CellShiftKind::InsertRight : CellShiftKind::InsertDown);
+            done = outcome.ok;
             refused = outcome.refusal;
         }
     }
     disconnect(connection);
     m_host->refreshGrid();
-    return done ? QString() : refused;
+    return done ? QString() : refused.isEmpty() ? tr("The cells could not be edited.") : refused;
+}
+
+bool CalcEditing::editLines(bool rows, bool insert)
+{
+    auto selected = areas();
+    auto *grid = m_host->grid();
+    // Header gestures currently store used-range geometry. Expand their logical
+    // whole-line extent before projecting onto the other axis.
+    if (grid) for (auto &area : selected) {
+        if (grid->selectionKind() == SpreadsheetItem::RowSelection) { area.topLeft.col = 0; area.bottomRight.col = Sheet::kMaxCols-1; }
+        if (grid->selectionKind() == SpreadsheetItem::ColumnSelection) { area.topLeft.row = 0; area.bottomRight.row = Sheet::kMaxRows-1; }
+    }
+    QList<CellRange> after;
+    if (!m_host->m_document->editLines(selected, rows, insert, &after)) return false;
+    if (grid && !after.isEmpty()) {
+        CellAddr active = after.first().topLeft;
+        const CellAddr prior{grid->cursorRow(), grid->cursorCol()};
+        for (qsizetype i = 0; i < selected.size() && i < after.size(); ++i) if (selected.at(i).contains(prior)) {
+            active = {prior.row + after.at(i).topLeft.row - selected.at(i).topLeft.row,
+                      prior.col + after.at(i).topLeft.col - selected.at(i).topLeft.col};
+            if (!after.at(i).contains(active)) active = after.at(i).topLeft;
+            break;
+        }
+        grid->setSelectionState(after, active);
+    }
+    m_host->refreshGrid();
+    return true;
 }
 
 void CalcEditing::moveDragged(const CellRange &source, const CellAddr &to, bool copy, bool insert)

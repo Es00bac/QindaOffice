@@ -5,6 +5,52 @@ Durable cross-cutting choices, newest first. Each entry: context, decision,
 consequences. For desktop-level architecture see
 `container-wm/docs/wiki/adr/`.
 
+## D-144: Shared nonadjacent whole-line edits and default formatting (M106/M114 follow-up)
+
+**Date:** 2026-11-04 · **Status:** implemented component; full parity remains open.
+
+**Context.** Desktop row/column commands used only the primary selection and
+mutated grouped sheets before discovering a later refusal. VBA refused all
+multi-area Insert/Delete and formatted only already-used cells in large ranges.
+Consequently, unlocking a whole row could leave its blank cells locked.
+
+**Decision.** A pure `LineEditPlan` projects selected rectangles onto one axis,
+coalesces overlapping/adjacent bands, and captures descending structural edits
+and CopyOrigin formats in original coordinates. Every band's array/Pivot/data-table
+boundaries, cumulative edge overflow and explicit-format expansion are checked
+before any write. Explicit cell/line formats and annotations count at the grid
+edge. Formula spans are clipped to the fixed grid; references entirely pushed
+outside it become #REF!. The detached plan does not call UDFs. Nesting workbook
+bulk operations defers reindex/recalculation until all edits and copied formats
+are complete, including a whole group of worksheets.
+
+Desktop row/column actions and the whole-line choices in Insert/Delete Cells
+consume every selected area. All grouped sheets pass engine and protection
+preflight before one snapshot/Undo step. VBA accepts homogeneous whole-row or
+whole-column areas and raises one change event with all original affected areas.
+Partial nonrectangular shifts still refuse before mutation. Held references use
+the existing workbook lineage. CopyOrigin supports the documented
+[left/above default or right/below source](https://learn.microsoft.com/en-us/office/vba/api/excel.range.insert).
+Protected deletion requires every cell of each line to be unlocked, as specified
+by [Worksheet.Protect](https://learn.microsoft.com/en-us/office/vba/api/excel.worksheet.protect);
+Allow Edit Ranges value-access grants do not turn a locked cell into an unlocked
+one. Session-only UserInterfaceOnly continues to exempt native macros.
+
+Native formatting writes use the engine's row/column defaults and preserve
+explicit cell/intersection overrides, including future blank cells. A whole-sheet
+uniform edit patches each stored format layer and uses column defaults for the
+remainder. Large partial/crossing expansions refuse before Undo instead of
+silently formatting only used cells. Explicit Normal line defaults remain stored
+(they override the opposite axis); XLSX must preserve that distinction. The
+coordinate-aware style callback receives the known row or column and -1 for the
+other coordinate, matching its public contract.
+
+**Consequences.** `tst_calc_line_edits`, native VBA structural tests, grouped UI
+commands and XLSX default-style round trips cover this component. This does not
+close partial multi-area shifts, grouped Cut/other grouped transaction rollback,
+sparse transfers, name authoring, mixed-area selection-kind fidelity, mixed style
+getters, exact omitted-Shift inference, or the remaining Excel parity milestones.
+
 ## D-143: Cross-sheet Cut and workbook-wide range history (M106/M114 follow-up)
 
 **Date:** 2026-11-04 · **Status:** implemented component; full parity remains open.

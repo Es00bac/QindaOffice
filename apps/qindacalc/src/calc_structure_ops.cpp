@@ -18,6 +18,8 @@
 #include "sort_range.h"
 #include "structure.h"
 #include "table_edit.h"
+#include "line_edits.h"
+#include "cell_protection.h"
 
 namespace QindaOffice::Apps::QindaCalc {
 
@@ -26,114 +28,62 @@ using CalcEng::CellRange;
 using CalcEng::StructureEdit;
 using CalcEng::StructureOp;
 
-namespace {
-
-// Structural edits are bounded so a mis-typed count cannot ask the engine
-// to move a million rows one at a time.
-constexpr qint32 kMaxBand = 1024;
-
-} // namespace
+bool SpreadsheetDocument::editLines(const QList<CellRange> &areas, bool rows, bool insert, QList<CellRange> *selectionAfter)
+{
+    QList<qint32> sheets = groupedSheets();
+    if (sheets.isEmpty()) sheets.append(m_activeSheet);
+    QList<CalcEng::LineEditPlan> plans;
+    // AGENT-GUARD: validate ALL grouped sheets before taking Undo or changing
+    // any sheet. replayOnGroup can otherwise leave an early sheet half-edited.
+    for (const auto index : sheets) {
+        QString error;
+        auto plan = CalcEng::planLineEdits(m_workbook, index, areas, rows, insert, false, &error);
+        if (!plan) { emit editRefused(error); return false; }
+        const auto &p = m_workbook.sheetAt(index).protection();
+        if (p.isProtected() && (insert ? (rows ? p.insertRows : p.insertColumns) : (rows ? p.deleteRows : p.deleteColumns))) {
+            emit editRefused(tr("Worksheet protection does not allow this Insert/Delete operation."));
+            return false;
+        }
+        if (!insert && p.enabled) for (const auto &area : plan->areas) {
+            if (CalcEng::lockedCellInRange(m_workbook, index, area)) {
+                emit editRefused(tr("Every cell in a row or column must be unlocked before it can be deleted on a protected sheet."));
+                return false;
+            }
+        }
+        plans.append(*plan);
+    }
+    const WorkbookSnapshot before = takeSnapshot(m_workbook, m_activeSheet);
+    m_workbook.beginBulkLoad();
+    for (const auto &plan : plans) {
+        CalcEng::applyLineEdits(m_workbook, plan);
+        if (selectionAfter && plan.sheet == m_activeSheet) *selectionAfter = plan.selectionAfter;
+    }
+    m_workbook.endBulkLoad();
+    pushUndo(before, rows ? (insert ? tr("Insert rows") : tr("Delete rows")) : (insert ? tr("Insert columns") : tr("Delete columns")));
+    setDirty(true);
+    emit contentChanged();
+    return true;
+}
 
 void SpreadsheetDocument::insertRows(qint32 at, qint32 count)
 {
-    if (replayOnGroup([=, this] { insertRows(at, count); }, count == 1 ? tr("Insert row") : tr("Insert rows"))) {
-        return;
-    }
-    if (refuseOnProtectedSheet(m_workbook.sheetAt(m_activeSheet).protection().insertRows, tr("insert rows"))) {
-        return;
-    }
-    if (at < 0 || count <= 0 || count > kMaxBand) {
-        return;
-    }
-    // Through an array formula, or on a chart sheet, nothing moves (M69).
-    if (m_workbook.sheetAt(m_activeSheet).isChartSheet() || refuseArraySplit(true, at, count, true)) {
-        if (m_workbook.sheetAt(m_activeSheet).isChartSheet()) {
-            emit editRefused(tr("A chart sheet has no rows or columns."));
-        }
-        return;
-    }
-    const WorkbookSnapshot before = takeSnapshot(m_workbook, m_activeSheet);
-    CalcEng::applyStructureEdit(m_workbook, {StructureOp::InsertRows, m_activeSheet, at, count});
-    pushUndo(before, count == 1 ? tr("Insert row") : tr("Insert rows"));
-    setDirty(true);
-    emit contentChanged();
+    if (at >= 0 && count > 0 && qint64(at) + count <= CalcEng::Sheet::kMaxRows)
+        editLines({{{at, 0}, {at + count - 1, 0}}}, true, true);
 }
-
 void SpreadsheetDocument::removeRows(qint32 at, qint32 count)
 {
-    if (replayOnGroup([=, this] { removeRows(at, count); }, count == 1 ? tr("Delete row") : tr("Delete rows"))) {
-        return;
-    }
-    if (refuseOnProtectedSheet(m_workbook.sheetAt(m_activeSheet).protection().deleteRows, tr("delete rows"))) {
-        return;
-    }
-    if (at < 0 || count <= 0 || count > kMaxBand) {
-        return;
-    }
-    // Through an array formula, or on a chart sheet, nothing moves (M69).
-    if (m_workbook.sheetAt(m_activeSheet).isChartSheet() || refuseArraySplit(true, at, count, false)) {
-        if (m_workbook.sheetAt(m_activeSheet).isChartSheet()) {
-            emit editRefused(tr("A chart sheet has no rows or columns."));
-        }
-        return;
-    }
-    const WorkbookSnapshot before = takeSnapshot(m_workbook, m_activeSheet);
-    CalcEng::applyStructureEdit(m_workbook, {StructureOp::RemoveRows, m_activeSheet, at, count});
-    pushUndo(before, count == 1 ? tr("Delete row") : tr("Delete rows"));
-    setDirty(true);
-    emit contentChanged();
+    if (at >= 0 && count > 0 && qint64(at) + count <= CalcEng::Sheet::kMaxRows)
+        editLines({{{at, 0}, {at + count - 1, 0}}}, true, false);
 }
-
 void SpreadsheetDocument::insertColumns(qint32 at, qint32 count)
 {
-    if (replayOnGroup([=, this] { insertColumns(at, count); }, count == 1 ? tr("Insert column") : tr("Insert columns"))) {
-        return;
-    }
-    if (refuseOnProtectedSheet(m_workbook.sheetAt(m_activeSheet).protection().insertColumns, tr("insert columns"))) {
-        return;
-    }
-    if (at < 0 || count <= 0 || count > kMaxBand) {
-        return;
-    }
-    // Through an array formula, or on a chart sheet, nothing moves (M69).
-    if (m_workbook.sheetAt(m_activeSheet).isChartSheet() || refuseArraySplit(false, at, count, true)) {
-        if (m_workbook.sheetAt(m_activeSheet).isChartSheet()) {
-            emit editRefused(tr("A chart sheet has no rows or columns."));
-        }
-        return;
-    }
-    const WorkbookSnapshot before = takeSnapshot(m_workbook, m_activeSheet);
-    CalcEng::applyStructureEdit(m_workbook,
-                                {StructureOp::InsertColumns, m_activeSheet, at, count});
-    pushUndo(before, count == 1 ? tr("Insert column") : tr("Insert columns"));
-    setDirty(true);
-    emit contentChanged();
+    if (at >= 0 && count > 0 && qint64(at) + count <= CalcEng::Sheet::kMaxCols)
+        editLines({{{0, at}, {0, at + count - 1}}}, false, true);
 }
-
 void SpreadsheetDocument::removeColumns(qint32 at, qint32 count)
 {
-    if (replayOnGroup([=, this] { removeColumns(at, count); }, count == 1 ? tr("Delete column") : tr("Delete columns"))) {
-        return;
-    }
-    if (refuseOnProtectedSheet(m_workbook.sheetAt(m_activeSheet).protection().deleteColumns, tr("delete columns"))) {
-        return;
-    }
-    if (at < 0 || count <= 0 || count > kMaxBand) {
-        return;
-    }
-    // Through an array formula, or on a chart sheet, nothing moves (M69).
-    if (m_workbook.sheetAt(m_activeSheet).isChartSheet() || refuseArraySplit(false, at, count, false)) {
-        if (m_workbook.sheetAt(m_activeSheet).isChartSheet()) {
-            emit editRefused(tr("A chart sheet has no rows or columns."));
-        }
-        return;
-    }
-    const WorkbookSnapshot before = takeSnapshot(m_workbook, m_activeSheet);
-    CalcEng::applyStructureEdit(m_workbook,
-                                {StructureOp::RemoveColumns, m_activeSheet, at, count});
-    pushUndo(before, count == 1 ? tr("Delete column") : tr("Delete columns"));
-    setDirty(true);
-    emit contentChanged();
+    if (at >= 0 && count > 0 && qint64(at) + count <= CalcEng::Sheet::kMaxCols)
+        editLines({{{0, at}, {0, at + count - 1}}}, false, false);
 }
 
 void SpreadsheetDocument::sortRange(const CellRange &range, qint32 keyColumn, bool ascending,

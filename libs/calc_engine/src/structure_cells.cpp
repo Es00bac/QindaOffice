@@ -343,6 +343,7 @@ void moveSheetContents(Workbook &book, const Map &map)
 
 void remapWorkbook(Workbook &book, const Map &map, const RangeRevisionEdit &edit)
 {
+    book.beginBulkLoad();
     // AGENT-GUARD: formulas first, while the cells are still where the references
     // were written (the rewrite reads the pre-edit positions); then the cells move.
     rewriteFormulas(book, map);
@@ -351,7 +352,7 @@ void remapWorkbook(Workbook &book, const Map &map, const RangeRevisionEdit &edit
     rewriteCharts(book, map);
     moveSheetContents(book, map);
     book.recordRangeEdit(edit);
-    book.reindexAll();
+    book.endBulkLoad();
 }
 
 } // namespace

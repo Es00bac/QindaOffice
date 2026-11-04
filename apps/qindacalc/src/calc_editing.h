@@ -101,6 +101,8 @@ public:
     Q_INVOKABLE QString importCustomList(const QString &range);
     Q_INVOKABLE QString removeCustomList(int index);
 
+    bool editLines(bool rows, bool insert);
+
     // ---- Select (calc_editing_select.cpp): Go To, Go To Special, the Clear menu ----
     // Go To's lists: {names: [...], recent: [...]}; a reference, a name or several references
     // ("A1:B2,D4") typed: "" or "Reference isn't valid." The selection becomes those areas.

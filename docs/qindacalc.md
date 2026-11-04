@@ -1580,10 +1580,10 @@ does not fire SelectionChange. The selected areas and active cell survive
 sheet switches within the session. Ctrl+click, Delete/Undo and ordinary cursor
 navigation also work after a macro changes the selection.
 
-Remaining work includes multi-area destination paste and structural operations,
+Remaining work includes multi-area destination paste and partial-cell structural operations,
 multi-area name authoring, exact complex-overlap
-area topology/order, mixed formatting/Text/geometry getters, whole-line style
-assignment. D-142 adds held coordinates following structural edits and Insert
+area topology/order and mixed formatting/Text/geometry getters. D-144 adds
+whole-line/default-format property writes and nonadjacent line edits. D-142 adds held coordinates following structural edits and Insert
 CopyOrigin inheritance. Operations that
 still require one rectangle refuse before mutation. These remain required
 parity work alongside Record Macro, form controls and the other M114 follow-ups.
@@ -1647,8 +1647,9 @@ cell overrides. Invalid directions/origins, partial arrays, occupied grid edges
 and protection refusals leave history and cells unchanged. Omitted Shift uses
 a shape heuristic (vertical for squares/wider ranges, horizontal for taller
 ranges); exact equivalence for every native Excel edge case remains open.
-Multi-area structural edits, general whole-line formatting assignment and the
-remaining M114 features are still required work.
+D-144 adds nonadjacent whole-line structural edits and general whole-line
+format-property writes. Partial multi-area shifts and the remaining M114
+features are still required work.
 
 
 ### Cut between worksheets and shared desktop/VBA Cut (D-143)
@@ -1680,3 +1681,34 @@ the rich/text/HTML clipboard.
 Cross-workbook Cut, larger sparse transfers, grouped transaction preflight and
 multi-area destination operations remain open. Cross-sheet moves that touch
 scenario-changing cells or unsupported block metadata refuse explicitly.
+
+
+### Nonadjacent rows and columns (D-144)
+
+Insert Rows/Columns and Delete Rows/Columns apply to every selected area.
+Overlapping or adjacent selected lines are handled once. Insert/Delete Cells
+also offers entire-row/column operations for nonadjacent selections; when whole
+lines are already selected, the shortcuts act directly on them. The resulting
+selection follows the inserted/replacement lines. Grouped sheets are all checked
+before any change and share one Undo/Redo step. A refusal on any sheet leaves
+all sheets unchanged.
+
+```vb
+Union(Rows(2), Rows(5)).Insert CopyOrigin:=xlFormatFromRightOrBelow
+Union(Columns(2), Columns(4)).Delete
+Rows(8).Locked = False
+Columns(3).NumberFormat = "0.00"
+```
+
+VBA whole-line formatting applies to future blank cells, with existing cell
+formats preserved except for the changed property. `Cells.Locked = False` uses
+sparse defaults over the entire worksheet. Protected line deletion checks every
+cell, including blanks; permission to edit a locked range's values is distinct
+from unlocking its cells. Multi-area partial-cell shifts still refuse explicitly.
+The 4-million-cell bound applies to explicit format expansion, not the logical
+size of a sparse whole-row/column format. Insertion refuses cumulative overflow
+of values/formulas, explicit formats or annotations at the grid edge.
+
+Mixed header/cell selection-kind fidelity, remaining multi-area transfers and
+partial structural operations, grouped Cut/other grouped rollback and the rest
+of the parity program remain open.

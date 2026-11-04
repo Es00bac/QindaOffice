@@ -9,6 +9,49 @@ class CalcVbaStructureTest : public QObject
 {
     Q_OBJECT
   private slots:
+    void nonadjacentLinesMoveHeldRangesAndRaiseOneChangeEvent()
+    {
+        Fixture f;
+        for (int r=0;r<7;++r) f.wb.setCellValue(0,{r,0},Calc::Value(double(r+1)));
+        QVERIFY(f.load(macro(QStringLiteral(
+            "Dim held As Range\nSet held=Range(\"A3,A6\")\n"
+            "Union(Rows(2),Rows(5)).Delete\nDebug.Print held.Address\n"
+            "Union(Columns(2),Columns(4)).Insert CopyOrigin:=xlFormatFromRightOrBelow")),
+            QStringLiteral("Private Sub Worksheet_Change(ByVal Target As Range)\nDebug.Print Target.Address;Target.Areas.Count\nEnd Sub")));
+        QCOMPARE(f.run(), (QStringList{QStringLiteral("$2:$2,$5:$5 2 "), QStringLiteral("$A$2,$A$4"), QStringLiteral("$B:$B,$D:$D 2 ")}));
+        QCOMPARE(f.number(1,0),3.0); QCOMPARE(f.number(3,0),6.0); QCOMPARE(f.changes,1);
+    }
+    void wholeLineAndWholeSheetFormattingIncludesFutureBlankCells()
+    {
+        Fixture f;
+        QVERIFY(f.load(macro(QStringLiteral(
+            "Columns(3).Font.Bold=True\nRows(8).Font.Italic=True\nCells.Locked=False\n"
+            "Rows(2).NumberFormat=\"0.00\"\nRange(\"XFD2\")=8\n"
+            "Debug.Print Range(\"XFD2\").NumberFormat;Range(\"XFD1048576\").Locked\n"
+            "Debug.Print Range(\"C8\").Font.Bold;Range(\"C8\").Font.Italic\n"
+            "ActiveSheet.Protect AllowDeletingRows:=True\nUnion(Rows(2),Rows(5)).Delete"))));
+        QCOMPARE(f.run(),(QStringList{QStringLiteral("0.00False"),QStringLiteral("TrueTrue")}));
+        QCOMPARE(f.cell(1,Calc::Sheet::kMaxCols-1),Calc::Value());
+        QVERIFY(!f.wb.style(f.wb.sheetAt(0).styleIdAt({800000,15000}))->locked);
+    }
+    void protectedNonadjacentDeletionPreflightsEveryLineWithoutUndo()
+    {
+        Fixture f;
+        QVERIFY(f.load(macro(QStringLiteral("Rows(2).Locked=False\nRange(\"A2\")=2\nRange(\"A5\")=5\nActiveSheet.Protect AllowDeletingRows:=True"))));
+        QCOMPARE(f.run(),QStringList{});
+        f.changes=0;
+        QVERIFY(f.load(macro(QStringLiteral("On Error Resume Next\nUnion(Rows(2),Rows(5)).Delete\nDebug.Print Err.Number"))));
+        QCOMPARE(f.run(),(QStringList{QStringLiteral(" 1004 ")})); QCOMPARE(f.changes,0);
+        QCOMPARE(f.number(1,0),2.0); QCOMPARE(f.number(4,0),5.0);
+    }
+    void disjointPartialShiftsAndOversizedFormatsFailBeforeUndo()
+    {
+        Fixture f;
+        QVERIFY(f.load(macro(QStringLiteral("On Error Resume Next\nRange(\"A1,C3\").Insert\nDebug.Print Err.Number\nErr.Clear\n"
+            "Range(\"A1:XFC1048575\").Font.Bold=True\nDebug.Print Err.Number"))));
+        QCOMPARE(f.run(),(QStringList{QStringLiteral(" 1004 "),QStringLiteral(" 7 ")})); QCOMPARE(f.changes,0);
+        QVERIFY(f.wb.sheetAt(0).styleIds().isEmpty());
+    }
     void heldRangesAreasAndFormatsFollowEngineEdits()
     {
         Fixture f;
