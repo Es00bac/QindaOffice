@@ -117,7 +117,7 @@ QVariantList CalcHost::scenarioList() const
 {
     QVariantList list;
     const ScenarioSet &set = sheet().scenarios();
-    const bool protectedSheet = sheet().protection().enabled;
+    const bool protectedSheet = sheet().protection().scenarios;
     for (qsizetype i = 0; i < set.scenarios.size(); ++i) {
         const Scenario &scenario = set.scenarios.at(i);
         if (protectedSheet && scenario.hidden) {
@@ -138,6 +138,7 @@ QVariantMap CalcHost::scenarioState(int index) const
     const ScenarioSet &set = sheet().scenarios();
     if (index >= 0 && index < set.scenarios.size()) {
         const Scenario &scenario = set.scenarios.at(index);
+        if (sheet().protection().scenarios && scenario.hidden) return {};
         return {{QStringLiteral("name"), scenario.name},
                 {QStringLiteral("cells"), cellsText(scenario.cells)},
                 {QStringLiteral("values"), scenario.values},

@@ -49,8 +49,15 @@ void SpreadsheetDocument::setScenarios(const CalcEng::ScenarioSet &set, const QS
     if (sheet.scenarios() == set) {
         return;
     }
-    if (refuseOnProtectedSheet(sheet.protection().scenarios, tr("Edit scenarios"))) {
-        return;
+    if (sheet.protection().scenarios) {
+        // Scenario protection locks individual definitions, independently of
+        // worksheet contents. Unlocked scenarios can still be added/edited.
+        for (const auto &scenario : sheet.scenarios().scenarios) {
+            if (scenario.locked && !set.scenarios.contains(scenario)) {
+                emit editRefused(tr("This scenario is locked. Use Review ▸ Unprotect Sheet."));
+                return;
+            }
+        }
     }
     const WorkbookSnapshot before = takeSnapshot(m_workbook, m_activeSheet);
     sheet.setScenarios(set);
@@ -63,6 +70,10 @@ bool SpreadsheetDocument::showScenario(qint32 index)
 {
     const CalcEng::ScenarioSet &set = m_workbook.sheetAt(m_activeSheet).scenarios();
     if (index < 0 || index >= set.scenarios.size()) {
+        return false;
+    }
+    if (m_workbook.sheetAt(m_activeSheet).protection().scenarios && set.scenarios.at(index).hidden) {
+        emit editRefused(tr("This scenario is hidden on the protected sheet."));
         return false;
     }
     for (const CellAddr &cell : set.scenarios.at(index).cells) {

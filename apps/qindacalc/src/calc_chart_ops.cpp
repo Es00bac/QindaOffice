@@ -25,7 +25,7 @@ bool SpreadsheetDocument::editChart(int index, const QString &undoText, const st
     }
     const CalcEng::ChartSpec &shown = m_workbook.charts.at(index);
     if (shown.sheet >= 0 && shown.sheet < m_workbook.sheetCount()
-        && m_workbook.sheetAt(shown.sheet).protection().enabled && m_workbook.sheetAt(shown.sheet).protection().objects) {
+        && m_workbook.sheetAt(shown.sheet).protection().isProtected() && m_workbook.sheetAt(shown.sheet).protection().objects) {
         emit editRefused(tr("“%1” is protected: you cannot change its charts there. Unprotect the sheet (Review ▸ Unprotect Sheet) first.")
                              .arg(m_workbook.sheetName(shown.sheet)));
         return false;
@@ -65,7 +65,7 @@ bool SpreadsheetDocument::setChartGeometry(int index, int row, int col, int offs
         && shown.heightPx == heightPx) {
         return false;
     }
-    if (shown.sheet >= 0 && shown.sheet < m_workbook.sheetCount() && m_workbook.sheetAt(shown.sheet).protection().enabled
+    if (shown.sheet >= 0 && shown.sheet < m_workbook.sheetCount() && m_workbook.sheetAt(shown.sheet).protection().isProtected()
         && m_workbook.sheetAt(shown.sheet).protection().objects) {
         emit editRefused(tr("“%1” is protected: you cannot move or resize its charts there.").arg(m_workbook.sheetName(shown.sheet)));
         return false;
@@ -95,7 +95,7 @@ bool SpreadsheetDocument::deleteChart(int index)
         emit editRefused(tr("A chart sheet holds its chart: delete the sheet instead."));
         return false;
     }
-    if (chart.sheet >= 0 && chart.sheet < m_workbook.sheetCount() && m_workbook.sheetAt(chart.sheet).protection().enabled
+    if (chart.sheet >= 0 && chart.sheet < m_workbook.sheetCount() && m_workbook.sheetAt(chart.sheet).protection().isProtected()
         && m_workbook.sheetAt(chart.sheet).protection().objects) {
         emit editRefused(tr("“%1” is protected: you cannot delete its charts there.").arg(m_workbook.sheetName(chart.sheet)));
         return false;

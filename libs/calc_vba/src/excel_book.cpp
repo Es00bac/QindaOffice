@@ -4,6 +4,7 @@
 // opened or created from a macro (that would read or write files).
 
 #include "excel_objects.h"
+#include "excel_protection.h"
 
 #include "parser.h"
 #include "protection.h"
@@ -26,7 +27,7 @@ bool WorkbookObject::hasMember(const QString &name) const
                                         QStringLiteral("SAVE"), QStringLiteral("SAVED"), QStringLiteral("ACTIVESHEET"),
                                         QStringLiteral("APPLICATION"), QStringLiteral("PARENT"), QStringLiteral("CODENAME"),
                                         QStringLiteral("CLOSE"), QStringLiteral("SAVEAS"), QStringLiteral("PROTECT"),
-                                        QStringLiteral("UNPROTECT"), QStringLiteral("PROTECTSTRUCTURE")};
+                                        QStringLiteral("UNPROTECT"), QStringLiteral("PROTECTSTRUCTURE"), QStringLiteral("PROTECTWINDOWS")};
     return names.contains(name);
 }
 
@@ -57,24 +58,8 @@ Value WorkbookObject::invoke(Vba::Interpreter &vm, const QString &name, const Ar
     if (name == QLatin1String("APPLICATION") || name == QLatin1String("PARENT")) return Value::object(m_st->applicationObject());
     if (name == QLatin1String("CODENAME")) return Value::string(m_st->wb->source.codeName);
     if (name == QLatin1String("PROTECTSTRUCTURE")) return Value::boolean(m_st->wb->protection.lockStructure);
-    if (name == QLatin1String("PROTECT") || name == QLatin1String("UNPROTECT")) {
-        const ArgList a(args, {QStringLiteral("PASSWORD"), QStringLiteral("STRUCTURE"), QStringLiteral("WINDOWS")});
-        const QString password = a.has(0) ? vm.scalar(a.at(0)).toString() : QString();
-        if (m_st->readOnly) raise(1004);
-        Calc::WorkbookProtection &p = m_st->wb->protection;
-        if (!m_st->changed) {
-            m_st->changed = true;
-            if (m_st->ui.aboutToChange) m_st->ui.aboutToChange();
-        }
-        if (name == QLatin1String("UNPROTECT")) {
-            if (p.lockStructure && !Calc::passwordMatches(p, password)) raise(1004, QStringLiteral("The password you supplied is not correct"));
-            p.lockStructure = false;
-        } else {
-            p.lockStructure = !a.has(1) || vm.scalar(a.at(1)).toBool();
-            Calc::setPassword(&p, password);
-        }
-        return {};
-    }
+    if (name == QLatin1String("PROTECTWINDOWS")) return Value::boolean(m_st->wb->protection.lockWindows);
+    if (name == QLatin1String("PROTECT") || name == QLatin1String("UNPROTECT")) return changeWorkbookProtection(*m_st, vm, name, args);
     if (name == QLatin1String("CLOSE")) {
         Vba::refuse(QStringLiteral("Closing the workbook from its own macro"));
     }

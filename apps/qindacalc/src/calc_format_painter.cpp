@@ -160,7 +160,7 @@ bool CalcFormatPainter::paint(const CellRange &selection, LineKind kind)
         target = {selection.topLeft, {selection.topLeft.row + h - 1, selection.topLeft.col + w - 1}};
     }
     const SheetProtection &protection = sheet.protection();
-    if (protection.enabled && protection.formatCells && doc->refuseLockedCells(target, false)) {
+    if (doc->refuseOnProtectedSheet(protection.formatCells, tr("format cells"))) {
         putDown();
         return false;
     }

@@ -38,11 +38,7 @@ Calc::CellStyle RangeObject::styleOf() const
 void RangeObject::patchStyle(const std::function<void(Calc::CellStyle &)> &patch)
 {
     Calc::Sheet &s = sheet();
-    if (s.protection().enabled && s.protection().formatCells) {
-        m_st->beforeChange(m_sheet, m_range, true, false); // physical Locked flag, no content-only exceptions
-    } else {
-        m_st->beforeChange(m_sheet, m_range, false);
-    }
+    m_st->beforeFormatChange(sheetPtr(), m_range, s.protection().formatCells);
     Calc::Workbook &wb = *m_st->wb;
     QHash<qint32, qint32> made; // old style → patched style
     const auto apply = [&](const Calc::CellAddr &addr) {
@@ -116,7 +112,7 @@ bool RangeObject::setStyleProperty(const QString &name, const Value &value)
     }
     if (name == QLatin1String("LOCKED")) {
         const bool locked = value.toBool();
-        if (sheet().protection().enabled) raise(1004, QStringLiteral("Unprotect the sheet to change which cells are locked"));
+        if (m_st->macroProtected(sheetPtr())) raise(1004, QStringLiteral("Unprotect the sheet to change which cells are locked"));
         patchStyle([locked](Calc::CellStyle &s) { s.locked = locked; });
         return true;
     }
@@ -155,14 +151,14 @@ bool RangeObject::setGeometry(const QString &name, const Value &value)
     if (name == QLatin1String("COLUMNWIDTH")) {
         const double chars = value.toDouble();
         if (chars < 0 || chars > 255) raise(1004, QStringLiteral("A column width is from 0 to 255 characters"));
-        m_st->beforeChange(m_sheet, m_range, false);
+        m_st->beforeFormatChange(sheetPtr(), m_range, s.protection().formatColumns);
         for (qint32 c = m_range.topLeft.col; c <= m_range.bottomRight.col; ++c) s.setColumnWidth(c, chars == 0 ? 0 : chars * 7 + 5);
         return true;
     }
     if (name == QLatin1String("ROWHEIGHT")) {
         const double points = value.toDouble();
         if (points < 0 || points > 409) raise(1004, QStringLiteral("A row height is from 0 to 409 points"));
-        m_st->beforeChange(m_sheet, m_range, false);
+        m_st->beforeFormatChange(sheetPtr(), m_range, s.protection().formatRows);
         if (m_range.bottomRight.row - m_range.topLeft.row > 200000) raise(7);
         for (qint32 r = m_range.topLeft.row; r <= m_range.bottomRight.row; ++r) s.setRowHeight(r, points / kPtPerPx);
         return true;
@@ -171,7 +167,7 @@ bool RangeObject::setGeometry(const QString &name, const Value &value)
         const bool rows = m_range.topLeft.col == 0 && m_range.bottomRight.col == kMaxCol;
         const bool cols = m_range.topLeft.row == 0 && m_range.bottomRight.row == kMaxRow;
         if (!rows && !cols) raise(1004, QStringLiteral("Hidden applies to whole rows or columns"));
-        m_st->beforeChange(m_sheet, m_range, false);
+        m_st->beforeFormatChange(sheetPtr(), m_range, rows ? s.protection().formatRows : s.protection().formatColumns);
         Calc::SheetOutline outline = s.outline();
         if (rows) Calc::setLinesHidden(outline, Calc::OutlineAxis::Rows, m_range.topLeft.row, m_range.bottomRight.row, value.toBool());
         else Calc::setLinesHidden(outline, Calc::OutlineAxis::Columns, m_range.topLeft.col, m_range.bottomRight.col, value.toBool());
@@ -184,9 +180,9 @@ bool RangeObject::setGeometry(const QString &name, const Value &value)
 void RangeObject::autoFit()
 {
     Calc::Sheet &s = sheet();
-    m_st->beforeChange(m_sheet, m_range, false);
     const qint32 index = sheetIndex();
     const bool columns = m_view == View::Columns || (m_range.topLeft.row == 0 && m_range.bottomRight.row == kMaxRow);
+    m_st->beforeFormatChange(sheetPtr(), m_range, columns ? s.protection().formatColumns : s.protection().formatRows);
     const auto width = [this](const QString &text, const Calc::CellStyle &style) {
         if (m_st->ui.textWidth) return m_st->ui.textWidth(text, style);
         const qreal size = style.fontSize > 0 ? style.fontSize : 11;

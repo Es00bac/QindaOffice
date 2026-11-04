@@ -20,7 +20,7 @@ QByteArray CalcEditAccess::grantKey(qint32 s, int i) const
     QByteArray bytes;
     QDataStream stream(&bytes, QIODevice::WriteOnly);
     const auto &p = sheet.protection();
-    stream << sheet.name() << sheet.source().part << p.enabled << p.algorithmName << p.hashValue << p.saltValue << p.spinCount << p.legacyHash
+    stream << sheet.identity() << p.enabled << p.algorithmName << p.hashValue << p.saltValue << p.spinCount << p.legacyHash
         << protectedRangeAccessKey(sheet.protectedRanges().at(i));
     return QCryptographicHash::hash(bytes, QCryptographicHash::Sha256);
 }

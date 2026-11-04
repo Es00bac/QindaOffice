@@ -77,7 +77,7 @@ QString preparePasteThreads(const Sheet &sheet, const ClipBlock &clip, const Cel
         }
     }
     if (next == *result && !writesNotes) return {};
-    if (sheet.protection().enabled && sheet.protection().objects) return tr("Unprotect the sheet before pasting comments or notes.");
+    if (sheet.protection().isProtected() && sheet.protection().objects) return tr("Unprotect the sheet before pasting comments or notes.");
     if (!next.managed && !next.sourcePart.isEmpty()) return tr("This worksheet's comment metadata is read-only.");
     if (const auto why = validateCommentThreads(next); !why.isEmpty()) return why;
     next.managed = true;

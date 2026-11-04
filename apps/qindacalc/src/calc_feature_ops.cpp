@@ -45,7 +45,7 @@ bool SpreadsheetDocument::refuseLockedCells(const CellRange &range, bool allowEd
 bool SpreadsheetDocument::refuseOnProtectedSheet(bool actionLocked, const QString &action)
 {
     const CalcEng::Sheet &sheet = m_workbook.sheetAt(m_activeSheet);
-    if (!sheet.protection().enabled || !actionLocked) {
+    if (!sheet.protection().isProtected() || !actionLocked) {
         return false;
     }
     emit editRefused(tr("“%1” is protected: you cannot %2 there. Unprotect the sheet (Review ▸ Unprotect Sheet) first.")
@@ -226,7 +226,7 @@ void SpreadsheetDocument::setLinesHidden(CalcEng::OutlineAxis axis, qint32 first
 void SpreadsheetDocument::protectSheet(const CalcEng::SheetProtection &options, const QString &password)
 {
     CalcEng::Sheet &sheet = m_workbook.sheetAt(m_activeSheet);
-    if (sheet.protection().enabled) {
+    if (sheet.protection().isProtected()) {
         return;
     }
     CalcEng::SheetProtection protection = options;
@@ -243,7 +243,7 @@ void SpreadsheetDocument::protectSheet(const CalcEng::SheetProtection &options, 
 bool SpreadsheetDocument::unprotectSheet(const QString &password)
 {
     CalcEng::Sheet &sheet = m_workbook.sheetAt(m_activeSheet);
-    if (!sheet.protection().enabled) {
+    if (!sheet.protection().isProtected()) {
         return true;
     }
     if (!CalcEng::passwordMatches(sheet.protection(), password)) {
@@ -261,7 +261,7 @@ bool SpreadsheetDocument::unprotectSheet(const QString &password)
 
 void SpreadsheetDocument::protectWorkbook(const QString &password)
 {
-    if (m_workbook.protection.lockStructure) {
+    if (m_workbook.protection.lockStructure || m_workbook.protection.lockWindows) {
         return;
     }
     const WorkbookSnapshot before = takeSnapshot(m_workbook, m_activeSheet);
@@ -274,7 +274,7 @@ void SpreadsheetDocument::protectWorkbook(const QString &password)
 
 bool SpreadsheetDocument::unprotectWorkbook(const QString &password)
 {
-    if (!m_workbook.protection.isProtected()) {
+    if (!m_workbook.protection.lockStructure && !m_workbook.protection.lockWindows) {
         return true;
     }
     if (!CalcEng::passwordMatches(m_workbook.protection, password)) {

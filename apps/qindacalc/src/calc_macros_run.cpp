@@ -130,6 +130,15 @@ CalcVba::SessionUi CalcMacros::sessionUi()
         }
         return m_inputAnswer ? *m_inputAnswer : std::nullopt;
     };
+    ui.passwordBox = [this](const QString &prompt, const QString &title) -> std::optional<QString> {
+        if (m_inputResponder) return m_inputResponder(prompt, title, {});
+        const Waiting waiting(m_waiting);
+        m_inputAnswer.reset(); emit passwordRequested(prompt, title);
+        QEventLoop wait;
+        while (!m_inputAnswer && !m_stop) wait.processEvents(QEventLoop::AllEvents | QEventLoop::WaitForMoreEvents, 50);
+        const auto answer = m_inputAnswer ? *m_inputAnswer : std::nullopt;
+        m_inputAnswer.reset(); return answer;
+    };
     ui.immediate = [this](const QString &line) {
         m_immediate.append(line);
         while (m_immediate.size() > kImmediateLines) m_immediate.removeFirst();

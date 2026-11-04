@@ -53,7 +53,7 @@ SheetProtection protectionFrom(const QXmlStreamAttributes &a)
     p.algorithmName = a.value(QLatin1String("algorithmName")).toString();
     p.hashValue = a.value(QLatin1String("hashValue")).toString();
     p.saltValue = a.value(QLatin1String("saltValue")).toString();
-    p.spinCount = a.value(QLatin1String("spinCount")).toInt();
+    p.spinCount = a.value(QLatin1String("spinCount")).toLongLong();
     p.legacyHash = a.value(QLatin1String("password")).toString();
     p.objects = flag(a, QLatin1StringView("objects"), false);
     p.scenarios = flag(a, QLatin1StringView("scenarios"), false);
@@ -237,12 +237,12 @@ void readWorkbookFeatures(QXlsx::ZipReader &zip, Workbook *wb)
             p.algorithmName = a.value(QLatin1String("workbookAlgorithmName")).toString();
             p.hashValue = a.value(QLatin1String("workbookHashValue")).toString();
             p.saltValue = a.value(QLatin1String("workbookSaltValue")).toString();
-            p.spinCount = a.value(QLatin1String("workbookSpinCount")).toInt();
+            p.spinCount = a.value(QLatin1String("workbookSpinCount")).toLongLong();
             p.legacyHash = a.value(QLatin1String("workbookPassword")).toString();
             p.revisionsAlgorithmName = a.value(QLatin1String("revisionsAlgorithmName")).toString();
             p.revisionsHashValue = a.value(QLatin1String("revisionsHashValue")).toString();
             p.revisionsSaltValue = a.value(QLatin1String("revisionsSaltValue")).toString();
-            p.revisionsSpinCount = a.value(QLatin1String("revisionsSpinCount")).toInt();
+            p.revisionsSpinCount = a.value(QLatin1String("revisionsSpinCount")).toLongLong();
             p.revisionsLegacyHash = a.value(QLatin1String("revisionsPassword")).toString();
         } else if (reader.name() == QLatin1String("sheets")) {
             break; // both come before <sheets>

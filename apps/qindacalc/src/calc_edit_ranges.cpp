@@ -58,7 +58,7 @@ QString CalcEditRanges::definitionRefusal() const
     if (s < 0) return tr("The worksheet no longer exists.");
     const auto &sheet = doc->workbook()->sheetAt(s);
     if (!sheet.protectedRangesInitialized()) return tr("The sheet's range definitions could not be recovered.");
-    if (sheet.protection().enabled) return tr("Unprotect this sheet before adding, modifying or deleting range definitions.");
+    if (sheet.protection().isProtected()) return tr("Unprotect this sheet before adding, modifying or deleting range definitions.");
     if (sheet.isChartSheet()) return tr("A chart sheet has no cell ranges.");
     return {};
 }
@@ -121,8 +121,9 @@ void CalcEditRanges::sync()
     enabled(ActionId::kCalcEditRangeUseSelection, editing && !list && m_host->spreadsheetDocument()->activeSheet() == sheetIndex());
     const int s = sheetIndex();
     const auto &book = *m_host->spreadsheetDocument()->workbook();
-    const bool protectedSheet = s >= 0 && book.sheetAt(s).protection().enabled;
+    const bool protectedSheet = s >= 0 && book.sheetAt(s).protection().isProtected();
     enabled(ActionId::kCalcEditRangeUnlock, m_open && list && current && selected && protectedSheet && !m_unlockPending && !m_permissionsOpen
+        && book.sheetAt(s).protection().enabled
         && !m_host->spreadsheetDocument()->editAccess()->isUnlocked(s, selectedIndex()));
     enabled(ActionId::kCalcEditRangesRelock, m_open && protectedSheet && !m_unlockPending && !m_permissionsOpen);
     enabled(ActionId::kCalcEditRangeSubmitPassword, m_unlockPending && !m_checkingPassword && m_unlockRevision == m_host->spreadsheetDocument()->editAccess()->revision());
@@ -151,7 +152,8 @@ QVariantMap CalcEditRanges::state() const
         {QStringLiteral("current"), current}, {QStringLiteral("mode"), m_mode}, {QStringLiteral("error"), m_error},
         {QStringLiteral("refusal"), definitionRefusal()}, {QStringLiteral("epoch"), m_epoch},
         {QStringLiteral("stale"), m_revision != m_host->spreadsheetDocument()->editAccess()->revision()},
-        {QStringLiteral("protectedSheet"), s >= 0 && book.sheetAt(s).protection().enabled}};
+        {QStringLiteral("contentProtected"), s >= 0 && book.sheetAt(s).protection().enabled},
+        {QStringLiteral("protectedSheet"), s >= 0 && book.sheetAt(s).protection().isProtected()}};
 }
 QString CalcEditRanges::runCommand(const QString &id, const QVariantMap &draft)
 {

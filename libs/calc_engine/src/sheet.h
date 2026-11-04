@@ -31,6 +31,10 @@ public:
     explicit Sheet(QString name = {});
 
     [[nodiscard]] const QString &name() const { return m_name; }
+    // AGENT-CONTRACT (calc_engine / calc_vba / native recovery, D-138):
+    // identity survives snapshots, not duplication. Never written to OOXML.
+    [[nodiscard]] const QUuid &identity() const { return m_identity; }
+    void restoreIdentity(const QUuid &id) { if (!id.isNull()) m_identity = id; }
     void setName(const QString &name) { m_name = name; }
 
     [[nodiscard]] const QHash<quint64, Cell> &cells() const { return m_cells; }
@@ -63,9 +67,9 @@ public:
     // Explicit geometry, for the structural-edit rewrite (structure.cpp).
     [[nodiscard]] const QHash<qint32, qreal> &columnWidths() const { return m_colWidths; }
     [[nodiscard]] const QHash<qint32, qreal> &rowHeights() const { return m_rowHeights; }
-    // Replaces the sparse maps wholesale. AGENT-GUARD: only structure.cpp
-    // calls this — inserting or removing a row moves every map at once and
-    // a partial rewrite would leave styles pointing at the wrong cells.
+    // Replaces the sparse maps wholesale during structure edits/import/copy.
+    // AGENT-GUARD: rebuild every map together; a partial rewrite would leave
+    // styles pointing at the wrong cells.
     void replaceContents(QHash<quint64, Cell> cells, QHash<quint64, qint32> styleIds,
                          QHash<qint32, qreal> colWidths, QHash<qint32, qreal> rowHeights,
                          QList<CellRange> merges);
@@ -369,6 +373,7 @@ public:
     [[nodiscard]] const QHash<quint64, qint32> &styleIds() const { return m_styleIds; }
 
 private:
+    QUuid m_identity = QUuid::createUuid();
     QString m_name;
     QHash<quint64, Cell> m_cells;
     QHash<qint32, qreal> m_colWidths;

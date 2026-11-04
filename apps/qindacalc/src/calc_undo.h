@@ -19,6 +19,7 @@ namespace QindaOffice::Apps::QindaCalc {
 class SpreadsheetDocument;
 
 struct SheetSnapshot {
+    QUuid identity = QUuid::createUuid();
     QString name;
     QHash<quint64, CalcEng::Cell> cells;
     QHash<qint32, qreal> colWidths;

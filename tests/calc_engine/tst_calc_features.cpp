@@ -189,6 +189,15 @@ void CalcFeaturesTest::passwordHashMatchesExcel()
     QVERIFY(passwordMatches(book, QStringLiteral("Pässwörd")));
     setPassword(&book, QString());
     QVERIFY(!book.hasPassword());
+    SheetProtection partial; partial.enabled = true; partial.algorithmName = QStringLiteral("SHA-512");
+    QVERIFY(partial.hasPassword()); QVERIFY(!passwordMatches(partial, {}));
+    partial.legacyHash = QStringLiteral("83AF"); QVERIFY(!passwordMatches(partial, QStringLiteral("password"))); // no downgrade
+    partial = protection; partial.hashValue = QStringLiteral("!not base64!"); QVERIFY(!passwordMatches(partial, QStringLiteral("secret")));
+    partial = protection; partial.spinCount = -1; QVERIFY(!passwordMatches(partial, QStringLiteral("secret")));
+    partial = protection; partial.spinCount = 10000001; QVERIFY(!passwordMatches(partial, QStringLiteral("secret")));
+    partial = protection; partial.hashValue.insert(4, QLatin1Char(' ')); QVERIFY(passwordMatches(partial, QStringLiteral("secret")));
+    legacy.legacyHash = QStringLiteral("0000"); QVERIFY(!legacy.hasPassword()); QVERIFY(passwordMatches(legacy, QStringLiteral("ignored")));
+    legacy.legacyHash = QStringLiteral("+0"); QVERIFY(legacy.hasPassword()); QVERIFY(!passwordMatches(legacy, {}));
 }
 
 void CalcFeaturesTest::lockedCellsUnderProtection()

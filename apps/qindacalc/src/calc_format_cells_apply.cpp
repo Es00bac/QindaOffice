@@ -229,7 +229,7 @@ QString CalcFormatCells::apply(const QVariantMap &changes)
     // The guards first, so a refusal leaves nothing half done.
     const SheetProtection &protection = book.sheetAt(doc->activeSheet()).protection();
     if (doc->refuseOnProtectedSheet(has("locked") || has("hidden"), tr("lock or unlock cells"))
-        || (protection.enabled && protection.formatCells && doc->refuseLockedCells(range, false))
+        || doc->refuseOnProtectedSheet(protection.formatCells, tr("format cells"))
         || (mergeTouched && doc->refuseStructureChange())) {
         return {};
     }

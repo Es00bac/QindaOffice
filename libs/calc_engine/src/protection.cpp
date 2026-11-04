@@ -11,6 +11,25 @@
 namespace QindaOffice::Calc {
 
 namespace {
+std::optional<uint> legacyVerifier(const QString &text)
+{
+    const auto value = text.trimmed();
+    if (value.isEmpty() || value.size() > 4) return std::nullopt;
+    for (const QChar c : value) if (!(c >= QLatin1Char('0') && c <= QLatin1Char('9')) && !(c.toLower() >= QLatin1Char('a') && c.toLower() <= QLatin1Char('f'))) return std::nullopt;
+    bool ok = false; const auto n = value.toUInt(&ok, 16); return ok ? std::optional<uint>(n) : std::nullopt;
+}
+bool storedPassword(const QString &algorithm, const QString &hash, const QString &salt, qint64 spin, const QString &legacy)
+{
+    if (!algorithm.isEmpty() || !hash.isEmpty() || !salt.isEmpty() || spin != 0) return true;
+    if (legacy.isEmpty()) return false;
+    const auto n = legacyVerifier(legacy); return !n || *n != 0;
+}
+QByteArray normalizedBase64(const QString &text)
+{
+    QByteArray out;
+    for (const QChar c : text) if (c != QLatin1Char(' ') && c != QLatin1Char('\t') && c != QLatin1Char('\n') && c != QLatin1Char('\r')) out.append(c.toLatin1());
+    return out;
+}
 
 std::optional<QCryptographicHash::Algorithm> algorithmNamed(const QString &name)
 {
@@ -102,24 +121,27 @@ QString legacyPasswordHash(const QString &password)
 }
 
 bool passwordMatches(const QString &password, const QString &algorithmName, const QString &hashValue,
-                     const QString &saltValue, qint32 spinCount, const QString &legacyHash)
+                     const QString &saltValue, qint64 spinCount, const QString &legacyHash)
 {
-    if (!hashValue.isEmpty()) {
+    if (!algorithmName.isEmpty() || !hashValue.isEmpty() || !saltValue.isEmpty() || spinCount != 0) {
+        if (algorithmName.isEmpty() || hashValue.isEmpty() || spinCount < 0 || spinCount > 10000000) return false;
         const auto algorithm = algorithmNamed(algorithmName);
         if (!algorithm) {
             return false;
         }
-        const QByteArray expected = QByteArray::fromBase64(hashValue.toLatin1());
-        return iteratedHash(*algorithm, password, QByteArray::fromBase64(saltValue.toLatin1()), qMax(0, spinCount))
-            == expected;
+        const auto expected = QByteArray::fromBase64Encoding(normalizedBase64(hashValue), QByteArray::AbortOnBase64DecodingErrors);
+        const auto salt = QByteArray::fromBase64Encoding(normalizedBase64(saltValue), QByteArray::AbortOnBase64DecodingErrors);
+        if (!expected || !salt || expected.decoded.size() != QCryptographicHash::hashLength(*algorithm)) return false;
+        return iteratedHash(*algorithm, password, salt.decoded, qint32(spinCount)) == expected.decoded;
     }
     if (!legacyHash.isEmpty()) {
-        bool ok = false;
-        const uint stored = legacyHash.trimmed().toUInt(&ok, 16);
-        return ok && stored == legacyPasswordHash(password).toUInt(nullptr, 16);
+        const auto stored = legacyVerifier(legacyHash);
+        return stored && (*stored == 0 || *stored == legacyPasswordHash(password).toUInt(nullptr, 16));
     }
     return true; // no password: unprotecting needs none
 }
+bool SheetProtection::hasPassword() const { return storedPassword(algorithmName, hashValue, saltValue, spinCount, legacyHash); }
+bool WorkbookProtection::hasPassword() const { return storedPassword(algorithmName, hashValue, saltValue, spinCount, legacyHash); }
 
 bool passwordMatches(const SheetProtection &protection, const QString &password)
 {

@@ -170,6 +170,7 @@ QByteArray snapshotToJson(const WorkbookSnapshot &snapshot)
     for (const SheetSnapshot &sheet : snapshot.sheets) {
         QJsonObject out;
         out.insert(QStringLiteral("name"), sheet.name);
+        out.insert(QStringLiteral("identity"), sheet.identity.toString(QUuid::WithoutBraces));
         QJsonArray cells;
         for (auto it = sheet.cells.constBegin(); it != sheet.cells.constEnd(); ++it) {
             if (!it.value().isSpilled()) { // a spill is the anchor's to recompute
@@ -319,9 +320,14 @@ bool snapshotFromJson(const QByteArray &json, WorkbookSnapshot *out, QString *er
             snapshot.images.append(image);
         }
     }
+    QSet<QUuid> sheetIdentities;
     for (const QJsonValue &value : sheetArray) {
         const QJsonObject object = value.toObject();
         SheetSnapshot sheet;
+        const QUuid identity(object.value(QStringLiteral("identity")).toString());
+        if (!identity.isNull()) sheet.identity = identity;
+        if (sheetIdentities.contains(sheet.identity)) return fail(QStringLiteral("recovery payload has duplicate sheet identities"));
+        sheetIdentities.insert(sheet.identity);
         sheet.name = object.value(QStringLiteral("name")).toString();
         if (sheet.name.isEmpty()) {
             return fail(QStringLiteral("recovery payload has an unnamed sheet"));

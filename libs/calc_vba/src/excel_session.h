@@ -36,6 +36,7 @@ namespace Calc = QindaOffice::Calc;
 struct SessionUi {
     std::function<int(const QString &prompt, int buttons, const QString &title)> msgBox;
     std::function<std::optional<QString>(const QString &prompt, const QString &title, const QString &initial)> inputBox;
+    std::function<std::optional<QString>(const QString &prompt, const QString &title)> passwordBox;
     std::function<void(const QString &line)> immediate;   // Debug.Print
     std::function<bool()> checkpoint;                     // events processed; true = stop the run
     std::function<void()> doEvents;
@@ -98,6 +99,9 @@ public:
     // The last run changed the workbook (each run starts unchanged).
     [[nodiscard]] bool changed() const;
     void resetChanged();
+    // Call after external edits/Undo; expires session protection modes whose
+    // sheet or protection metadata changed. No workbook mutation or history.
+    void refreshProtectionState();
 
     // The user-defined functions to install (Workbook::setUserFunctions);
     // each call is bounded by `budgetMs` when it is not inside a run.

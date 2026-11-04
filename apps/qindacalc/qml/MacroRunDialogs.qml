@@ -60,6 +60,27 @@ QtObject {
         onRejected: if (!inputDialog.answered) { inputDialog.answered = true; root.host.macros.answerInput(false, "") }
     }
 
+    property Tk.Dialog password: Tk.Dialog {
+        id: passwordDialog
+        property bool answered: false
+        property string prompt: ""
+        objectName: "macroPasswordDialog"
+        hostItem: root.hostItem
+        dialogWidth: Tk.Theme.size.dialogWidth
+        primaryText: qsTr("Unprotect")
+        secondaryText: qsTr("Cancel")
+        onOpened: { passwordField.text = ""; passwordField.forceActiveFocus(Qt.TabFocusReason) }
+        onAccepted: if (!answered) { answered = true; root.host.macros.answerInput(true, passwordField.text) }
+        onRejected: if (!answered) { answered = true; root.host.macros.answerInput(false, "") }
+        onClosed: passwordField.text = ""
+        Tk.Flex {
+            direction: Tk.Flex.Column
+            gap: Tk.Theme.space.sm
+            Tk.Label { objectName: "macroPasswordPrompt"; text: passwordDialog.prompt; wrapMode: Text.Wrap; textFormat: Text.PlainText }
+            Tk.TextField { id: passwordField; objectName: "macroPasswordField"; echoMode: TextInput.Password }
+        }
+    }
+
     property Tk.Dialog running: Tk.Dialog {
         id: runningDialog
         objectName: "macroRunningDialog"
@@ -122,11 +143,16 @@ QtObject {
             inputDialog.text = initial
             inputDialog.open()
         }
+        function onPasswordRequested(prompt, title) {
+            passwordDialog.answered = false; passwordDialog.prompt = prompt
+            passwordDialog.title = title; passwordDialog.open()
+        }
         // Shown once a run has lasted 400 ms (CalcMacros::progressVisible).
         function onProgressChanged() {
             if (root.host.macros.progressVisible && !runningDialog.visible) runningDialog.open()
         }
         function onRunningChanged() {
+            if (!root.host.macros.running && passwordDialog.visible) passwordDialog.close()
             if (!root.host.macros.running && runningDialog.visible) runningDialog.close()
         }
         function onRunFailed(title, message, module, line) {

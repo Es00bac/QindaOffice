@@ -59,6 +59,14 @@ struct SessionState : std::enable_shared_from_this<SessionState> {
     QString lastProblem;
     QSet<QByteArray> editRangeGrants; // standalone session only; document hosts own their own grants
     QHash<QString, std::weak_ptr<UserAccessIdentity>> userAccessObjects;
+    // Session-only UI protection. A full metadata match is required, and the
+    // host prunes on every external edit so Undo cannot revive a stale mode.
+    QHash<QUuid, Calc::SheetProtection> interfaceOnly;
+    [[nodiscard]] const Calc::Sheet *sheetByIdentity(const QUuid &) const;
+    [[nodiscard]] bool userInterfaceOnly(const Calc::Sheet *) const;
+    [[nodiscard]] bool macroProtected(const Calc::Sheet *) const;
+    [[nodiscard]] bool macroContentsProtected(const Calc::Sheet *) const;
+    void beforeFormatChange(const Calc::Sheet *, const Calc::CellRange &, bool actionLocked);
     [[nodiscard]] QByteArray editRangeGrantKey(const Calc::Sheet *, const Calc::ProtectedRange &) const;
     void invalidateEditRangeGrants(const Calc::Sheet *);
     void pruneEditRangeGrants();

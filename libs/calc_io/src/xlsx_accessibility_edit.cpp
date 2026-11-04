@@ -82,7 +82,7 @@ QByteArray replacePart(const Ooxml::Package &package, const QString &part, const
 QString setObjectDrawingInfo(Workbook &book, qint32 sheet, const QString &key, DrawingInfo info)
 {
     if (sheet < 0 || sheet >= book.sheetCount()) return tr("The worksheet no longer exists.");
-    if (book.sheetAt(sheet).protection().enabled && book.sheetAt(sheet).protection().objects)
+    if (book.sheetAt(sheet).protection().isProtected() && book.sheetAt(sheet).protection().objects)
         return tr("Unprotect the sheet before changing object descriptions.");
     if (!validText(info.title) || !validText(info.description)) return tr("Alt text contains characters that an XLSX file cannot store.");
     const auto inventory = workbookInventory(book);

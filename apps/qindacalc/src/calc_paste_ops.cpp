@@ -42,9 +42,13 @@ PasteOutcome SpreadsheetDocument::pasteClip(const ClipBlock &clip, const CalcEng
     // The guards a typed edit meets: a chart sheet, a PivotTable's output, part
     // of an array or a data table, locked cells of a protected sheet.
     const auto protection = m_workbook.sheetAt(m_activeSheet).protection();
+    if (m_workbook.sheetAt(m_activeSheet).isChartSheet()) {
+        outcome.refusal = tr("A chart sheet has no cells to paste into."); emit editRefused(outcome.refusal); return outcome;
+    }
     if ((options.what == PasteWhat::ColumnWidths && refuseOnProtectedSheet(protection.formatColumns, tr("paste column widths")))
         || (options.what == PasteWhat::Validation && refuseOnProtectedSheet(true, tr("change data validation")))
-        || refuseCellEdit(area, !(options.what == PasteWhat::Formats && protection.formatCells))) {
+        || (options.what == PasteWhat::Formats && refuseOnProtectedSheet(protection.formatCells, tr("paste cell formats")))
+        || (options.what != PasteWhat::Formats && options.what != PasteWhat::ColumnWidths && refuseCellEdit(area))) {
         return outcome;
     }
     const WorkbookSnapshot before = takeSnapshot(m_workbook, m_activeSheet);

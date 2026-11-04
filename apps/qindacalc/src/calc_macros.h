@@ -188,6 +188,7 @@ signals:
     void securityRequested();
     void messageRequested(const QString &prompt, int buttons, const QString &title);
     void inputRequested(const QString &prompt, const QString &title, const QString &initial);
+    void passwordRequested(const QString &prompt, const QString &title);
     // A run ended in an error: "Run-time error '1004':" and the text, where.
     void runFailed(const QString &title, const QString &message, const QString &module, int line);
 

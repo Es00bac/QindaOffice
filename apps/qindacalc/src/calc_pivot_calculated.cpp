@@ -15,7 +15,7 @@ bool SpreadsheetDocument::setPivotCalculatedField(const PivotRef &ref, const QSt
     const qint32 id = pivot->cacheId;
     for (qint32 s = 0; s < m_workbook.sheetCount(); ++s) {
         const Sheet &sheet = m_workbook.sheetAt(s);
-        if (sheet.protection().enabled && sheet.protection().pivotTables) {
+        if (sheet.protection().isProtected() && sheet.protection().pivotTables) {
             for (const auto &p : sheet.pivots()) if (p.cacheId == id) {
                 emit editRefused(tr("Unprotect the sheets containing this cache's PivotTables first."));
                 return false;

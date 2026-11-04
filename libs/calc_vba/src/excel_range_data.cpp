@@ -32,7 +32,7 @@ Value RangeObject::sort(const Args &args)
     QList<QPair<qint32, bool>> plan;
     for (const auto &k : keys) {
         if (!a.has(k[0])) continue;
-        const auto [keySheet, keyRange] = m_st->rangeArg(a.at(k[0]), m_sheet);
+        const auto [keySheet, keyRange] = m_st->rangeArg(a.at(k[0]), sheetPtr());
         Q_UNUSED(keySheet);
         if (keyRange.topLeft.col < area.topLeft.col || keyRange.topLeft.col > area.bottomRight.col)
             raise(1004, QStringLiteral("The sort key is outside the range to sort"));
@@ -40,11 +40,11 @@ Value RangeObject::sort(const Args &args)
         plan.append({keyRange.topLeft.col, ascending});
     }
     if (plan.isEmpty()) raise(1004, QStringLiteral("Sort needs Key1"));
-    if (sheet().protection().enabled && sheet().protection().sort) raise(1004, QStringLiteral("The sheet's protection does not allow sorting"));
-    m_st->beforeChange(m_sheet, area, true, false);
+    if (m_st->macroProtected(sheetPtr()) && sheet().protection().sort) raise(1004, QStringLiteral("The sheet's protection does not allow sorting"));
+    m_st->beforeChange(sheetPtr(), area);
     for (qsizetype i = plan.size() - 1; i >= 0; --i)
         Calc::sortRange(*m_st->wb, index, area, plan.at(i).first, plan.at(i).second, header == 1);
-    m_st->afterChange(m_sheet, area);
+    m_st->afterChange(sheetPtr(), area);
     return Value::boolean(true);
 }
 
@@ -54,7 +54,9 @@ Value RangeObject::autoFilter(const Args &args)
                            QStringLiteral("CRITERIA2"), QStringLiteral("VISIBLEDROPDOWN")});
     Vba::Interpreter &vm = *m_st->vm;
     Calc::Sheet &s = sheet();
-    m_st->beforeChange(m_sheet, m_range, false);
+    if (m_st->macroProtected(sheetPtr()) && (s.protection().autoFilter || !s.autoFilter().active || !a.has(0)))
+        raise(1004, QStringLiteral("Protection only permits changing criteria on an existing AutoFilter when AllowFiltering is enabled"));
+    m_st->beforeChange(sheetPtr(), m_range, false);
     Calc::AutoFilter filter = s.autoFilter();
     if (!a.has(0)) {
         // No arguments: AutoFilter on or off, as the ribbon's button.
@@ -118,15 +120,15 @@ Value RangeObject::find(const Args &args, bool next, bool previous)
         search.byColumns = a.has(4) && vm.scalar(a.at(4)).toLong() == 2;
         backwards = a.has(5) && vm.scalar(a.at(5)).toLong() == 2;
         search.matchCase = a.has(6) && vm.scalar(a.at(6)).toBool();
-        search.sheet = m_sheet;
+        search.sheet = sheetPtr();
         search.within = m_range;
         // Without After the search starts after the range's last cell, so
         // its first cell is found first.
-        after = a.has(1) ? m_st->rangeArg(a.at(1), m_sheet).second.topLeft : m_range.bottomRight;
+        after = a.has(1) ? m_st->rangeArg(a.at(1), sheetPtr()).second.topLeft : m_range.bottomRight;
     } else {
         if (!search.sheet) return Value::object(nullptr);
         const ArgList a(args, {QStringLiteral("AFTER")});
-        after = a.has(0) ? m_st->rangeArg(a.at(0), m_sheet).second.topLeft : m_range.topLeft;
+        after = a.has(0) ? m_st->rangeArg(a.at(0), sheetPtr()).second.topLeft : m_range.topLeft;
     }
     const qint32 index = m_st->indexOf(search.sheet);
     if (index < 0) return Value::object(nullptr);

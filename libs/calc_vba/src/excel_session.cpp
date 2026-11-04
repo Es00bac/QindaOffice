@@ -276,6 +276,8 @@ bool ExcelSession::changed() const
     return m_state->changed;
 }
 
+void ExcelSession::refreshProtectionState() { m_state->pruneEditRangeGrants(); }
+
 void ExcelSession::resetChanged()
 {
     beginRun(*m_state);

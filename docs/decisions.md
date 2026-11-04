@@ -5,6 +5,61 @@ Durable cross-cutting choices, newest first. Each entry: context, decision,
 consequences. For desktop-level architecture see
 `container-wm/docs/wiki/adr/`.
 
+## D-138: Independent protection targets and VBA interface-only mode (M114 follow-up)
+
+**Date:** 2026-11-04 · **Status:** implemented; the Excel parity program remains open.
+
+**Context.** Worksheet protection was treated as a single cell-content bit.
+VBA accepted only Password, replacing an existing verifier without checking it;
+held sheet/range objects also relied on addresses invalidated by snapshot Undo.
+
+**Decision.** Cell contents, drawing objects and scenarios retain independent
+SpreadsheetML protection bits. `isProtected()` asks whether any target is on;
+cell guards continue to use Contents. Scenario hiding and individual definition
+locks follow Scenarios, allowing unlocked definitions to be edited. Global
+formatting permissions apply to unlocked as well as locked cells. Sorting also
+requires cell authorization, including legitimate Allow Edit Range access.
+This follows the clarification of “unprotected” in
+[Worksheet.Protect](https://learn.microsoft.com/en-gb/office/vba/api/Excel.Worksheet.Protect)
+and the worksheet-wide
+[AllowFormattingCells permission](https://learn.microsoft.com/en-us/office/vba/api/excel.protection.allowformattingcells).
+
+All sixteen Worksheet.Protect arguments accept positional or named values with
+Excel's defaults. UserInterfaceOnly exempts macro operations while ordinary UI
+edits stay protected; ProtectionMode reports this session state. Reapplying
+Protect verifies the current password before changing options. Mode-only
+reapplication creates no workbook Undo step. A window's session retains the
+mode across code reload and ordinary cell Undo, and drops it on an observed
+protection change, sheet deletion, recovery or session replacement. The mode
+is never written into a workbook or recovery journal. Omitted Unprotect
+passwords use a masked QindaTK prompt with the existing macro Stop/cancel path.
+
+Workbook.Protect implements Password, Structure and Windows, with both target
+defaults false as specified by
+[Microsoft](https://learn.microsoft.com/en-us/office/vba/api/excel.workbook.protect).
+ProtectWindows is exposed. Existing target passwords must be verified; removing
+structure/window protection retains independent revision/sharing metadata.
+
+Internal sheet UUIDs survive snapshots and recovery, and are fresh on sheet
+duplication. Recovery rejects duplicate identities. Held VBA Worksheet, Range,
+AllowEditRange and user objects resolve their current sheet by UUID rather than
+retaining a dangling pointer. Range authorization keys use this identity so
+rename/Save does not expire legitimate access and copies cannot inherit it.
+These UUIDs are not OOXML data and confer no recovered authorization.
+
+Password checks reject partial strong metadata, malformed encodings and
+unsupported algorithms/counters rather than falling back to legacy or no
+password. XML base64 whitespace is accepted; valid unsigned 32-bit spin counts
+are retained without narrowing, with verification bounded to ten million
+iterations. Partial/unsupported metadata survives native Save and recovery.
+
+**Verification.** Engine, schema-enabled native-package, real VBA and offscreen
+application tests cover the targets, arguments/defaults, password refusals,
+session lifetime, stable handles, copying, recovery and command permissions.
+Password dialogs were inspected at 1280/520 in sloom-dark/light. See
+[the gates](verification.md#m114-protect-options-and-session-mode-gates-d-138).
+Multi-area VBA ranges and the other M114 follow-ups remain required work.
+
 ## D-128: Native comment conversations and Review tools (M111, in progress)
 
 **Date:** 2026-11-04 · **Status:** in progress.
@@ -249,8 +304,9 @@ attempt and closing a dialog.
 The same session policy covers typed input, ordinary guarded paste/fill/clear,
 Replace and spelling, VBA content writes and the assistant's existing-grant
 checks. The physical cell-format Locked flag stays intact. Formatting-only
-commands and sorting retain their own restrictions; range grants do not remove
-those command guards. VBA Protect/Unprotect explicitly invalidates grants even
+commands retain their worksheet-wide permission restriction; sorting requires
+both its permission and cell access, including range grants (D-138). VBA
+Protect/Unprotect explicitly invalidates grants even
 when both happen inside a single run before its content notification. This
 also corrects an inverted VBA `formatCells` guard. Clear Formats now detaches
 rich-text state through the workbook setter before clearing it, preserving Undo.
@@ -349,8 +405,7 @@ switch. Principal name/SID queries use bounded workers and revalidate the
 definition before applying a resolved name. Protection option getters invert
 the file's locked-action flags and remain read-only.
 
-This checkpoint does not implement multi-area VBA Range objects or the full
-Worksheet.Protect named options/UserInterfaceOnly behavior; these are required
+This checkpoint does not implement multi-area VBA Range objects; these are required
 M114 follow-ups. Multi-area native definitions remain intact and a VBA Range
 request refuses explicitly. Advanced Windows rules, mentions/notifications,
 drawing/proofing dependencies and the full Excel parity program remain open.

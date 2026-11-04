@@ -402,7 +402,7 @@ void CalcHost::sortFilterColumn(int column, const QVariantMap &how)
         level.iconId = how.value(QStringLiteral("index")).toInt();
     }
     request.levels.append(level);
-    if (m_document->refuseCellEdit(request.range, false)) {
+    if (m_document->refuseOnProtectedSheet(sheet().protection().sort, tr("sort")) || m_document->refuseCellEdit(request.range)) {
         return;
     }
     m_document->editWorkbook(tr("Sort"), [&request, this](Workbook &book, qint32 *) {

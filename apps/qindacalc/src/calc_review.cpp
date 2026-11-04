@@ -42,7 +42,7 @@ QString CalcReview::refusal(int sheet) const
     if (sheet < 0 || sheet >= book.sheetCount()) return tr("The comment thread no longer exists.");
     const auto &s = book.sheetAt(sheet);
     if (s.isChartSheet()) return tr("A chart sheet has no cells for comments.");
-    if (s.protection().enabled && s.protection().objects) return tr("Unprotect the sheet before changing comments.");
+    if (s.protection().isProtected() && s.protection().objects) return tr("Unprotect the sheet before changing comments.");
     const auto &state = s.threadedComments();
     if (!state.managed && !state.sourcePart.isEmpty()) return tr("This worksheet contains comment data that cannot be edited.");
     return {};

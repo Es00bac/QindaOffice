@@ -15,6 +15,8 @@ add_library(calc_vba STATIC
     src/excel_functions.h
     src/excel_objects.h
     src/excel_protection.h src/excel_protection.cpp src/excel_range_users.cpp
+    src/excel_sheet_protection.cpp
+    src/excel_workbook_protection.cpp
     src/excel_range.cpp
     src/excel_range_data.cpp
     src/excel_range_edit.cpp

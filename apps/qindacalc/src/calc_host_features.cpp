@@ -204,11 +204,12 @@ void CalcHost::syncFeaturesFromCursor()
     const bool colGroup = groupAt(current.outline(), OutlineAxis::Columns, at.col).has_value();
     model->setEnabled(QString::fromLatin1(ActionId::kCalcShowDetail), rowGroup || colGroup);
     model->setEnabled(QString::fromLatin1(ActionId::kCalcHideDetail), rowGroup || colGroup);
-    const bool sheetLocked = current.protection().enabled;
+    const bool sheetLocked = current.protection().isProtected();
     model->setEnabled(QString::fromLatin1(ActionId::kCalcProtectSheet), !sheetLocked);
     model->setEnabled(QString::fromLatin1(ActionId::kCalcUnprotectSheet), sheetLocked);
-    model->setEnabled(QString::fromLatin1(ActionId::kCalcProtectWorkbook), !wb->protection.lockStructure);
-    model->setEnabled(QString::fromLatin1(ActionId::kCalcUnprotectWorkbook), wb->protection.isProtected());
+    const bool workbookLocked = wb->protection.lockStructure || wb->protection.lockWindows;
+    model->setEnabled(QString::fromLatin1(ActionId::kCalcProtectWorkbook), !workbookLocked);
+    model->setEnabled(QString::fromLatin1(ActionId::kCalcUnprotectWorkbook), workbookLocked);
     const CellStyle *style = wb->style(current.styleIdAt(at));
     model->setChecked(QString::fromLatin1(ActionId::kCalcLockCell), style == nullptr || style->locked);
     model->setChecked(QString::fromLatin1(ActionId::kCalcHideFormula), style != nullptr && style->hiddenFormula);

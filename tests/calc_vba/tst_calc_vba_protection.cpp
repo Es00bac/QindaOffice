@@ -138,6 +138,73 @@ private slots:
         QCOMPARE(f.wb.sheetAt(0).protectedRanges(), (QList<Calc::ProtectedRange>{range}));
         QCOMPARE(unlocks, 0); QCOMPARE(f.changes, 0); f.wb.setUserFunctions(nullptr);
     }
+    void protectNamedOptionsDefaultsAndExistingPassword()
+    {
+        Fixture f;
+        QVERIFY(f.load(macro(QStringLiteral(
+            "ActiveSheet.Protect Password:=\"sheet\", DrawingObjects:=False, Contents:=False, Scenarios:=True, "
+            "AllowFormattingCells:=True, AllowFormattingColumns:=True, AllowFormattingRows:=True, "
+            "AllowInsertingColumns:=True, AllowInsertingRows:=True, AllowInsertingHyperlinks:=True, "
+            "AllowDeletingColumns:=True, AllowDeletingRows:=True, AllowSorting:=True, AllowFiltering:=True, AllowUsingPivotTables:=True\n"
+            "Debug.Print ActiveSheet.ProtectContents; ActiveSheet.ProtectDrawingObjects; ActiveSheet.ProtectScenarios\n"
+            "Debug.Print ActiveSheet.Protection.AllowFormattingCells; ActiveSheet.Protection.AllowUsingPivotTables\n"
+            "On Error Resume Next\nActiveSheet.Protect Password:=\"wrong\", UserInterfaceOnly:=True\nDebug.Print Err.Number\nErr.Clear\n"
+            "ActiveSheet.Protect UserInterfaceOnly:=True\nDebug.Print Err.Number\nOn Error GoTo 0\n"
+            "ActiveSheet.Unprotect \"sheet\"\nActiveSheet.Protect\nDebug.Print ActiveSheet.ProtectContents; "
+            "ActiveSheet.ProtectDrawingObjects; ActiveSheet.ProtectScenarios; ActiveSheet.Protection.AllowFormattingCells"))));
+        QCOMPARE(f.run(), (QStringList{QStringLiteral("FalseFalseTrue"), QStringLiteral("TrueTrue"), QStringLiteral(" 1004 "),
+            QStringLiteral(" 1004 "), QStringLiteral("TrueTrueTrueFalse")}));
+        QVERIFY(f.wb.sheetAt(0).protection().isProtected()); QVERIFY(!f.wb.sheetAt(0).protection().hasPassword());
+    }
+    void interfaceOnlyIsSessionStateAndExpiresAfterExternalProtectionChanges()
+    {
+        Fixture f;
+        QVERIFY(f.load(QStringLiteral(
+            "Sub Main()\nActiveSheet.Protect Password:=\"sheet\", UserInterfaceOnly:=True\n"
+            "Range(\"A1\") = 7\nRange(\"A1\").Font.Bold = True\nRange(\"A1\").Locked = False\n"
+            "Rows(1).Insert\nDebug.Print ActiveSheet.ProtectionMode; ActiveSheet.ProtectContents; Range(\"A2\").Value\nEnd Sub\n"
+            "Sub WriteAgain()\nDebug.Print ActiveSheet.ProtectionMode\nRange(\"B1\") = 8\nEnd Sub\n"
+            "Sub Reapply()\nActiveSheet.Protect Password:=\"sheet\", UserInterfaceOnly:=True\nEnd Sub\n")));
+        QCOMPARE(f.run(), (QStringList{QStringLiteral("TrueTrue 7 ")}));
+        const auto protectedState = f.wb.sheetAt(0).protection();
+        QCOMPARE(f.run(QStringLiteral("WriteAgain")), (QStringList{QStringLiteral("True")}));
+        QList<Vba::CompileError> errors; QVERIFY(f.session->loadProject(&errors));
+        QCOMPARE(f.run(QStringLiteral("WriteAgain")), (QStringList{QStringLiteral("True")})); // code reload does not revoke the worksheet's mode
+        const int changes = f.changes;
+        QVERIFY(f.run(QStringLiteral("Reapply")).isEmpty()); QCOMPARE(f.changes, changes); // mode-only reapply has no workbook mutation
+        f.wb.sheetAt(0).setProtection({}); f.session->refreshProtectionState();
+        f.wb.sheetAt(0).setProtection(protectedState); f.session->refreshProtectionState();
+        const auto refused = f.run(QStringLiteral("WriteAgain"));
+        QCOMPARE(refused.first(), QStringLiteral("False")); QVERIFY(refused.last().startsWith(QLatin1String("ERROR 1004:")));
+        QVERIFY(f.load(macro(QStringLiteral("Debug.Print ActiveSheet.ProtectionMode"))));
+        QCOMPARE(f.run(), (QStringList{QStringLiteral("False")}));
+    }
+    void protectionOptionsGuardUnlockedFormattingAndAllowRangeSorting()
+    {
+        Fixture f;
+        QVERIFY(f.load(macro(QStringLiteral(
+            "Range(\"A1\") = 3\nRange(\"A2\") = 1\nRange(\"A3\") = 2\nRange(\"D1\").Locked = False\n"
+            "Dim r\nSet r = ActiveSheet.Protection.AllowEditRanges.Add(\"SortInputs\", Range(\"A1:A3\"), \"range\")\n"
+            "ActiveSheet.Protect AllowSorting:=True, AllowInsertingRows:=True\n"
+            "On Error Resume Next\nRange(\"D1\").Font.Bold = True\nDebug.Print Err.Number\nErr.Clear\n"
+            "Range(\"A1\").ColumnWidth = 22\nDebug.Print Err.Number\nOn Error GoTo 0\n"
+            "r.Unprotect \"range\"\nRange(\"A1:A3\").Sort Key1:=Range(\"A1\"), Header:=xlNo\n"
+            "Debug.Print Range(\"A1\") & Range(\"A2\") & Range(\"A3\")\nRows(1).Insert\nDebug.Print Range(\"A2\").Value"))));
+        QCOMPARE(f.run(), (QStringList{QStringLiteral(" 1004 "), QStringLiteral(" 1004 "), QStringLiteral("123"), QStringLiteral(" 1 ")}));
+    }
+    void workbookProtectionOptionsVerifyBeforeChangingAnything()
+    {
+        Fixture f;
+        QVERIFY(f.load(macro(QStringLiteral(
+            "ThisWorkbook.Protect Password:=\"unused\"\nDebug.Print ThisWorkbook.ProtectStructure; ThisWorkbook.ProtectWindows\n"
+            "ThisWorkbook.Protect Password:=\"book\", Structure:=True, Windows:=True\n"
+            "Debug.Print ThisWorkbook.ProtectStructure; ThisWorkbook.ProtectWindows\n"
+            "On Error Resume Next\nThisWorkbook.Protect Password:=\"wrong\", Structure:=False\nDebug.Print Err.Number\nErr.Clear\n"
+            "ThisWorkbook.Unprotect \"wrong\"\nDebug.Print Err.Number\nOn Error GoTo 0\n"
+            "ThisWorkbook.Unprotect \"book\"\nDebug.Print ThisWorkbook.ProtectStructure; ThisWorkbook.ProtectWindows"))));
+        QCOMPARE(f.run(), (QStringList{QStringLiteral("FalseFalse"), QStringLiteral("TrueTrue"), QStringLiteral(" 1004 "), QStringLiteral(" 1004 "), QStringLiteral("FalseFalse")}));
+        QVERIFY(!f.wb.protection.hasPassword());
+    }
 };
 QTEST_GUILESS_MAIN(CalcVbaProtectionTest)
 #include "tst_calc_vba_protection.moc"

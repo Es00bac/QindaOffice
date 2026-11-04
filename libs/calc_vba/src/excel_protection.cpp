@@ -4,15 +4,8 @@
 #include <QHash>
 namespace QindaOffice::CalcVba {
 EditRangeTarget::EditRangeTarget(std::shared_ptr<SessionState> st, const Calc::Sheet *s, const QUuid &id)
-    : state(std::move(st)), originalSheet(s), codeName(state->sheet(s).source().codeName), identity(id) {}
-Calc::Sheet &EditRangeTarget::sheet() const
-{
-    int s = state->indexOf(originalSheet);
-    if (s >= 0 && (codeName.isEmpty() || state->wb->sheetAt(s).source().codeName == codeName)) return state->wb->sheetAt(s);
-    if (!codeName.isEmpty()) for (qint32 i = 0; i < state->wb->sheetCount(); ++i)
-        if (state->wb->sheetAt(i).source().codeName.compare(codeName, Qt::CaseInsensitive) == 0) return state->wb->sheetAt(i);
-    raise(424, QStringLiteral("The worksheet this protection object belonged to was deleted"));
-}
+    : state(std::move(st)), sheetIdentity(state->sheet(s).identity()), identity(id) {}
+Calc::Sheet &EditRangeTarget::sheet() const { return state->sheet(state->sheetByIdentity(sheetIdentity)); }
 int EditRangeTarget::index() const
 {
     const auto &s = sheet();

@@ -7466,3 +7466,55 @@ definitions remain intact; their VBA Range getter currently refuses explicitly.
 M111's advanced Windows rules, mentions/notifications and drawing/proofing
 dependencies, M106 grouped rollback and the rest of the Excel parity program
 remain open.
+
+## M114 Protect options and session mode gates (D-138)
+
+The fifteen selected protection/formatting/VBA/package suites passed on
+2026-11-04 in `/tmp/qindacalc-protection-options-gates.log`. Builds inherited
+MAKEOPTS unchanged (`-j24 -l24`); ctest used matching job/load limits. All window
+checks ran offscreen/software. No software installation, live desktop launch,
+voice or model worker was used.
+
+- `tst_calc_vba_protection` and `tst_calc_vba`: all sixteen Protect arguments,
+  native defaults, independent targets, correct-old-password enforcement,
+  masked-prompt callback routing, read-only getters, mode-only reapplication,
+  code reload and stale protection-mode expiry; ordinary macro restrictions
+  versus trusted interface-only content/format/Locked/row operations. Workbook
+  target defaults, Windows protection and refusal without the old password.
+  Sorting accepts authorized Allow Edit Range cells while retaining its command
+  permission; formatting cannot bypass its permission through unlocked cells.
+- `tst_calc_features` and schema-enabled `tst_calc_io_protect`: malformed and
+  partial verifiers, no downgrade, strict base64 with XML whitespace, legacy
+  zero handling, unsupported algorithms/counters, uint32 counter preservation,
+  independent target flags and native partial-metadata Save/read-back.
+- `tst_calc_sheet_protection_ui`: UI edits remain protected during a trusted
+  macro; held Range and mode survive rebuilt-sheet cell Undo; an observed
+  external Unprotect followed by Undo cannot revive the mode. Recovery retains
+  sheet identity without recovering authorization. Drawing-only protection
+  keeps contents editable, guards annotations/definitions and enables the
+  correct Protect/Unprotect actions. Actual masked-prompt buttons unprotect and
+  clear the password at 1280/520 in both themes.
+- `tst_calc_features_ui`, `tst_calc_format_ui`, `tst_calc_macros_ui`,
+  `tst_calc_protected_ranges_ui`, `tst_calc_range_permissions_ui`,
+  `tst_calc_format_paint_ui`, `tst_calc_styles_ui`, `tst_calc_table_styles_ui`,
+  `tst_calc_paste_ui` and `tst_calc_format_data_ui`: existing user permissions,
+  cache/Undo/recovery, formatting, paste, macro Stop and dialog regressions.
+
+Inspected all four final `M114-worksheet-password-{sloom-dark,sloom-light}-`
+`{1280,520}.png` files in `/home/cabewse/scratch/qqo/xl/review`: masked field,
+focus, plain-text prompt, wrapped content and reachable Unprotect/Cancel.
+No menu action or main-window strip layout changed.
+
+The final four-suite run passed in
+`/tmp/qindacalc-protection-final-gates.log`: the expanded protection UI suite,
+`tst_calc_whatif_ui`, `tst_calc_ui` and `tst_calc_menu_export`. It additionally
+checks fresh copied-sheet identities without inherited modes, duplicate-ID
+recovery refusal, scenario-only hidden/locked behavior, editable unlocked
+scenarios and contents-only protection. The first copy test exposed a fixture
+which read the compressed journal as plain JSON; correcting the fixture made
+the intended corruption check effective. Existing main-window structural
+fixtures, ribbon squeeze and desktop menu validation pass unchanged.
+
+Multi-area VBA ranges, remaining macro/runtime/Developer features, M111 advanced
+Windows rules and mentions/cloud notifications, M106 group-wide rollback and
+the rest of the Excel parity program remain required work.

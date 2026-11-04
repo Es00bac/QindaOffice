@@ -59,19 +59,21 @@ void writeFlag(QXmlStreamWriter &writer, const char *name, bool value, bool sche
 }
 
 void writeHash(QXmlStreamWriter &writer, const QString &prefix, const QString &algorithm, const QString &hash,
-               const QString &salt, qint32 spinCount)
+               const QString &salt, qint64 spinCount)
 {
-    if (hash.isEmpty()) {
+    if (algorithm.isEmpty() && hash.isEmpty() && salt.isEmpty() && spinCount == 0) {
         return;
     }
     const auto name = [&prefix](const char *local) {
         return prefix.isEmpty() ? QString::fromLatin1(local)
                                 : prefix + QChar(QLatin1Char(local[0])).toUpper() + QString::fromLatin1(local + 1);
     };
-    writer.writeAttribute(name("algorithmName"), algorithm);
-    writer.writeAttribute(name("hashValue"), hash);
-    writer.writeAttribute(name("saltValue"), salt);
-    writer.writeAttribute(name("spinCount"), QString::number(spinCount));
+    // Partial/unsupported verifier metadata must survive; dropping it would
+    // turn an unreadable password into an apparently passwordless lock.
+    if (!algorithm.isEmpty()) writer.writeAttribute(name("algorithmName"), algorithm);
+    if (!hash.isEmpty()) writer.writeAttribute(name("hashValue"), hash);
+    if (!salt.isEmpty()) writer.writeAttribute(name("saltValue"), salt);
+    if (spinCount != 0 || !hash.isEmpty()) writer.writeAttribute(name("spinCount"), QString::number(spinCount));
 }
 
 } // namespace
@@ -92,7 +94,7 @@ QByteArray sheetProtectionXml(const SheetProtection &p)
         writer.writeAttribute(QStringLiteral("password"), p.legacyHash);
     }
     writeHash(writer, QString(), p.algorithmName, p.hashValue, p.saltValue, p.spinCount);
-    writer.writeAttribute(QStringLiteral("sheet"), QStringLiteral("1"));
+    writeFlag(writer, "sheet", p.enabled, false);
     writeFlag(writer, "objects", p.objects, false);
     writeFlag(writer, "scenarios", p.scenarios, false);
     writeFlag(writer, "formatCells", p.formatCells, true);
@@ -149,7 +151,7 @@ void fillSheetFeatures(const Workbook &wb, const Sheet &sheet, PatchManifest::Sh
     if (!outline.cols.isEmpty()) {
         patch->colsXml = colsXml(sheet);
     }
-    if (sheet.protection().enabled) {
+    if (sheet.protection().isProtected()) {
         patch->sheetProtectionXml = sheetProtectionXml(sheet.protection());
     }
     patch->protectedRangesXml = protectedRangesXml(sheet);

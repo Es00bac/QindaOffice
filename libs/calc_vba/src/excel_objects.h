@@ -23,7 +23,7 @@ public:
     QList<Value> enumerate(Vba::Interpreter &vm) override;
     [[nodiscard]] bool hasMember(const QString &name) const override;
 
-    [[nodiscard]] const Calc::Sheet *sheetPtr() const { return m_sheet; }
+    [[nodiscard]] const Calc::Sheet *sheetPtr() const { return m_st->sheetByIdentity(m_sheetIdentity); }
     [[nodiscard]] Calc::CellRange range() const { return m_range; }
     // Range.Rows / Range.Columns: the same cells counted, indexed and
     // enumerated by row or by column.
@@ -62,10 +62,10 @@ public:
     void autoFit();
 
 private:
-    [[nodiscard]] Calc::Sheet &sheet() const { return m_st->sheet(m_sheet); }
+    [[nodiscard]] Calc::Sheet &sheet() const { return m_st->sheet(sheetPtr()); }
     [[nodiscard]] qint32 sheetIndex() const;
     std::shared_ptr<SessionState> m_st;
-    const Calc::Sheet *m_sheet;
+    QUuid m_sheetIdentity;
     Calc::CellRange m_range;
     View m_view = View::Cells;
     [[nodiscard]] Value item(const Args &args) const;
@@ -95,16 +95,16 @@ public:
     Value invoke(Vba::Interpreter &vm, const QString &name, const Args &args) override;
     void assign(Vba::Interpreter &vm, const QString &name, const Args &args, const Value &value, bool isSet) override;
     [[nodiscard]] bool hasMember(const QString &name) const override;
-    [[nodiscard]] const Calc::Sheet *sheetPtr() const { return m_sheet; }
+    [[nodiscard]] const Calc::Sheet *sheetPtr() const { return m_st->sheetByIdentity(m_sheetIdentity); }
 
 private:
     // AGENT-NOTE: undo rebuilds the workbook's sheets; a sheet object kept
     // in a module variable (or a document module's Me) finds its sheet
-    // again by code name.
+    // again by its internal identity, without retargeting a replacement.
     void relocate();
     std::shared_ptr<SessionState> m_st;
     const Calc::Sheet *m_sheet;
-    QString m_codeName;
+    QUuid m_sheetIdentity;
 };
 
 // Sheets (every sheet) or Worksheets (no chart sheets).

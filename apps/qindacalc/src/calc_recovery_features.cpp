@@ -158,7 +158,7 @@ CalcEng::SheetProtection protectionFromJson(const QJsonObject &o)
     p.algorithmName = o.value(QStringLiteral("algorithm")).toString();
     p.hashValue = o.value(QStringLiteral("hash")).toString();
     p.saltValue = o.value(QStringLiteral("salt")).toString();
-    p.spinCount = o.value(QStringLiteral("spin")).toInt();
+    p.spinCount = o.value(QStringLiteral("spin")).toVariant().toLongLong();
     p.legacyHash = o.value(QStringLiteral("legacy")).toString();
     for (const auto &[name, member] : protectionFlags()) {
         p.*member = o.value(QString::fromLatin1(name)).toBool(p.*member);
@@ -189,12 +189,12 @@ CalcEng::WorkbookProtection workbookProtectionFromJson(const QJsonObject &o)
     p.algorithmName = o.value(QStringLiteral("algorithm")).toString();
     p.hashValue = o.value(QStringLiteral("hash")).toString();
     p.saltValue = o.value(QStringLiteral("salt")).toString();
-    p.spinCount = o.value(QStringLiteral("spin")).toInt();
+    p.spinCount = o.value(QStringLiteral("spin")).toVariant().toLongLong();
     p.legacyHash = o.value(QStringLiteral("legacy")).toString();
     p.revisionsAlgorithmName = o.value(QStringLiteral("rAlgorithm")).toString();
     p.revisionsHashValue = o.value(QStringLiteral("rHash")).toString();
     p.revisionsSaltValue = o.value(QStringLiteral("rSalt")).toString();
-    p.revisionsSpinCount = o.value(QStringLiteral("rSpin")).toInt();
+    p.revisionsSpinCount = o.value(QStringLiteral("rSpin")).toVariant().toLongLong();
     p.revisionsLegacyHash = o.value(QStringLiteral("rLegacy")).toString();
     return p;
 }

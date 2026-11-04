@@ -79,7 +79,7 @@ QString refusal(const Workbook &book, const ProofText &source, const QString &af
         if (const auto *rule = sheet.validationAt(source.cell); rule && rule->showError
             && !validationAcceptsValue(*rule, source.cell, Value(after), book, source.sheet))
             return tr("This correction does not meet the cell's data validation: %1.").arg(validationDescription(*rule));
-    } else if (source.kind != ProofKind::HeaderFooter && sheet.protection().enabled && sheet.protection().objects)
+    } else if (source.kind != ProofKind::HeaderFooter && sheet.protection().isProtected() && sheet.protection().objects)
         return tr("Unprotect the sheet before correcting comments or chart text.");
     if (source.kind == ProofKind::Thread || source.kind == ProofKind::Note) {
         const auto &state = sheet.threadedComments();

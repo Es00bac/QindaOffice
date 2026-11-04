@@ -165,7 +165,7 @@ void SpreadsheetDocument::restyleRange(const CalcEng::CellRange &range,
     // protected, and formatting reaches locked cells only when allowed.
     const CalcEng::SheetProtection &protection = m_workbook.sheetAt(m_activeSheet).protection();
     if (refuseOnProtectedSheet(patch.locked.has_value() || patch.hiddenFormula.has_value(), tr("lock or unlock cells"))
-        || (protection.enabled && protection.formatCells && refuseLockedCells(range, false))) {
+        || refuseOnProtectedSheet(protection.formatCells, tr("format cells"))) {
         return;
     }
     const WorkbookSnapshot before = takeSnapshot(m_workbook, m_activeSheet);
@@ -270,7 +270,7 @@ void SpreadsheetDocument::editFormats(const CalcEng::CellRange &range, CalcEng::
     }
     const CalcEng::SheetProtection &protection = m_workbook.sheetAt(m_activeSheet).protection();
     if (refuseOnProtectedSheet(touchesProtection, tr("lock or unlock cells"))
-        || (protection.enabled && protection.formatCells && refuseLockedCells(range, false))) {
+        || refuseOnProtectedSheet(protection.formatCells, tr("format cells"))) {
         return;
     }
     const WorkbookSnapshot before = takeSnapshot(m_workbook, m_activeSheet);

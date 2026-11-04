@@ -53,14 +53,14 @@ const QSet<QString> &members()
 
 RangeObject::RangeObject(std::shared_ptr<SessionState> st, const Calc::Sheet *sheet, const Calc::CellRange &range)
     : m_st(std::move(st))
-    , m_sheet(sheet)
+    , m_sheetIdentity(m_st->sheet(sheet).identity())
     , m_range(range)
 {
 }
 
 qint32 RangeObject::sheetIndex() const
 {
-    const qint32 index = m_st->indexOf(m_sheet);
+    const qint32 index = m_st->indexOf(sheetPtr());
     if (index < 0) raise(424, QStringLiteral("The sheet this range belonged to was deleted"));
     return index;
 }
@@ -157,7 +157,7 @@ void RangeObject::writeCell(qint32 sheet, const Calc::CellAddr &addr, const Valu
 void RangeObject::setValues(const Value &value)
 {
     const qint32 index = sheetIndex();
-    m_st->beforeChange(m_sheet, m_range);
+    m_st->beforeChange(sheetPtr(), m_range);
     refuseArrayPart();
     if (m_range.cellCount() > 2'000'000) raise(7);
     Calc::Workbook &wb = *m_st->wb;
@@ -197,7 +197,7 @@ void RangeObject::setValues(const Value &value)
         }
     }
     }
-    m_st->afterChange(m_sheet, m_range);
+    m_st->afterChange(sheetPtr(), m_range);
 }
 
 Value RangeObject::formulas(bool r1c1) const
@@ -235,7 +235,7 @@ void RangeObject::setFormulas(const Value &value, bool r1c1)
     }
     // R1C1 is relative to each cell: convert per cell.
     const qint32 index = sheetIndex();
-    m_st->beforeChange(m_sheet, m_range);
+    m_st->beforeChange(sheetPtr(), m_range);
     refuseArrayPart();
     if (m_range.cellCount() > 2'000'000) raise(7);
     m_st->wb->beginBatch();
@@ -245,7 +245,7 @@ void RangeObject::setFormulas(const Value &value, bool r1c1)
         }
     }
     m_st->wb->endBatch();
-    m_st->afterChange(m_sheet, m_range);
+    m_st->afterChange(sheetPtr(), m_range);
 }
 
 Value RangeObject::cellAt(qint64 row, qint64 col) const
@@ -253,7 +253,7 @@ Value RangeObject::cellAt(qint64 row, qint64 col) const
     const qint64 r = m_range.topLeft.row + row - 1;
     const qint64 c = m_range.topLeft.col + col - 1;
     if (r < 0 || c < 0 || r > kMaxRow || c > kMaxCol) raise(1004, QStringLiteral("Application-defined or object-defined error"));
-    return Value::object(m_st->range(m_sheet, {{qint32(r), qint32(c)}, {qint32(r), qint32(c)}}));
+    return Value::object(m_st->range(sheetPtr(), {{qint32(r), qint32(c)}, {qint32(r), qint32(c)}}));
 }
 
 Value RangeObject::item(const Args &args) const
@@ -264,12 +264,12 @@ Value RangeObject::item(const Args &args) const
     if (m_view != View::Cells) {
         const qint64 i = m_st->vm->scalar(a.at(0)).toLong();
         if (m_view == View::Rows) {
-            auto row = std::make_shared<RangeObject>(m_st, m_sheet,
+            auto row = std::make_shared<RangeObject>(m_st, sheetPtr(),
                                                      Calc::CellRange{{qint32(m_range.topLeft.row + i - 1), m_range.topLeft.col},
                                                                      {qint32(m_range.topLeft.row + i - 1), m_range.bottomRight.col}});
             return Value::object(row);
         }
-        return Value::object(std::make_shared<RangeObject>(m_st, m_sheet,
+        return Value::object(std::make_shared<RangeObject>(m_st, sheetPtr(),
                                                            Calc::CellRange{{m_range.topLeft.row, qint32(m_range.topLeft.col + i - 1)},
                                                                            {m_range.bottomRight.row, qint32(m_range.topLeft.col + i - 1)}}));
     }
@@ -298,14 +298,14 @@ QList<Value> RangeObject::enumerate(Vba::Interpreter &vm)
     if (m_range.cellCount() > 5'000'000) raise(7);
     if (m_view == View::Rows) {
         for (qint32 r = m_range.topLeft.row; r <= m_range.bottomRight.row; ++r)
-            out.append(Value::object(m_st->range(m_sheet, {{r, m_range.topLeft.col}, {r, m_range.bottomRight.col}})));
+            out.append(Value::object(m_st->range(sheetPtr(), {{r, m_range.topLeft.col}, {r, m_range.bottomRight.col}})));
     } else if (m_view == View::Columns) {
         for (qint32 c = m_range.topLeft.col; c <= m_range.bottomRight.col; ++c)
-            out.append(Value::object(m_st->range(m_sheet, {{m_range.topLeft.row, c}, {m_range.bottomRight.row, c}})));
+            out.append(Value::object(m_st->range(sheetPtr(), {{m_range.topLeft.row, c}, {m_range.bottomRight.row, c}})));
     } else {
         for (qint32 r = m_range.topLeft.row; r <= m_range.bottomRight.row; ++r) {
             for (qint32 c = m_range.topLeft.col; c <= m_range.bottomRight.col; ++c)
-                out.append(Value::object(m_st->range(m_sheet, {{r, c}, {r, c}})));
+                out.append(Value::object(m_st->range(sheetPtr(), {{r, c}, {r, c}})));
         }
     }
     return out;

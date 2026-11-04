@@ -79,7 +79,7 @@ bool SpreadsheetDocument::breakExternalLink(qint32 index)
     // Formulas become values: a protected sheet that uses the link refuses,
     // as every other edit of its cells does.
     for (qint32 s = 0; s < m_workbook.sheetCount(); ++s) {
-        if (!m_workbook.sheetAt(s).protection().enabled) {
+        if (!m_workbook.sheetAt(s).protection().isProtected()) {
             continue;
         }
         for (const CalcEng::Cell &cell : m_workbook.sheetAt(s).cells()) {

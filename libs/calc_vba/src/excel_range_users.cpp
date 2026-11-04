@@ -5,7 +5,7 @@ namespace QindaOffice::CalcVba {
 struct UserAccessIdentity { QString sid; bool deleted = false; };
 namespace {
 QString key(const EditRangeTarget &target, const QString &sid)
-{ return QString::number(quintptr(&target.sheet())) + QLatin1Char(':') + target.identity.toString() + QLatin1Char(':') + sid; }
+{ return target.sheetIdentity.toString() + QLatin1Char(':') + target.identity.toString() + QLatin1Char(':') + sid; }
 QList<Calc::RangePermission> entries(const EditRangeTarget &target)
 {
     const auto list = Calc::rangePermissionList(target.definition().securityDescriptor);
@@ -20,7 +20,7 @@ QList<Calc::RangePermission> entries(const EditRangeTarget &target)
 }
 QString resolveName(const EditRangeTarget &target, const QString &name)
 {
-    if (target.state->readOnly || target.sheet().protection().enabled) raise(1004, QStringLiteral("User permissions can only be changed on an unprotected worksheet outside a worksheet function"));
+    if (target.state->readOnly || target.state->macroProtected(&target.sheet())) raise(1004, QStringLiteral("User permissions can only be changed on an unprotected worksheet outside a worksheet function"));
     if (const auto sid = Calc::rangePermissionSid(name); !sid.isEmpty()) return sid;
     const auto before = Calc::protectedRangeAccessKey(target.definition());
     if (!target.state->ui.resolveWindowsPrincipal) raise(1004, QStringLiteral("Windows account name resolution is unavailable; use a Windows SID"));

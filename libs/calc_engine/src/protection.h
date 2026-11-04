@@ -30,7 +30,7 @@ struct SheetProtection {
     QString algorithmName;
     QString hashValue;
     QString saltValue;
-    qint32 spinCount = 0;
+    qint64 spinCount = 0;
     QString legacyHash; // the pre-2013 16-bit "password" attribute (hex)
     // Locked actions (schema defaults).
     bool objects = false;
@@ -49,8 +49,11 @@ struct SheetProtection {
     bool pivotTables = true;
     bool selectUnlockedCells = false;
     bool operator==(const SheetProtection &) const = default;
+    // Cell contents, drawings and scenarios are independent protection targets.
+    // `enabled` is SpreadsheetML's sheet flag, not the presence of protection.
+    [[nodiscard]] bool isProtected() const { return enabled || objects || scenarios; }
 
-    [[nodiscard]] bool hasPassword() const { return !hashValue.isEmpty() || !legacyHash.isEmpty(); }
+    [[nodiscard]] bool hasPassword() const;
 };
 
 struct WorkbookProtection {
@@ -60,18 +63,18 @@ struct WorkbookProtection {
     QString algorithmName; // workbookAlgorithmName …
     QString hashValue;
     QString saltValue;
-    qint32 spinCount = 0;
+    qint64 spinCount = 0;
     QString legacyHash; // workbookPassword
     // The shared-workbook revision lock travels verbatim.
     QString revisionsAlgorithmName;
     QString revisionsHashValue;
     QString revisionsSaltValue;
-    qint32 revisionsSpinCount = 0;
+    qint64 revisionsSpinCount = 0;
     QString revisionsLegacyHash;
     bool operator==(const WorkbookProtection &) const = default;
 
     [[nodiscard]] bool isProtected() const { return lockStructure || lockWindows || lockRevision; }
-    [[nodiscard]] bool hasPassword() const { return !hashValue.isEmpty() || !legacyHash.isEmpty(); }
+    [[nodiscard]] bool hasPassword() const;
 };
 
 // A computed password hash, the four attributes Excel writes.
@@ -95,9 +98,9 @@ inline constexpr qint32 kExcelSpinCount = 100000;
 
 // True when `password` opens a lock with these attributes: the iterated
 // hash for SHA-1/-256/-384/-512 or MD5, else the legacy verifier, else
-// (no password set) only the empty password.
+// no password (including a zero legacy verifier) ignores the supplied value.
 [[nodiscard]] bool passwordMatches(const QString &password, const QString &algorithmName,
-                                   const QString &hashValue, const QString &saltValue, qint32 spinCount,
+                                   const QString &hashValue, const QString &saltValue, qint64 spinCount,
                                    const QString &legacyHash);
 [[nodiscard]] bool passwordMatches(const SheetProtection &protection, const QString &password);
 [[nodiscard]] bool passwordMatches(const WorkbookProtection &protection, const QString &password);

@@ -48,10 +48,8 @@ void SpreadsheetDocument::applyBorders(const CellRange &range, const BorderPlan 
         return; // bordered on every grouped sheet (M106)
     }
     const SheetProtection &protection = m_workbook.sheetAt(m_activeSheet).protection();
-    // The shared edge beyond the selection is formatted too: both ranges must be allowed.
-    const CellRange reach{{qMax(0, range.topLeft.row - 1), qMax(0, range.topLeft.col - 1)},
-                          {range.bottomRight.row + 1, range.bottomRight.col + 1}};
-    if (protection.enabled && protection.formatCells && refuseLockedCells(reach, false)) {
+    // Format permission is worksheet-wide, including shared outside edges.
+    if (refuseOnProtectedSheet(protection.formatCells, tr("format cells"))) {
         return;
     }
     const WorkbookSnapshot before = takeSnapshot(m_workbook, m_activeSheet);

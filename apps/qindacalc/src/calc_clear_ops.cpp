@@ -55,6 +55,7 @@ void SpreadsheetDocument::clearAreas(const QList<CellRange> &areas, ClearWhat wh
     if (areas.isEmpty()) {
         return;
     }
+    if (m_workbook.sheetAt(m_activeSheet).isChartSheet()) { emit editRefused(tr("A chart sheet has no cells to clear.")); return; }
     if (replayOnGroup([=, this] { clearAreas(areas, what); }, tr("Clear cells"))) {
         return; // cleared on every grouped sheet (M106)
     }
@@ -66,7 +67,7 @@ void SpreadsheetDocument::clearAreas(const QList<CellRange> &areas, ClearWhat wh
                 annotations = annotations || area.contains({qint32(it.key() & 0xffffffffu), qint32(it.key() >> 32)});
             for (const auto &message : sheet.threadedComments().comments) annotations = annotations || area.contains(message.cell);
         }
-        if (annotations && sheet.protection().enabled && sheet.protection().objects) {
+        if (annotations && sheet.protection().isProtected() && sheet.protection().objects) {
             emit editRefused(tr("Unprotect the sheet before clearing comments or notes."));
             return;
         }
@@ -76,10 +77,10 @@ void SpreadsheetDocument::clearAreas(const QList<CellRange> &areas, ClearWhat wh
         }
     }
     const auto protection = m_workbook.sheetAt(m_activeSheet).protection();
-    const bool formattingLocked = protection.enabled && protection.formatCells && (what == ClearWhat::All || what == ClearWhat::Formats);
+    if ((what == ClearWhat::All || what == ClearWhat::Formats) && refuseOnProtectedSheet(protection.formatCells, tr("clear cell formats"))) return;
     // A password prompt must precede mutations of PivotTables/data tables.
     // Otherwise a stale-prompt rollback could discard an intervening edit.
-    for (const auto &range : areas) if (refuseLockedCells(range, !formattingLocked)) return;
+    for (const auto &range : areas) if (what != ClearWhat::Formats && refuseLockedCells(range)) return;
     const WorkbookSnapshot before = takeSnapshot(m_workbook, m_activeSheet);
     // A selection holding a whole PivotTable (or data table) deletes it, Excel's Delete (M74, M78);
     // part of one is refused below.
@@ -102,7 +103,7 @@ void SpreadsheetDocument::clearAreas(const QList<CellRange> &areas, ClearWhat wh
         }
     }
     for (const CellRange &range : areas) {
-        if (refuseCellEdit(range, !formattingLocked)) {
+        if (what != ClearWhat::Formats && refuseCellEdit(range)) {
             if (pivotsGone) {
                 restoreSnapshot(&m_workbook, before);
             }

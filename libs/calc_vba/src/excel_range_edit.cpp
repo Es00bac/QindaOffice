@@ -14,8 +14,8 @@ namespace QindaOffice::CalcVba {
 void RangeObject::clear(bool contents, bool formats)
 {
     const qint32 index = sheetIndex();
-    const bool formattingLocked = formats && sheet().protection().formatCells;
-    m_st->beforeChange(m_sheet, m_range, contents || formattingLocked, !formattingLocked);
+    if (formats) m_st->beforeFormatChange(sheetPtr(), m_range, sheet().protection().formatCells);
+    m_st->beforeChange(sheetPtr(), m_range, contents);
     if (contents) refuseArrayPart();
     Calc::Sheet &s = sheet();
     Calc::Workbook &wb = *m_st->wb;
@@ -40,7 +40,7 @@ void RangeObject::clear(bool contents, bool formats)
             if (m_range.contains(merge.topLeft) && m_range.contains(merge.bottomRight)) s.removeMergeAt(merge.topLeft);
         }
     }
-    if (contents) m_st->afterChange(m_sheet, m_range);
+    if (contents) m_st->afterChange(sheetPtr(), m_range);
 }
 
 void RangeObject::insertOrDelete(bool insert, const Value &shift)
@@ -53,7 +53,12 @@ void RangeObject::insertOrDelete(bool insert, const Value &shift)
         raise(1004, QStringLiteral("Inserting or deleting part of a row or column is not available in QindaCalc macros; "
                                    "use EntireRow.%1 or EntireColumn.%1").arg(insert ? QStringLiteral("Insert") : QStringLiteral("Delete")));
     }
-    m_st->beforeStructureChange(m_sheet);
+    if (m_st->macroProtected(sheetPtr())) {
+        const auto &p = sheet().protection();
+        if (insert ? (rows ? p.insertRows : p.insertColumns) : (rows ? p.deleteRows : p.deleteColumns))
+            raise(1004, QStringLiteral("Worksheet protection does not allow this row or column operation"));
+        m_st->beforeChange(sheetPtr(), m_range, !insert);
+    } else m_st->beforeStructureChange(sheetPtr());
     if (sheet().isChartSheet()) raise(1004, QStringLiteral("A chart sheet has no rows or columns"));
     Calc::StructureEdit edit;
     edit.sheet = index;
@@ -67,7 +72,7 @@ void RangeObject::insertOrDelete(bool insert, const Value &shift)
         edit.count = m_range.bottomRight.col - m_range.topLeft.col + 1;
     }
     Calc::applyStructureEdit(*m_st->wb, edit);
-    m_st->afterChange(m_sheet, m_range);
+    m_st->afterChange(sheetPtr(), m_range);
 }
 
 void RangeObject::copyTo(const Calc::Sheet *target, const Calc::CellAddr &at, int what)
@@ -104,7 +109,9 @@ void RangeObject::copyTo(const Calc::Sheet *target, const Calc::CellAddr &at, in
             items.append(item);
         }
     }
-    m_st->beforeChange(target, dest);
+    const bool content = what & (CopyValues | CopyFormulas);
+    if (!content && (what & CopyFormats)) m_st->beforeFormatChange(target, dest, m_st->sheet(target).protection().formatCells);
+    m_st->beforeChange(target, dest, content);
     Calc::Workbook &wb = *m_st->wb;
     const qint32 dr = at.row - m_range.topLeft.row;
     const qint32 dc = at.col - m_range.topLeft.col;
@@ -134,22 +141,22 @@ Value RangeObject::invokeEdit(Vba::Interpreter &vm, const QString &name, const A
         const bool cut = name == QLatin1String("CUT");
         const ArgList a(args, {QStringLiteral("DESTINATION")});
         if (a.has(0)) {
-            const auto [destSheet, destRange] = m_st->rangeArg(a.at(0), m_sheet);
+            const auto [destSheet, destRange] = m_st->rangeArg(a.at(0), sheetPtr());
             copyTo(destSheet, destRange.topLeft, CopyFormulas | CopyFormats | (cut ? CopyAsCut : 0));
-            if (cut && !(destSheet == m_sheet && destRange.topLeft == m_range.topLeft)) {
+            if (cut && !(destSheet == sheetPtr() && destRange.topLeft == m_range.topLeft)) {
                 // What the move left behind is empty (cells the paste covered stay).
                 const Calc::CellRange moved{destRange.topLeft, {destRange.topLeft.row + m_range.bottomRight.row - m_range.topLeft.row,
                                                                 destRange.topLeft.col + m_range.bottomRight.col - m_range.topLeft.col}};
                 for (qint32 r = m_range.topLeft.row; r <= m_range.bottomRight.row; ++r) {
                     for (qint32 c = m_range.topLeft.col; c <= m_range.bottomRight.col; ++c) {
-                        if (destSheet == m_sheet && moved.contains({r, c})) continue;
+                        if (destSheet == sheetPtr() && moved.contains({r, c})) continue;
                         m_st->wb->setCellValue(sheetIndex(), {r, c}, Calc::Value());
                         s.setStyleIdAt({r, c}, 0);
                     }
                 }
             }
         } else {
-            m_st->clip = {m_sheet, m_range, cut};
+            m_st->clip = {sheetPtr(), m_range, cut};
         }
         return Value::boolean(true);
     }
@@ -170,11 +177,11 @@ Value RangeObject::invokeEdit(Vba::Interpreter &vm, const QString &name, const A
         default: raise(1004, QStringLiteral("This Paste Special option is not available in QindaCalc macros"));
         }
         RangeObject source(m_st, m_st->clip.sheet, m_st->clip.range);
-        source.copyTo(m_sheet, m_range.topLeft, what);
+        source.copyTo(sheetPtr(), m_range.topLeft, what);
         return {};
     }
     if (name == QLatin1String("MERGE") || name == QLatin1String("UNMERGE")) {
-        m_st->beforeChange(m_sheet, m_range, false);
+        m_st->beforeChange(sheetPtr(), m_range, false);
         for (const Calc::CellRange &merge : QList<Calc::CellRange>(s.merges())) {
             const bool overlaps = !(merge.bottomRight.row < m_range.topLeft.row || merge.topLeft.row > m_range.bottomRight.row
                                     || merge.bottomRight.col < m_range.topLeft.col || merge.topLeft.col > m_range.bottomRight.col);
@@ -196,14 +203,16 @@ Value RangeObject::invokeEdit(Vba::Interpreter &vm, const QString &name, const A
         return Value::boolean(merge != nullptr);
     }
     if (name == QLatin1String("ADDCOMMENT")) {
-        m_st->beforeChange(m_sheet, m_range, false);
+        if (m_st->macroProtected(sheetPtr()) && s.protection().objects) raise(1004, QStringLiteral("The worksheet's drawings and comments are protected"));
+        m_st->beforeChange(sheetPtr(), m_range, false);
         const ArgList a(args, {QStringLiteral("TEXT")});
         if (s.commentAt(m_range.topLeft)) raise(1004, QStringLiteral("The cell already has a comment"));
         s.setCommentAt(m_range.topLeft, Calc::CellComment{{}, a.has(0) ? vm.scalar(a.at(0)).toString() : QString()});
         return {};
     }
     if (name == QLatin1String("CLEARCOMMENTS")) {
-        m_st->beforeChange(m_sheet, m_range, false);
+        if (m_st->macroProtected(sheetPtr()) && s.protection().objects) raise(1004, QStringLiteral("The worksheet's drawings and comments are protected"));
+        m_st->beforeChange(sheetPtr(), m_range, false);
         QList<Calc::CellAddr> noted;
         for (auto it = s.comments().constBegin(); it != s.comments().constEnd(); ++it) {
             const Calc::CellAddr addr{qint32(it.key() & 0xffffffffu), qint32(it.key() >> 32)};
@@ -234,7 +243,7 @@ void RangeObject::select(bool activate)
         m_st->selection = m_range;
         m_st->activeCell = m_range.topLeft;
     }
-    m_st->sheetViews.insert(m_sheet, {m_st->selection, m_st->activeCell});
+    m_st->sheetViews.insert(sheetPtr(), {m_st->selection, m_st->activeCell});
     m_st->noteViewChanged();
 }
 

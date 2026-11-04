@@ -213,6 +213,7 @@ void CalcMacros::clearTrusted()
 
 void CalcMacros::contentChanged()
 {
+    if (m_session) m_session->refreshProtectionState();
     // An edit, undo or redo may have put other code in place.
     const QList<QindaOffice::Calc::VbaModuleSource> &modules = workbook()->vba.modules;
     if (modules != m_seen) {

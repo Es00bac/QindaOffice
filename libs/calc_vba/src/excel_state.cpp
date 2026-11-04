@@ -11,12 +11,35 @@
 #include <QIODevice>
 
 namespace QindaOffice::CalcVba {
+bool SessionState::userInterfaceOnly(const Calc::Sheet *s) const
+{
+    const auto &current = sheet(s);
+    const auto it = interfaceOnly.constFind(current.identity());
+    return it != interfaceOnly.cend() && sheetByIdentity(current.identity()) == s && *it == current.protection();
+}
+const Calc::Sheet *SessionState::sheetByIdentity(const QUuid &id) const
+{
+    const Calc::Sheet *found = nullptr;
+    for (qint32 i = 0; i < wb->sheetCount(); ++i) if (!id.isNull() && wb->sheetAt(i).identity() == id) {
+        if (found) raise(1004, QStringLiteral("The worksheet identity is ambiguous"));
+        found = &wb->sheetAt(i);
+    }
+    if (!found) raise(424, QStringLiteral("The worksheet this object belonged to was deleted"));
+    return found;
+}
+bool SessionState::macroProtected(const Calc::Sheet *s) const { return sheet(s).protection().isProtected() && !userInterfaceOnly(s); }
+bool SessionState::macroContentsProtected(const Calc::Sheet *s) const { return sheet(s).protection().enabled && !userInterfaceOnly(s); }
+void SessionState::beforeFormatChange(const Calc::Sheet *s, const Calc::CellRange &range, bool actionLocked)
+{
+    if (macroProtected(s) && actionLocked) raise(1004, QStringLiteral("The worksheet protection does not allow this formatting operation"));
+    beforeChange(s, range, false);
+}
 QByteArray SessionState::editRangeGrantKey(const Calc::Sheet *s, const Calc::ProtectedRange &range) const
 {
     QByteArray bytes;
     QDataStream stream(&bytes, QIODevice::WriteOnly);
     const auto &p = sheet(s).protection();
-    stream << quint64(quintptr(s)) << range.identity << Calc::protectedRangeAccessKey(range)
+    stream << sheet(s).identity() << range.identity << Calc::protectedRangeAccessKey(range)
         << p.enabled << p.algorithmName << p.hashValue << p.saltValue << p.spinCount << p.legacyHash;
     return QCryptographicHash::hash(bytes, QCryptographicHash::Sha256);
 }
@@ -27,6 +50,10 @@ void SessionState::invalidateEditRangeGrants(const Calc::Sheet *s)
 }
 void SessionState::pruneEditRangeGrants()
 {
+    interfaceOnly.removeIf([this](const auto &it) {
+        for (qint32 i = 0; i < wb->sheetCount(); ++i) if (wb->sheetAt(i).identity() == it.key()) return wb->sheetAt(i).protection() != it.value();
+        return true;
+    });
     QSet<QByteArray> live;
     for (qint32 s = 0; s < wb->sheetCount(); ++s) if (wb->sheetAt(s).protection().enabled)
         for (const auto &range : wb->sheetAt(s).protectedRanges()) live.insert(editRangeGrantKey(&wb->sheetAt(s), range));
@@ -58,7 +85,7 @@ void SessionState::beforeChange(const Calc::Sheet *s, const Calc::CellRange &ran
     if (readOnly) raise(1004, QStringLiteral("A function used in a cell cannot change the workbook"));
     Calc::Sheet &target = sheet(s);
     if (target.isChartSheet()) raise(1004, QStringLiteral("A chart sheet has no cells"));
-    if (target.protection().enabled && cellsOnly) {
+    if (macroContentsProtected(s) && cellsOnly) {
         const qint32 index = indexOf(s);
         auto exceptions = allowEditRanges ? Calc::passwordlessEditAreas(*wb, index) : QList<Calc::CellRange>{};
         if (allowEditRanges && !ui.authorizeCells && target.protectedRangesInitialized())
@@ -83,7 +110,7 @@ void SessionState::beforeChange(const Calc::Sheet *s, const Calc::CellRange &ran
 void SessionState::beforeStructureChange(const Calc::Sheet *s)
 {
     if (readOnly) raise(1004, QStringLiteral("A function used in a cell cannot change the workbook"));
-    if (s && sheet(s).protection().enabled) {
+    if (s && macroProtected(s)) {
         raise(1004, QStringLiteral("The sheet is protected. To make a change, unprotect the sheet."));
     }
     if (!s && wb->protection.lockStructure) raise(1004, QStringLiteral("The workbook's structure is protected"));

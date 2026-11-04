@@ -216,7 +216,7 @@ QVariantMap CalcFormatCells::state() const
         }
     }
     out.insert(QStringLiteral("sample"), sample);
-    out.insert(QStringLiteral("protected"), sheet.protection().enabled);
+    out.insert(QStringLiteral("protected"), sheet.protection().isProtected());
     return out;
 }
 

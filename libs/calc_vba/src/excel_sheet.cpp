@@ -45,19 +45,10 @@ SheetObject::SheetObject(std::shared_ptr<SessionState> st, const Calc::Sheet *sh
     : m_st(std::move(st))
     , m_sheet(sheet)
 {
-    if (m_st->indexOf(sheet) >= 0) m_codeName = sheet->source().codeName;
+    if (m_st->indexOf(sheet) >= 0) m_sheetIdentity = sheet->identity();
 }
 
-void SheetObject::relocate()
-{
-    if (m_st->indexOf(m_sheet) >= 0 || m_codeName.isEmpty()) return;
-    for (qint32 i = 0; i < m_st->wb->sheetCount(); ++i) {
-        if (m_st->wb->sheetAt(i).source().codeName.compare(m_codeName, Qt::CaseInsensitive) == 0) {
-            m_sheet = &m_st->wb->sheetAt(i);
-            return;
-        }
-    }
-}
+void SheetObject::relocate() { m_sheet = sheetPtr(); }
 
 bool SheetObject::hasMember(const QString &name) const
 {
@@ -68,7 +59,7 @@ bool SheetObject::hasMember(const QString &name) const
         QStringLiteral("CALCULATE"), QStringLiteral("PARENT"), QStringLiteral("APPLICATION"), QStringLiteral("PROTECT"),
         QStringLiteral("UNPROTECT"), QStringLiteral("PROTECTCONTENTS"), QStringLiteral("AUTOFILTERMODE"), QStringLiteral("SHOWALLDATA"),
         QStringLiteral("PASTE"), QStringLiteral("EVALUATE"), QStringLiteral("PROTECTION")};
-    return names.contains(name);
+    return names.contains(name) || isSheetProtectionMember(name);
 }
 
 Value SheetObject::invoke(Vba::Interpreter &vm, const QString &name, const Args &args)
@@ -187,28 +178,7 @@ Value SheetObject::invoke(Vba::Interpreter &vm, const QString &name, const Args 
     }
     if (name == QLatin1String("PARENT")) return Value::object(m_st->workbookObject());
     if (name == QLatin1String("APPLICATION")) return Value::object(m_st->applicationObject());
-    if (name == QLatin1String("PROTECTCONTENTS")) return Value::boolean(s.protection().enabled);
-    if (name == QLatin1String("PROTECTION")) return Value::object(protectionObject(m_st, m_sheet));
-    if (name == QLatin1String("PROTECT") || name == QLatin1String("UNPROTECT")) {
-        const ArgList a(args, {QStringLiteral("PASSWORD")});
-        const QString password = a.has(0) ? vm.scalar(a.at(0)).toString() : QString();
-        if (m_st->readOnly) raise(1004);
-        Calc::SheetProtection p = s.protection();
-        if (name == QLatin1String("UNPROTECT")) {
-            if (p.enabled && !Calc::passwordMatches(p, password)) raise(1004, QStringLiteral("The password you supplied is not correct"));
-            p.enabled = false;
-        } else {
-            p.enabled = true;
-            Calc::setPassword(&p, password);
-        }
-        if (!m_st->changed) {
-            m_st->changed = true;
-            if (m_st->ui.aboutToChange) m_st->ui.aboutToChange();
-        }
-        m_st->invalidateEditRangeGrants(m_sheet);
-        s.setProtection(p);
-        return {};
-    }
+    if (const auto protection = invokeSheetProtection(*m_st, m_sheet, vm, name, args)) return *protection;
     if (name == QLatin1String("AUTOFILTERMODE")) return Value::boolean(s.autoFilter().active);
     if (name == QLatin1String("SHOWALLDATA")) {
         Calc::AutoFilter filter = s.autoFilter();

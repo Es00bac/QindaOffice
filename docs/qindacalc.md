@@ -1489,8 +1489,45 @@ definition edits in a macro share its one Undo step. Worksheet functions cannot
 change definitions or unlock ranges.
 
 M111 remains in progress for advanced Windows rule coverage and mention/cloud
-notification authoring. M114 still requires multi-area VBA Range support and
-the complete Worksheet.Protect options, including UserInterfaceOnly.
+notification authoring. M114 still requires multi-area VBA Range support.
 Spelling of unmodelled drawing-object text
 follows M109; AutoCorrect and the remaining advanced proofing options belong
 to M113's Options work. See [the parity tracker](plans/excel-parity.md).
+
+
+### Worksheet and workbook protection from VBA (D-138)
+
+Worksheet.Protect accepts all sixteen Excel arguments, both by name and by
+position. Contents, DrawingObjects and Scenarios default to True; the Allow
+permissions and UserInterfaceOnly default to False. Targets are independent:
+a drawing-only protected sheet can still accept cell input. Locked and hidden
+scenario definitions follow scenario protection separately from cell contents;
+unlocked scenarios remain editable.
+
+```vb
+ActiveSheet.Protect Password:="sheet-key", UserInterfaceOnly:=True, AllowFormattingCells:=True
+Debug.Print ActiveSheet.ProtectContents, ActiveSheet.ProtectDrawingObjects, ActiveSheet.ProtectScenarios
+Debug.Print ActiveSheet.ProtectionMode
+Range("A1").Value = 12
+```
+
+UserInterfaceOnly keeps user edits protected and lets macros make changes.
+ProtectionMode reports that session mode. It survives code reload and ordinary
+cell Undo, but expires after a protection change or document/session reopening.
+Save and recovery never store it: reapply Protect in the newly opened session.
+Reapplying password protection requires the current password. Reapplying only
+the mode creates no Undo entry or recovery change. Held Worksheet and Range
+objects survive snapshot Undo; sheet copies have fresh identities and inherit
+neither this mode nor password-range access.
+
+Unprotect clears all worksheet protection targets. If a password is required
+and omitted, Calc opens a masked password prompt; Cancel or Stop refuses the
+pending operation. Explicit wrong passwords report a VBA run-time error.
+Global formatting permissions cover unlocked cells too, and sorting requires
+both AllowSorting and authorization for every affected cell, including granted
+Allow Edit Ranges. Range.Locked cannot be changed by ordinary protected macros.
+
+Workbook.Protect accepts Password, Structure and Windows. Structure and Windows
+both default to False. ProtectStructure and ProtectWindows report them.
+Workbook.Unprotect checks the current password and clears those two targets,
+while retaining separate revision/sharing protection metadata.

@@ -132,7 +132,8 @@ Tk.Dialog {
         Tk.Label {
             objectName: "editRangeStatus"
             visible: !dialog.editing && dialog.state.selected >= 0
-            text: !dialog.current.known ? qsTr("The stored cell references cannot be read. Modify the definition on an unprotected sheet to replace them.")
+            text: !dialog.state.contentProtected ? qsTr("Cell contents are unprotected on this sheet. These ranges take effect when cell protection is on.")
+                : !dialog.current.known ? qsTr("The stored cell references cannot be read. Modify the definition on an unprotected sheet to replace them.")
                 : !dialog.current.password ? qsTr("No range password: everyone can edit these cells when sheet protection is on.")
                 : dialog.current.identityAllowed ? qsTr("Your signed-in Windows account may edit this range without its password.")
                 : dialog.current.unlocked ? qsTr("This password range is unlocked for this session.") : qsTr("This range requires its password before editing.")

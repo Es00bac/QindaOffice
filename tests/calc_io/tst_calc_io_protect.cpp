@@ -30,6 +30,7 @@ class CalcIoProtectTest : public QObject {
     Q_OBJECT
 private slots:
     void excelProtectionSurvivesSave();
+    void partialProtectionAndUnsupportedVerifierSurviveSave();
 
 private:
     QTemporaryDir m_dir;
@@ -117,6 +118,24 @@ QHash<QString, QString> cellProtection(const Package &package, const QString &sh
 }
 
 } // namespace
+
+void CalcIoProtectTest::partialProtectionAndUnsupportedVerifierSurviveSave()
+{
+    Workbook book; book.addSheet(QStringLiteral("Drawings")); book.addSheet(QStringLiteral("UnreadVerifier")); book.addSheet(QStringLiteral("LargeCounter"));
+    SheetProtection p; p.objects = true; p.scenarios = true; setPassword(&p, QStringLiteral("sheet")); book.sheetAt(0).setProtection(p);
+    SheetProtection partial; partial.enabled = true; partial.algorithmName = QStringLiteral("SHA-512"); book.sheetAt(1).setProtection(partial);
+    auto large = p; large.enabled = true; large.spinCount = 4294967295LL; book.sheetAt(2).setProtection(large);
+    const auto saved = path(QStringLiteral("partial-protection.xlsx")); QString error;
+    QVERIFY2(IO::writeXlsxFile(book, saved, &error), qPrintable(error)); QQO_VERIFY_XLSX_SCHEMA(saved);
+    Workbook reopened; QVERIFY2(IO::readXlsxFile(saved, &reopened, &error), qPrintable(error));
+    QCOMPARE(reopened.sheetAt(0).protection(), p); QVERIFY(reopened.sheetAt(0).protection().isProtected());
+    QVERIFY(!reopened.sheetAt(0).protection().enabled); QVERIFY(passwordMatches(reopened.sheetAt(0).protection(), QStringLiteral("sheet")));
+    QVERIFY(!reopened.isCellLocked(0, {0, 0}));
+    QCOMPARE(reopened.sheetAt(1).protection(), partial); QVERIFY(reopened.sheetAt(1).protection().hasPassword());
+    QVERIFY(!passwordMatches(reopened.sheetAt(1).protection(), {}));
+    QCOMPARE(reopened.sheetAt(2).protection(), large);
+    QVERIFY(!passwordMatches(reopened.sheetAt(2).protection(), QStringLiteral("sheet"))); // preserved, never truncated into a cheap verifier
+}
 
 void CalcIoProtectTest::excelProtectionSurvivesSave()
 {

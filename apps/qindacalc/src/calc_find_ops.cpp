@@ -44,7 +44,7 @@ int SpreadsheetDocument::applyReplacements(const QList<ReplaceEdit> &edits, cons
     }
     if (format) for (const auto &hit : restyle) {
         m_activeSheet = hit.sheet;
-        const bool locked = m_workbook.sheetAt(hit.sheet).protection().formatCells && refuseLockedCells({hit.addr, hit.addr}, false);
+        const bool locked = refuseOnProtectedSheet(m_workbook.sheetAt(hit.sheet).protection().formatCells, tr("format cells"));
         m_activeSheet = active;
         if (locked) return 0;
     }
