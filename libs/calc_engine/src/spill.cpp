@@ -362,7 +362,7 @@ void Workbook::installArrayFormula(qint32 sheetIndex, const CellRange &block, co
         Cell &anchor = sheet.ensureCell(block.topLeft);
         anchor.formula = formula;
         anchor.ast = ast;
-        anchor.isVolatile = containsVolatileCall(ast);
+        anchor.isVolatile = formulaIsVolatile(ast); // M114: volatile UDFs too
         anchor.dynamicArray = false;
         anchor.arrayRange = block;
         claimCell(anchor);

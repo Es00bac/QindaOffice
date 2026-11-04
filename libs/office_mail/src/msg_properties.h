@@ -18,6 +18,12 @@
 
 #include <optional>
 
+namespace QindaOffice::Mail {
+// M114 (D-131): the MS-CFB reader moved to office_cfb (it also reads VBA
+// projects now); the .msg code keeps calling it CfbReader.
+using Cfb::CfbReader;
+} // namespace QindaOffice::Mail
+
 namespace QindaOffice::Mail::MsgDetail {
 
 // MS-OXCDATA 2.11.1 property types.

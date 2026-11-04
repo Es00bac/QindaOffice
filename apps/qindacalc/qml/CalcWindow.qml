@@ -158,6 +158,7 @@ OfficeWindow {
                     }
                 ]
             }
+            MacroNoticeBar { host: window.calc } // M114: macros disabled until enabled
             Tk.Box {
                 objectName: "formulaBar"
                 color: Tk.Theme.color.surface
@@ -448,6 +449,7 @@ OfficeWindow {
     }
     // M104 (D-121): the Formulas tab's dialogs, the pick bar and the Watch Window.
     CalcFormulaDialogs { host: window.calc; hostItem: window.contentItem; formulaField: formulaField; parentWindow: window }
+    CalcMacroDialogs { host: window.calc; hostItem: window.contentItem; parentWindow: window } // M114: Developer
     ValidationDialog { id: validation; host: window.calc }
     CommentDialog { id: commentDialog; onCommentApplied: function(text) { window.calc.setCommentText(text) } }
     FilterPopover { id: filterPopover; onFilterApplied: function(column, kept) { window.calc.applyFilterValues(column, kept) } }

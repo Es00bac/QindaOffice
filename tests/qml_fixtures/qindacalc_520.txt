@@ -129,6 +129,7 @@ QQuickRootItem#CalcWindow
             CommandSearch#ribbonCommandSearch
               IconButton#fieldClear [hidden]
           QQuickTabButton#ribbonTab_data
+          QQuickTabButton#ribbonTab_developer
           QQuickTabButton#ribbonTab_file
           QQuickTabButton#ribbonTab_formulas
           QQuickTabButton#ribbonTab_home

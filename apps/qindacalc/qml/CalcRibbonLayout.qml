@@ -375,6 +375,13 @@ QtObject {
                 "calcViewSplitAction", "calcViewNewWindowAction"] },
             StandardRibbon.assistantGroup([])
         ]),
+        // ---- M114 (D-131): the Developer tab (Excel's key tip L) ----
+        { id: "developer", label: qsTr("Developer"), keyTip: "L", groups: [
+            { id: "developerCode", label: qsTr("Code"), items: [
+                { action: "calcVisualBasicAction", size: "large" },
+                { action: "calcMacrosAction", size: "large" },
+                "calcMacroSecurityAction"] }
+        ] },
         // ---- M90 (D-098): Excel's contextual Sparkline and Table Design tabs ----
         { id: "sparkline", label: qsTr("Sparkline"), keyTip: "JS", contextId: "sparkline", groups: [
             { id: "sparklineEdit", label: qsTr("Sparkline"), items: [

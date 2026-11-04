@@ -117,3 +117,6 @@ set_tests_properties(tst_calc_io_extlinks tst_calc_io_extlinks_libre PROPERTIES 
 # Error and the Watch Window's cells, and defined names' comments — from
 # Excel-shaped packages, through a save, schema-valid.
 qqo_add_calc_io_test(tst_calc_io_formulas)
+# M114 (D-131): VBA projects read into the model, carried untouched, written
+# again when edited; LibreOffice imports a written project's modules.
+qqo_add_calc_io_test(tst_calc_io_vba vba_project office_cfb)

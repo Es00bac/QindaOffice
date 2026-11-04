@@ -63,7 +63,7 @@ Each is one branch and one milestone commit (AGENTS.md). Lanes marked
 | **M111** (D-128) Review | spelling, threaded comments with replies and resolve, notes to comments, accessibility checker, workbook statistics, Allow Edit Ranges | M99 |
 | **M112** (D-129) PivotTable completion | calculated items, slicers and timelines made and edited here, PivotCharts, Recommended PivotTables, report filter pages | M105 |
 | **M113** (D-130) Views, themes and workbook | Page Layout view, view toggles, Zoom to Selection, sheet background, document themes, status-bar statistics, Quick Analysis, properties, templates, Options | M105 |
-| **M114** (D-131) Macros and the Developer tab | VBA projects read and written, the Visual Basic editor, a bounded VBA runtime over the Excel object model with macro security, user-defined functions, Record Macro, form controls | — |
+| **M114** (D-131) Macros and the Developer tab — **done 2026-11-03** (Record Macro and form controls open, [office-parity.md](office-parity.md)) | VBA projects read and written, the Visual Basic editor, a bounded VBA runtime over the Excel object model with macro security, user-defined functions, Record Macro, form controls | — |
 | **M115** (D-132) Connected data, bring your own key | WEBSERVICE, IMAGE from the web, STOCKHISTORY and stock/currency data types from a provider the owner chooses, COPILOT/TRANSLATE/DETECTLANGUAGE through the owner's own AI providers (D-052) | M102 |
 | **M116** (D-133) Get & Transform | Power Query editor over a documented M subset, DataMashup read and written, queries loaded to tables and refreshed | M108 |
 

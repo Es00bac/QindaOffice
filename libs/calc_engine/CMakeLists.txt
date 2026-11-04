@@ -270,6 +270,13 @@ target_sources(calc_engine PRIVATE
     src/formula_completion.cpp
     src/formula_completion.h
 )
+# M114 (D-131): the workbook's VBA project as the document holds it, and
+# the user-defined functions hook (calc_vba provides them).
+target_sources(calc_engine PRIVATE
+    src/user_functions.h
+    src/vba_store.h
+    src/workbook_udf.cpp
+)
 qt_add_resources(calc_engine calc_function_signatures
     PREFIX /qindaoffice/calc
     BASE data

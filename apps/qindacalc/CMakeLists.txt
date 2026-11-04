@@ -76,6 +76,13 @@ set(qindacalc_qml
     qml/PasteNamesDialog.qml
     qml/ReferenceField.qml
     qml/WatchWindow.qml
+    # M114 (D-131): macros and the Developer tab.
+    qml/CalcMacroDialogs.qml
+    qml/MacroNoticeBar.qml
+    qml/MacroRunDialogs.qml
+    qml/MacroSettingsDialogs.qml
+    qml/MacrosDialog.qml
+    qml/VbaEditorWindow.qml
 )
 foreach(qml_file IN LISTS qindacalc_qml)
     get_filename_component(qml_name "${qml_file}" NAME)
@@ -180,10 +187,17 @@ qt_add_qml_module(qindacalc_app
         src/calc_audit_view.h
         src/spreadsheet_item_audit.cpp
         src/calc_recovery_formulas.cpp src/calc_recovery_formulas.h
+        # M114 (D-131): macros, the Visual Basic editor, macro security
+        src/calc_host_macros.cpp
+        src/calc_macro_security.cpp src/calc_macro_security.h
+        src/calc_macros.cpp src/calc_macros.h
+        src/calc_macros_editor.cpp
+        src/calc_macros_run.cpp
+        src/calc_recovery_vba.cpp src/calc_recovery_vba.h
     QML_FILES ${qindacalc_qml}
 )
 target_include_directories(qindacalc_app PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
-target_link_libraries(qindacalc_app PUBLIC office_quick office_quickplugin office_ai office_aiplugin calc_io)
+target_link_libraries(qindacalc_app PUBLIC office_quick office_quickplugin office_ai office_aiplugin calc_io calc_vba)
 target_compile_definitions(qindacalc_app PRIVATE QT_NO_CAST_FROM_ASCII)
 if(QQO_WITH_CHARTS)
     # The chart surface is the custom ChartItem (D-036); C++ only needs the

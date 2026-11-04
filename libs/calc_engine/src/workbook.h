@@ -9,6 +9,8 @@
 #include "custom_view.h"
 #include "external_links.h"
 #include "sheet.h"
+#include "user_functions.h"
+#include "vba_store.h"
 
 #include <QDateTime>
 
@@ -362,6 +364,24 @@ public:
     [[nodiscard]] Value externalCellValue(qint32 sheet, qint32 row, qint32 col) const;
     [[nodiscard]] QVector<QPair<CellAddr, Value>> externalCellsIn(qint32 sheet, const CellRange &range) const;
     [[nodiscard]] QString externalSheetName(qint32 sheet) const;
+    // ---- M114 (D-131): macros (vba_store.h, user_functions.h) ----
+    // The VBA project: document state like the sheets (undo, recovery).
+    WorkbookVba vba;
+    // The user-defined functions of the enabled macros, or null (then a
+    // call to an unknown name is #NAME?). Setting it — or calling
+    // userFunctionsChanged after the code changed — marks the cells that
+    // call a volatile UDF volatile and recalculates every cell that calls a
+    // name the registry does not know. Runtime state, never copied by undo.
+    void setUserFunctions(std::shared_ptr<UserFunctionProvider> provider);
+    [[nodiscard]] const std::shared_ptr<UserFunctionProvider> &userFunctions() const { return m_userFunctions; }
+    void userFunctionsChanged();
+    // EvalHost: the provider's answers (the registry is asked first).
+    [[nodiscard]] bool hasUserFunction(const QString &name) const override;
+    [[nodiscard]] Arg callUserFunction(const QString &name, const QVector<Arg> &args,
+                                       const EvalContext &ctx) const override;
+    // A formula's volatility: a volatile built-in function, or a volatile
+    // user-defined function while macros are enabled.
+    [[nodiscard]] bool formulaIsVolatile(const NodePtr &ast) const;
 
 private:
     static Value parseLiteral(const QString &input, bool *isFormula, NodePtr *ast,
@@ -404,6 +424,7 @@ private:
     // recalculations they cause must not start another round.
     bool m_computingTables = false;
     QHash<CellKey, SpillState> m_spills; // anchor → its spill (see spillAt)
+    std::shared_ptr<UserFunctionProvider> m_userFunctions; // M114
     int m_batchDepth = 0;
     QSet<CellKey> m_batchEdited;
     // calc_iterate.cpp (M104): one cell's evaluation (the body of the

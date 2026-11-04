@@ -134,6 +134,10 @@ add_library(calc_io STATIC
     # M82 (D-091): Excel's Custom Views (xlsx_views.h)
     src/xlsx_views.cpp
     src/xlsx_views.h
+    # M114 (D-131): VBA projects read into the model and written back
+    # when their code changed (xlsx_vba.h, over vba_project).
+    src/xlsx_vba.cpp
+    src/xlsx_vba.h
 )
 
 target_include_directories(calc_io
@@ -149,6 +153,7 @@ target_link_libraries(calc_io
         KF6::Archive
     PRIVATE
         office_ooxml
+        vba_project
 )
 
 qqo_set_strict_warnings(calc_io)

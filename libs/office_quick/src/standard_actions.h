@@ -328,6 +328,11 @@ inline const char kCalcCalcManual[] = "calcCalcManualAction";
 inline const char kCalcCalculateNow[] = "calcCalculateNowAction";
 inline const char kCalcCalculateSheet[] = "calcCalculateSheetAction";
 inline const char kCalcFormulaOptions[] = "calcFormulaOptionsAction";
+// M114 (D-131): the Developer tab's Code group — Visual Basic (Alt+F11),
+// Macros (Alt+F8), Macro Security.
+inline const char kCalcVisualBasic[] = "calcVisualBasicAction";
+inline const char kCalcMacros[] = "calcMacrosAction";
+inline const char kCalcMacroSecurity[] = "calcMacroSecurityAction";
 
 // QindaShow commands.
 inline const char kShowFillColor[] = "showFillColorAction";

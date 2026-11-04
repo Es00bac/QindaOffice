@@ -32,6 +32,7 @@
 #include "xlsx_write_rules.h"
 #include "xlsx_whatif.h"
 #include "xlsx_write_pivot.h"
+#include "xlsx_vba.h"
 #include "xlsx_write_xml.h"
 
 #include "eval.h"
@@ -465,6 +466,15 @@ std::unique_ptr<QXlsx::Document> buildXlsx(const Workbook &wb, PatchManifest *ma
         manifest->dxfsXml = dxfs.xml(); // M78 (D-087)
         planPivotParts(wb, manifest); // M74 (D-083)
         manifest->source = wb.source;
+        // M114 (D-131): a project whose code changed is written again; an
+        // .xlsx keeps none, and says so once.
+        if (!vbaProjectForSave(wb, manifest->macroEnabled, &manifest->vbaProject, error)) {
+            return nullptr;
+        }
+        if (!manifest->macroEnabled && wb.vba.present() && manifest->warnings != nullptr) {
+            manifest->warnings->append(QObject::tr("The workbook's macros (its VBA project) cannot be kept in an .xlsx "
+                                                   "file; save it as an Excel Macro-Enabled Workbook (.xlsm) to keep them."));
+        }
         manifest->protection = wb.protection;
         manifest->externalLinks = wb.externalLinks; // M103 (D-119)
         manifest->calc = wb.calcSettings(); // M104 (D-121)

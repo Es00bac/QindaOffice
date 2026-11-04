@@ -54,11 +54,12 @@ private slots:
         }
         // Review (M66, D-075): protection; links, outline and hide/unhide
         // joined Insert, Data and Format. Page Layout (M78, D-087).
+        // Developer (M114, D-131): Visual Basic, Macros, Macro Security.
         QCOMPARE(titles, (QStringList{QStringLiteral("File"), QStringLiteral("Edit"), QStringLiteral("View"),
                                       QStringLiteral("Insert"), QStringLiteral("Format"), QStringLiteral("Page Layout"),
                                       QStringLiteral("Formulas"), QStringLiteral("Data"),
-                                      QStringLiteral("Sheet"), QStringLiteral("Review"), QStringLiteral("AI"),
-                                      QStringLiteral("Settings"), QStringLiteral("Help")}));
+                                      QStringLiteral("Sheet"), QStringLiteral("Review"), QStringLiteral("Developer"),
+                                      QStringLiteral("AI"), QStringLiteral("Settings"), QStringLiteral("Help")}));
         QStringList ids;
         int totalItems = 0;
         for (const Protocol::MenuItem &item : snapshot.tree.items) {
@@ -94,6 +95,10 @@ private slots:
                                "calcSparklineColorsAction", "calcSparklineAxisDateAction", "calcSparklineGroupAction",
                                "calcSparklineUngroupAction", "calcSparklineClearGroupAction", "calcTableRenameAction",
                                "calcTableResizeAction", "calcPivotCalculatedFieldAction"}) {
+            QVERIFY2(ids.contains(QString::fromLatin1(id)), id);
+        }
+        // M114 commands, with their stable ids, on the panel.
+        for (const char *id : {"calcVisualBasicAction", "calcMacrosAction", "calcMacroSecurityAction"}) {
             QVERIFY2(ids.contains(QString::fromLatin1(id)), id);
         }
         // Every M66 command is exported for the panel.

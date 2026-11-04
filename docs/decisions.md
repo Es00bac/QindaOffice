@@ -87,6 +87,83 @@ as displayed writes through `ensureCell()`. The desktop's menu validator takes
 1,024 items and each id once in a whole tree, so a later lane that adds menu
 items shares that budget with the Formulas menu.
 
+## D-131: Workbook macros run in a bounded VBA runtime, only with the owner's consent
+
+**Date:** 2026-11-03 · **Status:** accepted · **Milestone:** M114
+([qindacalc.md](qindacalc.md#m114-macros-and-the-developer-tab))
+
+**Context.** Excel keeps a workbook's VBA project in `xl/vbaProject.bin`,
+an MS-CFB compound file holding MS-OVBA streams. Since M66 (D-075)
+QindaCalc carried it byte for byte without showing or running it. Running
+a workbook's code is the riskiest thing a spreadsheet does — macros are a
+classic way to deliver malware — and QindaCalc had no script runtime.
+
+**Decision.**
+
+- *Files.* `office_cfb` is the compound-file reader that came out of
+  `office_mail` (the `.msg` reader still uses it), plus a writer.
+  `vba_project` reads and writes the project. It handles MS-OVBA 2.4.1
+  compression (Office's matcher, which reproduces the spec's 3.2 vectors
+  exactly), the `dir` stream, module streams, `PROJECT`/`PROJECTwm` and
+  the 2.4.3 data encryption of CMG/DPB/GC. An edited project is written by
+  MS-OVBA's rules for writers: `_VBA_PROJECT` version 0xFFFF and no
+  performance cache, so Office recompiles; compressed module source; a dir
+  stream consistent with the modules. A project nobody changed is carried
+  byte for byte, signature included. When an edited project is rewritten,
+  its signature is dropped because it no longer matches, and so are the
+  modules of deleted sheets. Saving a workbook that has a project as
+  `.xlsx` asks Excel's question: Yes drops the project, No goes back to
+  Save As.
+- *Runtime.* `vba_runtime` (Qt Core, no UI) is a tree-walking interpreter
+  for the language and library documented in qindacalc.md. `calc_vba` is
+  the Excel object model over calc_engine, and its edits go through the
+  same engine operations the window uses. A run is bounded by a statement
+  count and a time budget. It happens on the GUI thread, as Excel's do: a
+  checkpoint about every 40 ms keeps the window painting so the running
+  dialog's Stop (or Ctrl+Break or Esc) can end it, and MsgBox and InputBox
+  wait in a nested event loop. While code runs, an application event
+  filter swallows every shortcut and all input except to the run's own
+  dialogs, so nothing but the run changes the workbook. That matters
+  because the interpreter's Range objects point at sheets that an undo
+  would replace. Anything that would reach outside the workbook is
+  refused with a run-time error that names it and says it is not
+  available: `Declare`, CreateObject/GetObject, Shell, SendKeys, Environ,
+  file I/O, the registry (GetSetting/SaveSetting), Application.OnTime,
+  Workbooks.Open, SaveAs and UserForms.
+- *Consent (non-negotiable).* A workbook's code never runs until the owner
+  enables it. That covers macros, event handlers, and user-defined
+  functions in cells, which stay `#NAME?` until then. A workbook with a
+  project opens with the message bar ("Macros have been disabled.").
+  *Enable Content* enables this document for this session. *Trust this
+  file* also adds it to the trusted documents: at most 32 per user, kept
+  in QindaCalc's own settings file, and each entry holds the path with a
+  SHA-256 of the project's code. A file replaced at a trusted path, or
+  changed elsewhere, is asked about again. Code the owner writes in the
+  editor counts as consent for that document. Opening, reopening or
+  recovering a document withdraws consent unless the document is trusted.
+  Macro Security offers "with notification" (the bar) or "without", and
+  has no "enable all".
+- *Undo.* A whole run is ONE undo step, named after the macro. An event
+  raised by an edit in the window is its own step after that edit.
+  Excel instead clears the undo stack when a macro changes the workbook.
+- *Functions in cells.* A Public Function in a standard module answers
+  names the engine does not know, through `EvalHost`'s user-function hook.
+  Application.Volatile marks the cell volatile. Outside a run each call
+  has a 2-second budget, and a failure or overrun is `#VALUE!` with the
+  reason in the status bar.
+- *Not done.* There is no debugger, so the Macros dialog omits Step Into
+  (an absent command beats a broken one). UserForms are listed read-only
+  and kept as they are.
+
+**Consequences.** `.xlsm` workbooks open, show, edit, run and save their
+macros. Nothing in them runs before the owner agrees. A runaway macro can
+always be stopped, and the document stays as the run left it, one undo
+away from before the run. The independent checks are python `olefile`
+reading the compound files, and LibreOffice importing the projects
+QindaCalc writes (`tst_calc_io_vba`). Excel itself is not available
+(D-120). Not landed in M114: the remaining Developer controls, form
+controls and Record Macro; the parity row lists them.
+
 ## D-120: Office interchange is verified without Microsoft Office
 
 **Date:** 2026-11-03 · **Status:** accepted (owner: "Verifying against Excel

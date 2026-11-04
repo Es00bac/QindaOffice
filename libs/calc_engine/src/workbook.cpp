@@ -252,7 +252,7 @@ void Workbook::installFormula(qint32 sheet, const CellAddr &addr, const NodePtr 
     cell.rich.reset();
     cell.formula = formula;
     cell.ast = ast;
-    cell.isVolatile = containsVolatileCall(ast);
+    cell.isVolatile = formulaIsVolatile(ast); // M114: volatile UDFs too
     cell.dynamicArray = dynamicArray;
     cell.arrayRange = {};
     claimCell(cell);

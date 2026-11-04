@@ -79,6 +79,87 @@ identities above but no second implementation to compare with; the CONVERT
 constants and Bessel digits are as faithful as Microsoft's pages and the
 reference engine allow.
 
+## M114 macros gates (D-131)
+
+Qualified on qinda on 2026-11-03 with Portage QindaTK 0.1.0-r18 and
+Qt 6.11.1. Builds used the `dev` preset with `-j24 -l24` while other lanes
+were building. No software was installed and no app was launched in the
+live desktop.
+
+- **Compound files and projects.** `tst_cfb` checked CFB reading and
+  writing: mini stream, FAT/DIFAT chains, the red-black directory, and
+  python `olefile` (`python3 -I`) reading what the writer made. It passed
+  **7/7**. `tst_vba_project` checked MS-OVBA compression against the
+  spec's 3.2 vectors byte for byte, the dir stream, PROJECT/PROJECTwm,
+  2.4.3 data encryption, code pages, and a hand-built project read back
+  and rewritten. It passed **12/12**.
+- **Runtime.** `tst_vba_language` covers the language, coercions,
+  errors and `On Error`, classes, user types, arrays and the budget.
+  `tst_vba_library` covers the library functions, Format, dates and the
+  refusals. Expected values were worked out by hand from VBA's
+  documentation (en-US). Results: `tst_vba_language` **44/44** and
+  `tst_vba_library` **35/35** (QtTest totals, init and cleanup included).
+- **Excel object model.** `tst_calc_vba` runs code against calc_engine
+  with hand-worked expected values. It covers values and formulas (A1 and
+  R1C1), navigation, edits and formats, sheets, names and
+  WorksheetFunction, Application, events, user-defined functions with
+  recalculation and their budget, protection, the refusals, and one undo
+  snapshot per run. It passed **10/10**.
+- **Interchange.** `tst_calc_io_vba` ran with the schema gate
+  (`QQO_OOXML_SCHEMA_DIR=/home/cabewse/scratch/qqo/ecma-xsd`). It checks
+  that modules and code names are read, an untouched project (signature
+  included) is saved byte for byte, and an edited project is rewritten
+  with Excel's content type and relationship and with the signature
+  dropped. It also checks a new project in a workbook that had none, that
+  `.xlsx` keeps no project, and that locked and unreadable projects are
+  carried. As an independent check, headless LibreOffice opened an
+  `.xlsm` whose project QindaCalc wrote and converted it to `.fods`, and
+  the modules and the edited code were in the output. It passed **9/9**.
+- **Through the window.** `tst_calc_macros_ui` covers:
+  - Consent: the message bar and Enable Content, `#NAME?` until then,
+    Workbook_Open, a typed user-defined function, and Worksheet_Change
+    as its own undo step.
+  - Trusted documents: Trust this file; a trusted file runs on open, and
+    a different project at that path is asked about again; Macro
+    Security's list and Clear All.
+  - The editor: Insert Module, an edit as one undo step, a run, undo and
+    redo of the code; Save As `.xlsx` asks Excel's question (No goes back
+    to Save As, Yes saves without the project); `.xlsm` is written,
+    reopened disabled with its code, and crash recovery keeps the
+    modules.
+  - The Macros dialog: Run as ONE undo step, then Options (Ctrl+K and a
+    description, stored as Excel's attributes; Ctrl+K outranks Insert
+    Link), Create and Delete.
+  - Dialogs and Stop: MsgBox through the window's dialog. During a
+    runaway macro, Ctrl+Z and typing do not reach the workbook; the
+    running dialog appears and Stop ends the run, and Esc ends it too.
+
+  It passed **8/8** (QtTest totals, grabs included when `QQO_GRAB_DIR` is
+  set).
+- **Calc suite.** `ctest --preset dev -R 'tst_calc' -j24` passed
+  **78/78** in 132 seconds. QindaMail's `.msg` and `.pst` tests
+  passed after the CFB reader moved (`tst_mail_msg`, `tst_mail_pst`), and
+  so did the DocumentHost save and close tests (`tst_document_host`,
+  `tst_office_window`, `tst_drive_flow`).
+- **Ribbon and menu.** The ribbon gate (every menu command reachable,
+  the 520 px squeeze, real icons) and `tst_calc_menu_export` pass. The
+  Developer menu adds one submenu and three commands to the exported
+  tree. The structural fixtures were regenerated on purpose, and the diff
+  was reviewed. The only additions are the hidden message bar with its
+  buttons and the Developer tab button.
+- **Grabs.** These were inspected with the image viewer and published to
+  the validation gallery as `M114-*.png`:
+  - the Developer tab with the message bar, at 1280 and 520, light and
+    dark;
+  - the Visual Basic editor at 1280 and 520, light and dark;
+  - the Macros dialog at 1280 and 520, light and dark;
+  - the MsgBox, and Excel's macro-free question.
+
+No owner workbook was opened. The desktop checks for the owner, in a
+copy of a macro workbook: open it, check the bar, use Enable Content, run
+a macro from the panel's Developer menu, edit code in the editor, save it
+as `.xlsm`, reopen it, and use Stop on a long macro.
+
 ## Printing reliability (D-110)
 
 The focused gates are `tst_print_service` and `tst_write_print`; the latter

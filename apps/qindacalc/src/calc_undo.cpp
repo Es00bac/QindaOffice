@@ -79,12 +79,16 @@ WorkbookSnapshot takeSnapshot(const CalcEng::Workbook &workbook, qint32 activeSh
     snap.customViews = workbook.customViews;
     snap.externalLinks = workbook.externalLinks; // M103
     snap.calc = workbook.calcSettings();
+    snap.vba = workbook.vba; // M114 (D-131)
     return snap;
 }
 
 void restoreSnapshot(CalcEng::Workbook *workbook, const WorkbookSnapshot &snapshot)
 {
     CalcEng::Workbook fresh;
+    // M114 (D-131): the enabled macros' functions are runtime state, not
+    // document state — the restored book keeps answering UDF calls.
+    fresh.setUserFunctions(workbook->userFunctions());
     for (const SheetSnapshot &ss : snapshot.sheets) {
         CalcEng::Sheet &sheet = fresh.addSheet(ss.name);
         for (auto it = ss.cells.constBegin(); it != ss.cells.constEnd(); ++it) {
@@ -150,6 +154,7 @@ void restoreSnapshot(CalcEng::Workbook *workbook, const WorkbookSnapshot &snapsh
     fresh.externalLinks = snapshot.externalLinks; // before the recalculation below reads their caches (M103)
     // The settings before the recalculation below: iteration decides what a cycle becomes (M104).
     fresh.setCalcSettings(snapshot.calc);
+    fresh.vba = snapshot.vba; // M114 (D-131)
 
     // Re-register the dependency index from the restored ASTs and recalc
     // everything once (restores volatile and cycle-detected state).

@@ -5,6 +5,7 @@
 
 #include "xlsx_formulas.h"
 #include "xlsx_parts.h"
+#include "xlsx_vba.h"
 
 #include "workbook.h"
 
@@ -251,6 +252,7 @@ void readWorkbookFeatures(QXlsx::ZipReader &zip, Workbook *wb)
     }
     readExternalLinks(zip, wb); // M103 (D-119): the caches before any formula that reads them
     readCalcSettings(zip.fileData(QStringLiteral("xl/workbook.xml")), wb); // <calcPr> (M104, D-121)
+    readVbaProject(zip, wb); // M114 (D-131): the project's modules into Workbook::vba
 }
 
 } // namespace QindaOffice::Calc::IO

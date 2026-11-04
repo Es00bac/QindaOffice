@@ -84,6 +84,7 @@ struct WorkbookSnapshot {
     // statuses — Update Values, Change Source and Break Link undo with it.
     QList<CalcEng::ExternalLink> externalLinks;
     CalcEng::CalcSettings calc;                 // M104 (D-121): calculation mode, iteration, precision
+    CalcEng::WorkbookVba vba;                   // M114 (D-131): the macros
     qint32 activeSheet = 0;
 };
 

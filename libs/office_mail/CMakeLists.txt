@@ -44,7 +44,6 @@ qt_add_qml_module(office_mail
         src/mail_account_validation.cpp
         src/mail_result.h
         src/mail_secrets.cpp src/mail_secrets.h
-        src/cfb_reader.cpp src/cfb_reader.h
         src/carddav_dialogue_p.h
         src/carddav_jobs.cpp src/carddav_jobs.h
         src/carddav_provider.cpp src/carddav_provider.h
@@ -139,6 +138,8 @@ target_link_libraries(office_mail
         Qt6::Qml
         QindaTK::qindatk
         office_core
+        # M114 (D-131): the MS-CFB reader under .msg moved to office_cfb.
+        office_cfb
     PRIVATE
         Qt6::Gui
         Qt6::DBus

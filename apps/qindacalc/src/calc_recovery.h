@@ -14,6 +14,7 @@
 // recovery and undo restore share one code path and one set of invariants.
 
 #include "calc_undo.h"
+#include "calc_recovery_vba.h" // M114 (D-131): the VBA project in the payload
 
 #include <QByteArray>
 

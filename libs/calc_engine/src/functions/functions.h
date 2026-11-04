@@ -80,6 +80,8 @@ struct CellFacts {
     bool defaultColumnWidth = true;
 };
 
+struct EvalContext;
+
 // Abstract cell access so eval stays workbook-implementation-agnostic.
 class EvalHost {
 public:
@@ -202,6 +204,17 @@ public:
         Q_UNUSED(sheet);
         return std::nullopt;
     }
+    // M114 (D-131): a VBA user-defined function — a call to a name the
+    // registry does not know (user_functions.h). hasUserFunction says
+    // whether the host has one; callUserFunction runs it (reference
+    // arguments arrive as RangeViews). Hosts without macros answer no.
+    [[nodiscard]] virtual bool hasUserFunction(const QString &name) const
+    {
+        Q_UNUSED(name);
+        return false;
+    }
+    [[nodiscard]] virtual Arg callUserFunction(const QString &name, const QVector<Arg> &args,
+                                               const EvalContext &ctx) const;
 };
 
 // What a formula does with a range or an array where one value is wanted
@@ -234,6 +247,14 @@ struct EvalContext {
     int lambdaDepth = 0;
     QSet<QString> omitted = {};
 };
+
+inline Arg EvalHost::callUserFunction(const QString &name, const QVector<Arg> &args, const EvalContext &ctx) const
+{
+    Q_UNUSED(name);
+    Q_UNUSED(args);
+    Q_UNUSED(ctx);
+    return Value(Err::Name);
+}
 
 struct FunctionSpec {
     int minArgs = 0;

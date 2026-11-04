@@ -171,6 +171,9 @@ public:
     Q_INVOKABLE void saveAsPathChosen(const QUrl &url, const QString &selectedFilter);
     Q_INVOKABLE void saveAsCancelled();
     Q_INVOKABLE void resolveOverwrite(bool overwrite);
+    // M114: the answer to saveFormatConsentRequested — true saves in the
+    // format chosen, false goes back to Save As (Excel's Yes and No).
+    Q_INVOKABLE void resolveSaveFormat(bool proceed);
     Q_INVOKABLE void setRestorePreviousDocuments(bool enabled);
     Q_INVOKABLE bool restorePreviousDocumentsAvailable() const { return m_services != nullptr; }
     Q_INVOKABLE bool restorePreviousDocuments() const;
@@ -213,6 +216,24 @@ protected:
     // Whether such a host may absorb paths like a pristine untitled window
     // (so a hand-off reaches the open window instead of opening another).
     [[nodiscard]] virtual bool reusableWithoutDocument() const { return false; }
+    // M114 (D-131): the app's say around saving and closing. beforeSave may
+    // refuse a save (QindaCalc's Workbook_BeforeSave set Cancel);
+    // saveFormatQuestion is a question to ask before writing `path` ("" =
+    // none: QindaCalc asks before a workbook with macros goes to an .xlsx)
+    // — the window asks through saveFormatConsentRequested and answers
+    // resolveSaveFormat; beforeClose may refuse a close (Workbook_BeforeClose).
+    [[nodiscard]] virtual bool beforeSave(const QString &path, bool saveAs)
+    {
+        Q_UNUSED(path)
+        Q_UNUSED(saveAs)
+        return true;
+    }
+    [[nodiscard]] virtual QString saveFormatQuestion(const QString &path) const
+    {
+        Q_UNUSED(path)
+        return {};
+    }
+    [[nodiscard]] virtual bool beforeClose() { return true; }
     // Runs applyPreferences() once the subclass exists and enables the
     // print commands when printRenderCallback() is non-empty; subclass
     // ctors call it last (the base ctor cannot reach the overrides).
@@ -228,6 +249,7 @@ signals:
     void openDialogRequested(const QString &startDir, const QStringList &nameFilters);
     void saveAsDialogRequested(const QString &startPath, const QStringList &nameFilters);
     void overwriteConsentRequested(const QString &path);
+    void saveFormatConsentRequested(const QString &path, const QString &question); // M114
     // variant: "info" | "warning" | "danger"
     void messageRequested(const QString &title, const QString &text, const QString &variant);
     void aboutRequested();
@@ -280,6 +302,9 @@ private:
     // Optimistic concurrency: true when the write may proceed now, false
     // when the window was asked (overwriteConsentRequested) first.
     [[nodiscard]] bool ensureWritableTarget(const QString &path);
+    // M114: beforeSave and saveFormatQuestion before a save to `path`;
+    // false when the save stops here (refused, or the window was asked).
+    [[nodiscard]] bool confirmSave(const QString &path, bool saveAs);
     void authorizeClose();
     // ---- Google Drive internals (document_host_drive.cpp) ----
     void wireDriveCommands();

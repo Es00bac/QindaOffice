@@ -1,0 +1,199 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// The shared state's helpers (excel_state.h): sheets by identity, the
+// change guard, Worksheet_Change, addresses, and the object factories.
+
+#include "excel_objects.h"
+
+#include "parser.h"
+
+namespace QindaOffice::CalcVba {
+
+qint32 SessionState::indexOf(const Calc::Sheet *s) const
+{
+    for (qint32 i = 0; i < wb->sheetCount(); ++i) {
+        if (&wb->sheetAt(i) == s) return i;
+    }
+    return -1;
+}
+
+Calc::Sheet &SessionState::sheet(const Calc::Sheet *s) const
+{
+    const qint32 index = indexOf(s);
+    if (index < 0) raise(424, QStringLiteral("The sheet this object belonged to was deleted"));
+    return wb->sheetAt(index);
+}
+
+const Calc::Sheet *SessionState::activeSheetPtr() const
+{
+    return &wb->sheetAt(qBound(qint32(0), activeSheet, wb->sheetCount() - 1));
+}
+
+void SessionState::beforeChange(const Calc::Sheet *s, const Calc::CellRange &range, bool cellsOnly)
+{
+    if (readOnly) raise(1004, QStringLiteral("A function used in a cell cannot change the workbook"));
+    Calc::Sheet &target = sheet(s);
+    if (target.isChartSheet()) raise(1004, QStringLiteral("A chart sheet has no cells"));
+    if (target.protection().enabled && cellsOnly) {
+        const qint32 index = indexOf(s);
+        const bool small = range.cellCount() <= 100000;
+        bool locked = !small;
+        for (qint32 r = range.topLeft.row; small && !locked && r <= range.bottomRight.row; ++r) {
+            for (qint32 c = range.topLeft.col; c <= range.bottomRight.col && !locked; ++c) {
+                locked = wb->isCellLocked(index, {r, c});
+            }
+        }
+        if (locked) {
+            raise(1004, QStringLiteral("The cell or chart you're trying to change is on a protected sheet. "
+                                       "To make a change, unprotect the sheet."));
+        }
+    }
+    if (!changed) {
+        changed = true;
+        if (ui.aboutToChange) ui.aboutToChange();
+    }
+}
+
+void SessionState::beforeStructureChange(const Calc::Sheet *s)
+{
+    if (readOnly) raise(1004, QStringLiteral("A function used in a cell cannot change the workbook"));
+    if (s && sheet(s).protection().enabled) {
+        raise(1004, QStringLiteral("The sheet is protected. To make a change, unprotect the sheet."));
+    }
+    if (!s && wb->protection.lockStructure) raise(1004, QStringLiteral("The workbook's structure is protected"));
+    if (!changed) {
+        changed = true;
+        if (ui.aboutToChange) ui.aboutToChange();
+    }
+}
+
+void SessionState::afterChange(const Calc::Sheet *s, const Calc::CellRange &range)
+{
+    if (!enableEvents || readOnly || eventDepth >= 32) return;
+    const QString module = moduleOf(s);
+    Vba::RunResult result;
+    ++eventDepth;
+    struct Down {
+        int &depth;
+        ~Down() { --depth; }
+    } down{eventDepth};
+    const Value target = Value::object(this->range(s, range));
+    if (!module.isEmpty()) {
+        runHandler(module, QStringLiteral("Worksheet_Change"), {Vba::CallArg{{}, target, false, nullptr}}, &result);
+        if (!result.ok && !result.stopped) raise(result.errorNumber, result.errorText);
+    }
+    if (!wb->source.codeName.isEmpty()) {
+        runHandler(wb->source.codeName, QStringLiteral("Workbook_SheetChange"),
+                   {Vba::CallArg{{}, Value::object(sheetObject(s)), false, nullptr}, Vba::CallArg{{}, target, false, nullptr}}, &result);
+        if (!result.ok && !result.stopped) raise(result.errorNumber, result.errorText);
+    }
+}
+
+void SessionState::noteViewChanged()
+{
+    if (screenUpdating && ui.viewChanged) ui.viewChanged();
+}
+
+QString SessionState::moduleOf(const Calc::Sheet *s) const
+{
+    const qint32 index = indexOf(s);
+    return index < 0 ? QString() : wb->sheetAt(index).source().codeName;
+}
+
+bool SessionState::runHandler(const QString &module, const QString &procedure, const Args &args, Vba::RunResult *result)
+{
+    if (module.isEmpty() || !vm->hasProcedure(module, procedure)) return false;
+    *result = vm->call(module, procedure, args);
+    return true;
+}
+
+std::shared_ptr<Object> SessionState::range(const Calc::Sheet *s, const Calc::CellRange &r)
+{
+    return std::make_shared<RangeObject>(shared_from_this(), s, r);
+}
+
+std::shared_ptr<Object> SessionState::sheetObject(const Calc::Sheet *s)
+{
+    return std::make_shared<SheetObject>(shared_from_this(), s);
+}
+
+std::shared_ptr<Object> SessionState::workbookObject()
+{
+    return std::make_shared<WorkbookObject>(shared_from_this());
+}
+
+std::shared_ptr<Object> SessionState::applicationObject()
+{
+    return std::make_shared<ApplicationObject>(shared_from_this(), false);
+}
+
+std::shared_ptr<Object> SessionState::sheetsObject(bool worksheetsOnly)
+{
+    return std::make_shared<SheetsObject>(shared_from_this(), worksheetsOnly);
+}
+
+std::shared_ptr<Object> SessionState::namesObject()
+{
+    return std::make_shared<NamesObject>(shared_from_this());
+}
+
+QPair<const Calc::Sheet *, Calc::CellRange> SessionState::parseAddress(const QString &text, const Calc::Sheet *onSheet) const
+{
+    const QString address = text.trimmed();
+    if (address.isEmpty()) raise(1004, QStringLiteral("Method 'Range' of object '_Global' failed"));
+    const Calc::ParseResult parsed = Calc::parseFormula(address);
+    Calc::RangeRef ref;
+    bool found = false;
+    if (parsed.error.isEmpty() && parsed.root && parsed.root->kind == Calc::Node::Kind::Ref) {
+        ref = parsed.root->ref;
+        found = true;
+    } else if (parsed.error.isEmpty() && parsed.root && parsed.root->kind == Calc::Node::Kind::Name) {
+        // A defined name: the workbook's table, then one scoped to the sheet.
+        if (const auto named = wb->namedRange(parsed.root->text)) {
+            ref = *named;
+            found = true;
+        } else {
+            const qint32 here = indexOf(onSheet);
+            for (const Calc::DefinedName &name : wb->definedNames()) {
+                if (name.name.compare(parsed.root->text, Qt::CaseInsensitive) != 0 || (name.sheet >= 0 && name.sheet != here)) continue;
+                if (name.ast && name.ast->kind == Calc::Node::Kind::Ref) {
+                    ref = name.ast->ref;
+                    found = true;
+                    break;
+                }
+            }
+        }
+    } else if (parsed.error.isEmpty() && parsed.root && parsed.root->kind == Calc::Node::Kind::Binary
+               && parsed.root->op == Calc::Op::Union) {
+        raise(1004, QStringLiteral("A range of several areas (%1) is not supported in QindaCalc macros").arg(address));
+    }
+    if (!found) raise(1004, QStringLiteral("Method 'Range' of object '_Global' failed: %1").arg(address));
+    const Calc::Sheet *sheetPtr = onSheet;
+    if (!ref.sheet.isEmpty()) {
+        const qint32 index = wb->sheetIndex(Calc::unquotedSheetName(ref.sheet));
+        if (index < 0) raise(9);
+        sheetPtr = &wb->sheetAt(index);
+    }
+    Calc::CellRange r = ref.range;
+    if (ref.wholeCols) {
+        r.topLeft.row = 0;
+        r.bottomRight.row = kMaxRow;
+    }
+    if (ref.wholeRows) {
+        r.topLeft.col = 0;
+        r.bottomRight.col = kMaxCol;
+    }
+    if (!r.isValid()) raise(1004, QStringLiteral("Method 'Range' of object '_Global' failed: %1").arg(address));
+    return {sheetPtr, r};
+}
+
+QPair<const Calc::Sheet *, Calc::CellRange> SessionState::rangeArg(const Value &v, const Calc::Sheet *onSheet) const
+{
+    if (v.isObject()) {
+        const auto *range = dynamic_cast<const RangeObject *>(v.objectRef().get());
+        if (!range) raise(13);
+        return {range->sheetPtr(), range->range()};
+    }
+    return parseAddress(v.toString(), onSheet);
+}
+
+} // namespace QindaOffice::CalcVba

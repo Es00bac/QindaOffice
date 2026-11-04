@@ -9,8 +9,9 @@
 // persons, form and ActiveX controls, OLE objects, printer settings and
 // page setup, sheet backgrounds, the drawing objects the engine does not
 // model (shapes, text boxes, the slicer and timeline frames), and a
-// macro-enabled workbook's VBA project (kept, never run). The links to other
-// workbooks are no longer carried verbatim: the model holds them and
+// macro-enabled workbook's VBA project while nobody edited it (M114,
+// D-131: an edited project is written by xlsx_vba.h instead). The links to
+// other workbooks are no longer carried verbatim: the model holds them and
 // xlsx_write_extlinks.cpp writes them (M103, D-119), an untouched part byte
 // for byte out of the same copy.
 //
