@@ -126,7 +126,7 @@ public:
     [[nodiscard]] QString formulaText() const;
     Q_INVOKABLE void setCursorCell(int row, int col, bool extendSelection = false);
     void setCursorCell(const CalcEng::CellAddr &addr, bool extendSelection = false);
-    // Normalized anchor..cursor rectangle (selection for commands).
+    // Active area's rectangle, independent of an imported interior cursor.
     [[nodiscard]] CalcEng::CellRange selectionRange() const;
     [[nodiscard]] SelectionKind selectionKind() const { return m_selectionKind; }
     // The populated block of the active sheet, or an invalid range.
@@ -154,10 +154,13 @@ public:
     // ordinary selection. Commands that format or clear apply to every area; the cursor is in
     // the last.
     [[nodiscard]] QList<CalcEng::CellRange> selectionAreas() const;
-    [[nodiscard]] bool isMultiSelection() const { return !m_extraAreas.isEmpty(); }
+    [[nodiscard]] bool isMultiSelection() const { return m_fixedAreas.isEmpty() ? !m_extraAreas.isEmpty() : m_fixedAreas.size() > 1; }
     [[nodiscard]] bool isSelected(const CalcEng::CellAddr &addr) const;
     // Replaces the selection with `areas`, the last of them active; empty keeps it.
     void setSelectionAreas(const QList<CalcEng::CellRange> &areas);
+    // Atomic view import (VBA): retain area order and an active cell anywhere
+    // inside them. Invalid input leaves the current view intact.
+    bool setSelectionState(const QList<CalcEng::CellRange> &areas, const CalcEng::CellAddr &active);
     [[nodiscard]] bool addMode() const { return m_addMode; }
     Q_INVOKABLE void setAddMode(bool on);
     // The areas as the name box and status bar show them: "A1:B2,D4:D9" ("A1" for one cell).
@@ -387,6 +390,7 @@ signals:
 protected:
     void paint(QPainter *painter) override;
     void geometryChange(const QRectF &newGeometry, const QRectF &oldGeometry) override;
+    void updatePolish() override;
     void mousePressEvent(QMouseEvent *event) override;
     void mouseMoveEvent(QMouseEvent *event) override;
     void mouseReleaseEvent(QMouseEvent *event) override;
@@ -522,6 +526,10 @@ private:
     // spreadsheet_item_areas.cpp (M106): the areas before the active one; Add to Selection mode;
     // a click that adds an area keeps them (setCursorCell would drop them otherwise).
     QList<CalcEng::CellRange> m_extraAreas;
+    // AGENT-GUARD (D-140): an imported selection is independent of its cursor;
+    // activating an interior cell must not resize it or include the gaps.
+    QList<CalcEng::CellRange> m_fixedAreas;
+    bool m_pendingCursorScroll = false;
     bool m_addMode = false;
     bool m_keepAreas = false;
     void setChrome(QColor &slot, const QColor &value);

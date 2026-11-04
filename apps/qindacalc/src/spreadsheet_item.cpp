@@ -44,6 +44,7 @@ SpreadsheetItem::SpreadsheetItem(QQuickItem *parent)
 void SpreadsheetItem::setDocument(SpreadsheetDocument *document)
 {
     m_document = document;
+    m_fixedAreas.clear(); m_extraAreas.clear();
     m_anchor = {0, 0};
     m_cursor = {0, 0};
     m_scrollX = 0;
@@ -113,6 +114,12 @@ void SpreadsheetItem::setCursorCell(const CellAddr &addr, bool extendSelection)
     if (m_selectedChart >= 0) {
         selectChart(-1);
     }
+    if (!m_fixedAreas.isEmpty()) {
+        const auto primary = selectionRange();
+        m_extraAreas = m_fixedAreas;
+        m_extraAreas.removeOne(primary);
+        m_fixedAreas.clear();
+    }
     m_cursor = next;
     if (!extendSelection) {
         m_anchor = next;
@@ -131,6 +138,7 @@ void SpreadsheetItem::setCursorCell(const CellAddr &addr, bool extendSelection)
 
 CellRange SpreadsheetItem::selectionRange() const
 {
+    for (const auto &area : m_fixedAreas) if (area.contains(m_cursor)) return area;
     CellRange range;
     range.topLeft = {qMin(m_anchor.row, m_cursor.row), qMin(m_anchor.col, m_cursor.col)};
     range.bottomRight = {qMax(m_anchor.row, m_cursor.row), qMax(m_anchor.col, m_cursor.col)};
@@ -160,7 +168,7 @@ void SpreadsheetItem::emitSelectionChanged()
 void SpreadsheetItem::selectColumn(int col, bool extendSelection)
 {
     if (!extendSelection && !m_keepAreas) {
-        m_extraAreas.clear();
+        m_extraAreas.clear(); m_fixedAreas.clear();
     }
     const CellRange used = usedRange();
     const qint32 lastRow = used.isValid() ? used.bottomRight.row : 0;
@@ -172,7 +180,7 @@ void SpreadsheetItem::selectColumn(int col, bool extendSelection)
 void SpreadsheetItem::selectRow(int row, bool extendSelection)
 {
     if (!extendSelection && !m_keepAreas) {
-        m_extraAreas.clear();
+        m_extraAreas.clear(); m_fixedAreas.clear();
     }
     const CellRange used = usedRange();
     const qint32 lastCol = used.isValid() ? used.bottomRight.col : 0;
@@ -183,6 +191,7 @@ void SpreadsheetItem::selectRow(int row, bool extendSelection)
 
 void SpreadsheetItem::selectUsedRange()
 {
+    m_fixedAreas.clear();
     m_extraAreas.clear();
     const CellRange used = usedRange();
     if (!used.isValid()) {
@@ -363,7 +372,14 @@ void SpreadsheetItem::geometryChange(const QRectF &newGeometry, const QRectF &ol
     QQuickPaintedItem::geometryChange(newGeometry, oldGeometry);
     if (newGeometry.size() != oldGeometry.size()) {
         updateScrollRanges();
+        if (m_pendingCursorScroll) polish();
     }
+}
+
+void SpreadsheetItem::updatePolish()
+{
+    QQuickPaintedItem::updatePolish();
+    if (m_pendingCursorScroll) scrollIntoView(m_cursor);
 }
 
 CalcEng::CellAddr SpreadsheetItem::frozen() const

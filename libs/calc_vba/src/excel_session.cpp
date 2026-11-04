@@ -130,6 +130,7 @@ void ExcelSession::setView(qint32 activeSheet, const Calc::CellRange &selection,
 {
     m_state->activeSheet = qBound(qint32(0), activeSheet, qMax(0, m_state->wb->sheetCount() - 1));
     m_state->selection = selection.isValid() ? selection : Calc::CellRange{activeCell, activeCell};
+    m_state->selectionAreas = {m_state->selection};
     m_state->activeCell = activeCell;
 }
 
@@ -142,6 +143,13 @@ Calc::CellRange ExcelSession::selection() const
 {
     return m_state->selection;
 }
+void ExcelSession::setSelectionAreas(const QList<Calc::CellRange> &areas)
+{
+    if (areas.isEmpty()) return;
+    m_state->selectionAreas = unionAreas(areas);
+    m_state->selection = m_state->selectionAreas.first();
+}
+QList<Calc::CellRange> ExcelSession::selectionAreas() const { return m_state->selectionAreas; }
 
 Calc::CellAddr ExcelSession::activeCell() const
 {
@@ -248,11 +256,15 @@ bool ExcelSession::fireSheetChange(qint32 sheet, const Calc::CellRange &range, V
 
 bool ExcelSession::fireSelectionChange(qint32 sheet, const Calc::CellRange &range, Vba::RunResult *result)
 {
+    return fireAreaSelectionChange(sheet, {range}, result);
+}
+bool ExcelSession::fireAreaSelectionChange(qint32 sheet, const QList<Calc::CellRange> &areas, Vba::RunResult *result)
+{
     if (sheet < 0 || sheet >= m_state->wb->sheetCount()) return false;
-    const Calc::Sheet *s = &m_state->wb->sheetAt(sheet);
-    const Value target = Value::object(m_state->range(s, range));
-    return fire(*m_state, s->source().codeName, QStringLiteral("Worksheet_SelectionChange"), {Vba::CallArg{{}, target, false, nullptr}},
-                result);
+    beginRun(*m_state);
+    const bool ran = m_state->selectionChanged(&m_state->wb->sheetAt(sheet), areas, result);
+    endRun(*m_state);
+    return ran;
 }
 
 bool ExcelSession::fireSheetCalculate(qint32 sheet, Vba::RunResult *result)

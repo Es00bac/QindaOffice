@@ -159,6 +159,22 @@ void SessionState::noteViewChanged()
     if (screenUpdating && ui.viewChanged) ui.viewChanged();
 }
 
+bool SessionState::selectionChanged(const Calc::Sheet *s, const QList<Calc::CellRange> &areas, Vba::RunResult *result)
+{
+    if (!enableEvents || readOnly || eventDepth >= 32) return false;
+    const auto module = moduleOf(s), bookModule = wb->source.codeName;
+    const auto target = Value::object(multiRange(s, areas));
+    const auto object = Value::object(sheetObject(s));
+    ++eventDepth;
+    struct Down { int &depth; ~Down() { --depth; } } down{eventDepth};
+    Vba::RunResult local;
+    auto *out = result ? result : &local;
+    const bool ran = runHandler(module, QStringLiteral("Worksheet_SelectionChange"), {Vba::CallArg{{}, target, false, nullptr}}, out);
+    if ((ran && !out->ok) || !enableEvents) return ran;
+    return runHandler(bookModule, QStringLiteral("Workbook_SheetSelectionChange"),
+        {Vba::CallArg{{}, object, false, nullptr}, Vba::CallArg{{}, target, false, nullptr}}, out) || ran;
+}
+
 QString SessionState::moduleOf(const Calc::Sheet *s) const
 {
     const qint32 index = indexOf(s);

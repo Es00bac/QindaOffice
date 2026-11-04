@@ -126,20 +126,28 @@ Value SheetObject::invoke(Vba::Interpreter &vm, const QString &name, const Args 
     if (name == QLatin1String("ACTIVATE") || name == QLatin1String("SELECT")) {
         if (m_st->readOnly) raise(1004);
         if (s.isHidden()) raise(1004, QStringLiteral("Activate method of Worksheet class failed: the sheet is hidden"));
-        m_st->sheetViews.insert(m_st->activeSheetPtr(), {m_st->selection, m_st->activeCell});
+        m_st->sheetViews.insert(m_st->activeSheetPtr()->identity(), {m_st->selectionAreas, m_st->activeCell});
         m_st->activeSheet = index;
-        const auto view = m_st->sheetViews.value(m_sheet, {Calc::CellRange{s.cursor(), s.cursor()}, s.cursor()});
-        m_st->selection = view.first;
-        m_st->activeCell = view.second;
+        const auto view = m_st->sheetViews.value(s.identity(), {{{s.cursor(), s.cursor()}}, s.cursor()});
+        m_st->selectionAreas = view.areas;
+        m_st->selection = view.areas.first();
+        m_st->activeCell = view.active;
         m_st->noteViewChanged();
         return {};
     }
     if (name == QLatin1String("VISIBLE")) return Value::longValue(s.isHidden() ? 0 : -1);
     if (name == QLatin1String("DELETE")) {
         m_st->beforeStructureChange(nullptr);
+        const auto identity = s.identity(); const bool wasActive = m_st->activeSheet == index;
         if (!Calc::removeSheet(*m_st->wb, index)) raise(1004, QStringLiteral("A workbook must contain at least one visible worksheet"));
+        m_st->sheetViews.remove(identity);
         if (m_st->activeSheet >= m_st->wb->sheetCount() || m_st->activeSheet == index) m_st->activeSheet = qMax(0, qMin(index, m_st->wb->sheetCount() - 1));
         else if (m_st->activeSheet > index) --m_st->activeSheet;
+        if (wasActive) {
+            const auto *current = m_st->activeSheetPtr();
+            const auto view = m_st->sheetViews.value(current->identity(), {{{current->cursor(), current->cursor()}}, current->cursor()});
+            m_st->selectionAreas = view.areas; m_st->selection = view.areas.first(); m_st->activeCell = view.active;
+        }
         m_st->noteViewChanged();
         return Value::boolean(true);
     }
@@ -194,6 +202,7 @@ Value SheetObject::invoke(Vba::Interpreter &vm, const QString &name, const Args 
     }
     if (name == QLatin1String("PASTE")) {
         const ArgList a(args, {QStringLiteral("DESTINATION")});
+        if (!a.has(0) && m_st->selectionAreas.size() > 1) raise(1004, QStringLiteral("Pasting into multiple selected areas is not implemented yet"));
         if (!m_st->clip.sheet) raise(1004, QStringLiteral("Paste method of Worksheet class failed: nothing was copied"));
         const auto dest = a.has(0) ? m_st->rangeArg(a.at(0), m_sheet) : qMakePair(m_sheet, m_st->selection);
         RangeObject source(m_st, m_st->clip.sheet, m_st->clip.range);
@@ -291,6 +300,7 @@ Value SheetsObject::invoke(Vba::Interpreter &vm, const QString &name, const Args
         m_st->wb->reindexAll();
         m_st->activeSheet = m_st->indexOf(added);
         m_st->selection = {{0, 0}, {0, 0}};
+        m_st->selectionAreas = {m_st->selection};
         m_st->activeCell = {0, 0};
         m_st->noteViewChanged();
         Q_UNUSED(at);

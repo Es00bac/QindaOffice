@@ -39,8 +39,10 @@ struct SessionState : std::enable_shared_from_this<SessionState> {
 
     qint32 activeSheet = 0;
     Calc::CellRange selection{{0, 0}, {0, 0}};
+    QList<Calc::CellRange> selectionAreas{{{0, 0}, {0, 0}}};
     Calc::CellAddr activeCell{0, 0};
-    QHash<const Calc::Sheet *, QPair<Calc::CellRange, Calc::CellAddr>> sheetViews; // selection per sheet
+    struct SheetView { QList<Calc::CellRange> areas; Calc::CellAddr active; };
+    QHash<QUuid, SheetView> sheetViews;
 
     bool screenUpdating = true;
     bool enableEvents = true;
@@ -104,6 +106,7 @@ struct SessionState : std::enable_shared_from_this<SessionState> {
     void afterChange(const Calc::Sheet *sheet, const Calc::CellRange &range);
     void afterAreaChange(const Calc::Sheet *, const QList<Calc::CellRange> &);
     void noteViewChanged();
+    bool selectionChanged(const Calc::Sheet *, const QList<Calc::CellRange> &, Vba::RunResult *);
 
     std::shared_ptr<Object> range(const Calc::Sheet *sheet, const Calc::CellRange &r);
     std::shared_ptr<Object> multiRange(const Calc::Sheet *, const QList<Calc::CellRange> &);

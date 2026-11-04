@@ -5,6 +5,45 @@ Durable cross-cutting choices, newest first. Each entry: context, decision,
 consequences. For desktop-level architecture see
 `container-wm/docs/wiki/adr/`.
 
+## D-140: VBA selections with an independent active cell (M114 follow-up)
+
+**Date:** 2026-11-04 · **Status:** implemented; the full parity program remains open.
+
+**Context.** The grid derived its primary rectangle from anchor and cursor.
+VBA could not select multiple areas, and activating an interior cell shrank a
+rectangle when the macro's view was copied into the window.
+
+**Decision.** An imported selection stores explicit ordered rectangles beside
+its active cell. The active area is whichever contains that cell. Painting,
+status, command guards and edits use the exact areas; Ctrl+click adds an area,
+ordinary navigation returns to a cursor selection, and Delete clears every
+selected area while keeping the gaps. A zero-sized grid defers scrolling to
+its active cell until layout supplies a viewport.
+
+VBA Select accepts multiple areas on the active worksheet. Activate requires
+one included cell and preserves the selection, following
+[Range.Activate](https://learn.microsoft.com/en-us/office/vba/api/excel.range.activate).
+Selection imports every area from the grid and returns every area to it,
+including when ScreenUpdating is disabled during a run. Worksheet view memory
+uses stable sheet UUIDs and retains the areas and active cell across sheet
+switches; deleting the active sheet restores the surviving sheet's view.
+Selection-only operations do not dirty the workbook or add Undo entries.
+
+Worksheet_SelectionChange and Workbook_SheetSelectionChange receive the complete
+new Target for both macro and user changes, following the
+[SelectionChange contract](https://learn.microsoft.com/en-us/office/vba/api/excel.worksheet.selectionchange).
+Changing only the active cell does not fire a selection event. Both handlers
+share one mutation snapshot and honor EnableEvents, errors, Stop and the
+existing recursion bound. Copy/paste and structural multi-area operations,
+name authoring, complex overlap topology and the other D-139 follow-ups remain
+required work; this does not close M114.
+
+**Verification.** Real VBA and window tests cover events, sheet switches and
+deletion, active-cell validation, view round trips, Ctrl+click, Delete/Undo and
+navigation. Headless grabs cover 1280/520 in sloom-dark/light, with explicit
+checks that the active cell is visible after layout. See
+[the gates](verification.md#m114-multi-area-selection-gates-d-140).
+
 ## D-139: VBA multi-area references and preflighted writes (M114 follow-up, in progress)
 
 **Date:** 2026-11-04 · **Status:** component implemented; remaining range work below is required.
@@ -50,8 +89,8 @@ represented cells, events, protected/array refusals, actual password
 cancellation without Undo, and successful batch Undo/Redo. See
 [the gates](verification.md#m114-multi-area-reference-and-write-gates-d-139).
 
-**Required follow-ups.** VBA Select/Activate still refuses multiple areas;
-the grid's selection/cursor model needs a separate integration. Copy/Cut/Paste,
+**Required follow-ups.** D-140 adds multi-area Select and an independent active
+cell in the grid. Copy/Cut/Paste,
 Insert/Delete, Merge and multi-area name authoring also refuse instead of
 partially executing. Native topology/order for complex overlapping unions,
 mixed formatting/Text/geometry getters, persistent whole-row/column formatting,

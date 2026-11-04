@@ -59,6 +59,7 @@ void SpreadsheetItem::setViewSheet(const QString &sheet)
     }
     cancelEditor();
     m_viewSheet = sheet;
+    m_fixedAreas.clear(); m_extraAreas.clear();
     m_anchor = {0, 0};
     m_cursor = {0, 0};
     m_scrollX = 0;

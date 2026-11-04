@@ -74,7 +74,7 @@ Value ApplicationObject::invoke(Vba::Interpreter &vm, const QString &name, const
     if (name == QLatin1String("ACTIVESHEET")) return Value::object(st.sheetObject(active));
     if (name == QLatin1String("ACTIVEWORKBOOK") || name == QLatin1String("THISWORKBOOK")) return Value::object(st.workbookObject());
     if (name == QLatin1String("APPLICATION") || name == QLatin1String("PARENT")) return Value::object(st.applicationObject());
-    if (name == QLatin1String("SELECTION")) return Value::object(st.range(active, st.selection));
+    if (name == QLatin1String("SELECTION")) return Value::object(st.multiRange(active, st.selectionAreas));
     if (name == QLatin1String("RANGE") || name == QLatin1String("CELLS") || name == QLatin1String("ROWS")
         || name == QLatin1String("COLUMNS")) {
         return sheetCall(name);

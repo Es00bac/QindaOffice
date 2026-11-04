@@ -240,15 +240,24 @@ void RangeObject::select(bool activate)
     if (m_st->readOnly) raise(1004, QStringLiteral("A function used in a cell cannot change the selection"));
     const qint32 index = sheetIndex();
     if (index != m_st->activeSheet) raise(1004, QStringLiteral("Select method of Range class failed: the range is not on the active sheet"));
-    if (m_areas.size() > 1) raise(1004, QStringLiteral("Selecting several areas from VBA is not implemented yet"));
-    if (activate && m_st->selection.contains(m_range.topLeft) && m_range.cellCount() == 1) {
+    const auto previous = m_st->selectionAreas;
+    if (activate) {
+        bool selected = false;
+        for (const auto &area : previous) selected = selected || area.contains(m_range.topLeft);
+        if (cellCount() != 1 || !selected) raise(1004, QStringLiteral("Activate requires one cell inside the current selection"));
         m_st->activeCell = m_range.topLeft;
     } else {
         m_st->selection = m_range;
+        m_st->selectionAreas = m_areas;
         m_st->activeCell = m_range.topLeft;
     }
-    m_st->sheetViews.insert(sheetPtr(), {m_st->selection, m_st->activeCell});
+    m_st->sheetViews.insert(sheet().identity(), {m_st->selectionAreas, m_st->activeCell});
     m_st->noteViewChanged();
+    if (previous != m_st->selectionAreas) {
+        Vba::RunResult result;
+        if (m_st->selectionChanged(sheetPtr(), m_st->selectionAreas, &result) && !result.ok && !result.stopped)
+            raise(result.errorNumber, result.errorText);
+    }
 }
 
 } // namespace QindaOffice::CalcVba

@@ -150,7 +150,8 @@ void SpreadsheetItem::mousePressEvent(QMouseEvent *event)
         // Ctrl+click on a header (or Add to Selection mode) adds the column as another area (M106).
         const bool addColumn = (event->modifiers() & Qt::ControlModifier) != 0 || m_addMode;
         if (addColumn) {
-            m_extraAreas.append(selectionRange());
+            m_extraAreas = selectionAreas();
+            m_fixedAreas.clear();
             m_keepAreas = true;
         }
         selectColumn(cellAtPos({pos.x() - headerWidth(), 0}).col, extend);
@@ -168,7 +169,8 @@ void SpreadsheetItem::mousePressEvent(QMouseEvent *event)
         }
         const bool addRow = (event->modifiers() & Qt::ControlModifier) != 0 || m_addMode;
         if (addRow) {
-            m_extraAreas.append(selectionRange());
+            m_extraAreas = selectionAreas();
+            m_fixedAreas.clear();
             m_keepAreas = true;
         }
         selectRow(cellAtPos({0, pos.y() - headerHeight()}).row, extend);
@@ -215,7 +217,8 @@ void SpreadsheetItem::mousePressEvent(QMouseEvent *event)
     }
     // M106: Ctrl+click (or any click while Add to Selection is on) adds an area.
     if (event->button() == Qt::LeftButton && !extend && ((event->modifiers() & Qt::ControlModifier) != 0 || m_addMode)) {
-        m_extraAreas.append(selectionRange());
+        m_extraAreas = selectionAreas();
+        m_fixedAreas.clear();
         m_keepAreas = true;
         setCursorCell(hit, false);
         m_keepAreas = false;

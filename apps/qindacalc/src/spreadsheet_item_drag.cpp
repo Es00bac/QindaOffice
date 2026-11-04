@@ -35,7 +35,7 @@ QRectF SpreadsheetItem::selectionGridRect() const
 bool SpreadsheetItem::editGesturesAllowed() const
 {
     // Whole rows / columns and a selection of several areas do not drag.
-    return !m_readOnly && !m_editing && m_document != nullptr && m_selectionKind == CellSelection && m_extraAreas.isEmpty()
+    return !m_readOnly && !m_editing && m_document != nullptr && m_selectionKind == CellSelection && !isMultiSelection()
         && !m_pageBreaks.has_value();
 }
 
@@ -168,7 +168,8 @@ void SpreadsheetItem::paintSelectionFrame(QPainter &p)
         p.drawRect(selectionGridRect());
     }
     // The other areas of a selection of several (M106).
-    for (const CellRange &area : std::as_const(m_extraAreas)) {
+    for (const CellRange &area : selectionAreas()) {
+        if (area == sel) continue;
         p.setPen(QPen(m_cursorColor, 2));
         p.setBrush(Qt::NoBrush);
         p.drawRect(QRectF(cellRect(area.topLeft).topLeft(), cellRect(area.bottomRight).bottomRight()));

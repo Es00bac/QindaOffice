@@ -196,10 +196,8 @@ void CalcMacros::applyView()
         if (view >= 0) m_host->setActiveSheet(view);
     }
     if (SpreadsheetItem *grid = m_host->grid()) {
-        const QindaOffice::Calc::CellRange sel = m_session->selection();
         const QindaOffice::Calc::CellAddr active = m_session->activeCell();
-        grid->setCursorCell(sel.bottomRight == active ? sel.topLeft : sel.bottomRight);
-        grid->setCursorCell(active, sel.cellCount() > 1);
+        grid->setSelectionState(m_session->selectionAreas(), active);
         grid->refreshAll();
     }
 }
@@ -214,6 +212,7 @@ Vba::RunResult CalcMacros::execute(const QString &undoText, const std::function<
     const QindaOffice::Calc::CellRange selection = grid ? grid->selectionRange() : QindaOffice::Calc::CellRange{{0, 0}, {0, 0}};
     const QindaOffice::Calc::CellAddr cursor = grid ? grid->cursorCell() : QindaOffice::Calc::CellAddr{0, 0};
     s->setView(doc->activeSheet(), selection, cursor);
+    if (grid) s->setSelectionAreas(grid->selectionAreas());
     QStringList sheetsBefore;
     for (qint32 i = 0; i < workbook()->sheetCount(); ++i) sheetsBefore.append(workbook()->sheetName(i));
     m_before.reset();

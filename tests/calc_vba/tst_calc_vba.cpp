@@ -218,7 +218,8 @@ void CalcVbaObjectTest::protectionAndRefusals()
     QVERIFY(f.run(QStringLiteral("OpenOther")).last().contains(QLatin1String("file access")));
     QVERIFY(f.run(QStringLiteral("Timer2")).last().contains(QLatin1String("OnTime")));
     QVERIFY(f.run(QStringLiteral("Partial")).last().contains(QLatin1String("EntireRow")));
-    QVERIFY(f.run(QStringLiteral("Many")).last().contains(QLatin1String("several areas")));
+    QVERIFY(f.run(QStringLiteral("Many")).isEmpty());
+    QCOMPARE(f.session->selectionAreas().size(), 2);
 }
 
 // The first change of EVERY top-level run asks for the undo snapshot (a

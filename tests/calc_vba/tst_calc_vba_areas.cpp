@@ -6,6 +6,61 @@ using namespace CalcVbaTest;
 class CalcVbaAreasTest : public QObject {
     Q_OBJECT
 private slots:
+    void worksheetPasteCannotSilentlyUseFirstSelectedArea()
+    {
+        Fixture f;
+        QVERIFY(f.load(macro(QStringLiteral("Range(\"A1\") = 7\nRange(\"A1\").Copy\nRange(\"C1,E1\").Select\n"
+            "On Error Resume Next\nActiveSheet.Paste\nDebug.Print Err.Number\nOn Error GoTo 0\n"
+            "ActiveSheet.Paste Destination:=Range(\"G1\")"))));
+        QCOMPARE(f.run(), (QStringList{QStringLiteral(" 1004 ")}));
+        QCOMPARE(f.cell(0,2), Calc::Value()); QCOMPARE(f.cell(0,4), Calc::Value()); QCOMPARE(f.number(0,6), 7.0);
+    }
+    void deletingActiveSheetRestoresRemainingSelection()
+    {
+        Fixture f; f.wb.addSheet(QStringLiteral("Other"));
+        QVERIFY(f.load(macro(QStringLiteral("Range(\"A1,C1\").Select\nWorksheets(\"Other\").Activate\nRange(\"Z9\").Select\n"
+            "ActiveSheet.Delete\nDebug.Print Selection.Address; ActiveCell.Address"))));
+        QCOMPARE(f.run(), (QStringList{QStringLiteral("$A$1,$C$1$A$1")})); QCOMPARE(f.wb.sheetCount(), 1);
+    }
+    void selectionActivationEventsAndSheetViewLifetime()
+    {
+        Fixture f; f.wb.addSheet(QStringLiteral("Other"));
+        QVERIFY(f.load(macro(QStringLiteral(
+            "Range(\"A1:B2,D4:F6\").Select\nRange(\"E5\").Activate\n"
+            "Debug.Print Selection.Address; ActiveCell.Address\n"
+            "On Error Resume Next\nRange(\"C3\").Activate\nDebug.Print Err.Number\nOn Error GoTo 0\n"
+            "Application.EnableEvents = False\nWorksheets(\"Other\").Activate\nRange(\"Z9\").Select\n"
+            "Worksheets(\"Sheet1\").Activate\nDebug.Print Selection.Address; ActiveCell.Address\n"
+            "Application.ScreenUpdating = False\nRange(\"B1,D1\").Select\nDebug.Print Selection.Areas.Count")),
+            QStringLiteral("Sub Worksheet_SelectionChange(ByVal Target As Range)\nDebug.Print \"sheet:\"; Target.Address\nEnd Sub\n"),
+            QStringLiteral("Sub Workbook_SheetSelectionChange(ByVal Sh As Object, ByVal Target As Range)\nDebug.Print Sh.Name; Target.Areas.Count\nEnd Sub\n")));
+        QCOMPARE(f.run(), (QStringList{QStringLiteral("sheet:$A$1:$B$2,$D$4:$F$6"), QStringLiteral("Sheet1 2 "),
+            QStringLiteral("$A$1:$B$2,$D$4:$F$6$E$5"), QStringLiteral(" 1004 "),
+            QStringLiteral("$A$1:$B$2,$D$4:$F$6$E$5"), QStringLiteral(" 2 ")}));
+        QCOMPARE(f.changes, 0); QCOMPARE(f.session->activeCell(), (Calc::CellAddr{0,1}));
+        QCOMPARE(f.session->selectionAreas(), (QList<Calc::CellRange>{{{0,1},{0,1}},{{0,3},{0,3}}}));
+    }
+    void externalSelectionEventsShareOneChangeSnapshotAndPropagateErrors()
+    {
+        Fixture f;
+        QVERIFY(f.load(QStringLiteral("Sub Main()\nRange(\"A1,C1\").Select\nEnd Sub\n"),
+            QStringLiteral("Sub Worksheet_SelectionChange(ByVal Target As Range)\nRange(\"H1\") = Target.Areas.Count\nEnd Sub\n"),
+            QStringLiteral("Sub Workbook_SheetSelectionChange(ByVal Sh As Object, ByVal Target As Range)\nRange(\"H2\") = Target.Count\nEnd Sub\n")));
+        Vba::RunResult result;
+        QVERIFY(f.session->fireAreaSelectionChange(0, {{{0,0},{1,0}},{{0,2},{1,2}}}, &result)); QVERIFY(result.ok);
+        QCOMPARE(f.number(0,7), 2.0); QCOMPARE(f.number(1,7), 4.0); QCOMPARE(f.changes, 1); QVERIFY(f.session->changed());
+        QVERIFY(f.load(macro(QStringLiteral("Range(\"A1,C1\").Select")),
+            QStringLiteral("Sub Worksheet_SelectionChange(ByVal Target As Range)\nErr.Raise 1234\nEnd Sub\n")));
+        QVERIFY(f.run().last().startsWith(QStringLiteral("ERROR 1234:")));
+    }
+    void stopInSelectionHandlerStopsTheCallingMacro()
+    {
+        Fixture f;
+        QVERIFY(f.load(macro(QStringLiteral("Range(\"A1,C1\").Select\nRange(\"A1\") = 9")),
+            QStringLiteral("Sub Worksheet_SelectionChange(ByVal Target As Range)\nStop\nEnd Sub\n")));
+        const auto result = f.session->runMacro(QStringLiteral("Main"));
+        QVERIFY(!result.ok); QVERIFY(result.stopped); QCOMPARE(f.cell(0,0), Calc::Value()); QCOMPARE(f.changes, 0);
+    }
     void referencesEnumerationAndFirstAreaIndexing()
     {
         Fixture f;

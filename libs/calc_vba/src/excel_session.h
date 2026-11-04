@@ -76,6 +76,8 @@ public:
 
     // The view a run starts from and the one it leaves.
     void setView(qint32 activeSheet, const Calc::CellRange &selection, const Calc::CellAddr &activeCell);
+    void setSelectionAreas(const QList<Calc::CellRange> &);
+    [[nodiscard]] QList<Calc::CellRange> selectionAreas() const;
     [[nodiscard]] qint32 activeSheet() const;
     [[nodiscard]] Calc::CellRange selection() const;
     [[nodiscard]] Calc::CellAddr activeCell() const;
@@ -89,6 +91,7 @@ public:
     bool fireBeforeClose(bool *cancel, Vba::RunResult *result = nullptr);
     bool fireSheetChange(qint32 sheet, const Calc::CellRange &range, Vba::RunResult *result = nullptr);
     bool fireSelectionChange(qint32 sheet, const Calc::CellRange &range, Vba::RunResult *result = nullptr);
+    bool fireAreaSelectionChange(qint32 sheet, const QList<Calc::CellRange> &, Vba::RunResult *result = nullptr);
     bool fireSheetCalculate(qint32 sheet, Vba::RunResult *result = nullptr);
     [[nodiscard]] bool hasHandler(qint32 sheet, const QString &procedure) const;
 

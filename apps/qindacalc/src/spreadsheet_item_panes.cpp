@@ -166,6 +166,10 @@ void SpreadsheetItem::scrollPaneTo(int index, bool rows, qreal value)
 
 void SpreadsheetItem::scrollIntoView(const CellAddr &addr)
 {
+    // Workbook_Open and macros may set the view before QML has laid out the
+    // grid. A zero-sized pane would scroll past the target cell (D-140).
+    if (viewportWidth() <= 0 || viewportHeight() <= 0) { m_pendingCursorScroll = true; return; }
+    m_pendingCursorScroll = false;
     for (const bool rows : {true, false}) {
         const QVector<AxisPane> list = panes(rows);
         const qint32 line = rows ? addr.row : addr.col;

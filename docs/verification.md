@@ -7562,3 +7562,45 @@ VBA multi-area selection, copy/paste, structural operations and name authoring s
 refuse. Exact complex-overlap topology/order, mixed getters, whole-line style
 inheritance and structural tracking of held coordinates remain required work,
 along with the other M114 follow-ups and the full Excel parity program.
+
+## M114 Multi-area selection gates (D-140)
+
+All eight selected suites passed on 2026-11-04 in
+`/tmp/qindacalc-vba-selection-complete-gates.log`. The focused Stop-handler test
+also passed in `/tmp/qindacalc-vba-selection-stop-gate.log`. The gates ran real
+VBA and the real QtQuick window offscreen/software. Builds inherited MAKEOPTS
+unchanged (`-j24 -l24`); parallel ctest used matching job/load limits. No
+installation, live desktop launch, voice or model worker was used.
+
+- `tst_calc_vba_areas` and `tst_calc_vba`: Select returns all areas; Activate
+  accepts an included single cell and refuses an outside cell without changing
+  the selection. E5 sits inside D4:F6 in the regression case. Selection memory
+  survives worksheet switches, including ScreenUpdating=False, and deleting
+  the active sheet restores the remaining sheet's view. Worksheet and workbook
+  selection events receive the complete Target, honor EnableEvents, propagate
+  errors and share a single mutation snapshot. Worksheet.Paste without an
+  explicit destination refuses multiple selected areas before writing.
+- `tst_calc_vba_areas_ui`: the grid and session preserve A1:B2,D4:F6 with E5
+  active in both directions. Selection-only macros change neither recovery
+  bytes nor Undo history. The grid's selection event invokes both handlers
+  once with the complete Target; active-cell changes alone do not repeat it.
+  Ctrl+click adds the gap as another area; Delete clears every selected area
+  while retaining the gap, and Undo restores the values. Plain arrow navigation
+  returns to a single cell. Multi-area fill gestures remain disabled. Invalid
+  selection-state input leaves the prior view intact.
+- `tst_calc_macros_ui`, `tst_calc_edit_ui`, `tst_calc_views_ui`, `tst_calc_ui`
+  and `tst_calc_menu_export` retain macro, editing gesture, split/frozen/view,
+  main-window structural fixture, ribbon squeeze and desktop menu coverage.
+
+Initial value checks passed, but pixel inspection exposed overscrolling when
+QML supplied a zero or intermediate viewport size. Imported selections now
+scroll during polish after layout, and tests assert that the entire active
+cell lies inside the visible cell viewport. The selection grabs are
+`M114-vba-selection-{sloom-dark,sloom-light}-{1280,520}.png` in
+`/home/cabewse/scratch/qqo/xl/review`. Inspected all four final captures: area
+boundaries, the interior E5 cursor, untouched C3 gap, name box, absent multi-area
+fill handle and narrow-window scrolling.
+Main-window structural fixtures and action/menu identities remain unchanged.
+
+Multi-area copy/paste, structural operations, name authoring and the other
+D-139 follow-ups remain required, alongside the full Excel parity program.

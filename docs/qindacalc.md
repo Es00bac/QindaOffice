@@ -1489,7 +1489,7 @@ definition edits in a macro share its one Undo step. Worksheet functions cannot
 change definitions or unlock ranges.
 
 M111 remains in progress for advanced Windows rule coverage and mention/cloud
-notification authoring. M114 still requires the remaining multi-area selection,
+notification authoring. M114 still requires the remaining multi-area
 copy/paste and structural integration described below.
 Spelling of unmodelled drawing-object text
 follows M109; AutoCorrect and the remaining advanced proofing options belong
@@ -1570,8 +1570,18 @@ access remains session state; cancellation does not rewrite range definitions.
 Assign arrays to individual Areas: Excel's multi-area array assignment is not
 properly supported, and Calc refuses it explicitly.
 
-Remaining work includes selecting/activating multiple areas from VBA, their
-copy/paste and structural operations, multi-area names, exact complex-overlap
+D-140 adds Select for multiple areas. Activate requires one cell inside the
+current selection and moves the active cell without resizing any area. Selection
+imports the complete grid selection; the final view keeps it even if the macro
+used ScreenUpdating = False. Worksheet_SelectionChange and
+Workbook_SheetSelectionChange receive the whole Target, honor EnableEvents and
+share one Undo step when their handlers edit cells. An active-cell move alone
+does not fire SelectionChange. The selected areas and active cell survive
+sheet switches within the session. Ctrl+click, Delete/Undo and ordinary cursor
+navigation also work after a macro changes the selection.
+
+Remaining work includes multi-area copy/paste and structural operations,
+multi-area name authoring, exact complex-overlap
 area topology/order, mixed formatting/Text/geometry getters, whole-line style
 inheritance and held coordinates following structural edits. Operations that
 still require one rectangle refuse before mutation. These remain required

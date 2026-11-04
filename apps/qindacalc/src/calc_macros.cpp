@@ -265,10 +265,13 @@ void CalcMacros::cellsEdited(qint32 sheet, const QindaOffice::Calc::CellRange &r
 
 void CalcMacros::selectionMoved(qint32 sheet, const QindaOffice::Calc::CellRange &range)
 {
-    if (!m_enabled || m_running || m_firing || !m_session || !m_session->hasHandler(sheet, QStringLiteral("Worksheet_SelectionChange"))) return;
-    execute(tr("Worksheet_SelectionChange"), [sheet, range](CalcVba::ExcelSession &s) {
+    if (!m_enabled || m_running || m_firing || !m_session) return;
+    if (!m_session->hasHandler(sheet, QStringLiteral("Worksheet_SelectionChange"))
+        && !m_session->interpreter().hasProcedure(workbook()->source.codeName, QStringLiteral("Workbook_SheetSelectionChange"))) return;
+    const auto areas = m_host->grid() ? m_host->grid()->selectionAreas() : QList<QindaOffice::Calc::CellRange>{range};
+    execute(tr("Worksheet_SelectionChange"), [sheet, areas](CalcVba::ExcelSession &s) {
         Vba::RunResult r;
-        s.fireSelectionChange(sheet, range, &r);
+        s.fireAreaSelectionChange(sheet, areas, &r);
         return r;
     });
 }
