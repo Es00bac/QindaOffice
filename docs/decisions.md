@@ -5,6 +5,52 @@ Durable cross-cutting choices, newest first. Each entry: context, decision,
 consequences. For desktop-level architecture see
 `container-wm/docs/wiki/adr/`.
 
+## D-145: Preflight grouped content and format edits before committing
+
+**Date:** 2026-11-04 · **Status:** implemented component; grouped transfer/fill and full parity remain open.
+
+**Context.** M106 replayed edits on the active sheet and then each grouped sheet,
+collecting child Undo commands. A later protection, array or validation refusal
+left earlier sheets changed. The replay also temporarily changed the document's
+active sheet while password dialogs were open. Formatting replay lost the
+selection's row/column kind, and separate area macros could leave empty or partial
+history entries.
+
+**Decision.** `WorkbookEditPlan` captures checks, target cell-access requirements,
+and non-refusing writes by sheet index. `commitEditPlan` checks every target,
+authorizes every required range without switching the visible sheet, then checks
+all permissions/guards again. It verifies the document/access revision, workbook
+structural revision, sheet UUIDs, active sheet and group after prompts. A stale
+plan is discarded; an intervening user edit is never rolled back. Password grants
+already obtained remain session state. Static checks do not evaluate UDFs; input
+validation that evaluates a formula runs after static checks and authorization,
+before the first write. A Stop validation on any sheet prevents the whole input.
+Warning/information validation emits one question after the complete commit.
+
+Typing, batch input, all Clear modes, multi-area style/border commands and row/
+column resizing now use this seam. The writes share a calculation batch, one
+snapshot Undo command and its single content notification. PivotTable removal
+participates in an outer calculation batch instead of forcing an intermediate
+recalculation. Whole-line style patches retain their logical extent and affect
+future blank cells. Clear Contents and notes iterate stored cells; clearing the
+whole grid removes sparse formats without enumerating its billions of blanks.
+Legacy array removal also records a change when clearing its anchor already
+removed all children, so the operation still has an Undo step.
+
+The user-facing behavior follows [grouped worksheet edits](https://support.microsoft.com/en-us/excel/group-worksheets)
+and the distinct [Clear operations](https://support.microsoft.com/en-US/Excel/clear-cells-of-contents-or-formats).
+The transaction guarantee is enforced by the shared document boundary, including
+headless callers, rather than depending on a toolbar's enabled state.
+
+**Consequences.** New grouped commands should prepare through this seam. Legacy
+`replayOnGroup` remains only for Paste, Fill/Series/Justify and block Insert/Delete/
+Move paths, which still need their prepared operations migrated. Fill Across
+Worksheets still has its separate rollback path. Grouped Cut, other missing
+selection operations and the remaining milestones are not closed by this change.
+Formatting that requires over four million explicit cells/intersections remains
+bounded and refuses before mutation; this is distinct from sparse whole-line or
+whole-sheet formatting. Rich inline text editing and other M99 follow-ups remain.
+
 ## D-144: Shared nonadjacent whole-line edits and default formatting (M106/M114 follow-up)
 
 **Date:** 2026-11-04 · **Status:** implemented component; full parity remains open.

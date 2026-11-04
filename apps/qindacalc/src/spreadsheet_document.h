@@ -50,6 +50,8 @@ using CalcTransfer::PasteOptions;
 using CalcTransfer::PasteOutcome;
 class CalcEditAccess;
 
+struct WorkbookEditPlan;
+
 class SpreadsheetDocument final : public Core::Document {
     Q_OBJECT
 public:
@@ -453,8 +455,12 @@ private:
     // M78: the value typed input would give at `addr` (a formula's result).
     [[nodiscard]] CalcEng::Value inputValueAt(const CalcEng::CellAddr &addr, const QString &input) const;
 
-    // M106: runs `op` on every grouped sheet (the active one first) inside one undo macro;
-    // false when the active sheet is not grouped or this is the replay itself — run it once.
+    // D-145: prepare indexed writes, check all targets and authorize all ranges,
+    // then commit one batch/Undo without changing the visible active sheet.
+    [[nodiscard]] QList<qint32> editingSheets() const;
+    bool commitEditPlan(const WorkbookEditPlan &, const QString &undoText);
+    // M106's remaining transfer/fill/block paths replay inside one undo macro.
+    // False when not grouped or during the replay itself — run it once.
     bool replayOnGroup(const std::function<void()> &op, const QString &undoText);
     bool m_groupReplay = false;
     qint32 m_groupHome = 0; // the sheet on show while a grouped edit visits the others

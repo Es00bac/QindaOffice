@@ -8,6 +8,7 @@
 #include "spreadsheet_document.h"
 
 #include "calc_undo.h"
+#include "calc_edit_plan.h"
 
 #include "eval.h"
 #include "sheet.h"
@@ -17,48 +18,48 @@ namespace QindaOffice::Apps::QindaCalc {
 
 void SpreadsheetDocument::applyInput(const CalcEng::CellAddr &addr, const QString &input)
 {
-    if (replayOnGroup([=, this] { applyInput(addr, input); }, tr("Set cell"))) {
-        return; // grouped sheets: typed on every one (M106)
+    WorkbookEditPlan plan;
+    const auto sheets = editingSheets();
+    for (const auto index : sheets) {
+        plan.access.append({index, {addr, addr}});
+        plan.checks.append([index, addr](const CalcEng::Workbook &book) { return cellWriteRefusal(book, index, {addr, addr}); });
+        plan.writes.append([index, addr, input](CalcEng::Workbook &book) {
+            const auto *cell = book.sheetAt(index).cellAt(addr);
+            if (cell && cell->rich && !cell->hasFormula() && CalcEng::isText(cell->value)
+                && std::get<QString>(cell->value) == input) return false;
+            CalcEng::setTableAwareInput(book, index, addr, input);
+            return true;
+        });
     }
-    if (refuseCellEdit({addr, addr})) {
-        return;
-    }
-    // M99 (D-115): committing the editor with a rich text cell's text as it
-    // was is no edit — Excel keeps the runs (F2, Enter); other text replaces them.
-    if (const CalcEng::Cell *existing = m_workbook.sheetAt(m_activeSheet).cellAt(addr);
-        existing != nullptr && existing->rich != nullptr && !existing->hasFormula() && CalcEng::isText(existing->value)
-        && std::get<QString>(existing->value) == input) {
-        return;
-    }
-    // AGENT-GUARD: validation is enforced HERE, on the one path every UI
-    // edit takes (in-cell editor, formula bar, paste of a single cell, AI
-    // apply). Checking it in the view would leave the other paths open.
-    // M78 (D-087): every kind and operator Excel has, on the value the
-    // input makes (a formula's result too); a Stop rule refuses, a Warning
-    // or Information rule lets the value in and the window asks.
-    const CalcEng::ValidationRule *rule = m_workbook.sheetAt(m_activeSheet).validationAt(addr);
-    const bool invalid = rule != nullptr && rule->showError && !input.isEmpty()
-        && !CalcEng::validationAcceptsValue(*rule, addr, inputValueAt(addr, input), m_workbook, m_activeSheet);
-    if (invalid && rule->style == CalcEng::ValidationRule::Style::Stop) {
-        emit inputRejected(addr, CalcEng::validationDescription(*rule));
-        return;
-    }
-    const WorkbookSnapshot before = takeSnapshot(m_workbook, m_activeSheet);
-    // Tables react the way Excel's do (M69): a retyped header renames its
-    // column, the row below grows the table, a formula fills its column.
-    CalcEng::setTableAwareInput(m_workbook, m_activeSheet, addr, input);
-    pushUndo(before, tr("Set cell"));
-    setDirty(true);
-    emit contentChanged();
-    if (invalid) {
-        const bool warning = rule->style == CalcEng::ValidationRule::Style::Warning;
-        emit inputQuestioned(addr, rule->errorTitle,
-                             rule->message.isEmpty()
-                                 ? tr("The value you entered is not valid: this cell takes %1.")
-                                       .arg(CalcEng::validationDescription(*rule))
-                                 : rule->message,
-                             warning);
-    }
+    struct Question { QString title, message; bool warning; };
+    std::optional<Question> question;
+    plan.validate = [&, this] {
+        for (const auto index : sheets) {
+            const auto *cell = m_workbook.sheetAt(index).cellAt(addr);
+            if (cell && cell->rich && !cell->hasFormula() && CalcEng::isText(cell->value)
+                && std::get<QString>(cell->value) == input) continue;
+            const auto *found = m_workbook.sheetAt(index).validationAt(addr);
+            if (!found || !found->showError || input.isEmpty()) continue;
+            const auto rule = *found; // evaluation may call a native UDF; hold no borrowed rule
+            auto value = CalcEng::Workbook::inputValue(input);
+            if (input.startsWith(QLatin1Char('=')) && input.size() > 1) {
+                const auto parsed = CalcEng::parseFormula(input.mid(1));
+                if (!parsed.error.isEmpty() || !parsed.root) value = CalcEng::Value(CalcEng::Err::Name);
+                else { CalcEng::EvalContext context{&m_workbook, index, addr}; context.mode = CalcEng::ArrayMode::Dynamic; value = CalcEng::evalNode(parsed.root, context); }
+            }
+            if (CalcEng::validationAcceptsValue(rule, addr, value, m_workbook, index)) continue;
+            if (rule.style == CalcEng::ValidationRule::Style::Stop) {
+                emit inputRejected(addr, CalcEng::validationDescription(rule));
+                return false;
+            }
+            if (!question) question = Question{rule.errorTitle,
+                rule.message.isEmpty() ? tr("The value you entered is not valid: this cell takes %1.").arg(CalcEng::validationDescription(rule)) : rule.message,
+                rule.style == CalcEng::ValidationRule::Style::Warning};
+        }
+        return true;
+    };
+    if (commitEditPlan(plan, tr("Set cell")) && question)
+        emit inputQuestioned(addr, question->title, question->message, question->warning);
 }
 
 CalcEng::Value SpreadsheetDocument::inputValueAt(const CalcEng::CellAddr &addr, const QString &input) const
@@ -79,25 +80,20 @@ CalcEng::Value SpreadsheetDocument::inputValueAt(const CalcEng::CellAddr &addr, 
 void SpreadsheetDocument::applyInputs(const QList<QPair<CalcEng::CellAddr, QString>> &edits,
                                      const QString &undoText)
 {
-    if (edits.isEmpty()) {
-        return;
-    }
-    if (replayOnGroup([=, this] { applyInputs(edits, undoText); }, undoText)) {
-        return;
-    }
-    for (const auto &[addr, input] : edits) {
-        Q_UNUSED(input);
-        if (refuseCellEdit({addr, addr})) {
-            return; // the whole batch, or none of it
+    if (edits.isEmpty()) return;
+    WorkbookEditPlan plan;
+    for (const auto index : editingSheets()) {
+        for (const auto &[addr, input] : edits) {
+            Q_UNUSED(input);
+            plan.access.append({index, {addr, addr}});
+            plan.checks.append([index, addr](const CalcEng::Workbook &book) { return cellWriteRefusal(book, index, {addr, addr}); });
         }
+        plan.writes.append([index, edits](CalcEng::Workbook &book) {
+            for (const auto &[addr, input] : edits) CalcEng::setTableAwareInput(book, index, addr, input);
+            return true;
+        });
     }
-    const WorkbookSnapshot before = takeSnapshot(m_workbook, m_activeSheet);
-    for (const auto &[addr, input] : edits) {
-        CalcEng::setTableAwareInput(m_workbook, m_activeSheet, addr, input);
-    }
-    pushUndo(before, undoText);
-    setDirty(true);
-    emit contentChanged();
+    commitEditPlan(plan, undoText);
 }
 
 void SpreadsheetDocument::clearCells(const CalcEng::CellRange &range)
@@ -158,21 +154,7 @@ void SpreadsheetDocument::restyleRange(const CalcEng::CellRange &range,
     if (!range.isValid()) {
         return;
     }
-    if (replayOnGroup([=, this] { restyleRange(range, patch, undoText); }, undoText)) {
-        return; // formatted on every grouped sheet (M106)
-    }
-    // Protection (M66): a cell's own lock cannot change while the sheet is
-    // protected, and formatting reaches locked cells only when allowed.
-    const CalcEng::SheetProtection &protection = m_workbook.sheetAt(m_activeSheet).protection();
-    if (refuseOnProtectedSheet(patch.locked.has_value() || patch.hiddenFormula.has_value(), tr("lock or unlock cells"))
-        || refuseOnProtectedSheet(protection.formatCells, tr("format cells"))) {
-        return;
-    }
-    const WorkbookSnapshot before = takeSnapshot(m_workbook, m_activeSheet);
-    restyleCells(range, patch, kind);
-    pushUndo(before, undoText);
-    setDirty(true);
-    emit contentChanged();
+    restyleAreas({range}, patch, undoText, kind);
 }
 
 void SpreadsheetDocument::restyleCells(const CalcEng::CellRange &range, const StylePatch &patch, CalcEng::LineKind kind)

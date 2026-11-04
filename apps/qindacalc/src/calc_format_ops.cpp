@@ -7,6 +7,7 @@
 #include "spreadsheet_document.h"
 
 #include "calc_undo.h"
+#include "calc_edit_plan.h"
 
 #include "sheet.h"
 #include "table_edit.h"
@@ -37,28 +38,14 @@ void setDiagonal(CellBorders *borders, bool up, const BorderEdge &edge)
     }
 }
 
-} // namespace
-
-void SpreadsheetDocument::applyBorders(const CellRange &range, const BorderPlan &plan, const QString &undoText)
+void bordersOnSheet(Workbook &book, qint32 index, const CellRange &range, const BorderPlan &plan)
 {
-    if (!range.isValid()) {
-        return;
-    }
-    if (replayOnGroup([=, this] { applyBorders(range, plan, undoText); }, undoText)) {
-        return; // bordered on every grouped sheet (M106)
-    }
-    const SheetProtection &protection = m_workbook.sheetAt(m_activeSheet).protection();
-    // Format permission is worksheet-wide, including shared outside edges.
-    if (refuseOnProtectedSheet(protection.formatCells, tr("format cells"))) {
-        return;
-    }
-    const WorkbookSnapshot before = takeSnapshot(m_workbook, m_activeSheet);
-    Sheet &sheet = m_workbook.sheetAt(m_activeSheet);
+    Sheet &sheet = book.sheetAt(index);
     const BorderEdge none;
     const auto restyle = [&](const CellAddr &addr, const std::function<void(CellBorders *)> &change) {
-        CellStyle style = styleOf(m_workbook, sheet, addr);
+        CellStyle style = styleOf(book, sheet, addr);
         change(&style.borders);
-        sheet.setStyleIdAt(addr, m_workbook.addStyle(style));
+        sheet.setStyleIdAt(addr, book.addStyle(style));
     };
     for (qint32 row = range.topLeft.row; row <= range.bottomRight.row; ++row) {
         for (qint32 col = range.topLeft.col; col <= range.bottomRight.col; ++col) {
@@ -88,7 +75,7 @@ void SpreadsheetDocument::applyBorders(const CellRange &range, const BorderPlan 
     }
     // The cells across the outline keep the same line on their facing side.
     const auto mirror = [&](const CellAddr &outside, const std::optional<BorderEdge> &edge, auto member) {
-        if (outside.row < 0 || outside.col < 0 || (!edge && !plan.clearAll)) {
+        if (outside.row < 0 || outside.col < 0 || outside.row >= Sheet::kMaxRows || outside.col >= Sheet::kMaxCols || (!edge && !plan.clearAll)) {
             return;
         }
         restyle(outside, [&](CellBorders *b) { (b->*member) = edge.value_or(none); });
@@ -101,9 +88,28 @@ void SpreadsheetDocument::applyBorders(const CellRange &range, const BorderPlan 
         mirror({range.topLeft.row - 1, col}, plan.top, &CellBorders::bottom);
         mirror({range.bottomRight.row + 1, col}, plan.bottom, &CellBorders::top);
     }
-    pushUndo(before, undoText);
-    setDirty(true);
-    emit contentChanged();
+}
+
+} // namespace
+
+void SpreadsheetDocument::applyBorders(const CellRange &range, const BorderPlan &plan, const QString &undoText)
+{
+    applyBordersAreas({range}, plan, undoText);
+}
+
+void SpreadsheetDocument::applyBordersAreas(const QList<CellRange> &areas, const BorderPlan &borders, const QString &undoText)
+{
+    if (areas.isEmpty()) return;
+    for (const auto &area : areas) if (!area.isValid() || area.bottomRight.row >= Sheet::kMaxRows || area.bottomRight.col >= Sheet::kMaxCols) return;
+    WorkbookEditPlan plan;
+    for (const auto index : editingSheets()) {
+        plan.checks.append([index](const Workbook &book) { return protectedActionRefusal(book, index, book.sheetAt(index).protection().formatCells, QObject::tr("format cells")); });
+        plan.writes.append([index, areas, borders](Workbook &book) {
+            for (const auto &area : areas) bordersOnSheet(book, index, area, borders);
+            return true;
+        });
+    }
+    commitEditPlan(plan, undoText);
 }
 
 void SpreadsheetDocument::setSheetTabColor(qint32 index, const std::optional<StyleColor> &color)

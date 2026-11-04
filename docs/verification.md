@@ -7780,3 +7780,47 @@ Partial multi-area cell shifts, exact mixed header/cell selection topology,
 multi-area destination paste, grouped Cut and other grouped transaction
 rollback, sparse transfers, name authoring and the remaining parity milestones
 remain required work. These gates do not close the Excel parity program.
+
+## M106 Grouped content/format transaction gates (D-145)
+
+Headless on qinda, 2026-11-04; configured `MAKEOPTS` read as `-j24 -l24`
+and unchanged. Dev builds used no parallelism override. No model workers,
+software installation or application launch in the live session was used.
+
+`/tmp/qindacalc-group-final-gates.log`: **10/10 suites passed** using
+`ctest --preset dev -j24 --test-load 24 --output-on-failure` with the listed
+suite filter and `QQO_GRAB_DIR=/home/cabewse/scratch/qqo/xl/review`:
+
+- `tst_calc_group_transactions`: late-sheet refusals across typing, batch input,
+  Clear Contents/All/Notes, multi-area styles/borders and row/column sizing leave
+  the recovery snapshot, dirty flag and history unchanged. Later password
+  cancellation preserves earlier session grants but no cell changes; success
+  gives one content notification and one Undo/Redo step. Intervening edits and
+  group changes abort only the pending plan. Stop validation and partial arrays
+  refuse before writes. A UDF observes the complete group once during typing
+  and deletion of whole PivotTable reports. Whole-line formats reach far blank
+  cells; a whole-grid Clear All removes sparse far-corner data and default
+  formats, and Undo restores them.
+- `tst_calc_group_ui`, `tst_calc_sheet_protection_ui`,
+  `tst_calc_protected_ranges_ui`, `tst_calc_format_ui`,
+  `tst_calc_vba_areas_ui`, `tst_calc_rules_ui`: existing real-window grouping,
+  selection, style, permission, password and validation regressions.
+- `tst_calc_pivot`, `tst_calc_pivot_edit`, `tst_calc_recalc`: native regression
+  gates for PivotTable deletion joining the outer calculation batch.
+
+The first grouped-transaction run detected two content notifications on commit:
+`pushUndo` already notified through the snapshot command. The transaction's
+redundant signal was removed; the final count test passes. Its initial compile
+fixture issues were also corrected before the final run.
+
+Inspected `M106-group-cancel-{1280,520}.png`: the active Sheet1 and both grouped
+tabs stay visible, A1 and the formula bar retain 10 after the later password was
+cancelled, the cancellation message is readable, and the narrow toolbar wraps
+with its commands visible. There are no new QML items or action IDs; structural
+fixtures and menu tree are unchanged.
+
+This closes the transaction gap for the commands listed above. Grouped Paste,
+Fill/Series/Justify, block Insert/Delete/Move, Fill Across Worksheets, grouped Cut
+and all other tracked Excel parity requirements remain open. The legacy replay
+call sites are explicitly retained in `calc_group_ops.cpp`, `calc_paste_ops.cpp`,
+`calc_fill_ops.cpp` and `calc_cells_ops.cpp` for the next migration.

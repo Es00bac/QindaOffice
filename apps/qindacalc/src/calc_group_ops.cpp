@@ -1,12 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// SpreadsheetDocument's sheet grouping (M106, D-123): Ctrl+click and
-// Shift+click on sheet tabs select several; while they are selected what is
-// typed, formatted, cleared, resized, pasted or inserted as rows and columns
-// on one sheet is done on all of them — ONE undo step (the edit runs once per
-// sheet, the one on show first, its steps children of a single command that is
-// pushed when the visits are done; SpreadsheetDocument::pushUndo names the sheet
-// on show in every step, so undo and redo both land back on it).
-// Fill ▸ Across Worksheets copies a range to the same cells of the rest.
+// Sheet-group selection (M106) and the remaining replay paths for Paste,
+// Fill/Series/Justify and block Insert/Delete/Move. These still collect child
+// Undo commands and require migration to complete grouped transaction parity.
+// D-145's content, clear, format and geometry commands use calc_edit_plan;
+// D-144's whole-line structural commands preflight their complete sheet group.
+// Fill Across Worksheets below retains its separate rollback path.
 
 #include "spreadsheet_document.h"
 

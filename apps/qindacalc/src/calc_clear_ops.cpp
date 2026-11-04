@@ -9,6 +9,7 @@
 #include "spreadsheet_document.h"
 
 #include "calc_undo.h"
+#include "calc_edit_plan.h"
 
 #include "eval.h"
 #include "range_math.h"
@@ -43,105 +44,74 @@ QList<CellAddr> arrayAnchorsIn(const Sheet &sheet, const CellRange &range)
     return anchors;
 }
 
-} // namespace
-
-void SpreadsheetDocument::clearAreas(const QList<CellRange> &areas, ClearWhat what)
+bool hasFormats(const Sheet &sheet, const CellRange &range)
 {
-    for (const CellRange &area : areas) {
-        if (!area.isValid()) {
-            return;
-        }
-    }
-    if (areas.isEmpty()) {
-        return;
-    }
-    if (m_workbook.sheetAt(m_activeSheet).isChartSheet()) { emit editRefused(tr("A chart sheet has no cells to clear.")); return; }
-    if (replayOnGroup([=, this] { clearAreas(areas, what); }, tr("Clear cells"))) {
-        return; // cleared on every grouped sheet (M106)
-    }
-    if (what == ClearWhat::All || what == ClearWhat::Notes) {
-        const auto &sheet = m_workbook.sheetAt(m_activeSheet);
-        bool annotations = false;
-        for (const auto &area : areas) {
-            for (auto it = sheet.comments().cbegin(); it != sheet.comments().cend(); ++it)
-                annotations = annotations || area.contains({qint32(it.key() & 0xffffffffu), qint32(it.key() >> 32)});
-            for (const auto &message : sheet.threadedComments().comments) annotations = annotations || area.contains(message.cell);
-        }
-        if (annotations && sheet.protection().isProtected() && sheet.protection().objects) {
-            emit editRefused(tr("Unprotect the sheet before clearing comments or notes."));
-            return;
-        }
-        if (!sheet.threadedComments().managed && !sheet.threadedComments().sourcePart.isEmpty()) {
-            emit editRefused(tr("This worksheet's comment metadata is read-only."));
-            return;
-        }
-    }
-    const auto protection = m_workbook.sheetAt(m_activeSheet).protection();
-    if ((what == ClearWhat::All || what == ClearWhat::Formats) && refuseOnProtectedSheet(protection.formatCells, tr("clear cell formats"))) return;
-    // A password prompt must precede mutations of PivotTables/data tables.
-    // Otherwise a stale-prompt rollback could discard an intervening edit.
-    for (const auto &range : areas) if (what != ClearWhat::Formats && refuseLockedCells(range)) return;
-    const WorkbookSnapshot before = takeSnapshot(m_workbook, m_activeSheet);
+    for (auto it = sheet.styleIds().cbegin(); it != sheet.styleIds().cend(); ++it)
+        if (range.contains({qint32(it.key() & 0xffffffffu), qint32(it.key() >> 32)})) return true;
+    for (auto it = sheet.rowStyleIds().cbegin(); it != sheet.rowStyleIds().cend(); ++it)
+        if (it.key() >= range.topLeft.row && it.key() <= range.bottomRight.row) return true;
+    for (auto it = sheet.columnStyleIds().cbegin(); it != sheet.columnStyleIds().cend(); ++it)
+        if (it.key() >= range.topLeft.col && it.key() <= range.bottomRight.col) return true;
+    return false;
+}
+
+bool clearOnSheet(Workbook &book, qint32 index, const QList<CellRange> &areas, ClearWhat what)
+{
     // A selection holding a whole PivotTable (or data table) deletes it, Excel's Delete (M74, M78);
-    // part of one is refused below.
+    // all report/array boundaries have already passed the transaction preflight.
     bool pivotsGone = false;
     if (what == ClearWhat::All || what == ClearWhat::Contents) {
         for (const CellRange &range : areas) {
-            const QList<PivotTable> pivots = m_workbook.sheetAt(m_activeSheet).pivots();
+            const QList<PivotTable> pivots = book.sheetAt(index).pivots();
             for (qsizetype i = pivots.size() - 1; i >= 0; --i) {
                 if (rangeContains(range, pivots.at(i).extent) && pivots.at(i).extent.isValid()) {
-                    pivotsGone = removePivotTable(m_workbook, {m_activeSheet, qint32(i)}) || pivotsGone;
+                    pivotsGone = removePivotTable(book, {index, qint32(i)}) || pivotsGone;
                 }
             }
-            QList<DataTableSpec> tables = m_workbook.sheetAt(m_activeSheet).dataTables();
+            QList<DataTableSpec> tables = book.sheetAt(index).dataTables();
             const qsizetype count = tables.size();
             tables.removeIf([&range](const DataTableSpec &table) { return rangeContains(range, table.ref); });
             if (tables.size() != count) {
-                m_workbook.sheetAt(m_activeSheet).setDataTables(tables);
+                book.sheetAt(index).setDataTables(tables);
                 pivotsGone = true;
             }
         }
     }
-    for (const CellRange &range : areas) {
-        if (what != ClearWhat::Formats && refuseCellEdit(range)) {
-            if (pivotsGone) {
-                restoreSnapshot(&m_workbook, before);
-            }
-            return;
-        }
-    }
-    Sheet &sheet = m_workbook.sheetAt(m_activeSheet);
+    Sheet &sheet = book.sheetAt(index);
     QSet<CellKey> erased;
     bool changed = pivotsGone;
     for (const CellRange &range : areas) {
         if (what == ClearWhat::All || what == ClearWhat::Contents) {
             // A whole array formula in the range goes with its block (M69).
             for (const CellAddr &anchor : arrayAnchorsIn(sheet, range)) {
-                m_workbook.setCellValue(m_activeSheet, anchor, Value());
+                book.setCellValue(index, anchor, Value());
+                changed = true;
             }
-            for (qint32 row = range.topLeft.row; row <= range.bottomRight.row; ++row) {
-                for (qint32 col = range.topLeft.col; col <= range.bottomRight.col; ++col) {
-                    const CellAddr addr{row, col};
-                    if (sheet.dropCellContent(addr)) {
-                        const CellKey key(m_activeSheet, row, col);
-                        m_workbook.dependencies().updateCell(key, {});
-                        erased.insert(key);
-                        changed = true;
-                    }
+            const auto cells = sheet.cells();
+            for (auto it = cells.cbegin(); it != cells.cend(); ++it) {
+                const CellAddr addr{qint32(it.key() & 0xffffffffu), qint32(it.key() >> 32)};
+                if (range.contains(addr) && sheet.dropCellContent(addr)) {
+                    const CellKey key(index, addr.row, addr.col);
+                    book.dependencies().updateCell(key, {});
+                    erased.insert(key);
+                    changed = true;
                 }
             }
         }
         if (what == ClearWhat::All || what == ClearWhat::Formats) {
-            for (qint32 row = range.topLeft.row; row <= range.bottomRight.row; ++row) {
-                for (qint32 col = range.topLeft.col; col <= range.bottomRight.col; ++col) {
-                    if (sheet.styleIdAt({row, col}) != 0) {
-                        sheet.setStyleIdAt({row, col}, 0);
-                        changed = true;
-                    }
-                    if (Cell *cell = sheet.cellAt({row, col}); cell != nullptr && cell->rich != nullptr && what == ClearWhat::Formats) {
-                        m_workbook.setRichText(m_activeSheet, {row, col}, {}); // detach the shared cell map before clearing formatting
-                        changed = true;
-                    }
+            const bool formatted = hasFormats(sheet, range);
+            if (formatted) {
+                if (range == CellRange{{0,0},{Sheet::kMaxRows-1,Sheet::kMaxCols-1}}) {
+                    sheet.replaceContents(sheet.cells(), {}, sheet.columnWidths(), sheet.rowHeights(), sheet.merges());
+                    sheet.setRowStyleIds({}); sheet.setColumnStyleIds({});
+                } else editUniformStyles(book, index, range, [](CellStyle &style) { style = CellStyle{}; });
+                changed = true;
+            }
+            if (what == ClearWhat::Formats) {
+                const auto cells = sheet.cells();
+                for (auto it = cells.cbegin(); it != cells.cend(); ++it) {
+                    const CellAddr addr{qint32(it.key() & 0xffffffffu), qint32(it.key() >> 32)};
+                    if (range.contains(addr) && it->rich) { book.setRichText(index, addr, {}); changed = true; }
                 }
             }
             // Merged cells and conditional formats are formats; a merge touched at all is undone.
@@ -199,10 +169,10 @@ void SpreadsheetDocument::clearAreas(const QList<CellRange> &areas, ClearWhat wh
             });
             changed = threads.comments.size() != count || changed;
             sheet.setThreadedComments(std::move(threads));
-            for (qint32 row = range.topLeft.row; row <= range.bottomRight.row; ++row) {
-                for (qint32 col = range.topLeft.col; col <= range.bottomRight.col; ++col) {
-                    changed = sheet.clearCommentAt({row, col}) || changed;
-                }
+            const auto notes = sheet.comments();
+            for (auto it = notes.cbegin(); it != notes.cend(); ++it) {
+                const CellAddr addr{qint32(it.key() & 0xffffffffu), qint32(it.key() >> 32)};
+                if (range.contains(addr)) changed = sheet.clearCommentAt(addr) || changed;
             }
         }
         if (what == ClearWhat::All || what == ClearWhat::Hyperlinks || what == ClearWhat::RemoveHyperlinks) {
@@ -223,11 +193,11 @@ void SpreadsheetDocument::clearAreas(const QList<CellRange> &areas, ClearWhat wh
                     for (const CellRange &gone : std::as_const(removed)) {
                         for (qint32 row = gone.topLeft.row; row <= gone.bottomRight.row; ++row) {
                             for (qint32 col = gone.topLeft.col; col <= gone.bottomRight.col; ++col) {
-                                if (wearsLinkLook(m_workbook.style(sheet.styleIdAt({row, col})))) {
-                                    CellStyle plain = *m_workbook.style(sheet.styleIdAt({row, col}));
+                                if (wearsLinkLook(book.style(sheet.styleIdAt({row, col})))) {
+                                    CellStyle plain = *book.style(sheet.styleIdAt({row, col}));
                                     plain.underline = false;
                                     plain.fg.reset();
-                                    sheet.setStyleIdAt({row, col}, m_workbook.addStyle(plain));
+                                    sheet.setStyleIdAt({row, col}, book.addStyle(plain));
                                 }
                             }
                         }
@@ -236,51 +206,91 @@ void SpreadsheetDocument::clearAreas(const QList<CellRange> &areas, ClearWhat wh
             }
         }
     }
-    if (!changed) {
-        return;
-    }
+    if (!changed) return false;
     if (!erased.isEmpty()) {
-        m_workbook.recalc(erased);
-        syncTableHeaders(m_workbook, m_activeSheet); // a cleared header is Column<N> (M69)
+        book.recalcEdited(erased);
+        syncTableHeaders(book, index); // a cleared header is Column<N> (M69)
     }
-    const QString text = pivotsGone ? tr("Delete PivotTable")
-        : what == ClearWhat::Contents ? tr("Clear contents")
-        : what == ClearWhat::Formats  ? tr("Clear formats")
-        : what == ClearWhat::Notes    ? tr("Clear comments and notes")
-        : what == ClearWhat::Hyperlinks ? tr("Clear hyperlinks")
-        : what == ClearWhat::RemoveHyperlinks ? tr("Remove hyperlinks")
-                                              : tr("Clear cells");
-    pushUndo(before, text);
-    setDirty(true);
-    emit contentChanged();
+    return true;
 }
 
-void SpreadsheetDocument::restyleAreas(const QList<CellRange> &areas, const StylePatch &patch, const QString &undoText,
+} // namespace
+
+void SpreadsheetDocument::clearAreas(const QList<CellRange> &selection, ClearWhat what)
+{
+    const CellRange whole{{0,0},{Sheet::kMaxRows-1,Sheet::kMaxCols-1}};
+    const auto areas = selection.contains(whole) ? QList<CellRange>{whole} : selection;
+    if (areas.isEmpty()) return;
+    for (const auto &area : areas) if (!area.isValid() || area.bottomRight.row >= Sheet::kMaxRows || area.bottomRight.col >= Sheet::kMaxCols) return;
+    WorkbookEditPlan plan;
+    for (const auto index : editingSheets()) {
+        if (what != ClearWhat::Formats) for (const auto &area : areas) plan.access.append({index, area});
+        plan.checks.append([index, areas, what](const Workbook &book) {
+            const auto &sheet = book.sheetAt(index);
+            if (sheet.isChartSheet()) return QObject::tr("A chart sheet has no cells to clear.");
+            if (what == ClearWhat::All || what == ClearWhat::Notes) {
+                bool annotations = false;
+                for (const auto &area : areas) {
+                    for (auto it = sheet.comments().cbegin(); it != sheet.comments().cend(); ++it)
+                        annotations = annotations || area.contains({qint32(it.key() & 0xffffffffu), qint32(it.key() >> 32)});
+                    for (const auto &message : sheet.threadedComments().comments) annotations = annotations || area.contains(message.cell);
+                }
+                if (annotations && sheet.protection().isProtected() && sheet.protection().objects)
+                    return QObject::tr("Unprotect the sheet before clearing comments or notes.");
+                if (!sheet.threadedComments().managed && !sheet.threadedComments().sourcePart.isEmpty())
+                    return QObject::tr("This worksheet's comment metadata is read-only.");
+            }
+            if (what == ClearWhat::All || what == ClearWhat::Formats) {
+                QList<CellRange> formatted;
+                for (const auto &area : areas) if (hasFormats(sheet, area)) formatted.append(area);
+                const auto sizeError = formatExpansionRefusal(book, index, formatted);
+                if (!sizeError.isEmpty()) return sizeError;
+                const auto why = protectedActionRefusal(book, index, sheet.protection().formatCells, QObject::tr("clear cell formats"));
+                if (!why.isEmpty()) return why;
+            }
+            const auto reports = what == ClearWhat::All || what == ClearWhat::Contents ? areas : QList<CellRange>{};
+            if (what != ClearWhat::Formats) for (const auto &area : areas) {
+                const auto why = cellWriteRefusal(book, index, area, reports);
+                if (!why.isEmpty()) return why;
+            }
+            return QString();
+        });
+        plan.writes.append([index, areas, what](Workbook &book) { return clearOnSheet(book, index, areas, what); });
+    }
+    const QString text = what == ClearWhat::Contents ? tr("Clear contents")
+        : what == ClearWhat::Formats ? tr("Clear formats") : what == ClearWhat::Notes ? tr("Clear comments and notes")
+        : what == ClearWhat::Hyperlinks ? tr("Clear hyperlinks") : what == ClearWhat::RemoveHyperlinks ? tr("Remove hyperlinks") : tr("Clear cells");
+    commitEditPlan(plan, text);
+}
+
+void SpreadsheetDocument::restyleAreas(const QList<CellRange> &selection, const StylePatch &patch, const QString &undoText,
                                        LineKind kind)
 {
-    if (areas.size() == 1) {
-        restyleRange(areas.first(), patch, undoText, kind);
-        return;
+    auto areas = selection;
+    for (auto &area : areas) {
+        if (kind == LineKind::Rows) { area.topLeft.col = 0; area.bottomRight.col = Sheet::kMaxCols-1; }
+        if (kind == LineKind::Columns) { area.topLeft.row = 0; area.bottomRight.row = Sheet::kMaxRows-1; }
     }
-    // Several areas: each is a step of its own on the stack, one macro to the user.
-    m_undoStack.beginMacro(undoText);
-    for (const CellRange &area : areas) {
-        restyleRange(area, patch, undoText, kind);
+    const CellRange whole{{0,0},{Sheet::kMaxRows-1,Sheet::kMaxCols-1}};
+    if (areas.contains(whole)) areas = {whole};
+    if (areas.isEmpty()) return;
+    for (const auto &area : areas) if (!area.isValid() || area.bottomRight.row >= Sheet::kMaxRows || area.bottomRight.col >= Sheet::kMaxCols) return;
+    WorkbookEditPlan plan;
+    for (const auto index : editingSheets()) {
+        plan.checks.append([index, patch, areas](const Workbook &book) {
+            const auto sizeError = formatExpansionRefusal(book, index, areas);
+            if (!sizeError.isEmpty()) return sizeError;
+            const auto &protection = book.sheetAt(index).protection();
+            return protectedActionRefusal(book, index, patch.locked.has_value() || patch.hiddenFormula.has_value() || protection.formatCells,
+                                          QObject::tr("format cells"));
+        });
+        plan.writes.append([index, areas, patch](Workbook &book) {
+            for (const auto &area : areas) editUniformStyles(book, index, area,
+                [&patch](CellStyle &style) { applyStylePatch(&style, patch); });
+            return true;
+        });
     }
-    m_undoStack.endMacro();
-}
-
-void SpreadsheetDocument::applyBordersAreas(const QList<CellRange> &areas, const BorderPlan &plan, const QString &undoText)
-{
-    if (areas.size() == 1) {
-        applyBorders(areas.first(), plan, undoText);
-        return;
-    }
-    m_undoStack.beginMacro(undoText);
-    for (const CellRange &area : areas) {
-        applyBorders(area, plan, undoText);
-    }
-    m_undoStack.endMacro();
+    commitEditPlan(plan, undoText);
 }
 
 } // namespace QindaOffice::Apps::QindaCalc

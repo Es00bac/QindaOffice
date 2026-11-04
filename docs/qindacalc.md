@@ -1712,3 +1712,24 @@ of values/formulas, explicit formats or annotations at the grid edge.
 Mixed header/cell selection-kind fidelity, remaining multi-area transfers and
 partial structural operations, grouped Cut/other grouped rollback and the rest
 of the parity program remain open.
+
+
+### Grouped content and formatting transactions (D-145)
+
+Typing, batch cell input, Clear commands, style/border changes and row/column
+resizing check all grouped sheets before changing any of them. Canceling a later
+range password, encountering a protected sheet, or failing a Stop validation
+leaves all target cells and Undo history unchanged. A successful command creates
+one Undo/Redo step across every target sheet. The visible active sheet stays in
+place while a different sheet's range is being authorized.
+
+If a password dialog allows an intervening edit, a sheet switch or a group change,
+the pending command is discarded and the newer user action is preserved. Earlier
+successful range-password grants remain valid for the session. Formula
+recalculation sees the completed grouped edit. Whole-row/column formatting keeps
+its logical extent, including blank cells typed later; whole-sheet clearing uses
+sparse storage.
+
+Paste, Fill/Series/Justify, block shifts/moves and Fill Across Worksheets still
+require migration from their older grouped replay/rollback paths. Grouped Cut,
+remaining multi-area operations and the full Excel parity program remain open.

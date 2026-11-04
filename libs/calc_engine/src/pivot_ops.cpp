@@ -61,7 +61,8 @@ bool removePivotTable(Workbook &book, const PivotRef &ref)
         }
     }
     sheet.mutablePivots().removeAt(ref.index);
-    book.recalc(cleared);
+    // Deletion is an edit: respect an outer grouped batch and manual calculation.
+    book.recalcEdited(cleared);
     return true;
 }
 

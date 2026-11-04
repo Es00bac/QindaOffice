@@ -12,6 +12,7 @@
 #include "spreadsheet_document.h"
 
 #include "calc_undo.h"
+#include "calc_edit_plan.h"
 
 #include "parser.h"
 #include "sheet.h"
@@ -160,44 +161,32 @@ void SpreadsheetDocument::unmergeCells(const CellAddr &anchor)
 
 void SpreadsheetDocument::setColumnWidths(const QList<qint32> &columns, qreal px)
 {
-    if (replayOnGroup([=, this] { setColumnWidths(columns, px); }, tr("Column width"))) {
-        return;
+    if (columns.isEmpty() || !qIsFinite(px) || px <= 0) return;
+    for (const auto col : columns) if (col < 0 || col >= CalcEng::Sheet::kMaxCols) return;
+    WorkbookEditPlan plan;
+    for (const auto index : editingSheets()) {
+        plan.checks.append([index](const CalcEng::Workbook &book) { return protectedActionRefusal(book, index, book.sheetAt(index).protection().formatColumns, QObject::tr("change column widths")); });
+        plan.writes.append([index, columns, px](CalcEng::Workbook &book) {
+            for (const auto col : columns) book.sheetAt(index).setColumnWidth(col, px);
+            return true;
+        });
     }
-    if (refuseOnProtectedSheet(m_workbook.sheetAt(m_activeSheet).protection().formatColumns, tr("change column widths"))) {
-        return;
-    }
-    if (columns.isEmpty() || px <= 0) {
-        return;
-    }
-    const WorkbookSnapshot before = takeSnapshot(m_workbook, m_activeSheet);
-    CalcEng::Sheet &sheet = m_workbook.sheetAt(m_activeSheet);
-    for (const qint32 col : columns) {
-        sheet.setColumnWidth(col, px);
-    }
-    pushUndo(before, tr("Column width"));
-    setDirty(true);
-    emit contentChanged();
+    commitEditPlan(plan, tr("Column width"));
 }
 
 void SpreadsheetDocument::setRowHeights(const QList<qint32> &rows, qreal px)
 {
-    if (replayOnGroup([=, this] { setRowHeights(rows, px); }, tr("Row height"))) {
-        return;
+    if (rows.isEmpty() || !qIsFinite(px) || px <= 0) return;
+    for (const auto row : rows) if (row < 0 || row >= CalcEng::Sheet::kMaxRows) return;
+    WorkbookEditPlan plan;
+    for (const auto index : editingSheets()) {
+        plan.checks.append([index](const CalcEng::Workbook &book) { return protectedActionRefusal(book, index, book.sheetAt(index).protection().formatRows, QObject::tr("change row heights")); });
+        plan.writes.append([index, rows, px](CalcEng::Workbook &book) {
+            for (const auto row : rows) book.sheetAt(index).setRowHeight(row, px);
+            return true;
+        });
     }
-    if (refuseOnProtectedSheet(m_workbook.sheetAt(m_activeSheet).protection().formatRows, tr("change row heights"))) {
-        return;
-    }
-    if (rows.isEmpty() || px <= 0) {
-        return;
-    }
-    const WorkbookSnapshot before = takeSnapshot(m_workbook, m_activeSheet);
-    CalcEng::Sheet &sheet = m_workbook.sheetAt(m_activeSheet);
-    for (const qint32 row : rows) {
-        sheet.setRowHeight(row, px);
-    }
-    pushUndo(before, tr("Row height"));
-    setDirty(true);
-    emit contentChanged();
+    commitEditPlan(plan, tr("Row height"));
 }
 
 void SpreadsheetDocument::fillRange(const CellRange &range, bool down)
