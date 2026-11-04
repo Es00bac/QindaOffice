@@ -112,3 +112,6 @@ foreach(name IN ITEMS tst_calc_paste_ui tst_calc_clip_html_ui tst_calc_fill_ui t
     set_tests_properties(${name} PROPERTIES
         ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
 endforeach()
+
+# Selection-filter commands save real packages and validate their filter markup.
+target_link_libraries(tst_calc_data_ui PRIVATE office_ooxml KF6::Archive)

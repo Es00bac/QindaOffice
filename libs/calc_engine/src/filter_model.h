@@ -134,7 +134,8 @@ struct FilterColumn {
     std::optional<Rgb> color;
     int dxfId = -1;
 
-    // Icon: a conditional-format icon set and the icon in it.
+    // Icon: a conditional-format icon set and its zero-based icon index.
+    // -1 means iconId was absent in CT_IconFilter (No Cell Icon).
     QString iconSet;
     int iconId = 0;
 

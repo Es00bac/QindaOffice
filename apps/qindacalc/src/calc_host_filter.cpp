@@ -14,6 +14,8 @@
 #include "filter_apply.h"
 #include "filter_dates.h"
 #include "filter_text.h"
+#include "data_tools.h"
+#include "number_format.h"
 #include "sheet.h"
 #include "sort_range.h"
 
@@ -109,6 +111,18 @@ QStringList colorTexts(const QList<Rgb> &colors)
 void CalcHost::createFilterActions()
 {
     Quick::ActionModel *model = actions();
+    const char *ids[] = {ActionId::kCalcFilterSelectedValue, ActionId::kCalcFilterSelectedFill,
+                         ActionId::kCalcFilterSelectedFont, ActionId::kCalcFilterSelectedIcon};
+    const QString labels[] = {tr("Filter by Selected Cell's &Value"), tr("Filter by Selected Cell's &Color"),
+                              tr("Filter by Selected Cell's &Font Color"), tr("Filter by Selected Cell's &Icon")};
+    for (int kind = 0; kind < 4; ++kind) {
+        connect(model->add(QString::fromLatin1(ids[kind]), labels[kind], {}, QStringLiteral("list-filter")),
+                &ActionEntry::triggered, this, [this, kind] {
+                    if (!m_syncing) {
+                        filterBySelectedCell(kind);
+                    }
+                });
+    }
     connect(model->add(QString::fromLatin1(ActionId::kCalcFilterClear), tr("&Clear"), {}, QStringLiteral("eraser")),
             &ActionEntry::triggered, this, [this] {
                 if (!m_syncing) {
@@ -468,9 +482,90 @@ QString CalcHost::filterStatusText() const
     return count.filtering ? tr("%1 of %2 records found   ").arg(count.found).arg(count.total) : QString();
 }
 
+void CalcHost::filterBySelectedCell(int kind)
+{
+    const auto &protection = sheet().protection();
+    if (protection.enabled && protection.autoFilter) {
+        showStatusMessage(tr("Unprotect the sheet before filtering."), 8000);
+        return;
+    }
+    const auto at = cursor();
+    const qint32 sheetIndex = m_document->activeSheet();
+    const Workbook &book = *m_document->workbook();
+    auto view = filterViewContaining(sheet(), at);
+    if (!view.has_value()) {
+        if (protection.enabled) {
+            showStatusMessage(tr("Unprotect the sheet before creating a filter."), 8000);
+            return;
+        }
+        // A table owns its filter. Never create an overlapping worksheet filter.
+        for (const TableSpec &table : sheet().tables()) {
+            if (table.range.contains(at)) {
+                showStatusMessage(tr("Turn on the table's filter buttons first."), 8000);
+                return;
+            }
+        }
+        if (sheet().autoFilter().active) {
+            showStatusMessage(tr("Select a cell inside the filtered range."), 8000);
+            return;
+        }
+        view = FilterView{false, -1, currentRegion(sheet(), at)};
+    }
+    if (!view->hasBody() || at.row <= view->range.topLeft.row) {
+        showStatusMessage(tr("Select a data cell below the column headings."), 8000);
+        return;
+    }
+    FilterColumn criterion;
+    if (kind == 0) {
+        const Value value = book.cellValue(sheetIndex, at.row, at.col);
+        if (isNumber(value) && book.style(sheet().styleIdAt(at)) != nullptr
+            && isDateFormatCode(book.style(sheet().styleIdAt(at))->numberFormat)) {
+            criterion = valuesFilter({}, false, {dateItemOf(std::get<double>(value), FilterDateItem::Grouping::Day)});
+        } else {
+            const QString text = CalcEng::cellDisplayText(book, sheetIndex, at);
+            criterion = valuesFilter(text.isEmpty() ? QStringList{} : QStringList{text}, text.isEmpty());
+        }
+    } else if (kind == 1 || kind == 2) {
+        criterion = colorFilter(kind == 1, kind == 1 ? cellFillColor(book, sheetIndex, at) : cellFontColor(book, sheetIndex, at));
+    } else {
+        const auto icon = cellIcon(book, sheetIndex, at);
+        // ECMA-376 CT_IconFilter: absence of iconId means no icon. The model
+        // uses -1; calc_io omits that attribute rather than emitting NoIcons.
+        criterion = iconFilter(icon.has_value() ? icon->set : QStringLiteral("3Arrows"), icon.has_value() ? icon->index : -1);
+    }
+    AutoFilter filter = filterOf(sheet(), *view);
+    filter.range = view->range;
+    filter.active = true;
+    const qint32 id = at.col - view->range.topLeft.col;
+    if (const auto old = filter.columns.constFind(id); old != filter.columns.cend()) {
+        criterion.showButton = old->showButton;
+    }
+    filter.allowed.remove(at.col);
+    filter.columns.insert(id, criterion);
+    const FilterView target = *view;
+    m_document->editWorkbook(tr("Filter by Selected Cell"), [filter, target, sheetIndex](Workbook &updated, qint32 *) {
+        if (target.table) {
+            setFilterOf(updated.sheetAt(sheetIndex), target, filter);
+        } else {
+            updated.sheetAt(sheetIndex).setAutoFilter(filter);
+        }
+        applyFilters(updated, sheetIndex);
+        updated.recalcAll();
+        return QString();
+    });
+    refreshGrid();
+    updateSelectionStatus();
+}
+
 void CalcHost::syncFilterActions()
 {
     const bool any = !filterViews(sheet()).isEmpty();
+    const auto view = filterViewContaining(sheet(), cursor());
+    const bool data = !sheet().isChartSheet() && (!view.has_value() || cursor().row > view->range.topLeft.row);
+    for (const char *id : {ActionId::kCalcFilterSelectedValue, ActionId::kCalcFilterSelectedFill,
+                           ActionId::kCalcFilterSelectedFont, ActionId::kCalcFilterSelectedIcon}) {
+        actions()->setEnabled(QString::fromLatin1(id), data);
+    }
     actions()->setEnabled(QString::fromLatin1(ActionId::kCalcFilterClear), any || !sheet().filteredOutRows().isEmpty());
     actions()->setEnabled(QString::fromLatin1(ActionId::kCalcFilterReapply), any);
 }

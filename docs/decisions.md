@@ -5,6 +5,34 @@ Durable cross-cutting choices, newest first. Each entry: context, decision,
 consequences. For desktop-level architecture see
 `container-wm/docs/wiki/adr/`.
 
+## D-137: Filter using the selected cell (M108 follow-up)
+
+**Date:** 2026-11-04 · **Status:** accepted · **Amends:** D-125.
+
+**Decision.** Data ▸ Filter by Selection and Home ▸ Sort & Filter expose four
+window-scoped actions: selected value, cell fill, font color and conditional
+format icon. Resolve the containing filter/table from the current cell, rather
+than reusing the last dropdown's header. Without an existing filter, use the
+current region and create its AutoFilter in the same undo step as filtering.
+Keep other columns' criteria and evaluate colors/icons from the cell's painted
+conditional formatting. Respect protection and refuse to create a worksheet
+filter over a table with hidden filter buttons or outside an existing filter.
+
+**File contract.** The model uses icon index -1 for an omitted `iconId`, meaning
+No Cell Icon. The reader preserves it, the evaluator matches cells without an
+icon, and the writer omits the attribute. This follows the
+[SpreadsheetML IconFilter contract](https://learn.microsoft.com/en-us/dotnet/api/documentformat.openxml.spreadsheet.iconfilter)
+without writing the unsupported Transitional enum `NoIcons` or an out-of-range
+icon index. Existing index-at-or-beyond-set-size evaluation remains for older
+internal state; new commands use the specified absent-attribute spelling.
+
+**Verification.** Real-window tests cover creating a filter with one-step Undo,
+conditional fill, No Fill, font color, No Cell Icon, the containing table and
+protected-sheet refusal. Saved value/color/font/icon filters are schema checked,
+read back and compared for criteria and hidden rows. Existing filter, I/O and
+panel-export tests cover the shared path. The sheet's right-click context menu
+is not extended; the commands are available through the two menus above.
+
 ## D-136: Print charts through the shared painter (M105 follow-up)
 
 **Date:** 2026-11-03 · **Status:** accepted · **Amends:** D-122.

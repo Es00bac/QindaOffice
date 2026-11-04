@@ -36,6 +36,10 @@ void CalcHost::insertDataM108Menus()
     tree->appendTo(QStringLiteral("calcDataMenu"), a(ActionId::kCalcFilterClear));
     tree->appendTo(QStringLiteral("calcDataMenu"), a(ActionId::kCalcFilterReapply));
     tree->appendTo(QStringLiteral("calcDataMenu"), a(ActionId::kCalcAdvancedFilter));
+    tree->appendTo(QStringLiteral("calcDataMenu"),
+                   MenuNode::submenu(QStringLiteral("calcFilterSelectionMenu"), tr("Filter by &Selection"),
+                                     {a(ActionId::kCalcFilterSelectedValue), a(ActionId::kCalcFilterSelectedFill),
+                                      a(ActionId::kCalcFilterSelectedFont), a(ActionId::kCalcFilterSelectedIcon)}));
     tree->appendTo(QStringLiteral("calcDataMenu"), MenuNode::separator());
     tree->appendTo(QStringLiteral("calcDataMenu"), a(ActionId::kCalcSubtotal));
     tree->appendTo(QStringLiteral("calcDataMenu"), a(ActionId::kCalcAutoOutline));

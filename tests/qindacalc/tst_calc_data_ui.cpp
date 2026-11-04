@@ -11,6 +11,8 @@
 #include "filter_apply.h"
 #include "sheet.h"
 #include "text_query.h"
+#include "xlsx_bridge.h"
+#include "calc_io/calc_io_schema.h"
 #include "workbook.h"
 
 #include <QUndoStack>
@@ -37,6 +39,34 @@ void sales(Scene &scene)
         for (int c = 0; c < 3; ++c) {
             type(scene, r + 1, c, rows.at(r).at(c));
         }
+    }
+}
+
+void verifySelectedFilterFile(Scene &scene)
+{
+    using namespace QindaOffice::Calc;
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString path = dir.filePath(QStringLiteral("selection-filter.xlsx"));
+    QString error;
+    QVERIFY2(IO::writeXlsxFile(*scene.doc->workbook(), path, &error), qPrintable(error));
+    QQO_VERIFY_XLSX_SCHEMA(path);
+    Workbook back;
+    QVERIFY2(IO::readXlsxFile(path, &back, &error), qPrintable(error));
+    const AutoFilter &original = scene.doc->workbook()->sheetAt(0).autoFilter();
+    const AutoFilter &saved = back.sheetAt(0).autoFilter();
+    QCOMPARE(saved.active, original.active);
+    QCOMPARE(saved.range, original.range);
+    QCOMPARE(back.sheetAt(0).filteredOutRows(), scene.doc->workbook()->sheetAt(0).filteredOutRows());
+    for (auto it = original.columns.cbegin(); it != original.columns.cend(); ++it) {
+        QVERIFY(saved.columns.contains(it.key()));
+        const auto &roundTrip = saved.columns[it.key()];
+        QCOMPARE(roundTrip.kind, it->kind);
+        QCOMPARE(roundTrip.values, it->values);
+        QCOMPARE(roundTrip.iconSet, it->iconSet);
+        QCOMPARE(roundTrip.iconId, it->iconId);
+        QCOMPARE(roundTrip.cellColor, it->cellColor);
+        QVERIFY(roundTrip.color == it->color);
     }
 }
 
@@ -127,6 +157,134 @@ private slots:
         scene.grid->setCursorCell(1, 0);
         trigger(scene, ActionId::kCalcSortAscending);
         QCOMPARE(str(scene, 1, 0), QStringLiteral("East"));
+    }
+
+    void selectedCellFiltersUseTheCorrectRangeAndUndoTogether()
+    {
+        using namespace QindaOffice::Calc;
+        Scene scene;
+        QVERIFY2(scene.ready(), qPrintable(scene.error));
+        sales(scene);
+        scene.grid->setCursorCell(1, 0);
+        const int before = scene.doc->undoStack()->index();
+        trigger(scene, ActionId::kCalcFilterSelectedValue);
+        QCOMPARE(scene.doc->undoStack()->index(), before + 1);
+        QVERIFY(scene.doc->workbook()->sheetAt(0).autoFilter().active);
+        QCOMPARE(scene.doc->workbook()->sheetAt(0).filteredOutRows(), (QSet<qint32>{3, 4, 5}));
+        verifySelectedFilterFile(scene);
+        scene.doc->undoStack()->undo();
+        QVERIFY(!scene.doc->workbook()->sheetAt(0).autoFilter().active);
+        QVERIFY(scene.doc->workbook()->sheetAt(0).filteredOutRows().isEmpty());
+        // The selected colour is the one painted by a conditional format.
+        CondFormatRule rule;
+        rule.range = {{1, 2}, {5, 2}};
+        rule.op = CondFormatRule::Op::GreaterThan;
+        rule.first = 5;
+        rule.format.background = Rgb{255, 0, 0};
+        scene.doc->setCondFormats({rule});
+        scene.grid->setCursorCell(3, 2);
+        trigger(scene, ActionId::kCalcFilterSelectedFill);
+        QCOMPARE(scene.doc->workbook()->sheetAt(0).filteredOutRows(), (QSet<qint32>{1, 2, 4, 5}));
+        verifySelectedFilterFile(scene);
+        scene.doc->undoStack()->undo();
+        scene.grid->setCursorCell(1, 2); // No Fill selects the complementary rows
+        trigger(scene, ActionId::kCalcFilterSelectedFill);
+        QCOMPARE(scene.doc->workbook()->sheetAt(0).filteredOutRows(), (QSet<qint32>{3}));
+        scene.doc->undoStack()->undo();
+        CellStyle font;
+        font.fg = Rgb{255, 0, 0};
+        const auto fontId = scene.doc->workbook()->addStyle(font);
+        scene.doc->workbook()->sheetAt(0).setStyleIdAt({1, 0}, fontId);
+        scene.doc->workbook()->sheetAt(0).setStyleIdAt({3, 0}, fontId);
+        scene.grid->setCursorCell(1, 0);
+        trigger(scene, ActionId::kCalcFilterSelectedFont);
+        QCOMPARE(scene.doc->workbook()->sheetAt(0).filteredOutRows(), (QSet<qint32>{2, 4, 5}));
+        verifySelectedFilterFile(scene);
+        scene.doc->undoStack()->undo();
+        trigger(scene, ActionId::kCalcFilterSelectedIcon); // No Icon is an explicit criterion
+        QVERIFY(scene.doc->workbook()->sheetAt(0).filteredOutRows().isEmpty());
+        QCOMPARE(scene.doc->workbook()->sheetAt(0).autoFilter().columns.first().iconSet, QStringLiteral("3Arrows"));
+        QCOMPARE(scene.doc->workbook()->sheetAt(0).autoFilter().columns.first().iconId, -1);
+        verifySelectedFilterFile(scene);
+        scene.doc->undoStack()->undo();
+        // Protected sheets cannot acquire a new AutoFilter through this command.
+        SheetProtection protection;
+        protection.enabled = true;
+        scene.doc->workbook()->sheetAt(0).setProtection(protection);
+        const int protectedIndex = scene.doc->undoStack()->index();
+        trigger(scene, ActionId::kCalcFilterSelectedValue);
+        QCOMPARE(scene.doc->undoStack()->index(), protectedIndex);
+        QVERIFY(!scene.doc->workbook()->sheetAt(0).autoFilter().active);
+    }
+
+    void selectionFilterMenu_data()
+    {
+        QTest::addColumn<int>("width");
+        QTest::addColumn<QString>("preset");
+        QTest::newRow("dark-wide") << 1280 << QStringLiteral("sloom-dark");
+        QTest::newRow("dark-narrow") << 520 << QStringLiteral("sloom-dark");
+        QTest::newRow("light-wide") << 1280 << QStringLiteral("sloom-light");
+        QTest::newRow("light-narrow") << 520 << QStringLiteral("sloom-light");
+    }
+
+    void selectionFilterMenu()
+    {
+        QFETCH(int, width);
+        QFETCH(QString, preset);
+        Scene scene(QSize(width, 800));
+        QVERIFY2(scene.ready(), qPrintable(scene.error));
+        QVERIFY(QTest::qWaitForWindowExposed(scene.window));
+        usePreset(scene, preset.toLatin1().constData());
+        sales(scene);
+        scene.grid->setCursorCell(1, 0);
+        QQuickItem *button = scene.item(QStringLiteral("ribbonAction_sortFilterMenu"));
+        QVERIFY(button != nullptr && button->isVisible());
+        QTest::mouseClick(scene.window, Qt::LeftButton, Qt::NoModifier,
+                          button->mapToScene(QPointF(button->width() / 2, button->height() / 2)).toPoint());
+        for (const char *id : {ActionId::kCalcFilterSelectedValue, ActionId::kCalcFilterSelectedFill,
+                               ActionId::kCalcFilterSelectedFont, ActionId::kCalcFilterSelectedIcon}) {
+            const QString name = QStringLiteral("ribbonMenuItem_") + QString::fromLatin1(id);
+            QTRY_VERIFY(scene.window->findChild<QObject *>(name) != nullptr);
+            QObject *entry = scene.window->findChild<QObject *>(name);
+            QVERIFY(entry->property("visible").toBool());
+            QVERIFY(entry->property("enabled").toBool());
+        }
+        grab(scene, QStringLiteral("selection-filter-%1-%2").arg(preset).arg(width));
+        auto *value = scene.window->findChild<QQuickItem *>(QStringLiteral("ribbonMenuItem_calcFilterSelectedValueAction"));
+        QVERIFY(value != nullptr);
+        QTest::mouseClick(scene.window, Qt::LeftButton, Qt::NoModifier,
+                          value->mapToScene(QPointF(value->width() / 2, value->height() / 2)).toPoint());
+        QCOMPARE(scene.doc->workbook()->sheetAt(0).filteredOutRows(), (QSet<qint32>{3, 4, 5}));
+    }
+
+    void selectedCellFilterBelongsToItsTable()
+    {
+        using namespace QindaOffice::Calc;
+        Scene scene;
+        QVERIFY2(scene.ready(), qPrintable(scene.error));
+        sales(scene);
+        type(scene, 9, 0, QStringLiteral("Region"));
+        type(scene, 10, 0, QStringLiteral("South"));
+        type(scene, 11, 0, QStringLiteral("North"));
+        TableSpec first;
+        first.name = QStringLiteral("Sales");
+        first.range = {{0, 0}, {5, 2}};
+        TableSpec second;
+        second.name = QStringLiteral("Regions");
+        second.range = {{9, 0}, {11, 0}};
+        scene.doc->workbook()->sheetAt(0).setTables({first, second});
+        scene.grid->setCursorCell(10, 0);
+        const int before = scene.doc->undoStack()->index();
+        trigger(scene, ActionId::kCalcFilterSelectedValue);
+        const auto &sheet = scene.doc->workbook()->sheetAt(0);
+        QVERIFY(!sheet.autoFilter().active);
+        QVERIFY(sheet.tables().first().filter.columns.isEmpty());
+        QCOMPARE(sheet.tables().last().filter.columns.first().values, (QStringList{QStringLiteral("South")}));
+        QCOMPARE(sheet.filteredOutRows(), (QSet<qint32>{11}));
+        QCOMPARE(scene.doc->undoStack()->index(), before + 1);
+        scene.doc->undoStack()->undo();
+        QVERIFY(scene.doc->workbook()->sheetAt(0).tables().last().filter.columns.isEmpty());
+        QVERIFY(scene.doc->workbook()->sheetAt(0).filteredOutRows().isEmpty());
     }
 
     void autoFilterDropdownFiltersAndCounts()

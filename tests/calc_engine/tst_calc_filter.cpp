@@ -262,7 +262,9 @@ void CalcFilterTest::colourAndIconFilters()
     QCOMPARE(shown(f.book, 1, 8), (QList<qint32>{7})); // only 90 reaches 67 % of the way from 5 to 90
     f.set(1, iconFilter(QStringLiteral("3Arrows"), 1));
     QCOMPARE(shown(f.book, 1, 8), (QList<qint32>{3, 5, 8})); // 40, 60, 40
-    f.set(1, iconFilter(QStringLiteral("3Arrows"), 3)); // No Cell Icon: none lacks one here
+    f.set(1, iconFilter(QStringLiteral("3Arrows"), 3)); // legacy No Cell Icon sentinel
+    QCOMPARE(shown(f.book, 1, 8), (QList<qint32>{}));
+    f.set(1, iconFilter(QStringLiteral("3Arrows"), -1)); // CT_IconFilter without iconId
     QCOMPARE(shown(f.book, 1, 8), (QList<qint32>{}));
 }
 

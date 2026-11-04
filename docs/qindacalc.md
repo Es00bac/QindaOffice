@@ -1254,8 +1254,8 @@ connection — Power Query, ODBC, web — stays in the carried copy byte for byt
 - Sort: the M106 custom-list store is not wired (see the contract above);
   "Sort by row of a selection that spans a table and other cells" follows the
   engine's refusal rules (merged cells of different sizes, arrays).
-- AutoFilter: the right-click Filter ▸ By Selected Cell's Value commands are
-  not added (menu budget, D-125); everything else is on the dropdown.
+- AutoFilter: D-137 adds Filter by Selection to Data and Home ▸ Sort & Filter;
+  the sheet's right-click context menu is not extended.
 - Forecast Sheet: the chart is the existing chart model's line or column chart
   (M105 replaces that model; the forecast sheet appends a `ChartSpec`).
 - Analysis ToolPak: no chart output (Residual, Line Fit and Normal Probability
@@ -1298,3 +1298,13 @@ page body without covering repeated title rows or columns. Chart sheets print
 one chart per page. Page Setup scale, margins, hidden lines, anchor offsets and
 Black and White apply. Color charts remain vector in PDF; Black and White uses
 a grayscale image. Draft worksheet output omits floating charts.
+
+## Filter by Selection (M108 follow-up, D-137)
+
+Data ▸ Filter by Selection and Home ▸ Sort & Filter can filter by the current
+cell's value, fill color, font color or conditional-format icon. A table keeps
+its own criteria; a cell in an ordinary data region creates AutoFilter if needed.
+Creation and filtering undo together. Other columns keep their criteria. No Fill,
+automatic font color and No Cell Icon work too, and saved workbooks preserve the
+criteria and hidden rows. Select a data cell below the column headings. Protected
+sheets require permission to filter, and creating a filter requires unprotecting.

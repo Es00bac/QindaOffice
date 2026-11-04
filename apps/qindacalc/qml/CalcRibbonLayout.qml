@@ -300,7 +300,8 @@ QtObject {
                 // M108 (D-125): Excel's Sort & Filter drop-down, with Custom Sort.
                 { id: "sortFilterMenu", label: qsTr("Sort & Filter"), iconName: "arrow-up-down",
                   menu: ["calcSortAscendingAction", "calcSortDescendingAction", "calcSortCustomAction", "calcAutoFilterAction",
-                         "calcFilterClearAction", "calcFilterReapplyAction"] },
+                         "calcFilterClearAction", "calcFilterReapplyAction", "|", "calcFilterSelectedValueAction",
+                         "calcFilterSelectedFillAction", "calcFilterSelectedFontAction", "calcFilterSelectedIconAction"] },
                 { id: "findSelectMenu", label: qsTr("Find & Select"), iconName: "search", size: "large",
                   menu: ["editFindAction", "editReplaceAction", "|", "calcGoToAction", "calcGoToSpecialAction", "|",
                          "calcSelectFormulasAction", "calcSelectConstantsAction", "calcSelectNotesAction",

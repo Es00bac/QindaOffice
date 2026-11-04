@@ -203,7 +203,7 @@ bool FilterEvaluator::passes(const Prepared &prepared, qint32 row, qint32 absolu
     }
     case FilterColumn::Kind::Icon: {
         const std::optional<IconPaint> icon = cellIcon(m_book, m_sheet, {row, absoluteColumn});
-        const bool none = column.iconSet == QLatin1String("NoIcons")
+        const bool none = column.iconId < 0 || column.iconSet == QLatin1String("NoIcons")
             || column.iconId >= iconSetSize(column.iconSet);
         if (none) {
             return !icon.has_value();

@@ -575,6 +575,7 @@ private:
     void syncDataM108FromCursor();
     void createSortActions();
     void createFilterActions();
+    void filterBySelectedCell(int kind);
     void createAdvancedFilterActions();
     void createSubtotalActions();
     void syncFilterActions();

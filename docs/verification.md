@@ -7035,3 +7035,26 @@ Headless on qinda, 2026-11-03; schemas enabled with
 
 The existing limits on 3-D and ChartEx rendering remain. No live desktop launch
 or Microsoft Excel check was required.
+
+## M108 selection-filter follow-up gates (D-137)
+
+Headless on qinda, 2026-11-04, with the ECMA-376 schemas enabled.
+
+- `tst_calc_data_ui::selectedCellFiltersUseTheCorrectRangeAndUndoTogether`:
+  create AutoFilter from the selected cell's current region and filter in one
+  undo step; Undo restores the inactive filter and row visibility. Conditional
+  fills, No Fill, font color and No Cell Icon select the expected records.
+  A protected sheet refuses filter creation without changing the undo stack.
+- Each value/fill/font/icon result is written to an actual workbook, schema
+  checked and read back with the same criteria and hidden rows. No Cell Icon
+  uses the specified absent `iconId` spelling.
+- `selectedCellFilterBelongsToItsTable`: two tables using the same columns at
+  different rows retain distinct criteria; the selected table alone changes,
+  no worksheet filter is created, and Undo restores it.
+- `tst_calc_filter`, `tst_calc_io_filter` and `tst_calc_menu_export` cover the
+  evaluator, saved filter markup and all persistent command identities.
+- Existing window fixtures and ribbon squeeze checks pass with the commands
+  in Home ▸ Sort & Filter; no extra strip space is required. `selectionFilterMenu`
+  opens the actual dropdown, checks all four entries, and activates the value
+  filter by mouse at 1280 and 520 pixels in dark and light chrome. Grabs inspected:
+  `selection-filter-sloom-{dark,light}-{1280,520}.png` in the follow-up grab directory.

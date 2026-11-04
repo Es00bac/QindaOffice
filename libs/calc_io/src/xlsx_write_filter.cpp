@@ -167,7 +167,9 @@ void writeFilterColumn(QXmlStreamWriter &w, qint32 colId, const FilterColumn &c,
     case FilterColumn::Kind::Icon:
         w.writeEmptyElement(QStringLiteral("iconFilter"));
         w.writeAttribute(QStringLiteral("iconSet"), c.iconSet);
-        w.writeAttribute(QStringLiteral("iconId"), QString::number(c.iconId));
+        if (c.iconId >= 0) {
+            w.writeAttribute(QStringLiteral("iconId"), QString::number(c.iconId));
+        }
         break;
     }
     w.writeEndElement();

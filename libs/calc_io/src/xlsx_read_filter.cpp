@@ -129,7 +129,7 @@ FilterColumn readFilterColumn(QXmlStreamReader &reader, const FilterReadContext 
         } else if (name == QLatin1String("iconFilter")) {
             column.kind = FilterColumn::Kind::Icon;
             column.iconSet = a.value(QLatin1String("iconSet")).toString();
-            column.iconId = intAttr(a, "iconId");
+            column.iconId = intAttr(a, "iconId", -1);
         }
     }
     return column;

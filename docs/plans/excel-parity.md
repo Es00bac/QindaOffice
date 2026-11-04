@@ -85,7 +85,7 @@ open (each decision entry has the detail):
 | M105 (D-122) | done | 3-D charts drawn flat; selecting an element by clicking inside a chart; per-point formatting in the UI. D-136 closes native chart printing, including chart sheets and page-break clipping |
 | M106 (D-123) | done | Paste Picture / Linked Picture; Cut across worksheets/workbooks and grouped sheets; copying several areas at once. D-135 closes pending Cut/Paste within one worksheet, including reference tracking and Insert Cut Cells |
 | M107 (D-124) | done | the 60 built-in table styles are reconstructed from Excel's families (borders and stripes may differ); Move or Copy within one workbook; en-US separators; the Format Painter skips merges, validation and comments |
-| M108 (D-125) | done | ToolPak chart outputs and New Workbook output; fixed-width text files; a text import into a plain range is kept but not refreshable; Filter by Selected Cell's Value |
+| M108 (D-125) | done | ToolPak chart outputs and New Workbook output; fixed-width text files; a text import into a plain range is kept but not refreshable. D-137 closes Filter by Selected Cell (value, fill, font color and icon) through Data and Home menus; the sheet context menu is unchanged |
 | M114 (D-131) | done | Record Macro, form controls, the Add-ins group, Step Into, `Class_Terminate` / `Implements` / `RaiseEvent` / `WithEvents` |
 
 Integration (the merges of the eleven branches) also fixed what only showed
