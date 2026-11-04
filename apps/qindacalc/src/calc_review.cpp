@@ -172,7 +172,10 @@ QString CalcReview::runDeleteReply(const QString &id)
     m_commandReply = id;
     m_commandError.clear();
     sync(m_host->actions());
-    if (!m_host->actions()->trigger(QString::fromLatin1(ActionId::kCalcDeleteCommentReply))) m_commandError = tr("This reply cannot be deleted.");
+    const QString command = QString::fromLatin1(ActionId::kCalcDeleteCommentReply);
+    const auto *entry = m_host->actions()->entry(command);
+    if (!entry || !entry->isEnabled()) m_commandError = tr("This reply cannot be deleted.");
+    else m_host->actions()->trigger(command);
     m_commandReply.clear();
     sync(m_host->actions());
     return m_commandError;
@@ -205,7 +208,9 @@ QString CalcReview::runCommentCommand(const QString &command, const QString &roo
     m_commandRoot = rootId;
     m_commandError.clear();
     sync(m_host->actions());
-    if (!m_host->actions()->trigger(command)) m_commandError = tr("This comment command is not available.");
+    const auto *entry = m_host->actions()->entry(command);
+    if (!entry || !entry->isEnabled()) m_commandError = tr("This comment command is not available.");
+    else m_host->actions()->trigger(command);
     m_commandRoot = previous;
     sync(m_host->actions());
     return m_commandError;

@@ -9,6 +9,7 @@ set(qindacalc_qml
     qml/CalcWindow.qml
     qml/CalcRibbonLayout.qml
     qml/ChartDialog.qml
+    qml/SpellingDialog.qml
     qml/ThreadCommentsDialog.qml
     qml/CalcReviewDialogs.qml
     qml/CommentDialog.qml
@@ -159,6 +160,8 @@ qt_add_qml_module(qindacalc_app
     DEPENDENCIES QtQuick QindaTK QindaOffice.Shell QindaOffice.Ai
     SOURCES
         src/calc_clipboard.cpp src/calc_clipboard.h
+        src/calc_spelling.cpp src/calc_spelling.h src/calc_spelling_edit.cpp
+        src/calc_proof_text.h src/calc_proof_scan.cpp src/calc_proof_edit.cpp
         src/calc_review.cpp src/calc_review.h
         src/calc_host.cpp src/calc_host.h
         src/calc_host_ai.cpp
@@ -328,7 +331,7 @@ qt_add_qml_module(qindacalc_app
     QML_FILES ${qindacalc_qml}
 )
 target_include_directories(qindacalc_app PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
-target_link_libraries(qindacalc_app PUBLIC office_quick office_quickplugin office_ai office_aiplugin calc_io calc_vba)
+target_link_libraries(qindacalc_app PUBLIC office_quick office_quickplugin office_ai office_aiplugin calc_io calc_vba KF6::SonnetCore)
 target_compile_definitions(qindacalc_app PRIVATE QT_NO_CAST_FROM_ASCII)
 if(QQO_WITH_CHARTS)
     # The chart surface is the custom ChartItem (D-036); C++ only needs the

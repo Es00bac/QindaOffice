@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "calc_host.h"
+#include "calc_spelling.h"
 #include "calc_macros.h"
 
 #include "calc_clipboard.h"
@@ -84,11 +85,14 @@ CalcHost::CalcHost()
     m_editing->createActions(actions());
     m_review = new CalcReview(this);
     m_review->createActions(actions());
+    m_spelling = new CalcSpelling(this);
+    m_spelling->createActions(actions());
     createAssistant();
     insertMenus();
     insertLookMenus();         // M99
     insertFeatureMenus();
     m_review->insertMenus(menuTree());
+    m_spelling->insertMenus(menuTree());
     insertTableMenus();
     insertPivotMenus();
     insertPageLayoutMenus();

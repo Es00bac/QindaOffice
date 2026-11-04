@@ -75,6 +75,8 @@ private slots:
         const int protectedIndex = scene.doc->undoStack()->index();
         QVERIFY(!scene.host.review()->resolve(root, true).isEmpty());
         QVERIFY(!scene.host.review()->removeThread(root).isEmpty());
+        QVERIFY(!scene.host.review()->runCommentCommand(QString::fromLatin1(ActionId::kCalcDeleteThread), root).isEmpty());
+        QVERIFY(!scene.host.review()->runDeleteReply(state(scene).comments.last().id).isEmpty());
         QCOMPARE(scene.doc->undoStack()->index(), protectedIndex);
         scene.host.setActiveSheet(0);
         Calc::CellStyle unlocked;

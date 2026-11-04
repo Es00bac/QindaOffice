@@ -7099,6 +7099,36 @@ LibreOffice reopened `M111-native-comments.xlsx` headlessly and wrote an XLSX
 without load errors. That LibreOffice output drops native threaded-comment
 parts, so it is a package-opening check, not a conversation oracle.
 
-The full M111 gate remains open for spelling, accessibility checking,
-Workbook Statistics and Allow Edit Ranges. Live panel/keyboard/portal checks
+The full M111 gate remains open for the remaining proofing dependencies,
+accessibility checking, Workbook Statistics and Allow Edit Ranges. Live panel/keyboard/portal checks
 remain manual and no app was launched into the user's desktop session.
+
+## M111 spelling component gates (D-128)
+
+All **five selected suites passed** across the proofing and regression runs on
+2026-11-04. Builds inherited configured parallelism unchanged; tests were
+offscreen/software. Reviewed the spelling and completion PNGs at 1280/520 in
+sloom-dark/light, including the keyboard-focused replacement field. The existing
+main-window fixtures remain unchanged. No live desktop app was launched.
+
+`tst_calc_spelling_ui` covers the real Sonnet en_US dictionary, Unicode word
+boundaries, URL/email and header-code masking, rich runs and phonetic offsets,
+literal-string preservation, selection/formula/spill exclusions, chart-tree
+immutability, grouped-cell selection, workbook Change All with one-step Undo
+Last, later-sheet protection or validation refusing the whole batch, outside-edit invalidation, Ignore Once/All,
+language-scoped personal words across workbook windows, uppercase/number
+options (including words with leading digits), and F7 in selected formula
+text and an uncommitted in-cell draft. Return and actual button clicks correct
+a worksheet at 1280/520 in sloom-dark/light; inspect `M111-spelling-*` and
+`M111-spelling-complete-*` in `/home/cabewse/scratch/qqo/xl/review`.
+
+`tst_calc_review_ui` also checks that disabled/stale dialog commands report a
+refusal. `tst_calc_ui` retains the structural-fixture/all-tab squeeze gates;
+`tst_calc_menu_export` validates the expanded Review menu through the desktop
+validator. `tst_calc_window` checks the common document/window/recovery paths.
+The test harness now uses the application's real organization/name inside its
+temporary XDG directories, so personal-word persistence is actually exercised.
+
+The complete M111 milestone and Excel parity program remain open. Opaque
+object text, AutoCorrect and advanced proofing settings are tracked with their
+drawing-object/Options dependencies; live desktop validation remains manual.

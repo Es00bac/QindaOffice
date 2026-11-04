@@ -85,6 +85,8 @@ struct Scene {
         qputenv("XDG_STATE_HOME", config.path().toUtf8());                                 \
         qputenv("XDG_DATA_HOME", config.path().toUtf8());                                  \
         QGuiApplication app(argc, argv);                                                   \
+        QGuiApplication::setOrganizationName(QStringLiteral("QindaQt"));                 \
+        QGuiApplication::setApplicationName(QStringLiteral("qindacalc"));                  \
         QGuiApplication::setDesktopFileName(QStringLiteral("org.qindaqt.QindaCalc"));      \
         QGuiApplication::setApplicationDisplayName(QStringLiteral("QindaCalc"));           \
         TestClass test;                                                                    \

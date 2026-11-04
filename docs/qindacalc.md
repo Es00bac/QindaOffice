@@ -1336,6 +1336,32 @@ is read-only and retains its original anchors, with a save warning after recorde
 row/column edits. Duplicating such a sheet is refused before changing it.
 The UI does not send cloud notifications or author mentions.
 
-This is the comment component of M111, not completion of the milestone.
-Spelling, the accessibility checker, Workbook Statistics and Allow Edit Ranges
-remain open in [the parity tracker](plans/excel-parity.md).
+### Spelling
+
+Review ▸ Spelling (`F7`) checks literal text using the installed Sonnet
+dictionaries. A single selected cell checks its worksheet, including notes,
+comments, printed headers/footers and native chart text; a multiple-cell
+selection checks only those cells. The dialog can instead check selected
+worksheets or the entire workbook. Formula results and spill output are skipped.
+While editing, select words in a formula or use F7 on a text draft: corrections
+stay in the editor until the normal commit, and Escape can still cancel it.
+
+Choose a dictionary language, a suggested or typed replacement, Change or
+Change All, Ignore Once/All, Add to Dictionary, or Undo Last. Uppercase words
+and words containing numbers can be ignored; URLs and email addresses are
+skipped. Added words persist per language in Calc's user settings and apply
+across its workbooks. A missing dictionary is reported visibly; dictionaries
+and their Sonnet backend are installed through Portage.
+
+Each correction is one undo step; Change All preflights the whole batch across
+sheets. It preserves rich runs, unrelated phonetic guides, header fields/font
+codes, chart XML and annotation authors/identities. Text stays text even when
+a replacement looks like a number or formula. Locked cells, generated output,
+protected annotations, resolved conversations and validation conflicts refuse
+correction with a reason. An unrelated edit invalidates the current pass;
+Restart Spelling reads the current document again.
+
+M111 remains in progress. The accessibility checker, Workbook Statistics and
+Allow Edit Ranges remain open. Spelling of unmodelled drawing-object text
+follows M109; AutoCorrect and the remaining advanced proofing options belong
+to M113's Options work. See [the parity tracker](plans/excel-parity.md).

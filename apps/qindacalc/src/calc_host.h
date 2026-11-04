@@ -49,6 +49,7 @@ class ModelCatalog;
 
 namespace QindaOffice::Apps::QindaCalc {
 
+class CalcSpelling;
 class CalcMacros; // M114 (calc_macros.h): kept out of this header, which most of the app includes
 
 class CalcHost : public Quick::DocumentHost {
@@ -56,6 +57,7 @@ class CalcHost : public Quick::DocumentHost {
     QML_ELEMENT
     QML_UNCREATABLE("Created by the application.")
     Q_MOC_INCLUDE("calc_macros.h")
+    Q_MOC_INCLUDE("calc_spelling.h")
     Q_PROPERTY(QStringList sheetNames READ sheetNames NOTIFY sheetsChanged)
     Q_PROPERTY(int activeSheet READ activeSheet WRITE setActiveSheet NOTIFY sheetsChanged)
     Q_PROPERTY(QString cursorText READ cursorText NOTIFY cursorChanged)
@@ -108,6 +110,7 @@ class CalcHost : public Quick::DocumentHost {
     // From Text/CSV, Refresh and Connections (calc_queries.h).
     Q_PROPERTY(QindaOffice::Apps::QindaCalc::CalcAnalysis *analysis READ analysis CONSTANT)
     Q_PROPERTY(QindaOffice::Apps::QindaCalc::CalcQueries *queries READ queries CONSTANT)
+    Q_PROPERTY(QindaOffice::Apps::QindaCalc::CalcSpelling *spelling READ spelling CONSTANT)
     Q_PROPERTY(QindaOffice::Apps::QindaCalc::CalcReview *review READ review CONSTANT)
 public:
     CalcHost();
@@ -212,6 +215,7 @@ public:
     [[nodiscard]] QString title() const override;
     [[nodiscard]] CalcAnalysis *analysis() const { return m_analysis; }
     [[nodiscard]] CalcQueries *queries() const { return m_queries; }
+    [[nodiscard]] CalcSpelling *spelling() const { return m_spelling; }
     [[nodiscard]] CalcReview *review() const { return m_review; }
     // ---- M90: Table Design (calc_host_m90.cpp): "" or Excel's message ----
     [[nodiscard]] QString tableName() const;
@@ -610,6 +614,7 @@ private:
     CalcLinks *m_links = nullptr;           // M103: Data ▸ Edit Links, the update notice bar
     CalcFormulas *m_formulas = nullptr;     // M104: the Formulas tab
     CalcReview *m_review = nullptr;
+    CalcSpelling *m_spelling = nullptr;
     CalcMacros *m_macros = nullptr;         // M114: macros and the Developer tab
     CalcCharts *m_charts = nullptr;         // M105: Chart Design and Format, Insert ▸ Chart
     CalcFormatCells *m_formatCells = nullptr; // M107: Format Cells, Cell Styles, table styles, Format Painter

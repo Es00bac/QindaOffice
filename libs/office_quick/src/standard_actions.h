@@ -145,6 +145,15 @@ inline const char kCalcValidation[] = "calcValidationAction";
 inline const char kCalcAutoFilter[] = "calcAutoFilterAction";
 inline const char kCalcComment[] = "calcCommentAction";
 inline const char kCalcDeleteComment[] = "calcDeleteCommentAction";
+// M111: dictionary-backed proofing and its persistent dialog commands.
+inline const char kCalcSpelling[] = "calcSpellingAction";
+inline const char kCalcSpellIgnoreOnce[] = "calcSpellIgnoreOnceAction";
+inline const char kCalcSpellIgnoreAll[] = "calcSpellIgnoreAllAction";
+inline const char kCalcSpellAddWord[] = "calcSpellAddWordAction";
+inline const char kCalcSpellChange[] = "calcSpellChangeAction";
+inline const char kCalcSpellChangeAll[] = "calcSpellChangeAllAction";
+inline const char kCalcSpellUndo[] = "calcSpellUndoAction";
+inline const char kCalcSpellRestart[] = "calcSpellRestartAction";
 // M111: modern threaded comments; the older comment IDs stay legacy notes.
 inline const char kCalcNewComment[] = "calcNewCommentAction";
 inline const char kCalcShowComments[] = "calcShowCommentsAction";

@@ -55,9 +55,35 @@ following [Microsoft's print modes](https://support.microsoft.com/en-us/excel/pr
 extension schema tests, hand-built Excel packages, recovery compatibility,
 real-window review/clipboard tests, PDF text checks and 1280/520 dark/light
 grabs cover this component. See [verification](verification.md#m111-comment-thread-component-gates-d-128).
-The complete milestone remains open: spelling, accessibility checker,
-workbook statistics and Allow Edit Ranges are next. Native mention authoring
-and cloud notifications are not implemented.
+The complete milestone remains open: accessibility checker, workbook statistics
+and Allow Edit Ranges are next. Native mention authoring and cloud notifications
+are not implemented.
+
+**Spelling component.** F7 uses Sonnet Core, without its QWidget UI. Detached
+`ProofText` descriptors address literal cells, notes, threaded messages, raw
+header/footer codes and chart XML paragraphs/literals. Formula results and
+spilled values are excluded. A multiple-cell selection limits the scope to
+those cells; a single-cell check includes modelled annotations and page/chart
+text, following [Excel's spelling scope](https://support.microsoft.com/en-us/excel/check-spelling-in-a-worksheet).
+The dialog also offers selected-sheet and workbook scopes, dictionary
+languages, uppercase/number options, Ignore Once/All, local dictionary additions,
+Change/Change All and Undo Last. Selected formula text and cell-editor drafts
+are corrected without committing the editor.
+
+A correction batch checks every source, protection and validation before any
+write, preserves run formatting and unrelated phonetic guides, and installs
+literal strings through table-aware input. Chart parts are cloned, preserving
+published trees; header syntax and fields are masked with original offsets.
+Document changes outside the checker invalidate its detached pass. Per-language
+personal additions live in Calc's user settings: the
+[Sonnet Hunspell backend](https://raw.githubusercontent.com/KDE/sonnet/master/src/plugins/hunspell/hunspelldict.cpp)
+hard-codes a home-directory personal file, so Calc does not call its personal
+write API. The tests use the runner's application/organization identity within
+temporary XDG directories, exercising actual settings persistence.
+
+Proofing of opaque graphics remains coupled to M109. AutoCorrect, file-address
+skipping and the remaining advanced proofing options remain with M113's Options
+work; these are explicit remaining parity work, not claims of completion.
 
 ## D-137: Filter using the selected cell (M108 follow-up)
 

@@ -71,9 +71,11 @@ Each is one branch and one milestone commit (AGENTS.md). Lanes marked
 
 Eleven milestones landed and were integrated on `int/excel-parity`, then
 released as one snapshot. The owner initially paused the program there and resumed it on 2026-11-03.
-M111 is **in progress** on `feat/xl-review`: its native threaded-comment component
-is implemented. Spelling, accessibility checking, workbook statistics and
-Allow Edit Ranges remain open. M109, M110, M112, M113, M115 and M116 remain
+M111 is **in progress** on `feat/xl-review`: native threaded comments and F7
+proofing of modelled text are implemented. Accessibility checking, workbook
+statistics and Allow Edit Ranges remain open. Proofing of opaque drawing text
+follows M109; AutoCorrect and advanced proofing settings remain in M113's
+Options scope. M109, M110, M112, M113, M115 and M116 remain
 **not started**. What each landed milestone still leaves open (each decision
 entry has the detail):
 
@@ -89,7 +91,7 @@ entry has the detail):
 | M106 (D-123) | done | Paste Picture / Linked Picture; Cut across worksheets/workbooks and grouped sheets; copying several areas at once. D-135 closes pending Cut/Paste within one worksheet, including reference tracking and Insert Cut Cells |
 | M107 (D-124) | done | the 60 built-in table styles are reconstructed from Excel's families (borders and stripes may differ); Move or Copy within one workbook; en-US separators; the Format Painter skips merges, validation and comments |
 | M108 (D-125) | done | ToolPak chart outputs and New Workbook output; fixed-width text files; a text import into a plain range is kept but not refreshable. D-137 closes Filter by Selected Cell (value, fill, font color and icon) through Data and Home menus; the sheet context menu is unchanged |
-| M111 (D-128) | in progress | native comment threads, replies, editing/deleting replies, resolve/reopen, workbook note conversion, copy/paste, undo/recovery and end-of-sheet printing implemented; spelling, accessibility checker, workbook statistics and Allow Edit Ranges remain |
+| M111 (D-128) | in progress | native comments and F7 spelling of literal cells, notes, conversations, headers/footers, native chart text and selected editor text implemented; accessibility checker, workbook statistics and Allow Edit Ranges remain. Opaque graphic-text proofing follows M109; AutoCorrect, file-address skipping and remaining advanced proofing options follow M113 |
 | M114 (D-131) | done | Record Macro, form controls, the Add-ins group, Step Into, `Class_Terminate` / `Implements` / `RaiseEvent` / `WithEvents` |
 
 Integration (the merges of the eleven branches) also fixed what only showed

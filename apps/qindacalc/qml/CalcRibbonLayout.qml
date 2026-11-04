@@ -440,6 +440,8 @@ QtObject {
                 { action: "calcEditLinksAction", size: "large", iconName: "link-2" }] }
         ] },
         { id: "review", label: qsTr("Review"), keyTip: "R", groups: [
+            { id: "reviewProofing", label: qsTr("Proofing"), items: [
+                { action: "calcSpellingAction", size: "large" }] },
             { id: "reviewComments", label: qsTr("Comments"), items: [
                 { action: "calcNewCommentAction", size: "large" },
                 { action: "calcShowCommentsAction", size: "large" },

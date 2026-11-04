@@ -6,7 +6,31 @@ QtObject {
     id: root
     required property CalcHost host
     property Item hostItem: null
+    property var formulaField: null
+    property var gridHost: null
+    property SpellingDialog spelling: SpellingDialog { host: root.host; hostItem: root.hostItem }
     property ThreadCommentsDialog comments: ThreadCommentsDialog { host: root.host; hostItem: root.hostItem }
+    property Connections spellingRequests: Connections {
+        target: root.host.spelling
+        function onBeginRequested() {
+            if (root.spelling.visible) return
+            if (root.formulaField && root.formulaField.activeFocus)
+                root.host.spelling.beginDraft(root.formulaField.text, root.formulaField.selectionStart, root.formulaField.selectionEnd, "formula")
+            else if (root.gridHost && root.gridHost.editorActiveFocus) {
+                const draft = root.gridHost.spellingDraft()
+                root.host.spelling.beginDraft(draft.text, draft.from, draft.to, "cell")
+            } else root.host.spelling.begin("auto")
+        }
+        function onDialogRequested() { root.spelling.load(); root.spelling.open() }
+        function onDraftUpdated(source, text) {
+            if (source === "formula" && root.formulaField) root.formulaField.text = text
+            else if (source === "cell" && root.gridHost) root.gridHost.applySpellingDraft(text)
+        }
+        function onDraftFinished(source) {
+            if (source === "formula" && root.formulaField) root.formulaField.forceActiveFocus()
+            else if (source === "cell" && root.gridHost) root.gridHost.focusSpellingDraft()
+        }
+    }
     property Connections requests: Connections {
         target: root.host.review
         function onCommentsRequested(id) { root.comments.load(id); root.comments.open() }

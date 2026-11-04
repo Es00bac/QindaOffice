@@ -249,7 +249,7 @@ OfficeWindow {
                             text = window.calc.formulaText
                             gridHost.grid.forceActiveFocus()
                         }
-                        Connections { target: window.calc; function onCursorChanged() { if (!formulaField.activeFocus) formulaField.text = window.calc.formulaText } }
+                        Connections { target: window.calc; function onCursorChanged() { if (!formulaField.activeFocus && !window.calc.spelling.draftActive) formulaField.text = window.calc.formulaText } }
                     }
                 }
             }
@@ -506,7 +506,7 @@ OfficeWindow {
         onDialogRequested: function(kind, column, preset) { dataDialogs.openFilterDialog(kind, column, preset) }
     }
     // M108 (D-125): Sort, the Custom AutoFilter and Top 10 dialogs.
-    CalcReviewDialogs { host: window.calc; hostItem: window.contentItem }
+    CalcReviewDialogs { host: window.calc; hostItem: window.contentItem; formulaField: formulaField; gridHost: gridHost }
     CalcDataDialogs { id: dataDialogs; host: window.calc; hostItem: window.contentItem }
     CalcChartDialogs { host: window.calc; hostItem: window.contentItem } // M105: Insert Chart, Select Data, Change Type, Move
     LinkDialog { id: linkDialog; host: window.calc }
