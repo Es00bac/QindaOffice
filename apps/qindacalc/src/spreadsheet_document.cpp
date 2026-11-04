@@ -20,6 +20,7 @@
 #include "xlsx_bridge.h"
 #include "xlsx_threads.h"
 #include "xlsx_inventory.h"
+#include "xlsx_protected_ranges.h"
 
 namespace CalcEng = QindaOffice::Calc;
 namespace QindaOffice::Apps::QindaCalc {
@@ -295,6 +296,7 @@ bool SpreadsheetDocument::loadRecovery(const QByteArray &snapshot, QString *erro
     m_openWarnings.clear();
     CalcEng::IO::readThreadedComments(&m_workbook, &m_openWarnings, true);
     CalcEng::IO::hydrateDrawingInfo(&m_workbook, &m_openWarnings);
+    CalcEng::IO::hydrateProtectedRanges(&m_workbook, &m_openWarnings);
     m_workbook.setDocumentPath(canonicalPath());
     m_activeSheet = qBound(qint32(0), restored.activeSheet, m_workbook.sheetCount() - 1);
     // Recovered content is by definition unsaved: start a fresh history whose

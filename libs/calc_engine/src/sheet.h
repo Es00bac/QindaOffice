@@ -9,6 +9,7 @@
 #include "outline.h"
 #include "pivot.h"
 #include "protection.h"
+#include "protected_range.h"
 #include "scenario.h"
 #include "sheet_rules.h"
 #include "sheet_source.h"
@@ -282,6 +283,10 @@ public:
     [[nodiscard]] bool isColumnHidden(qint32 col) const { return m_outline.isHidden(OutlineAxis::Columns, col); }
     [[nodiscard]] const SheetProtection &protection() const { return m_protection; }
     void setProtection(SheetProtection protection) { m_protection = std::move(protection); }
+    [[nodiscard]] const QList<ProtectedRange> &protectedRanges() const { return m_protectedRanges; }
+    void setProtectedRanges(QList<ProtectedRange> ranges) { m_protectedRanges = std::move(ranges); m_protectedRangesInitialized = true; }
+    [[nodiscard]] bool protectedRangesInitialized() const { return m_protectedRangesInitialized; }
+    void setProtectedRangesInitialized(bool initialized) { m_protectedRangesInitialized = initialized; }
     [[nodiscard]] const SheetSource &source() const { return m_source; }
     void setSource(SheetSource source) { m_source = std::move(source); }
     // Records a structural edit for the carry stage (sheet_source.h); a
@@ -392,6 +397,8 @@ private:
     QList<Hyperlink> m_hyperlinks;
     SheetOutline m_outline;
     SheetProtection m_protection;
+    QList<ProtectedRange> m_protectedRanges;
+    bool m_protectedRangesInitialized = true; // false only for pre-M111 recovery records
     SheetSource m_source;
     bool m_chartSheet = false;
     QList<PivotTable> m_pivots;

@@ -7259,3 +7259,40 @@ The checker states its coverage and manual review needs (drawing text, images
 of text, IRM permissions and color-only meaning). It does not certify workbook
 accessibility. Allow Edit Ranges, opaque drawing authoring/proofing and the
 remaining parity milestones/follow-ups are still required work.
+
+## M111 Allow Edit Ranges persistence gates (D-128, in progress)
+
+All ten selected suites passed on 2026-11-04 with offscreen/software UI and
+the ECMA schema directory enabled for package tests. Builds inherited the
+configured parallelism unchanged (`-j24 -l24`); parallel tests used matching
+job/load limits. No installation, live desktop launch, voice or model worker
+was used. This component adds no screen or action; the Allow Edit Ranges
+manager, password prompts and permission-aware edit guards remain required.
+
+- `tst_calc_protected_ranges`: independent ISO SHA-512 password vectors,
+  leading-BOM handling, the ISO-hashed legacy-verifier variant, legacy/zero
+  verifiers, fresh salts, malformed hashes and iteration bounds; title syntax,
+  multi-area membership, opaque/denied references, serialized definitions with
+  no plaintext password or session grant, band insert/delete and split block
+  moves preserving the definition's verifier/descriptor.
+- `tst_calc_io_protected_ranges`: Excel-shaped standard and x14 definitions,
+  migration to standard SpreadsheetML without a stale extension copy, strong
+  and legacy passwords, descriptor attributes and children, multiple areas,
+  definitions surviving unprotect, explicit deletion winning over source data,
+  and schema-checked saves/reopens. Unknown reference lists remain unreadable
+  and cannot identify an editable cell.
+- `tst_calc_protected_ranges_ui`: document Undo/Redo and native recovery; an
+  old journal hydrates from the source and maps inserted rows exactly once;
+  a known deletion wins; sheet copies retain independent definitions; and an
+  unreadable old source warns, remains unknown after a row edit, refuses a
+  sheet copy and refuses save without changing an existing destination.
+- `tst_calc_features`, `tst_calc_io_protect`, `tst_calc_features_ui`,
+  `tst_calc_structure`, `tst_calc_cells`, `tst_calc_accessibility_ui` and
+  `tst_calc_window`: existing protection, structural editing, recovery,
+  accessibility and document-window regressions.
+
+Run logs: `/tmp/qindacalc-edit-ranges-persistence-gates.log` (10/10) and
+`/tmp/qindacalc-edit-ranges-copy-gates.log` (2/2, final sheet-copy/refusal cases).
+No QML layout, fixture or pixel changes were needed. Definitions are now
+retained safely; they do not yet grant edits to locked cells. The complete
+M111 milestone and Excel parity program remain open.

@@ -321,6 +321,10 @@ void SpreadsheetDocument::duplicateSheet(qint32 index, const QString &name)
         emit editRefused(tr("A chart sheet cannot be duplicated in QindaCalc."));
         return;
     }
+    if (!m_workbook.sheetAt(index).protectedRangesInitialized()) {
+        emit editRefused(tr("This sheet's edit-range definitions have not been recovered and cannot be copied yet."));
+        return;
+    }
     const auto &threads = m_workbook.sheetAt(index).threadedComments();
     if (!threads.managed && !threads.sourcePart.isEmpty()) {
         // Fresh identities cannot be assigned to an unmodelled graph. Refuse
@@ -363,6 +367,7 @@ void SpreadsheetDocument::duplicateSheet(qint32 index, const QString &name)
     copy.setHyperlinks(source.hyperlinks());
     copy.setOutline(source.outline());
     copy.setProtection(source.protection());
+    copy.setProtectedRanges(source.protectedRanges());
     // M78 (D-087): its Page Setup, print area and titles, scenarios, data
     // tables and the rules kept as written come along too.
     copy.setPageSetup(source.pageSetup());

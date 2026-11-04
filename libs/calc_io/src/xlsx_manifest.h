@@ -85,6 +85,7 @@ struct PatchManifest {
         quint8 outlineLevelRow = 0;
         quint8 outlineLevelCol = 0;
         QByteArray sheetProtectionXml; // "<sheetProtection …/>", or empty
+        QByteArray protectedRangesXml; // persistent exceptions, even on an unprotected sheet
         // Hyperlinks: the ref, the external target (written to the sheet's
         // rels, TargetMode External) or the in-workbook location.
         struct Link {

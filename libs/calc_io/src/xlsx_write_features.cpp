@@ -2,6 +2,7 @@
 // Gathering a sheet's M66 features for the post-pass (xlsx_write_features.h).
 
 #include "xlsx_write_features.h"
+#include "xlsx_protected_ranges.h"
 
 #include "xlsx_styles_elements.h"
 
@@ -151,6 +152,7 @@ void fillSheetFeatures(const Workbook &wb, const Sheet &sheet, PatchManifest::Sh
     if (sheet.protection().enabled) {
         patch->sheetProtectionXml = sheetProtectionXml(sheet.protection());
     }
+    patch->protectedRangesXml = protectedRangesXml(sheet);
     for (const Hyperlink &link : sheet.hyperlinks()) {
         if (!link.range.isValid()) {
             continue;

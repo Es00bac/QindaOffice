@@ -1415,6 +1415,10 @@ coverage notices. Review drawing text, images of text, rights-management
 permissions and color-only meaning manually; a check cannot certify that all
 content is accessible.
 
-M111 remains in progress. Allow Edit Ranges remains open. Spelling of unmodelled drawing-object text
+M111 remains in progress. Allow Edit Ranges definitions now survive file saves,
+undo/recovery and structural edits, including Excel 2010 definitions and their
+password verifiers/security descriptors. Its manager, password prompts and
+permission-aware edit guards remain open; the persistence work alone does not
+enable editing locked cells. Spelling of unmodelled drawing-object text
 follows M109; AutoCorrect and the remaining advanced proofing options belong
 to M113's Options work. See [the parity tracker](plans/excel-parity.md).

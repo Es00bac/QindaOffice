@@ -250,6 +250,8 @@ QByteArray snapshotToJson(const WorkbookSnapshot &snapshot)
         out.insert(QStringLiteral("hyperlinks"), hyperlinksToJson(sheet.hyperlinks));
         out.insert(QStringLiteral("outline"), outlineToJson(sheet.outline));
         out.insert(QStringLiteral("protection"), protectionToJson(sheet.protection));
+        out.insert(QStringLiteral("protectedRanges"), CalcEng::protectedRangesToJson(sheet.protectedRanges));
+        out.insert(QStringLiteral("protectedRangesInitialized"), sheet.protectedRangesInitialized);
         out.insert(QStringLiteral("sheetSource"), sheetSourceToJson(sheet.source));
         out.insert(QStringLiteral("pivots"), pivotsToJson(sheet.pivots)); // M74
         // M78 (D-087): scenarios, data tables, the rules kept as written.
@@ -395,6 +397,8 @@ bool snapshotFromJson(const QByteArray &json, WorkbookSnapshot *out, QString *er
         sheet.hyperlinks = hyperlinksFromJson(object.value(QStringLiteral("hyperlinks")).toArray());
         sheet.outline = outlineFromJson(object.value(QStringLiteral("outline")).toObject());
         sheet.protection = protectionFromJson(object.value(QStringLiteral("protection")).toObject());
+        sheet.protectedRanges = CalcEng::protectedRangesFromJson(object.value(QStringLiteral("protectedRanges")).toArray());
+        sheet.protectedRangesInitialized = object.contains(QStringLiteral("protectedRanges")) && object.value(QStringLiteral("protectedRangesInitialized")).toBool(true);
         sheet.source = sheetSourceFromJson(object.value(QStringLiteral("sheetSource")).toObject());
         sheet.pivots = pivotsFromJson(object.value(QStringLiteral("pivots")).toArray()); // absent before M74
         // Absent before M78: none.

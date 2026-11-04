@@ -57,6 +57,8 @@ struct SheetSnapshot {
     QList<CalcEng::Hyperlink> hyperlinks;
     CalcEng::SheetOutline outline;
     CalcEng::SheetProtection protection;
+    QList<CalcEng::ProtectedRange> protectedRanges;
+    bool protectedRangesInitialized = true;
     CalcEng::SheetSource source;
     bool chartSheet = false; // M69 (D-078)
     // M74 (D-083): the sheet's PivotTables — their layouts ride along (shared,

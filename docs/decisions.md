@@ -186,6 +186,40 @@ certify accessibility. Drawing text, text embedded in images, IRM permissions
 and color-only meaning require manual review. Remaining drawing authoring and
 proofing dependencies stay with M109; Allow Edit Ranges remains open in M111.
 
+**Allow Edit Ranges persistence (in progress).** A sheet now owns persistent
+range definitions separately from cell Locked formatting and sheet protection.
+Definitions retain multiple areas, password verifiers, Windows security
+descriptor attributes/children and unmodelled XML. No plaintext password or
+successful authentication belongs in a workbook, undo snapshot or recovery
+payload. Authentication grants must be document-session state; the manager,
+password prompt and edit-guard integration are still required before this
+component is complete.
+
+The reader accepts standard SpreadsheetML and
+[Excel 2010 protected ranges](https://learn.microsoft.com/en-us/openspecs/office_standards/ms-xlsx/85f5567f-2599-41ad-ae26-8cfab23ce754).
+Both are written in the equivalent standard `protectedRanges` representation,
+which supports the same strong hash attributes. Definitions survive disabling
+sheet protection, row/column insertion/deletion and split block moves. Explicit
+deletions stay deleted after save/recovery. Unreadable reference lists remain
+opaque and cannot identify an editable cell.
+
+New range passwords use the suite's SHA-512/salt/iteration writer. Verification
+accepts supported ISO hashes, legacy XOR verifiers and the ISO-hashed legacy
+verifier variant required by MS-XLSX; malformed or unsupported strong hashes
+cannot fall through to passwordless access. The iteration order and bounds
+follow [MS-OFFCRYPTO](https://learn.microsoft.com/en-us/openspecs/office_file_formats/ms-offcrypto/1357ea58-646e-4483-92ef-95d718079d6f).
+A zero legacy verifier means no password. Passwordless access and the eventual
+session grants must not change the underlying cell-format Locked flag or hide
+the fact that Windows domain permissions need an authenticated identity.
+
+Old journals without these fields hydrate from their retained source package,
+mapping the structural journal once. Known recovered definitions, including
+an explicitly empty list, win over source data. If an old record's source is
+unreadable, recovery stays visible with a warning and native save refuses
+before touching its destination. Later structural edits must not accidentally
+mark that missing state known. See the persistence gates in verification.md;
+this is the storage foundation, not the finished Allow Edit Ranges UI.
+
 ## D-137: Filter using the selected cell (M108 follow-up)
 
 **Date:** 2026-11-04 · **Status:** accepted · **Amends:** D-125.

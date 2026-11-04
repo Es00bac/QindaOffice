@@ -459,6 +459,10 @@ std::unique_ptr<QXlsx::Document> buildXlsx(const Workbook &wb, PatchManifest *ma
 
 bool writeXlsxFile(const Workbook &wb, const QString &path, QString *error, QStringList *warnings)
 {
+    for (int s = 0; s < wb.sheetCount(); ++s) if (!wb.sheetAt(s).protectedRangesInitialized()) {
+        if (error) *error = QStringLiteral("Cannot save: edit-range definitions on “%1” have not been recovered.").arg(wb.sheetName(s));
+        return false;
+    }
     PatchManifest manifest;
     manifest.macroEnabled = path.endsWith(QLatin1String(".xlsm"), Qt::CaseInsensitive);
     QStringList notes;

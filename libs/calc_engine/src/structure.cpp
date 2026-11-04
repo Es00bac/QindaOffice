@@ -404,6 +404,12 @@ void moveSheetContents(Sheet &sheet, const StructureEdit &edit)
                           std::move(rowHeights), std::move(merges));
     sheet.setCondFormats(std::move(condFormats));
     sheet.setValidations(std::move(validations));
+    const bool rangesInitialized = sheet.protectedRangesInitialized();
+    sheet.setProtectedRanges(mapProtectedRanges(sheet.protectedRanges(), [&](const CellRange &area) {
+        const auto mapped = movedRange(area);
+        return mapped ? QList<CellRange>{*mapped} : QList<CellRange>{};
+    }));
+    sheet.setProtectedRangesInitialized(rangesInitialized);
     sheet.setAutoFilter(std::move(filter));
     sheet.setTables(std::move(tables));
     sheet.setComments(std::move(comments));

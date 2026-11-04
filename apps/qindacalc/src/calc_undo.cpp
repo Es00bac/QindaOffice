@@ -50,6 +50,8 @@ WorkbookSnapshot takeSnapshot(const CalcEng::Workbook &workbook, qint32 activeSh
         ss.hyperlinks = sheet.hyperlinks();
         ss.outline = sheet.outline();
         ss.protection = sheet.protection();
+        ss.protectedRanges = sheet.protectedRanges();
+        ss.protectedRangesInitialized = sheet.protectedRangesInitialized();
         ss.source = sheet.source();
         ss.chartSheet = sheet.isChartSheet();
         ss.pivots = sheet.pivots();
@@ -136,6 +138,8 @@ void restoreSnapshot(CalcEng::Workbook *workbook, const WorkbookSnapshot &snapsh
         sheet.setHyperlinks(ss.hyperlinks);
         sheet.setOutline(ss.outline);
         sheet.setProtection(ss.protection);
+        sheet.setProtectedRanges(ss.protectedRanges);
+        sheet.setProtectedRangesInitialized(ss.protectedRangesInitialized);
         sheet.setSource(ss.source);
         sheet.setChartSheet(ss.chartSheet);
         sheet.setPivots(ss.pivots);

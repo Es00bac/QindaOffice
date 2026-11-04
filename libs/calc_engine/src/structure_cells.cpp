@@ -329,6 +329,13 @@ void moveSheetContents(Workbook &book, const Map &map)
     mapCommentThreads(&threads, map.cell);
     sheet.setThreadedComments(std::move(threads));
     sheet.setHyperlinks(std::move(links));
+    const bool rangesInitialized = sheet.protectedRangesInitialized();
+    sheet.setProtectedRanges(mapProtectedRanges(sheet.protectedRanges(), [&](const CellRange &area) {
+        QList<CellRange> areas;
+        for (const auto &piece : map.pieces(area)) areas.append(piece.second);
+        return areas;
+    }));
+    sheet.setProtectedRangesInitialized(rangesInitialized);
     sheet.setTables(std::move(tables));
     sheet.setAutoFilter(std::move(filter));
 }

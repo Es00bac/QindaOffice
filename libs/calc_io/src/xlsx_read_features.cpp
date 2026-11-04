@@ -4,6 +4,7 @@
 #include "xlsx_read_features.h"
 
 #include "xlsx_formulas.h"
+#include "xlsx_protected_ranges.h"
 #include "xlsx_parts.h"
 #include "xlsx_vba.h"
 
@@ -188,6 +189,7 @@ void readSheetFeatures(QXlsx::ZipReader &zip, const QString &sheetPart, Sheet *s
     sheet->setHyperlinks(links);
     sheet->setSource(source);
     readSheetAuditState(zip.fileData(sheetPart), sheet); // showFormulas, <ignoredErrors>, <cellWatches> (M104, D-121)
+    readProtectedRanges(zip.fileData(sheetPart), sheet);
 }
 
 void markDynamicArrays(Workbook *wb, qint32 sheetIndex, const CellScan &scan, const QSet<int> &dynamicCms)

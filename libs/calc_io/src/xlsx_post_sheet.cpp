@@ -245,7 +245,8 @@ bool applySheetFeatures(QHash<QString, QByteArray> *parts, const PatchManifest::
     }
     // Schema order: sheetProtection directly follows sheetData (it lands
     // before the autoFilter inserted there earlier).
-    if (!patch.sheetProtectionXml.isEmpty() && !insertAfterTag(&xml, QStringLiteral("sheetData"), patch.sheetProtectionXml)) {
+    const auto protection = patch.sheetProtectionXml + patch.protectedRangesXml;
+    if (!protection.isEmpty() && !insertAfterTag(&xml, QStringLiteral("sheetData"), protection)) {
         return fail(error, QStringLiteral("post-pass: no </sheetData> in %1").arg(patch.sheetPart));
     }
     if (!patchRows(&xml, patch.rowOutline) || !replaceCols(&xml, patch.colsXml)) {

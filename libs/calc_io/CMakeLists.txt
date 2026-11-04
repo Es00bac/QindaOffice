@@ -20,6 +20,7 @@
 # and validation kind, kept rules byte for byte, every print setting,
 # scenarios and data tables. Qt Core+Gui + KArchive.
 add_library(calc_io STATIC
+    src/xlsx_protected_ranges.h src/xlsx_protected_ranges.cpp
     src/xlsx_drawing_info.h src/xlsx_drawing_info.cpp
     src/xlsx_accessibility_edit.h src/xlsx_accessibility_edit.cpp
     src/xlsx_inventory.h src/xlsx_inventory.cpp src/xlsx_inventory_drawing.cpp src/xlsx_inventory_internal.h
