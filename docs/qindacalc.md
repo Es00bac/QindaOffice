@@ -1361,7 +1361,26 @@ protected annotations, resolved conversations and validation conflicts refuse
 correction with a reason. An unrelated edit invalidates the current pass;
 Restart Spelling reads the current document again.
 
-M111 remains in progress. The accessibility checker, Workbook Statistics and
+### Workbook Statistics
+
+Review ▸ Workbook Statistics (`Ctrl+Shift+G`) compares a selected sheet with
+the entire workbook: cells with data, tables, PivotTables, formulas, charts,
+images, form controls, objects, comment conversations and notes. Workbook-only
+rows show sheets, data connections and macros. The last-cell row includes
+explicit formatting, merged cells, tables and PivotTable extents, along with
+data/formulas; floating drawings and annotations do not extend it. Whole-row
+or whole-column formatting can put the last cell at the grid boundary.
+
+Hidden and chart sheets contribute to totals and can be inspected in the
+selector without activating them. Counts update after edits and undo. Groups
+count once in Objects; their images and charts also count by kind. Retained
+drawings and controls are included, while comments' legacy note placeholders
+are excluded. Comments count conversations, not replies. Data connections
+exclude external workbook links. Macros count the public Subs eligible for the
+Macros dialog, by static parsing without running code. An unreadable part or
+VBA compile error produces Unknown or At least N and an explanation.
+
+M111 remains in progress. The accessibility checker and
 Allow Edit Ranges remain open. Spelling of unmodelled drawing-object text
 follows M109; AutoCorrect and the remaining advanced proofing options belong
 to M113's Options work. See [the parity tracker](plans/excel-parity.md).

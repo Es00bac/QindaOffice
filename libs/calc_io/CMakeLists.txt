@@ -20,6 +20,7 @@
 # and validation kind, kept rules byte for byte, every print setting,
 # scenarios and data tables. Qt Core+Gui + KArchive.
 add_library(calc_io STATIC
+    src/xlsx_inventory.h src/xlsx_inventory.cpp src/xlsx_inventory_drawing.cpp src/xlsx_inventory_internal.h
     src/xlsx_bridge.h
     src/xlsx_threads.h src/xlsx_read_threads.cpp src/xlsx_write_threads.cpp
     src/xlsx_print_assets.cpp

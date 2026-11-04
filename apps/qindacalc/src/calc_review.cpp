@@ -20,6 +20,8 @@ CalcReview::CalcReview(CalcHost *host) : QObject(host), m_host(host)
     settings.setValue(QStringLiteral("calc/review/personId"), m_author.id);
     connect(host->spreadsheetDocument(), &SpreadsheetDocument::contentChanged, this, &CalcReview::changed);
     connect(host, &CalcHost::cursorChanged, this, &CalcReview::changed);
+    connect(host->spreadsheetDocument(), &SpreadsheetDocument::contentChanged, this, &CalcReview::statisticsChanged);
+    connect(host, &CalcHost::sheetsChanged, this, &CalcReview::statisticsChanged);
 }
 int CalcReview::sheetOf(const QString &id) const
 {
@@ -277,6 +279,8 @@ void CalcReview::createActions(Quick::ActionModel *model)
         connect(action, &Quick::ActionEntry::triggered, this, [this, run] { if (!m_host->m_syncing) run(); });
         return action;
     };
+    auto *statistics = make(ActionId::kCalcWorkbookStatistics, tr("Workbook &Statistics…"), "list-ordered", [this] { emit statisticsRequested(); });
+    statistics->setShortcut(QKeySequence(QStringLiteral("Ctrl+Shift+G")));
     auto *add = make(ActionId::kCalcNewComment, tr("New &Comment…"), "message-square-plus", [this] { emit commentsRequested(currentRoot()); });
     add->setShortcut(QKeySequence(QStringLiteral("Ctrl+Alt+M")));
     make(ActionId::kCalcShowComments, tr("Show Co&mments…"), "message-square", [this] {
@@ -306,6 +310,7 @@ void CalcReview::createActions(Quick::ActionModel *model)
 void CalcReview::insertMenus(Quick::MenuTree *tree)
 {
     using Quick::MenuNode;
+    tree->appendTo(QStringLiteral("calcReviewMenu"), MenuNode::action(QString::fromLatin1(ActionId::kCalcWorkbookStatistics)));
     tree->appendTo(QStringLiteral("calcReviewMenu"), MenuNode::separator());
     for (const char *id : {ActionId::kCalcNewComment, ActionId::kCalcShowComments, ActionId::kCalcPreviousComment,
                            ActionId::kCalcNextComment, ActionId::kCalcConvertNotes, ActionId::kCalcResolveComment,

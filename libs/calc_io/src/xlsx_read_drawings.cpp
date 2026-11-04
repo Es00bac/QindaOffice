@@ -43,6 +43,7 @@ struct Anchor {
     int toRowOff = 0;
     int widthPx = 0;
     int heightPx = 0;
+    bool supported = true; // a group is one opaque object, never its last picture
     QString chartRid;
     QString picRid; // a:blip r:embed — set when the anchor holds a picture
 };
@@ -58,7 +59,9 @@ Anchor readAnchor(QXmlStreamReader &reader, const QLatin1String &kind)
         const auto token = reader.readNext();
         if (token == QXmlStreamReader::StartElement) {
             const QStringView name = reader.name();
-            if (name == QLatin1String("from")) {
+            if (name == QLatin1String("grpSp")) {
+                anchor.supported = false;
+            } else if (name == QLatin1String("from")) {
                 section = Section::From;
             } else if (name == QLatin1String("to")) {
                 section = Section::To;
@@ -313,6 +316,7 @@ void readSheetDrawings(const QString &packagePath, Workbook *wb, qint32 sheetInd
             : QLatin1String("oneCellAnchor");
         const Anchor anchor = readAnchor(reader, kind);
         --depth; // readAnchor consumed the anchor's end tag
+        if (!anchor.supported) continue; // the carry stage owns the whole group
         QSize size = anchorSize(anchor, sheet);
         if (!anchor.picRid.isEmpty()) {
             const QString mediaPart =

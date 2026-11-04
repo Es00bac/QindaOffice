@@ -10,6 +10,7 @@ QtObject {
     property var gridHost: null
     property SpellingDialog spelling: SpellingDialog { host: root.host; hostItem: root.hostItem }
     property ThreadCommentsDialog comments: ThreadCommentsDialog { host: root.host; hostItem: root.hostItem }
+    property WorkbookStatisticsDialog statistics: WorkbookStatisticsDialog { host: root.host; hostItem: root.hostItem }
     property Connections spellingRequests: Connections {
         target: root.host.spelling
         function onBeginRequested() {
@@ -34,5 +35,6 @@ QtObject {
     property Connections requests: Connections {
         target: root.host.review
         function onCommentsRequested(id) { root.comments.load(id); root.comments.open() }
+        function onStatisticsRequested() { root.statistics.load(); root.statistics.open() }
     }
 }

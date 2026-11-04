@@ -10,6 +10,7 @@ set(qindacalc_qml
     qml/CalcRibbonLayout.qml
     qml/ChartDialog.qml
     qml/SpellingDialog.qml
+    qml/WorkbookStatisticsDialog.qml
     qml/ThreadCommentsDialog.qml
     qml/CalcReviewDialogs.qml
     qml/CommentDialog.qml
@@ -163,6 +164,7 @@ qt_add_qml_module(qindacalc_app
         src/calc_spelling.cpp src/calc_spelling.h src/calc_spelling_edit.cpp
         src/calc_proof_text.h src/calc_proof_scan.cpp src/calc_proof_edit.cpp
         src/calc_review.cpp src/calc_review.h
+        src/calc_review_statistics.cpp
         src/calc_host.cpp src/calc_host.h
         src/calc_host_ai.cpp
         src/calc_host_completion.cpp

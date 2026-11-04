@@ -441,7 +441,8 @@ QtObject {
         ] },
         { id: "review", label: qsTr("Review"), keyTip: "R", groups: [
             { id: "reviewProofing", label: qsTr("Proofing"), items: [
-                { action: "calcSpellingAction", size: "large" }] },
+                { action: "calcSpellingAction", size: "large" },
+                { action: "calcWorkbookStatisticsAction", size: "large" }] },
             { id: "reviewComments", label: qsTr("Comments"), items: [
                 { action: "calcNewCommentAction", size: "large" },
                 { action: "calcShowCommentsAction", size: "large" },

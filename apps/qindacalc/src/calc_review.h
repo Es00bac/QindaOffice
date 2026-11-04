@@ -19,6 +19,9 @@ public:
     void insertMenus(Quick::MenuTree *tree);
     void sync(Quick::ActionModel *model);
     [[nodiscard]] QVariantList threads() const;
+    // A read-only snapshot of live cells plus retained metadata. sheet=-1 uses
+    // the active sheet; picking a sheet in Statistics does not activate it.
+    Q_INVOKABLE QVariantMap statisticsState(int sheet = -1) const;
     Q_INVOKABLE QVariantMap threadState(const QString &rootId) const;
     Q_INVOKABLE QVariantMap post(const QString &rootId, const QString &text, const QString &author);
     Q_INVOKABLE QString editMessage(const QString &id, const QString &text);
@@ -34,6 +37,8 @@ public:
 signals:
     void changed();
     void commentsRequested(const QString &rootId);
+    void statisticsRequested();
+    void statisticsChanged();
 private:
     [[nodiscard]] int sheetOf(const QString &id) const;
     [[nodiscard]] QString currentRoot() const;

@@ -7132,3 +7132,40 @@ temporary XDG directories, so personal-word persistence is actually exercised.
 The complete M111 milestone and Excel parity program remain open. Opaque
 object text, AutoCorrect and advanced proofing settings are tracked with their
 drawing-object/Options dependencies; live desktop validation remains manual.
+
+## M111 Workbook Statistics component gates (D-128)
+
+All **eight selected suites passed** on 2026-11-04 with offscreen/software UI
+and the ECMA schema directory enabled for package tests. Builds inherited the
+configured parallelism unchanged (`portageq envvar MAKEOPTS`: `-j24 -l24`);
+parallel tests used the corresponding job/load limits. No installation or live
+desktop launch was performed.
+
+- `tst_calc_io_inventory`: sparse data/formula/spill counts, explicit cell and
+  whole-column formatting, merges/table/PivotTable extents, native drawings,
+  conversations versus replies and compatibility notes, control identities
+  joined across worksheet/VML/DrawingML, moved/deleted retained anchors,
+  grouped pictures preserved whole through schema-checked save/reopen, one
+  AlternateContent representation, VML groups, current/deleted connection
+  ownership, and unreadable/unknown metadata reported as incomplete.
+- `tst_calc_statistics_ui`: current sheet and workbook totals, hidden and chart
+  sheets, no active-sheet/undo/recovery changes from inspection, edit/undo/redo
+  updates, static public-Sub counts without execution, compile-error lower
+  bounds, unreadable VBA as Unknown, Ctrl+Shift+G, selector and action reopening.
+- `tst_calc_io_images`, `tst_calc_io_xlcharts`, `tst_calc_io_chartsheets` and
+  `tst_calc_io_carry_sheet`: image/native-chart and retained-part regressions.
+- `tst_calc_menu_export` and `tst_calc_ui`: desktop tree validator, resolved
+  action IDs, existing structural fixtures and all-tab ribbon reachability at
+  1280/520, including the new Statistics button.
+
+Inspected `M111-statistics-*` and `M111-statistics-definitions-*` PNGs in
+`/home/cabewse/scratch/qqo/xl/review` at 1280/520 in sloom-dark/light. Checked
+column alignment, wrapped labels/definitions, scrolling, the incomplete-count
+explanation and the Close button. The main-window fixtures are unchanged.
+Run logs: `/tmp/qindacalc-statistics-gates.log` (7/7) and
+`/tmp/qindacalc-statistics-ui-regression.log` (1/1).
+
+Statistics is complete as a Review component. The accessibility checker and
+Allow Edit Ranges, along with the other parity milestones and recorded
+follow-ups, remain required work. The retained-object inventory does not yet
+provide alt-text editing or a claim that a workbook is accessible.

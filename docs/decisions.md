@@ -55,7 +55,7 @@ following [Microsoft's print modes](https://support.microsoft.com/en-us/excel/pr
 extension schema tests, hand-built Excel packages, recovery compatibility,
 real-window review/clipboard tests, PDF text checks and 1280/520 dark/light
 grabs cover this component. See [verification](verification.md#m111-comment-thread-component-gates-d-128).
-The complete milestone remains open: accessibility checker, workbook statistics
+The complete milestone remains open: accessibility checker
 and Allow Edit Ranges are next. Native mention authoring and cloud notifications
 are not implemented.
 
@@ -84,6 +84,38 @@ temporary XDG directories, exercising actual settings persistence.
 Proofing of opaque graphics remains coupled to M109. AutoCorrect, file-address
 skipping and the remaining advanced proofing options remain with M113's Options
 work; these are explicit remaining parity work, not claims of completion.
+
+**Workbook Statistics component.** Review ▸ Workbook Statistics and
+`Ctrl+Shift+G` expose sheet/workbook counts, following
+[Microsoft's statistics fields](https://support.microsoft.com/en-us/excel/check-workbook-statistics).
+The read-only `calc_io::workbookInventory` combines current sparse cells,
+formatting, tables, PivotTables and annotations with current native charts and
+pictures and referenced retained drawing parts. It follows OPC relationships,
+selects one Markup Compatibility representation, joins worksheet/VML/DrawingML
+control identities and maps retained anchors through the structural journal.
+A group counts once as an object; its chart/picture members count in their
+respective categories. Header/footer VML and comment note shapes are excluded.
+The image reader leaves whole groups opaque rather than treating a nested
+picture as the group and losing its other children on save.
+
+Counts include hidden and chart sheets. Comments count root conversations,
+excluding replies and their legacy note proxies. Last cell is the bounding
+corner of live data/formulas, nondefault cell/row/column formatting, merges,
+tables and PivotTable extents; drawings and notes do not extend it. This follows
+the [data-or-formatting last-cell rule](https://support.microsoft.com/en-us/excel/locate-and-reset-the-last-cell-on-a-worksheet).
+Connections combine retained non-owned connection IDs with current text-query
+IDs, excluding removed owned connections and external workbook links.
+Macros use the Macros dialog's public-Sub eligibility and parse without an
+application host or execution. Unreadable/unsupported metadata produces a
+lower bound or Unknown plus an explanation. Picking a statistics sheet does
+not change the workbook, active sheet, undo stack or macro-consent state.
+
+The inventory is revision-scoped, read-only and Qt Core/Gui-only. Its retained
+object descriptors also provide a boundary for the upcoming accessibility
+checker; this component does not implement that checker or alt-text editing.
+The [Statistics gates](verification.md#m111-workbook-statistics-component-gates-d-128)
+cover inventory, save/reopen preservation, live UI, macro parsing and the
+1280/520 dark/light layouts.
 
 ## D-137: Filter using the selected cell (M108 follow-up)
 
