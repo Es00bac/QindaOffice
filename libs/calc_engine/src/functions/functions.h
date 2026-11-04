@@ -234,7 +234,7 @@ struct EvalContext {
     CellAddr here; // the cell being evaluated (ROW()/COLUMN() with no args)
     // LET bindings in scope (upper-case name → value or range), consulted
     // before the workbook's named ranges.
-    QHash<QString, Arg> locals;
+    QHash<QString, Arg> locals = {};
     // Defined names being expanded around this evaluation (D-069): a name
     // whose body refers back to itself stops at a fixed depth as #NAME?
     // instead of recursing until the stack runs out.

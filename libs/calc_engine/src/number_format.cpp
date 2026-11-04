@@ -83,19 +83,15 @@ bool NumberFormat::isDateTime() const
     return m_sections != nullptr && !m_sections->empty() && m_sections->front().isDate;
 }
 
-FormattedText NumberFormat::formatNumber(double number) const
+// Which section of a format shows `number`, as Excel picks it: by sign
+// (positive; negative; zero), or by the sections' [conditions], a trailing
+// text section never being one. `negativeSection` says whether the section
+// was chosen for a negative number, so the number's own sign is not shown
+// (the format carries it). Shared by formatNumber and roundedToDisplay, so
+// Precision as Displayed rounds to exactly what is shown (M104 over M107).
+static qsizetype pickSection(const std::vector<Section> &sections, double number, bool *negativeSection)
 {
-    const auto general = [number] { return FormattedText{NumFmt::generalText(number), std::nullopt, -1, QChar()}; };
-    if (!m_valid || isGeneral() || m_sections == nullptr) {
-        return general();
-    }
-    const std::vector<Section> &sections = *m_sections;
     const qsizetype count = qsizetype(sections.size());
-    // A format of text alone takes numbers as General.
-    if (count == 1 && sections.front().isText) {
-        return general();
-    }
-    // ---- which section ----
     bool conditional = false;
     for (qsizetype i = 0; i < qMin<qsizetype>(count, 3); ++i) {
         conditional = conditional || sections.at(i).condition.has_value();
@@ -105,7 +101,7 @@ FormattedText NumberFormat::formatNumber(double number) const
         --numeric; // the text section is no number section
     }
     qsizetype pick = 0;
-    bool negativeSection = false; // the sign belongs to the format, not to the number
+    *negativeSection = false;
     if (!conditional) {
         if (numeric == 1) {
             pick = 0;
@@ -114,7 +110,7 @@ FormattedText NumberFormat::formatNumber(double number) const
         } else {
             pick = number > 0 ? 0 : number < 0 ? 1 : 2;
         }
-        negativeSection = pick == 1 && number < 0;
+        *negativeSection = pick == 1 && number < 0;
     } else {
         pick = numeric - 1;
         for (qsizetype i = 0; i < numeric; ++i) {
@@ -129,8 +125,25 @@ FormattedText NumberFormat::formatNumber(double number) const
                 break;
             }
         }
-        negativeSection = pick == 1 && number < 0 && !sections.at(1).condition.has_value();
+        *negativeSection = pick == 1 && number < 0 && !sections.at(1).condition.has_value();
     }
+    return pick;
+}
+
+FormattedText NumberFormat::formatNumber(double number) const
+{
+    const auto general = [number] { return FormattedText{NumFmt::generalText(number), std::nullopt, -1, QChar()}; };
+    if (!m_valid || isGeneral() || m_sections == nullptr) {
+        return general();
+    }
+    const std::vector<Section> &sections = *m_sections;
+    const qsizetype count = qsizetype(sections.size());
+    // A format of text alone takes numbers as General.
+    if (count == 1 && sections.front().isText) {
+        return general();
+    }
+    bool negativeSection = false; // the sign belongs to the format, not to the number
+    const qsizetype pick = pickSection(sections, number, &negativeSection);
     const Section &section = sections.at(pick);
     FormattedText out;
     out.colour = section.colour;
@@ -157,35 +170,53 @@ FormattedText NumberFormat::formatNumber(double number) const
 
 double NumberFormat::roundedToDisplay(double number) const
 {
-    if (!m_valid || isGeneral() || m_sections.isEmpty() || !std::isfinite(number)) {
+    if (!m_valid || isGeneral() || m_sections == nullptr || m_sections->empty() || !std::isfinite(number)) {
         return number;
     }
-    const int sectionCount = m_sections.size();
-    const Section *section = nullptr;
-    if (number > 0 || (number == 0 && sectionCount < 3)) {
-        section = &m_sections.first();
-    } else if (number < 0 && sectionCount >= 2) {
-        section = &m_sections.at(1);
-    } else {
-        section = &m_sections.at(qMin(2, sectionCount - 1));
+    const std::vector<Section> &sections = *m_sections;
+    if (sections.size() == 1 && sections.front().isText) {
+        return number; // text alone shows numbers as General
     }
-    if (section->isText || section->scientific) {
+    bool negativeSection = false;
+    const Section &section = sections.at(pickSection(sections, number, &negativeSection));
+    if (section.isText || section.isGeneral || section.scientific || section.fraction) {
         return number;
     }
-    if (section->isDate) {
+    const auto has = [&section](std::initializer_list<NumFmt::Tok> kinds) {
+        for (const NumFmt::Token &token : section.tokens) {
+            for (const NumFmt::Tok kind : kinds) {
+                if (token.kind == kind) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    };
+    using NumFmt::Tok;
+    if (section.isDate) {
         // A date without a time of day shows its day only.
-        const QString pattern = section->datePattern.toLower();
-        const bool hasTime = pattern.contains(QLatin1Char('h')) || pattern.contains(QLatin1Char('s'))
-            || pattern.contains(QLatin1String("am/pm")) || pattern.contains(QLatin1Char('['));
+        const bool hasTime = has({Tok::Hour, Tok::Minute, Tok::Second, Tok::AmPm, Tok::ElapsedH, Tok::ElapsedM,
+                                  Tok::ElapsedS});
         return hasTime ? number : std::floor(number);
     }
-    if (section->integerDigits == 0 && section->decimals == 0) {
+    // The decimals shown: the digit placeholders after the point.
+    int digits = 0;
+    int decimals = 0;
+    bool afterPoint = false;
+    for (const NumFmt::Token &token : section.tokens) {
+        if (token.kind == Tok::Point) {
+            afterPoint = true;
+        } else if (token.kind == Tok::Digit0 || token.kind == Tok::DigitHash || token.kind == Tok::DigitQ) {
+            ++digits;
+            decimals += afterPoint ? 1 : 0;
+        }
+    }
+    if (digits == 0) {
         return number; // a literal section
     }
     // Excel works on 15 significant digits: 1.005 shows as 1.01.
     const auto fifteen = [](double v) { return QString::number(v, 'g', 15).toDouble(); };
-    const double scale = section->percent ? 100.0 : 1.0;
-    const int decimals = qMax(0, section->decimals);
+    const double scale = std::pow(100.0, section.percents) / std::pow(1000.0, section.scaleCommas);
     const double factor = std::pow(10.0, decimals);
     const double scaled = fifteen(fifteen(number * scale) * factor);
     return fifteen(std::round(scaled) / factor / scale);
