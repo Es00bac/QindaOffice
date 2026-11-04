@@ -33,6 +33,8 @@ QQuickRootItem#CalcWindow
                     QQuickRectangle#tabFocus_0 [hidden]
               QQuickRectangle#boxFocusRing [hidden]
             Flex#dockZone_overlay [hidden]
+            IconButton#autoFillOptionsButton [hidden]
+            IconButton#pasteOptionsButton [hidden]
             MacroNoticeBar#macroNoticeBar [hidden]
               Button#enableContentButton [hidden]
               Button#trustDocumentButton [hidden]

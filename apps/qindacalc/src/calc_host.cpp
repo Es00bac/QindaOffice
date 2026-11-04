@@ -198,9 +198,14 @@ void CalcHost::wireGrid()
     connect(m_grid, &SpreadsheetItem::editCommitted, this, &CalcHost::commitInput);
     connect(m_grid, &SpreadsheetItem::clearRequested, this, [this](const CellRange &) {
         // The Delete key clears the contents of every selected area and keeps the formats (M106).
-        m_document->clearAreas(m_editing->areas(), ClearWhat::Contents);
+        const QList<CellRange> areas = m_editing->areas();
+        m_document->clearAreas(areas, ClearWhat::Contents);
         refreshGrid();
-        if (m_macros) m_macros->cellsEdited(m_document->activeSheet(), range); // M114: Worksheet_Change
+        // M114: Worksheet_Change for what was cleared — once per area, as the
+        // object model has no multi-area Range (Excel passes them as one Target).
+        for (const CellRange &area : areas) {
+            if (m_macros) m_macros->cellsEdited(m_document->activeSheet(), area);
+        }
     });
     connect(m_grid, &SpreadsheetItem::columnWidthChanged, this, [this](int col, qreal px) {
         m_document->setColumnWidths({qint32(col)}, px);
