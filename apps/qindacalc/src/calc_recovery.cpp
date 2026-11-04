@@ -273,7 +273,7 @@ QByteArray snapshotToJson(const WorkbookSnapshot &snapshot)
     }
     root.insert(QStringLiteral("names"), names);
     root.insert(QStringLiteral("definedNames"), definedNamesToJson(snapshot.definedNames));
-    root.insert(QStringLiteral("source"), sourceToJson(snapshot.source));
+    root.insert(QStringLiteral("source"), withVba(sourceToJson(snapshot.source), snapshot.vba)); // + M114's project
     root.insert(QStringLiteral("protection"), workbookProtectionToJson(snapshot.protection));
     root.insert(QStringLiteral("pivotCaches"), pivotCachesToJson(snapshot.pivotCaches)); // M74
     root.insert(QStringLiteral("customViews"), customViewSpecsToJson(snapshot.customViews)); // M82
@@ -421,7 +421,7 @@ bool snapshotFromJson(const QByteArray &json, WorkbookSnapshot *out, QString *er
     }
     // Absent in payloads written before M61; an old one simply has none.
     snapshot.definedNames = definedNamesFromJson(root.value(QStringLiteral("definedNames")).toArray());
-    snapshot.source = sourceFromJson(root.value(QStringLiteral("source")).toObject());
+    snapshot.source = sourceFromJson(vbaFromSource(root.value(QStringLiteral("source")).toObject(), &snapshot.vba));
     snapshot.protection = workbookProtectionFromJson(root.value(QStringLiteral("protection")).toObject());
     snapshot.pivotCaches = pivotCachesFromJson(root.value(QStringLiteral("pivotCaches")).toArray()); // M74
     snapshot.customViews = customViewSpecsFromJson(root.value(QStringLiteral("customViews")).toArray()); // M82

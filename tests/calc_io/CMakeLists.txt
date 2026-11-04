@@ -85,3 +85,7 @@ qqo_add_calc_io_test(tst_calc_io_solver)
 qqo_add_calc_io_test(tst_calc_io_sparklines)
 
 qqo_add_calc_io_test(tst_calc_io_pivot_m90)
+
+# M114 (D-131): VBA projects read into the model, carried untouched, written
+# again when edited; LibreOffice imports a written project's modules.
+qqo_add_calc_io_test(tst_calc_io_vba vba_project office_cfb)

@@ -201,6 +201,9 @@ void DocumentHost::save()
     }
     m_pending = Pending::Save;
     m_pendingPath = path;
+    if (!confirmSave(path, false)) {
+        return;
+    }
     if (ensureWritableTarget(path)) {
         performSave(path);
     }
@@ -258,8 +261,42 @@ void DocumentHost::saveAsPathChosen(const QUrl &url, const QString &selectedFilt
     }
     m_pending = Pending::SaveAs;
     m_pendingPath = path;
+    if (!confirmSave(path, true)) {
+        return;
+    }
     if (ensureWritableTarget(path)) {
         performSave(path);
+    }
+}
+
+bool DocumentHost::confirmSave(const QString &path, bool saveAs)
+{
+    if (!beforeSave(path, saveAs)) {
+        m_pending = Pending::None;
+        finishSave(false);
+        return false;
+    }
+    const QString question = saveFormatQuestion(path);
+    if (question.isEmpty()) {
+        return true;
+    }
+    emit saveFormatConsentRequested(path, question);
+    return false;
+}
+
+void DocumentHost::resolveSaveFormat(bool proceed)
+{
+    if (m_pending == Pending::None) {
+        return;
+    }
+    if (!proceed) {
+        // Excel's No: back to Save As, to choose another file type.
+        m_pending = Pending::None;
+        saveAs();
+        return;
+    }
+    if (ensureWritableTarget(m_pendingPath)) {
+        performSave(m_pendingPath);
     }
 }
 
@@ -350,6 +387,9 @@ bool DocumentHost::requestClose()
     if (m_closeAuthorized) {
         emit closing(this);
         return true;
+    }
+    if (!beforeClose()) {
+        return false; // M114: the app refused (Workbook_BeforeClose set Cancel)
     }
     if (m_drive->uploading) {
         // Closing now would drop the upload; the window closes once it is done.

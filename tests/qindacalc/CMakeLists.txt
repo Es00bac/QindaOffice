@@ -58,3 +58,16 @@ foreach(name IN ITEMS tst_calc_window tst_calc_print_ui tst_calc_overflow_ui tst
 endforeach()
 
 target_link_libraries(tst_calc_m90_ui PRIVATE office_ooxml KF6::Archive)
+
+# M114 (D-131): macros, the Visual Basic editor, macro security and the
+# Developer tab through the window; its .xlsm is calc_io's Excel package
+# builder around a project vba_project writes.
+add_executable(tst_calc_macros_ui tst_calc_macros_ui.cpp calc_test_support.h calc_m78_support.h)
+target_link_libraries(tst_calc_macros_ui PRIVATE qindacalc_app qindacalc_appplugin Qt6::Test office_ooxml KF6::Archive vba_project)
+target_include_directories(tst_calc_macros_ui PRIVATE ${PROJECT_SOURCE_DIR}/apps ${PROJECT_SOURCE_DIR}/tests)
+target_compile_definitions(tst_calc_macros_ui PRIVATE QQO_FIXTURE_DIR="${PROJECT_SOURCE_DIR}/tests/qml_fixtures")
+qqo_set_strict_warnings(tst_calc_macros_ui)
+qqo_desktop_runtime(tst_calc_macros_ui)
+add_test(NAME tst_calc_macros_ui COMMAND tst_calc_macros_ui)
+set_tests_properties(tst_calc_macros_ui PROPERTIES
+    ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")

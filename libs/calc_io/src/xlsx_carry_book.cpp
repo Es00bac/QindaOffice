@@ -292,9 +292,9 @@ void carryWorkbookParts(Context &ctx, CarryState &state)
         if (kind == QLatin1String("pivotCacheDefinition") && !state.keptCacheParts.contains(target)) {
             continue; // no kept pivot table uses it
         }
-        if (kind == QLatin1String("vbaProject") && !ctx.manifest().macroEnabled) {
-            ctx.warn(QObject::tr("The workbook's macros (its VBA project) cannot be kept in an .xlsx file; save it as an "
-                                 "Excel Macro-Enabled Workbook (.xlsm) to keep them."));
+        // M114 (D-131): an .xlsx keeps no project (xlsx_write.cpp says so),
+        // and a project written from the model replaces the source's.
+        if (kind == QLatin1String("vbaProject") && (!ctx.manifest().macroEnabled || !ctx.manifest().vbaProject.isEmpty())) {
             continue;
         }
         const bool slicerCache = kind == QLatin1String("slicerCache") || kind == QLatin1String("timelineCache");

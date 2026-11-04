@@ -2,8 +2,11 @@
 #pragma once
 
 // MS-CFB (Compound File Binary format) reader: the container of Outlook .msg
-// files (msg_reader.cpp). Read-only, whole file in memory, versions 3
-// (512-byte sectors) and 4 (4096-byte sectors).
+// files (office_mail's msg_reader.cpp) and of a macro workbook's VBA project
+// (xl/vbaProject.bin, vba_project). Read-only, whole file in memory,
+// versions 3 (512-byte sectors) and 4 (4096-byte sectors). Moved here from
+// office_mail in M114 (D-131) so calc_io can read VBA projects without
+// depending on the mail library; cfb_writer.h is its counterpart.
 //
 // AGENT-GUARD: the input is UNTRUSTED (a mail attachment or a file the user
 // picked). Every sector number, offset, size and directory link is checked;
@@ -20,7 +23,7 @@
 #include <QList>
 #include <QString>
 
-namespace QindaOffice::Mail {
+namespace QindaOffice::Cfb {
 
 class CfbReader {
 public:
@@ -38,6 +41,11 @@ public:
         int left = -1;
         int right = -1;
         quint32 startSector = 0;   // first sector (a mini sector when size < 4096)
+        // M114 (D-131): the storage's class id (16 bytes, MS-CFB 2.6.3) and
+        // state bits, so a rewrite (cfb_writer.h) keeps a UserForm
+        // designer's storage as Office wrote it.
+        QByteArray clsid;
+        quint32 stateBits = 0;
     };
 
     // Parses the header, the DIFAT (header entries and DIFAT sectors), the
@@ -96,4 +104,4 @@ private:
     QList<QList<int>> m_children;      // per storage id, in tree order
 };
 
-} // namespace QindaOffice::Mail
+} // namespace QindaOffice::Cfb

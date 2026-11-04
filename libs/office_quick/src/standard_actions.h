@@ -294,6 +294,11 @@ inline const char kCalcSparklineClearGroup[] = "calcSparklineClearGroupAction";
 inline const char kCalcTableRename[] = "calcTableRenameAction";
 inline const char kCalcTableResize[] = "calcTableResizeAction";
 inline const char kCalcPivotCalculatedField[] = "calcPivotCalculatedFieldAction";
+// M114 (D-131): the Developer tab's Code group — Visual Basic (Alt+F11),
+// Macros (Alt+F8), Macro Security.
+inline const char kCalcVisualBasic[] = "calcVisualBasicAction";
+inline const char kCalcMacros[] = "calcMacrosAction";
+inline const char kCalcMacroSecurity[] = "calcMacroSecurityAction";
 
 // QindaShow commands.
 inline const char kShowFillColor[] = "showFillColorAction";

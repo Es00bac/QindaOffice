@@ -30,6 +30,13 @@ QQuickRootItem#CalcWindow
                     QQuickRectangle#tabFocus_0 [hidden]
               QQuickRectangle#boxFocusRing [hidden]
             Flex#dockZone_overlay [hidden]
+            MacroNoticeBar#macroNoticeBar [hidden]
+              Button#enableContentButton [hidden]
+              Button#trustDocumentButton [hidden]
+              IconButton#noticeDismiss [hidden]
+              Label#noticeText [hidden]
+              Label#noticeTitle [hidden]
+              QQuickRectangle#boxFocusRing [hidden]
             ScrollBar#gridHScroll
             ScrollBar#gridSplitHScroll [hidden]
             ScrollBar#gridSplitVScroll [hidden]
@@ -120,6 +127,7 @@ QQuickRootItem#CalcWindow
             CommandSearch#ribbonCommandSearch
               IconButton#fieldClear [hidden]
           QQuickTabButton#ribbonTab_data
+          QQuickTabButton#ribbonTab_developer
           QQuickTabButton#ribbonTab_file
           QQuickTabButton#ribbonTab_home
           QQuickTabButton#ribbonTab_insert

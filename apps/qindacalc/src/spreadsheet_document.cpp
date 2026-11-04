@@ -52,7 +52,8 @@ bool SpreadsheetDocument::loadStaged(const QString &path, QString *error)
     CalcEng::Workbook fresh;
     bool ok = false;
     m_stagedWarnings.clear();
-    // .xlsm is the same package with a VBA project (kept, never run: D-075).
+    // .xlsm is the same package with a VBA project (D-075; read, edited and
+    // run with the owner's consent since M114, D-131).
     if (path.endsWith(QLatin1String(".xlsx"), Qt::CaseInsensitive)
         || path.endsWith(QLatin1String(".xlsm"), Qt::CaseInsensitive)) {
         ok = CalcEng::IO::readXlsxFile(path, &fresh, error, &m_stagedWarnings);

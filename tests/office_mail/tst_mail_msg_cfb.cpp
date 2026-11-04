@@ -12,6 +12,7 @@
 #include <QTest>
 
 using namespace QindaOffice::Mail;
+using QindaOffice::Cfb::CfbReader; // office_cfb since M114 (D-131)
 using namespace QindaOffice::Mail::Test;
 
 namespace {

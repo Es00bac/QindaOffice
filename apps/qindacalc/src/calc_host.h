@@ -40,10 +40,13 @@ class ModelCatalog;
 
 namespace QindaOffice::Apps::QindaCalc {
 
+class CalcMacros; // M114 (calc_macros.h): kept out of this header, which most of the app includes
+
 class CalcHost : public Quick::DocumentHost {
     Q_OBJECT
     QML_ELEMENT
     QML_UNCREATABLE("Created by the application.")
+    Q_MOC_INCLUDE("calc_macros.h")
     Q_PROPERTY(QStringList sheetNames READ sheetNames NOTIFY sheetsChanged)
     Q_PROPERTY(int activeSheet READ activeSheet WRITE setActiveSheet NOTIFY sheetsChanged)
     Q_PROPERTY(QString cursorText READ cursorText NOTIFY cursorChanged)
@@ -77,6 +80,8 @@ class CalcHost : public Quick::DocumentHost {
     Q_PROPERTY(QindaOffice::Apps::QindaCalc::CalcSparklines *sparklines READ sparklines CONSTANT)
     // M90: Table Design's Table Name for the table under the cursor ("" outside one).
     Q_PROPERTY(QString tableName READ tableName NOTIFY cursorChanged)
+    // M114 (D-131): macros — the Developer tab, the editor, security (calc_macros.h).
+    Q_PROPERTY(QindaOffice::Apps::QindaCalc::CalcMacros *macros READ macros CONSTANT)
 public:
     CalcHost();
     ~CalcHost() override;
@@ -173,6 +178,7 @@ public:
     [[nodiscard]] Ai::AssistantController *assistant() const { return m_assistant; }
     [[nodiscard]] CalcSolver *solver() const { return m_solver; }
     [[nodiscard]] CalcSparklines *sparklines() const { return m_sparklines; }
+    [[nodiscard]] CalcMacros *macros() const { return m_macros; }
     // ---- M90: Table Design (calc_host_m90.cpp): "" or Excel's message ----
     [[nodiscard]] QString tableName() const;
     Q_INVOKABLE QVariantList pivotCalculatedFields() const;
@@ -379,6 +385,12 @@ protected:
     // M78 (D-087): the sheet's paper and orientation (calc_print.cpp).
     [[nodiscard]] bool printPrefersLandscape() const override;
     [[nodiscard]] std::optional<QPageLayout> printPageLayout() const override;
+    // M114 (D-131): Workbook_BeforeSave / BeforeClose, and Excel's question
+    // before a workbook with macros is saved in a macro-free format
+    // (calc_host_macros.cpp).
+    [[nodiscard]] bool beforeSave(const QString &path, bool saveAs) override;
+    [[nodiscard]] QString saveFormatQuestion(const QString &path) const override;
+    [[nodiscard]] bool beforeClose() override;
 
 private:
     // calc_host.cpp
@@ -469,6 +481,7 @@ private:
     // calculated fields — their commands, menus and enabled state.
     friend class CalcSolver;
     friend class CalcSparklines;
+    friend class CalcMacros;
     void createM90Actions();
     void insertM90Menus();
     void syncM90FromCursor();
@@ -492,6 +505,7 @@ private:
     QString m_condPreset; // the rule kind a gallery command opens the rule dialog on
     CalcSolver *m_solver = nullptr;         // M90: Data ▸ Solver
     CalcSparklines *m_sparklines = nullptr; // M90: Insert ▸ Sparklines, the Sparkline tab
+    CalcMacros *m_macros = nullptr;         // M114: macros and the Developer tab
 };
 
 } // namespace QindaOffice::Apps::QindaCalc

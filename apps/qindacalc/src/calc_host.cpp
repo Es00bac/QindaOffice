@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "calc_host.h"
+#include "calc_macros.h"
 
 #include "calc_clipboard.h"
 #include "spreadsheet_item.h"
@@ -60,6 +61,11 @@ CalcHost::CalcHost()
     createCondFormatActions(); // every conditional-format command (M78)
     createViewActions();       // Split, New Window, Custom Views (M82)
     createM90Actions();        // Solver, sparklines, table design (M90)
+    m_macros = new CalcMacros(this); // M114: the Developer tab (calc_macros.h)
+    m_macros->createActions(actions());
+    connect(this, &DocumentHost::saveFinished, m_macros, [this](bool ok) {
+        if (ok) m_macros->saved();
+    });
     createAssistant();
     insertMenus();
     insertFeatureMenus();
@@ -69,6 +75,7 @@ CalcHost::CalcHost()
     insertDataToolMenus();
     insertViewMenus();
     insertM90Menus();
+    m_macros->insertMenus(menuTree());
     wireEditCommands();
     // Undo of a sheet insert/delete (or a load) changes the sheet list.
     connect(m_document, &SpreadsheetDocument::structureChanged, this, [this] {
@@ -79,7 +86,10 @@ CalcHost::CalcHost()
     });
     // Data edits change what charts show: their CONTENTS re-render, the
     // windows stay where the user put them (chartsChanged is a refresh).
-    connect(m_document, &SpreadsheetDocument::contentChanged, this, [this] { emit chartsChanged(); });
+    connect(m_document, &SpreadsheetDocument::contentChanged, this, [this] {
+        emit chartsChanged();
+        if (m_macros) m_macros->contentChanged(); // M114: undone code, Worksheet_Calculate
+    });
     // A lossy-but-successful save (CSV keeps one sheet) has to be visible.
     connect(m_document, &SpreadsheetDocument::saveWarning, this,
             [this](const QString &text) { showStatusMessage(text, 12000); });
@@ -104,7 +114,14 @@ CalcHost::CalcHost()
     updateSelectionStatus();
 }
 
-CalcHost::~CalcHost() = default;
+CalcHost::~CalcHost()
+{
+    // AGENT-GUARD: macros go first, while the document they detach their
+    // functions from still exists (as a QObject child they would be
+    // deleted after this class's members).
+    delete m_macros;
+    m_macros = nullptr;
+}
 
 const Sheet &CalcHost::sheet() const
 {
@@ -150,12 +167,15 @@ void CalcHost::wireGrid()
         syncFromCursor();
         emit cursorChanged();
     });
-    connect(m_grid, &SpreadsheetItem::selectionChanged, this,
-            [this](const CellRange &) { updateSelectionStatus(); });
+    connect(m_grid, &SpreadsheetItem::selectionChanged, this, [this](const CellRange &range) {
+        updateSelectionStatus();
+        if (m_macros) m_macros->selectionMoved(m_document->activeSheet(), range); // M114: Worksheet_SelectionChange
+    });
     connect(m_grid, &SpreadsheetItem::editCommitted, this, &CalcHost::commitInput);
     connect(m_grid, &SpreadsheetItem::clearRequested, this, [this](const CellRange &range) {
         m_document->clearCells(range);
         refreshGrid();
+        if (m_macros) m_macros->cellsEdited(m_document->activeSheet(), range); // M114: Worksheet_Change
     });
     connect(m_grid, &SpreadsheetItem::columnWidthChanged, this, [this](int col, qreal px) {
         m_document->setColumnWidths({qint32(col)}, px);
@@ -212,6 +232,7 @@ void CalcHost::commitInput(const CellAddr &addr, const QString &input)
         m_document->applyInput(addr, input);
     }
     refreshGrid();
+    if (m_macros) m_macros->cellsEdited(m_document->activeSheet(), {addr, addr}); // M114: Worksheet_Change
 }
 
 void CalcHost::documentReplaced()
@@ -232,6 +253,7 @@ void CalcHost::documentReplaced()
     if (!warnings.isEmpty()) {
         showStatusMessage(warnings.join(QLatin1Char(' ')), 15000);
     }
+    if (m_macros) m_macros->documentReplaced(); // M114: consent is withdrawn for a new document
 }
 
 // ---- sheets --------------------------------------------------------------------

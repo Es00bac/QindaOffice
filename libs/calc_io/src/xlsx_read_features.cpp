@@ -4,6 +4,7 @@
 #include "xlsx_read_features.h"
 
 #include "xlsx_parts.h"
+#include "xlsx_vba.h"
 
 #include "workbook.h"
 
@@ -284,6 +285,7 @@ void readWorkbookFeatures(QXlsx::ZipReader &zip, Workbook *wb)
         Q_UNUSED(target);
         wb->source.macroEnabled = wb->source.macroEnabled || type.endsWith(QLatin1String("/vbaProject"));
     }
+    readVbaProject(zip, wb); // M114 (D-131): the project's modules into Workbook::vba
 }
 
 } // namespace QindaOffice::Calc::IO

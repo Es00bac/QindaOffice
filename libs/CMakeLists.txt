@@ -1,5 +1,13 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
+# M114 (D-131): MS-CFB compound files (Outlook .msg, VBA projects).
+add_subdirectory(office_cfb)
+# M114 (D-131): VBA projects ([MS-OVBA]) over office_cfb, and the VBA
+# language (vba_runtime).
+add_subdirectory(vba_project)
+add_subdirectory(vba_runtime)
 add_subdirectory(calc_engine)
+# M114 (D-131): Excel's object model for VBA over calc_engine.
+add_subdirectory(calc_vba)
 add_subdirectory(calc_io)
 add_subdirectory(office_core)
 # Office Open XML foundation (M60, D-068): packages, XML, themes.

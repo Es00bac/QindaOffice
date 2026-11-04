@@ -9,7 +9,7 @@
 #include <cstring>
 #include <limits>
 
-namespace QindaOffice::Mail {
+namespace QindaOffice::Cfb {
 namespace {
 
 // MS-CFB 2.1: special sector numbers and directory ids.
@@ -181,6 +181,8 @@ bool CfbReader::loadDirectory(quint32 firstSector, QString *why)
                 entry.right = directoryLink(le32(m_file, e + 72));
                 entry.child = directoryLink(le32(m_file, e + 76));
                 entry.startSector = le32(m_file, e + 116);
+                entry.clsid = m_file.mid(e + 80, 16);
+                entry.stateBits = le32(m_file, e + 96);
                 const quint64 low = le32(m_file, e + 120);
                 const quint64 high = le32(m_file, e + 124);
                 // MS-CFB 2.6.3: version 3 writers may leave garbage in the high dword.
@@ -378,4 +380,4 @@ const CfbReader::Entry *CfbReader::entry(int id) const
     return &m_entries.at(id);
 }
 
-} // namespace QindaOffice::Mail
+} // namespace QindaOffice::Cfb

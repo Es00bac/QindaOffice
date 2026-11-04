@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "xlsx_post.h"
+#include "xlsx_vba.h"
 
 #include "xlsx_post_book.h"
 #include "xlsx_post_cells.h"
@@ -380,6 +381,11 @@ bool applyPatchManifest(QByteArray *package, const PatchManifest &manifest, QStr
     // M66 (D-075, D-068 rule 2): the parts the engine does not model, from
     // the package the workbook came from, wired to the parts written above.
     if (!applyCarry(&parts, manifest, tableSources, &drawingPartCount, error)) {
+        return false;
+    }
+    // M114 (D-131): a VBA project whose code changed, written from the model
+    // (the carry stage left the source's behind).
+    if (!applyVbaProject(&parts, manifest, error)) {
         return false;
     }
 

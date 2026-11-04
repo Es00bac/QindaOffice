@@ -126,6 +126,22 @@ Arg evalLet(const NodePtr &node, EvalContext &ctx)
     return evalArg(node->args.at(int(count) - 1), scope);
 }
 
+// M114 (D-131): a name the registry does not know is a VBA user-defined
+// function when the host has one (user_functions.h), #NAME? otherwise. Its
+// arguments keep their references — Excel hands a UDF a Range — and are
+// never lifted: the function sees what the cell wrote.
+static Arg evalUserCall(const NodePtr &node, EvalContext &ctx)
+{
+    if (ctx.host == nullptr || !ctx.host->hasUserFunction(node->text)) {
+        return Err::Name;
+    }
+    FunctionSpec spec;
+    spec.maxArgs = 255;
+    spec.preserveRefArgs = true;
+    const QVector<Arg> args = buildCallArgs(node, spec, ctx);
+    return ctx.host->callUserFunction(node->text, args, ctx);
+}
+
 bool isLetCall(const NodePtr &node)
 {
     return node->kind == Node::Kind::Call && node->text.compare(QLatin1String("LET"), Qt::CaseInsensitive) == 0;
@@ -141,7 +157,7 @@ Arg evalCallArg(const NodePtr &node, EvalContext &ctx)
     const QHash<QString, FunctionSpec> &registry = functionRegistry();
     const auto it = registry.constFind(node->text.toUpper());
     if (it == registry.constEnd()) {
-        return Err::Name;
+        return evalUserCall(node, ctx);
     }
     const FunctionSpec &spec = it.value();
     if (node->args.size() < spec.minArgs || node->args.size() > spec.maxArgs) {
@@ -341,7 +357,7 @@ Value evalNode(const NodePtr &node, EvalContext &ctx)
         const QHash<QString, FunctionSpec> &registry = functionRegistry();
         const auto it = registry.constFind(node->text.toUpper());
         if (it == registry.constEnd()) {
-            return Err::Name;
+            return scalarFromArg(ctx, evalUserCall(node, ctx)); // M114
         }
         const FunctionSpec &spec = it.value();
         if (node->args.size() < spec.minArgs || node->args.size() > spec.maxArgs) {

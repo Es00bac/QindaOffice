@@ -133,6 +133,7 @@ OfficeWindow {
         canvas: Tk.Flex {
             direction: Tk.Flex.Column
             gap: 0
+            MacroNoticeBar { host: window.calc } // M114: macros disabled until enabled
             Tk.Box {
                 objectName: "formulaBar"
                 color: Tk.Theme.color.surface
@@ -402,6 +403,7 @@ OfficeWindow {
     CalcToolDialogs { id: tools; host: window.calc; hostItem: window.contentItem; manager: condFormat }
     CalcSolverDialogs { host: window.calc; hostItem: window.contentItem } // M90: Data ▸ Solver
     CalcSparklineDialogs { host: window.calc; hostItem: window.contentItem } // M90: sparklines, Table Design
+    CalcMacroDialogs { host: window.calc; hostItem: window.contentItem; parentWindow: window } // M114: Developer
     ValidationDialog { id: validation; host: window.calc }
     CommentDialog { id: commentDialog; onCommentApplied: function(text) { window.calc.setCommentText(text) } }
     FilterPopover { id: filterPopover; onFilterApplied: function(column, kept) { window.calc.applyFilterValues(column, kept) } }

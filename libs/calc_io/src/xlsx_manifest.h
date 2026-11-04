@@ -206,6 +206,11 @@ struct PatchManifest {
         ImageSpec spec;
     };
     QList<ImagePatch> images;
+
+    // ---- M114 (D-131): macros (xlsx_vba.h) ----
+    // xl/vbaProject.bin written from the model because its code changed;
+    // empty: the source's project is carried as read (or there is none).
+    QByteArray vbaProject;
 };
 
 } // namespace QindaOffice::Calc::IO

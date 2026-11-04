@@ -7,6 +7,8 @@
 #include "eval.h"
 #include "custom_view.h"
 #include "sheet.h"
+#include "user_functions.h"
+#include "vba_store.h"
 
 #include <QDateTime>
 
@@ -273,6 +275,25 @@ public:
     // The source package's theme and document properties (D-069).
     WorkbookSource source;
 
+    // ---- M114 (D-131): macros (vba_store.h, user_functions.h) ----
+    // The VBA project: document state like the sheets (undo, recovery).
+    WorkbookVba vba;
+    // The user-defined functions of the enabled macros, or null (then a
+    // call to an unknown name is #NAME?). Setting it — or calling
+    // userFunctionsChanged after the code changed — marks the cells that
+    // call a volatile UDF volatile and recalculates every cell that calls a
+    // name the registry does not know. Runtime state, never copied by undo.
+    void setUserFunctions(std::shared_ptr<UserFunctionProvider> provider);
+    [[nodiscard]] const std::shared_ptr<UserFunctionProvider> &userFunctions() const { return m_userFunctions; }
+    void userFunctionsChanged();
+    // EvalHost: the provider's answers (the registry is asked first).
+    [[nodiscard]] bool hasUserFunction(const QString &name) const override;
+    [[nodiscard]] Arg callUserFunction(const QString &name, const QVector<Arg> &args,
+                                       const EvalContext &ctx) const override;
+    // A formula's volatility: a volatile built-in function, or a volatile
+    // user-defined function while macros are enabled.
+    [[nodiscard]] bool formulaIsVolatile(const NodePtr &ast) const;
+
 private:
     static Value parseLiteral(const QString &input, bool *isFormula, NodePtr *ast,
                               QString *formulaText);
@@ -312,6 +333,7 @@ private:
     // recalculations they cause must not start another round.
     bool m_computingTables = false;
     QHash<CellKey, SpillState> m_spills; // anchor → its spill (see spillAt)
+    std::shared_ptr<UserFunctionProvider> m_userFunctions; // M114
     int m_batchDepth = 0;
     QSet<CellKey> m_batchEdited;
     // The recalculation an edit asks for: none while bulk loading, deferred

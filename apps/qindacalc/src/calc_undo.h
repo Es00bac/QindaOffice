@@ -75,6 +75,7 @@ struct WorkbookSnapshot {
     CalcEng::WorkbookProtection protection; // M66 (D-075)
     QList<CalcEng::PivotCache> pivotCaches; // M74 (D-083)
     QList<CalcEng::CustomViewSpec> customViews; // M82 (D-091)
+    CalcEng::WorkbookVba vba;                   // M114 (D-131): the macros
     qint32 activeSheet = 0;
 };
 

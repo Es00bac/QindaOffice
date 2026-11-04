@@ -33,8 +33,9 @@ namespace QindaOffice::Calc::IO {
 [[nodiscard]] std::unique_ptr<QXlsx::Document> writeXlsx(const Workbook &wb, QString *error = nullptr);
 
 // Convenience: write to a file path. A path ending in .xlsm writes a macro-
-// enabled workbook (keeping the source's VBA project, never running it);
-// `warnings` (M66) receives what this save had to leave behind.
+// enabled workbook with the workbook's VBA project (the source's bytes when
+// untouched, written anew when edited: xlsx_vba.h, D-131); `warnings` (M66)
+// receives what this save had to leave behind.
 [[nodiscard]] bool writeXlsxFile(const Workbook &wb, const QString &path, QString *error = nullptr,
                                  QStringList *warnings = nullptr);
 
