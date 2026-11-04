@@ -67,6 +67,34 @@ Each is one branch and one milestone commit (AGENTS.md). Lanes marked
 | **M115** (D-132) Connected data, bring your own key | WEBSERVICE, IMAGE from the web, STOCKHISTORY and stock/currency data types from a provider the owner chooses, COPILOT/TRANSLATE/DETECTLANGUAGE through the owner's own AI providers (D-052) | M102 |
 | **M116** (D-133) Get & Transform | Power Query editor over a documented M subset, DataMashup read and written, queries loaded to tables and refreshed | M108 |
 
+## Status after the first build (2026-11-03)
+
+Eleven milestones landed and were integrated on `int/excel-parity`, then
+released as one snapshot. The owner paused the program there: M109–M113,
+M115 and M116 are **not started**. What each landed milestone still leaves
+open (each decision entry has the detail):
+
+| Milestone | State | Still open |
+| --- | --- | --- |
+| M99 (D-115) | done | formatting characters inside a cell while typing (needs a rich inline text field in QindaTK); slantDashDot drawn without its slant |
+| M100 (D-116) | done | ODDFPRICE/ODDFYIELD verified by Microsoft's examples and identities only (LibreOffice lacks them) |
+| M101 (D-117) | done | FORECAST.ETS fits noisy data with its own optimiser (Microsoft publishes none), so values differ from Excel there; Excel's 30 % missing-data limit not enforced |
+| M102 (D-118) | done | trim references on whole rows and function results; XPath variables, `id()` and namespace axes; PIVOTBY's column field names; the `_xlfn._TRO_*` file spelling is unconfirmed |
+| M103 (D-119) | done | link sources other than `.xlsx`/`.xlsm`; DDE and OLE links kept but never updated; external references inside rules, validations and charts are not evaluated |
+| M104 (D-121) | done | R1C1 reference style, Apply Names, the error smart tag, per-argument help, stepping into LAMBDA bodies, Show Formulas widening columns; with iteration off a cycle shows `Err:522`, not Excel's 0 |
+| M105 (D-122) | done | 3-D charts drawn flat; selecting an element by clicking inside a chart; per-point formatting in the UI; charts in QindaCalc's own print/PDF path |
+| M106 (D-123) | done | Paste Picture / Linked Picture; Cut is an immediate clear (only a drag-move carries references); copying several areas at once |
+| M107 (D-124) | done | the 60 built-in table styles are reconstructed from Excel's families (borders and stripes may differ); Move or Copy within one workbook; en-US separators; the Format Painter skips merges, validation and comments |
+| M108 (D-125) | done | ToolPak chart outputs and New Workbook output; fixed-width text files; a text import into a plain range is kept but not refreshable; Filter by Selected Cell's Value |
+| M114 (D-131) | done | Record Macro, form controls, the Add-ins group, Step Into, `Class_Terminate` / `Implements` / `RaiseEvent` / `WithEvents` |
+
+Integration (the merges of the eleven branches) also fixed what only showed
+once the lanes met: VBA functions in cells reaching the host after named
+LAMBDAs, a chart selection outliving its chart, two copies of the chart
+writer in one archive, Precision as Displayed on the rewritten number
+formats, Find Next on Excel's Shift+F4 (F3 is Paste Names), the Sort
+dialog's custom lists and Forecast Sheet's chart on the shared models.
+
 ## Outside the suite, and why
 
 - **Data Model, Power Pivot, OLAP and the CUBE functions**: they need the
