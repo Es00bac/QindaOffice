@@ -1380,14 +1380,41 @@ exclude external workbook links. Macros count the public Subs eligible for the
 Macros dialog, by static parsing without running code. An unreadable part or
 VBA compile error produces Unknown or At least N and an explanation.
 
-Picture and chart alternate titles, descriptions and decorative flags are now
+### Check Accessibility
+
+Review ▸ Check Accessibility lists errors and warnings for missing or
+placeholder alt text, table headers and structure, default sheet names, blank
+sheets, red-only negative number formats and worksheet text contrast. Select
+a finding to read its explanation, then use Go to or the offered fix. The
+check refreshes after edits while open. Large result sets have Previous/Next
+pages; counts include every finding. Hidden sheets are inspected, and must be
+unhidden before navigating to their cells.
+
+Fixes add header rows, rename sheets, unmerge cells, change negative-number
+formats or use black text on white. Number-format previews show both signs.
+The contrast fix also changes rich-text colors and overrides conditional
+formatting in the selected cell; other cells keep their behavior. Each fix
+is one undo step. Sheet/workbook protection and stale findings refuse changes
+with a reason. Blank-sheet deletion keeps at least one visible sheet.
+
+Use All Drawing Objects to edit an existing description, alternate title or
+decorative status, including retained shapes/groups and controls. A group's
+description summarizes its members. Modern/fallback representations are
+edited together. Legacy VML supports title/description and retains its layout;
+requesting a decorative flag it cannot store is refused before changing it.
+
+Picture and chart alternate titles, descriptions and decorative flags are
 retained through XLSX saves, chart moves, undo and recovery. Metadata edits to
 carried charts preserve unrelated drawing extensions and chart content. Older
 recovery journals recover this metadata when the source object can be matched
 unambiguously; otherwise the recovery notice asks you to review its alt text.
-The accessibility checker and alt-text editor are still being implemented.
+Contrast checks include rich text, conditional formats and table/PivotTable
+colors. Inspection reads cached cell values and cannot call macro providers.
+Unavailable conditional-format functions and unreadable retained parts produce
+coverage notices. Review drawing text, images of text, rights-management
+permissions and color-only meaning manually; a check cannot certify that all
+content is accessible.
 
-M111 remains in progress. The accessibility checker and
-Allow Edit Ranges remain open. Spelling of unmodelled drawing-object text
+M111 remains in progress. Allow Edit Ranges remains open. Spelling of unmodelled drawing-object text
 follows M109; AutoCorrect and the remaining advanced proofing options belong
 to M113's Options work. See [the parity tracker](plans/excel-parity.md).

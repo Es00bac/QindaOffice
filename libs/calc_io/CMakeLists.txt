@@ -21,6 +21,7 @@
 # scenarios and data tables. Qt Core+Gui + KArchive.
 add_library(calc_io STATIC
     src/xlsx_drawing_info.h src/xlsx_drawing_info.cpp
+    src/xlsx_accessibility_edit.h src/xlsx_accessibility_edit.cpp
     src/xlsx_inventory.h src/xlsx_inventory.cpp src/xlsx_inventory_drawing.cpp src/xlsx_inventory_internal.h
     src/xlsx_bridge.h
     src/xlsx_threads.h src/xlsx_read_threads.cpp src/xlsx_write_threads.cpp
@@ -32,6 +33,7 @@ add_library(calc_io STATIC
     src/xlsx_carry_context.cpp
     src/xlsx_carry_context.h
     src/xlsx_carry_drawing.cpp
+    src/xlsx_vml_parts.h src/xlsx_vml_parts.cpp
     src/xlsx_carry_phases.h
     src/xlsx_carry_read.cpp
     src/xlsx_carry_sheet.cpp

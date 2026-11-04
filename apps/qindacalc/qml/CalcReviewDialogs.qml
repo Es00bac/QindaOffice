@@ -11,6 +11,11 @@ QtObject {
     property SpellingDialog spelling: SpellingDialog { host: root.host; hostItem: root.hostItem }
     property ThreadCommentsDialog comments: ThreadCommentsDialog { host: root.host; hostItem: root.hostItem }
     property WorkbookStatisticsDialog statistics: WorkbookStatisticsDialog { host: root.host; hostItem: root.hostItem }
+    property AccessibilityDialog accessibility: AccessibilityDialog { host: root.host; hostItem: root.hostItem }
+    property Connections accessibilityRequests: Connections {
+        target: root.host.review.accessibility
+        function onDialogRequested() { root.accessibility.load(); root.accessibility.open() }
+    }
     property Connections spellingRequests: Connections {
         target: root.host.spelling
         function onBeginRequested() {

@@ -148,6 +148,12 @@ inline const char kCalcDeleteComment[] = "calcDeleteCommentAction";
 // M111: dictionary-backed proofing and its persistent dialog commands.
 inline const char kCalcSpelling[] = "calcSpellingAction";
 inline const char kCalcWorkbookStatistics[] = "calcWorkbookStatisticsAction";
+inline const char kCalcCheckAccessibility[] = "calcCheckAccessibilityAction";
+inline const char kCalcAccessibilityRefresh[] = "calcAccessibilityRefreshAction";
+inline const char kCalcAccessibilityGoTo[] = "calcAccessibilityGoToAction";
+inline const char kCalcAccessibilityApply[] = "calcAccessibilityApplyAction";
+inline const char kCalcAccessibilityPrevious[] = "calcAccessibilityPreviousAction";
+inline const char kCalcAccessibilityNext[] = "calcAccessibilityNextAction";
 inline const char kCalcSpellIgnoreOnce[] = "calcSpellIgnoreOnceAction";
 inline const char kCalcSpellIgnoreAll[] = "calcSpellIgnoreAllAction";
 inline const char kCalcSpellAddWord[] = "calcSpellAddWordAction";

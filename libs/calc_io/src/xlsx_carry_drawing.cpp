@@ -15,6 +15,7 @@
 
 #include "xlsx_carry_phases.h"
 #include "xlsx_drawing_info.h"
+#include "xlsx_vml_parts.h"
 
 #include "xlsx_xml.h"
 
@@ -71,16 +72,9 @@ bool carryVmlShapes(Context &ctx, const DestSheet &dest, const QString &sourceVm
                     QString *error)
 {
     const QString text = QString::fromUtf8(ctx.source().data(sourceVml));
-    static const QRegularExpression shapePattern(QStringLiteral("<v:shape\\s[\\s\\S]*?</v:shape>"));
-    static const QRegularExpression objectType(QStringLiteral("ObjectType=\"([^\"]*)\""));
-    QStringList shapes;
-    auto it = shapePattern.globalMatch(text);
-    while (it.hasNext()) {
-        const QString shape = it.next().captured(0);
-        if (objectType.match(shape).captured(1) != QLatin1String("Note")) {
-            shapes.append(shape); // a control or an OLE object; notes are written anew
-        }
-    }
+    const auto parsed = vmlParts(text);
+    if (!parsed.error.isEmpty()) { if (error) *error = parsed.error; return false; }
+    const auto &shapes = parsed.objects;
     if (shapes.isEmpty()) {
         return true;
     }
@@ -88,7 +82,10 @@ bool carryVmlShapes(Context &ctx, const DestSheet &dest, const QString &sourceVm
     QString destVml = dest.patch->vmlNumber > 0 && !dest.patch->commentCells.isEmpty()
         ? QStringLiteral("xl/drawings/vmlDrawing%1.vml").arg(dest.patch->vmlNumber)
         : QString();
-    const int block = ctx.allocateVmlBlocks(int(shapes.size() / 1024) + 1);
+    const int blockCount = qMax(1, (int(parsed.shapeIds.size()) + 1023) / 1024);
+    const int block = ctx.allocateVmlBlocks(blockCount);
+    QStringList allocatedBlocks;
+    for (int b = 0; b < blockCount; ++b) allocatedBlocks.append(QString::number(block + b));
     bool created = false;
     QString target;
     if (destVml.isEmpty() || !ctx.hasPart(destVml)) {
@@ -97,7 +94,7 @@ bool carryVmlShapes(Context &ctx, const DestSheet &dest, const QString &sourceVm
         target = QStringLiteral("<xml xmlns:v=\"urn:schemas-microsoft-com:vml\" xmlns:o=\"urn:schemas-microsoft-com:office:office\""
                                 " xmlns:x=\"urn:schemas-microsoft-com:office:excel\"><o:shapelayout v:ext=\"edit\">"
                                 "<o:idmap v:ext=\"edit\" data=\"%1\"/></o:shapelayout></xml>")
-                     .arg(block);
+                     .arg(allocatedBlocks.join(QLatin1Char(',')));
         created = true;
         if (!attachToSheet(ctx, dest, kVmlType, destVml, QStringLiteral("legacyDrawing"),
                            {QStringLiteral("legacyDrawingHF"), QStringLiteral("drawingHF"), QStringLiteral("picture"),
@@ -115,42 +112,26 @@ bool carryVmlShapes(Context &ctx, const DestSheet &dest, const QString &sourceVm
             return true;
         }
         QStringList blocks = match.captured(2).split(QLatin1Char(','), Qt::SkipEmptyParts);
-        for (int b = 0; b <= int(shapes.size() / 1024); ++b) {
-            blocks.append(QString::number(block + b));
-        }
+        blocks.append(allocatedBlocks);
         target.replace(match.capturedStart(2), match.capturedLength(2), blocks.join(QLatin1Char(',')));
     }
     // New ids, the relationship ids of their pictures, and the shape types
     // they use that the target does not define yet.
-    static const QRegularExpression idPattern(QStringLiteral("_x0000_s(\\d+)"));
-    static const QRegularExpression relId(QStringLiteral("o:relid=\"([^\"]*)\""));
-    static const QRegularExpression typeRef(QStringLiteral("type=\"#([^\"]*)\""));
+    for (int i = 0; i < parsed.shapeIds.size(); ++i) shapeIds->insert(parsed.shapeIds.at(i), QString::number(block * 1024 + i + 1));
     QString inserted;
-    QSet<QString> types;
-    for (int k = 0; k < shapes.size(); ++k) {
-        QString shape = shapes.at(k);
-        const QString oldId = idPattern.match(shape).captured(1);
-        const QString newId = QString::number(block * 1024 + k + 1);
-        if (!oldId.isEmpty()) {
-            shapeIds->insert(oldId, newId);
-            shape.replace(QStringLiteral("_x0000_s") + oldId, QStringLiteral("_x0000_s") + newId);
-        }
-        for (auto rel = relId.globalMatch(shapes.at(k)); rel.hasNext();) {
-            const QString id = rel.next().captured(1);
-            shape.replace(QStringLiteral("o:relid=\"%1\"").arg(id),
-                          QStringLiteral("o:relid=\"%1\"").arg(ctx.copyRelationship(sourceVml, id, destVml)));
-        }
-        types.insert(typeRef.match(shape).captured(1));
-        inserted += shape;
+    for (const auto &shape : shapes) {
+        const auto rewritten = rewriteVmlObject(shape, *shapeIds, [&](const QString &id) { return ctx.copyRelationship(sourceVml, id, destVml); }, error);
+        if (!rewritten) return false;
+        inserted += *rewritten;
     }
     QString shapeTypes;
-    for (const QString &type : std::as_const(types)) {
+    auto types = parsed.typeRefs.values();
+    std::sort(types.begin(), types.end());
+    for (const QString &type : types) {
         if (type.isEmpty() || target.contains(QStringLiteral("id=\"%1\"").arg(type))) {
             continue;
         }
-        const QRegularExpression definition(QStringLiteral("<v:shapetype\\s[^>]*id=\"%1\"[\\s\\S]*?</v:shapetype>")
-                                                .arg(QRegularExpression::escape(type)));
-        shapeTypes += definition.match(text).captured(0);
+        shapeTypes += parsed.types.value(type);
     }
     const qsizetype close = target.lastIndexOf(QLatin1String("</xml>"));
     if (close < 0) {

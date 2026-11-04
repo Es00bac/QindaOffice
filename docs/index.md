@@ -20,7 +20,7 @@ lists what exists today.
 - [Excel parity program](plans/excel-parity.md) — D-120: the 2026-11-03
   survey of what QindaCalc lacks next to Excel, how it is verified without
   Excel, milestones M99–M116 and what stays outside the suite.
-- [QindaCalc Review](qindacalc.md#m111-review-in-progress) — M111/D-128 in progress: native threaded comments, F7 spelling with dictionary languages, batch corrections and editor selections, live sheet/workbook statistics, and native drawing accessibility metadata persistence; remaining Review tools are tracked explicitly.
+- [QindaCalc Review](qindacalc.md#m111-review-in-progress) — M111/D-128 in progress: native threaded comments, F7 spelling, live workbook statistics and Check Accessibility with undoable fixes and object alt-text editing; Allow Edit Ranges remains open.
 - [QindaCalc pending Cut/Paste](qindacalc.md#pending-cut-and-paste-m106-follow-up-d-135) — D-135: source-preserving Cut, reference-tracking Paste and Insert Cut Cells, cancellation, and one-step undo.
 - [QindaCalc](qindacalc.md) — M114/D-131: macros, the Visual Basic editor and the
   Developer tab; D-137 adds Filter by Selection (value/color/font/icon). M108/D-125 ([data tools](qindacalc.md#m108-data-tools)): Sort

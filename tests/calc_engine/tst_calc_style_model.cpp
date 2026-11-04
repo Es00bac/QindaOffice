@@ -26,6 +26,7 @@ private slots:
     void styleColorComparesWithPlainRgbByPaintedColour();
     void richTextStaysUntilTheCellIsRetyped();
     void richTextRefusesAMismatchedCell();
+    void richTextChangesDetachSharedCellSnapshots();
     void phoneticReadsGuidesAndFallsBackToText();
     void tabColorIsSheetState();
 };
@@ -315,6 +316,32 @@ void CalcStyleModelTest::tabColorIsSheetState()
     QCOMPARE(sheet.tabColor()->tint, 0.4);
     sheet.setTabColor(std::nullopt);
     QVERIFY(!sheet.tabColor().has_value());
+}
+
+void CalcStyleModelTest::richTextChangesDetachSharedCellSnapshots()
+{
+    Workbook book;
+    book.addSheet(QStringLiteral("Snapshot"));
+    const CellAddr at{0, 0};
+    book.setCellValue(0, at, QStringLiteral("plain bold"));
+    const auto original = boldSecondWord();
+    const auto originalColor = original->runs.last().font.color;
+    QVERIFY(book.setRichText(0, at, original));
+    const auto before = book.sheetAt(0).cells();
+    auto changed = std::make_shared<RichText>(*original);
+    changed->runs.last().font.color = Rgb{0, 0, 0};
+    QVERIFY(book.setRichText(0, at, changed));
+    QVERIFY(before.value(at.key()).rich == original);
+    QVERIFY(before.value(at.key()).rich->runs.last().font.color == originalColor);
+    QVERIFY(book.sheetAt(0).cellAt(at)->rich == changed);
+    const auto edited = book.sheetAt(0).cells();
+    QVERIFY(book.setRichText(0, at, nullptr));
+    QVERIFY(book.sheetAt(0).cellAt(at)->rich == nullptr);
+    QVERIFY(edited.value(at.key()).rich == changed);
+    QVERIFY(before.value(at.key()).rich == original);
+    const auto count = book.sheetAt(0).cells().size();
+    QVERIFY(!book.setRichText(0, {20, 20}, original));
+    QCOMPARE(book.sheetAt(0).cells().size(), count);
 }
 
 int main(int argc, char *argv[])

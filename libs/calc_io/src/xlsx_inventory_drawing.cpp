@@ -242,6 +242,7 @@ struct Walker {
             item.sourcePath = path;
             item.parentKey = parent;
             item.name = node.attr(u"title");
+            item.title = node.attr(u"title");
             item.description = node.attr(u"alt");
             item.kind = isGroup ? Kind::Group : node.child(vml, u"imagedata") || node.name == QLatin1String("image") ? Kind::Image : Kind::Shape;
             if (controls.contains(id)) {

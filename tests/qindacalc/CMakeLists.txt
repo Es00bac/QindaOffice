@@ -28,7 +28,7 @@ foreach(name IN ITEMS tst_calc_window tst_calc_sample tst_calc_ui tst_calc_rules
                       tst_calc_formulas_audit_ui tst_calc_formulas_errors_ui tst_calc_formulas_calc_ui
                       tst_calc_format_dialog_ui tst_calc_styles_ui tst_calc_table_styles_ui
                       tst_calc_format_number_ui tst_calc_data_ui tst_calc_analysis_ui tst_calc_review_ui tst_calc_spelling_ui
-                      tst_calc_statistics_ui tst_calc_accessibility_ui)
+                      tst_calc_statistics_ui tst_calc_accessibility_ui tst_calc_accessibility_scan)
     add_executable(${name} ${name}.cpp calc_test_support.h calc_m78_support.h calc_format_support.h
                    calc_formulas_support.h)
     target_link_libraries(${name} PRIVATE qindacalc_app qindacalc_appplugin Qt6::Test)

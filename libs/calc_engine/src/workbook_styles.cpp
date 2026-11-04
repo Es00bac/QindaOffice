@@ -4,6 +4,7 @@
 // keeps beside its plain value. Split from workbook.cpp for size; the
 // declarations are in workbook.h.
 #include "workbook.h"
+#include <utility>
 
 namespace QindaOffice::Calc {
 
@@ -43,18 +44,19 @@ void Workbook::replaceStyles(const QVector<CellStyle> &styles)
 
 bool Workbook::setRichText(qint32 sheet, const CellAddr &addr, RichTextPtr rich)
 {
-    Cell *cell = sheetAt(sheet).cellAt(addr);
+    const Cell *cell = std::as_const(sheetAt(sheet)).cellAt(addr);
     if (cell == nullptr || cell->hasFormula() || !isText(cell->value)) {
         return false;
     }
     if (rich == nullptr || rich->isTrivial()) {
-        cell->rich.reset();
-        return true;
-    }
-    if (!rich->runs.isEmpty() && rich->plainText() != std::get<QString>(cell->value)) {
+        rich.reset();
+    } else if (!rich->runs.isEmpty() && rich->plainText() != std::get<QString>(cell->value)) {
         return false;
     }
-    cell->rich = std::move(rich);
+    // AGENT-GUARD: cellAt borrows the cell map without detaching it. Undo
+    // snapshots share that map; ensureCell is the write boundary, even when
+    // only the rich-text pointer (rather than the literal value) changes.
+    sheetAt(sheet).ensureCell(addr).rich = std::move(rich);
     return true;
 }
 

@@ -55,8 +55,7 @@ following [Microsoft's print modes](https://support.microsoft.com/en-us/excel/pr
 extension schema tests, hand-built Excel packages, recovery compatibility,
 real-window review/clipboard tests, PDF text checks and 1280/520 dark/light
 grabs cover this component. See [verification](verification.md#m111-comment-thread-component-gates-d-128).
-The complete milestone remains open: accessibility checker
-and Allow Edit Ranges are next. Native mention authoring and cloud notifications
+The complete milestone remains open: Allow Edit Ranges is next. Native mention authoring and cloud notifications
 are not implemented.
 
 **Spelling component.** F7 uses Sonnet Core, without its QWidget UI. Detached
@@ -111,8 +110,8 @@ lower bound or Unknown plus an explanation. Picking a statistics sheet does
 not change the workbook, active sheet, undo stack or macro-consent state.
 
 The inventory is revision-scoped, read-only and Qt Core/Gui-only. Its retained
-object descriptors also provide a boundary for the upcoming accessibility
-checker; this component does not implement that checker or alt-text editing.
+object descriptors also provide the boundary for the accessibility
+checker and alt-text editor described below.
 The [Statistics gates](verification.md#m111-workbook-statistics-component-gates-d-128)
 cover inventory, save/reopen preservation, live UI, macro parsing and the
 1280/520 dark/light layouts.
@@ -133,11 +132,59 @@ descriptions and decorative edits. Earlier recovery payloads hydrate missing
 metadata from retained chart identities and unambiguous image byte/anchor
 matches after the structural journal is mapped once. Known recovered edits
 always win. An ambiguous match remains unknown and produces a recovery warning,
-rather than assigning another object's description. This provides persistence
-for the upcoming checker/editor; it does not yet implement their UI or the
-worksheet accessibility rules. Full opaque drawing authoring remains M109.
+rather than assigning another object's description. These fields back the
+checker/editor below. Full opaque drawing authoring remains M109.
 See the [metadata gates](verification.md#m111-drawing-accessibility-metadata-gates-d-128)
 for file, schema, undo and recovery evidence.
+
+**Accessibility checker/editor.** Review ▸ Check Accessibility exposes a
+window-owned controller over detached, revision-scoped findings. It checks
+object descriptions, table headers, merged/overlapping cells, default sheet
+names, empty sheets, number formats that identify negatives only with red, and
+worksheet text contrast, following
+[Microsoft's checker rules](https://support.microsoft.com/en-us/accessibility/office-accessibility/rules-for-the-accessibility-checker).
+All findings contribute to counts; bounded pages of 2,000 remain fully
+reachable. Hidden sheets contribute without being unhidden by inspection.
+Navigation converts engine indices to visible-tab indices, including comment
+navigation past hidden tabs. Hidden conversations stay pinned in their editor.
+
+Contrast follows the grid's document colors, rich runs, table/PivotTable looks,
+number-format colors and conditional-format precedence. It uses unrounded
+[WCAG AA contrast thresholds](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html),
+including large text. Pattern colors and continuous gradient luminance are
+checked conservatively. A cached-value EvalHost blocks every macro-provider
+call during rule inspection, with a coverage notice for unavailable functions.
+The scanner neither changes document state nor calls macro providers.
+
+The dialog follows [findings and recommended actions](https://support.microsoft.com/en-us/accessibility/office-accessibility/improve-accessibility-with-the-accessibility-checker),
+with navigation and one-undo-step edits for descriptions/decorative status,
+headers, sheet names, unmerging, signed number formats and cell contrast.
+An All Drawing Objects view also edits existing descriptions. Retained drawing
+edits change only the relevant source part; other part bytes, relationships
+and content types remain identical. AlternateContent edits preflight and patch
+every representation together. Legacy VML retains its prefixes/layout and
+supports title/description; an unavailable decorative flag is refused before
+any change. Save carries whole legacy groups and self-closing primitives using
+XML-token boundaries instead of prefix-specific regular expressions. Inherited
+namespace declarations are materialized on each lexical fragment. Group-member
+IDs and media relationships are remapped when merging with notes; descriptions,
+opaque attribute values, prefixes and layout are preserved. Protection and
+stale revisions refuse without writing.
+
+Black-on-white fixes retain text and other cell properties, update rich run
+colors and, where needed, add a cell-specific rule that suppresses lower
+conditional formats in that cell. Other cells retain their rule order and
+behavior. This exposed a rich-text setter bypassing the cell map's copy-on-write
+boundary: `Workbook::setRichText` now mutates through `ensureCell`, preserving
+shared undo snapshots for all callers. The engine and real-window gates check
+exact restoration, including rich colors.
+
+Checks refresh after edits while the dialog is open. Applying a fix first
+checks the revision, so an index from a deleted object cannot edit its successor.
+The checker describes its scope and retained-part/function gaps; it does not
+certify accessibility. Drawing text, text embedded in images, IRM permissions
+and color-only meaning require manual review. Remaining drawing authoring and
+proofing dependencies stay with M109; Allow Edit Ranges remains open in M111.
 
 ## D-137: Filter using the selected cell (M108 follow-up)
 

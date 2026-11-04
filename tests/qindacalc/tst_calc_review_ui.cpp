@@ -35,6 +35,31 @@ void click(Scene &scene, const char *name)
 class CalcReviewUiTest : public QObject {
     Q_OBJECT
 private slots:
+    void commentNavigationSkipsHiddenTabsAndKeepsHiddenConversationsPinned()
+    {
+        Scene scene;
+        QVERIFY2(scene.ready(), qPrintable(scene.error));
+        auto &book = *scene.doc->workbook();
+        book.addSheet(QStringLiteral("Hidden"));
+        book.sheetAt(1).setHidden(true);
+        book.addSheet(QStringLiteral("Target"));
+        QString hiddenId, targetId;
+        const auto author = Calc::makeCommentPerson(QStringLiteral("Reviewer"));
+        for (int s : {1, 2}) {
+            auto comments = book.sheetAt(s).threadedComments();
+            QString id;
+            QCOMPARE(Calc::addCommentThread(&comments, {3, 1}, author, QStringLiteral("Check this cell"), &id), QString());
+            book.sheetAt(s).setThreadedComments(comments);
+            if (s == 1) hiddenId = id; else targetId = id;
+        }
+        scene.host.review()->showThread(targetId);
+        QCOMPARE(scene.doc->activeSheet(), 2);
+        QCOMPARE(scene.grid->cursorRow(), 3);
+        QCOMPARE(scene.grid->cursorCol(), 1);
+        scene.host.review()->showThread(hiddenId);
+        QCOMPARE(scene.doc->activeSheet(), 2);
+        QVERIFY(scene.host.review()->threadState(hiddenId).value(QStringLiteral("location")).toString().contains(QStringLiteral("hidden")));
+    }
     void conversationUndoRecoveryAndProtection()
     {
         Scene scene;

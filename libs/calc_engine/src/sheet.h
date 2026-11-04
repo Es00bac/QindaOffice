@@ -33,6 +33,8 @@ public:
     void setName(const QString &name) { m_name = name; }
 
     [[nodiscard]] const QHash<quint64, Cell> &cells() const { return m_cells; }
+    // Borrowed until the cell map changes. Does not detach shared snapshot
+    // data: mutate through ensureCell(), not through a borrowed cellAt pointer.
     [[nodiscard]] Cell *cellAt(const CellAddr &addr);
     [[nodiscard]] const Cell *cellAt(const CellAddr &addr) const;
     // Stores the cell; returns a pointer valid until the next mutation.

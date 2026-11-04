@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "calc_review.h"
+#include "calc_accessibility.h"
 #include "calc_host.h"
 #include "standard_actions.h"
 #include <QSettings>
@@ -10,7 +11,7 @@
 namespace QindaOffice::Apps::QindaCalc {
 using namespace QindaOffice::Calc;
 namespace ActionId = Quick::ActionId;
-CalcReview::CalcReview(CalcHost *host) : QObject(host), m_host(host)
+CalcReview::CalcReview(CalcHost *host) : QObject(host), m_host(host), m_accessibility(new CalcAccessibility(host, this))
 {
     QSettings settings;
     const QString name = settings.value(QStringLiteral("calc/review/author"), QString::fromLocal8Bit(qgetenv("USER"))).toString();
@@ -83,7 +84,8 @@ QVariantMap CalcReview::threadState(const QString &rootId) const
     if (s < 0 || s >= book.sheetCount()) { out.insert(QStringLiteral("missing"), true); return out; }
     const auto &state = book.sheetAt(s).threadedComments();
     const auto *root = commentById(state, rootId);
-    out.insert(QStringLiteral("location"), book.sheetName(s) + QLatin1Char('!') + addrText(root != nullptr ? root->cell : m_host->cursor()));
+    out.insert(QStringLiteral("location"), book.sheetName(s) + (book.sheetAt(s).isHidden() ? tr(" (hidden)") : QString())
+        + QLatin1Char('!') + addrText(root != nullptr ? root->cell : m_host->cursor()));
     out.insert(QStringLiteral("done"), root != nullptr && root->done);
     out.insert(QStringLiteral("error"), refusal(s));
     QVariantList messages;
@@ -256,7 +258,15 @@ void CalcReview::showThread(const QString &id)
 {
     const int s = sheetOf(id);
     if (s < 0) return;
-    m_host->setActiveSheet(s);
+    const auto &book = *m_host->spreadsheetDocument()->workbook();
+    if (book.sheetAt(s).isHidden()) {
+        m_host->showStatusMessage(tr("This conversation is on a hidden worksheet. Unhide the sheet to navigate to its cell."));
+        emit commentsRequested(id);
+        return;
+    }
+    int view = 0;
+    for (int before = 0; before < s; ++before) if (!book.sheetAt(before).isHidden()) ++view;
+    m_host->setActiveSheet(view);
     const auto *root = commentById(m_host->sheet().threadedComments(), id);
     if (root != nullptr && m_host->grid() != nullptr) m_host->grid()->setCursorCell(root->cell);
     emit commentsRequested(id);
@@ -274,6 +284,7 @@ void CalcReview::navigate(int step)
 }
 void CalcReview::createActions(Quick::ActionModel *model)
 {
+    m_accessibility->createActions(model);
     const auto make = [&](const char *id, const QString &label, const char *icon, const std::function<void()> &run) {
         auto *action = model->add(QString::fromLatin1(id), label, {}, QString::fromLatin1(icon));
         connect(action, &Quick::ActionEntry::triggered, this, [this, run] { if (!m_host->m_syncing) run(); });
@@ -309,6 +320,7 @@ void CalcReview::createActions(Quick::ActionModel *model)
 }
 void CalcReview::insertMenus(Quick::MenuTree *tree)
 {
+    m_accessibility->insertMenus(tree);
     using Quick::MenuNode;
     tree->appendTo(QStringLiteral("calcReviewMenu"), MenuNode::action(QString::fromLatin1(ActionId::kCalcWorkbookStatistics)));
     tree->appendTo(QStringLiteral("calcReviewMenu"), MenuNode::separator());

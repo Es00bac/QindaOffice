@@ -7165,10 +7165,10 @@ explanation and the Close button. The main-window fixtures are unchanged.
 Run logs: `/tmp/qindacalc-statistics-gates.log` (7/7) and
 `/tmp/qindacalc-statistics-ui-regression.log` (1/1).
 
-Statistics is complete as a Review component. The accessibility checker and
-Allow Edit Ranges, along with the other parity milestones and recorded
-follow-ups, remain required work. The retained-object inventory does not yet
-provide alt-text editing or a claim that a workbook is accessible.
+Statistics is complete as a Review component. At this checkpoint the
+accessibility checker and Allow Edit Ranges remained required work; the
+checker/editor gates below record the subsequent implementation. The inventory
+does not establish that a workbook is accessible.
 
 ## M111 drawing accessibility metadata gates (D-128)
 
@@ -7197,5 +7197,65 @@ The regression suites are `tst_calc_io_inventory`, `tst_calc_io_images`,
 `tst_calc_io_xlcharts`, `tst_calc_io_chartsheets`, `tst_calc_io_pivot`,
 `tst_calc_review_ui`, `tst_calc_statistics_ui` and `tst_calc_window`. The final
 run is `/tmp/qindacalc-accessibility-model-gates.log` (10/10). No QML layout or
-fixture changes were needed. The checker/editor, worksheet accessibility
-rules, Allow Edit Ranges and the rest of Excel parity remain open.
+fixture changes were needed. The checker/editor and worksheet accessibility
+rules were the next component, recorded below. Allow Edit Ranges and the rest
+of Excel parity remain open.
+
+## M111 accessibility checker/editor gates (D-128)
+
+The checker/editor and its regression gates passed on 2026-11-04. Builds used
+the configured parallelism unchanged (`portageq envvar MAKEOPTS`: `-j24 -l24`);
+parallel tests used the corresponding job/load limits. All UI runs were
+offscreen/software; package gates enabled the ECMA schemas. No installation,
+live desktop app, voice or model worker was used.
+
+- `tst_calc_accessibility_scan`: supported worksheet/object rules, deterministic
+  pages with full counts, an unchanged workbook snapshot, unrounded contrast
+  boundaries, large/bold/rich text, table styles, patterns/gradients,
+  conditional-format precedence, signed number formats and a macro provider
+  receiving zero queries or calls during inspection.
+- `tst_calc_accessibility_ui`: actual window/controller and button clicks,
+  hidden-sheet index mapping, stale refusals and automatic refresh, all fix
+  modes, protection, blank-sheet deletion constraints, exact one-step Undo of
+  rich/conditional colors, saved descriptions displayed in All Drawing Objects,
+  empty states, 2,006 findings reachable across pages, metadata recovery and
+  the existing native/old-journal persistence cases.
+- `tst_calc_style_model`: changing or clearing rich text detaches the cell map
+  before writing; shared snapshots retain their original text/font data.
+- `tst_calc_io_accessibility`: native and retained metadata, atomic
+  AlternateContent edits across Choice/Fallback, malformed fallback refusal,
+  byte-identical unrelated source parts, VML protection/decorative refusal,
+  schema-checked save/reopen of arbitrary-prefix self-closing shapes and whole
+  legacy groups, group-member ID remapping when merged with notes, unchanged
+  descriptions/opaque attributes, and embedded image relationships/bytes.
+- `tst_calc_review_ui`: comment navigation past hidden tabs and a hidden
+  conversation retaining the visible sheet, plus existing threaded-comment,
+  stale-command, recovery and save/carry regressions.
+- `tst_calc_ui` and `tst_calc_menu_export`: existing structural fixtures,
+  Review ribbon reachability at 1280/520, valid icons and desktop-validated
+  menu/action IDs. Other selected regression suites cover Statistics, spelling,
+  document windows, formatting, inventory, images, chart sheets, charts and the
+  common package/carry paths.
+
+The initial broad run passed 16 suites; the new core snapshot test's expected
+color was corrected to match its fixture (the fixture already has a theme
+color). The focused rerun passed all five suites including that test and the
+real-window rich Undo test: `/tmp/qindacalc-accessibility-fix-gates.log` (5/5).
+The latest UI/scan run is
+`/tmp/qindacalc-accessibility-editor-final-gates.log` (2/2). Final legacy carry,
+inventory, package and Review gates are
+`/tmp/qindacalc-accessibility-vml-final-gates.log` (6/6); the final identity and
+opaque-attribute carry cases are in
+`/tmp/qindacalc-accessibility-vml-identity-gates.log` (5/5).
+
+Inspected `M111-accessibility-*`, `M111-accessibility-alt-*`,
+`M111-accessibility-number-*` and `M111-accessibility-contrast-*` PNGs in
+`/home/cabewse/scratch/qqo/xl/review` at 1280/520 in sloom-dark/light, plus
+the empty and paged captures. Checked labels, populated editor fields, wrapping,
+number previews, the conditional-format explanation, paging and reachable
+Apply/Close buttons. Existing main-window fixtures remain unchanged.
+
+The checker states its coverage and manual review needs (drawing text, images
+of text, IRM permissions and color-only meaning). It does not certify workbook
+accessibility. Allow Edit Ranges, opaque drawing authoring/proofing and the
+remaining parity milestones/follow-ups are still required work.

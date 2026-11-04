@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 #include "comment_threads.h"
+#include "calc_accessibility.h"
 #include <QObject>
 #include <QVariantList>
 #include <QVariantMap>
@@ -8,17 +9,20 @@
 namespace QindaOffice::Quick { class ActionModel; class MenuTree; }
 namespace QindaOffice::Apps::QindaCalc {
 class CalcHost;
+class CalcAccessibility;
 class CalcReview final : public QObject {
     Q_OBJECT
     QML_ELEMENT
     QML_UNCREATABLE("Owned by CalcHost.")
     Q_PROPERTY(QVariantList threads READ threads NOTIFY changed)
+    Q_PROPERTY(QindaOffice::Apps::QindaCalc::CalcAccessibility *accessibility READ accessibility CONSTANT)
 public:
     explicit CalcReview(CalcHost *host);
     void createActions(Quick::ActionModel *model);
     void insertMenus(Quick::MenuTree *tree);
     void sync(Quick::ActionModel *model);
     [[nodiscard]] QVariantList threads() const;
+    [[nodiscard]] CalcAccessibility *accessibility() const { return m_accessibility; }
     // A read-only snapshot of live cells plus retained metadata. sheet=-1 uses
     // the active sheet; picking a sheet in Statistics does not activate it.
     Q_INVOKABLE QVariantMap statisticsState(int sheet = -1) const;
@@ -46,6 +50,7 @@ private:
     QindaOffice::Calc::CommentPerson authorFor(const QString &name);
     void navigate(int step);
     CalcHost *m_host;
+    CalcAccessibility *m_accessibility;
     QindaOffice::Calc::CommentPerson m_author;
     QString m_commandRoot;
     QString m_commandReply;
