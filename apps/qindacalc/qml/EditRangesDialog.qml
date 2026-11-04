@@ -134,6 +134,7 @@ Tk.Dialog {
             visible: !dialog.editing && dialog.state.selected >= 0
             text: !dialog.current.known ? qsTr("The stored cell references cannot be read. Modify the definition on an unprotected sheet to replace them.")
                 : !dialog.current.password ? qsTr("No range password: everyone can edit these cells when sheet protection is on.")
+                : dialog.current.identityAllowed ? qsTr("Your signed-in Windows account may edit this range without its password.")
                 : dialog.current.unlocked ? qsTr("This password range is unlocked for this session.") : qsTr("This range requires its password before editing.")
             wrapMode: Text.Wrap
         }
@@ -203,11 +204,13 @@ Tk.Dialog {
             visible: text.length > 0
             text: dialog.state.error || ""
         }
-        Tk.Label {
+        Tk.Button {
             objectName: "editRangePermissions"
-            visible: dialog.current.hasDescriptor === true
-            text: qsTr("This definition contains Windows user permissions. They are retained when the range is edited; this session uses the range password. Windows identity and permission editing are not available here yet.")
-            wrapMode: Text.Wrap
+            readonly property var command: dialog.host.actions.entry("calcEditRangePermissionsAction")
+            text: command ? command.plainText : ""
+            iconName: command ? command.iconName : ""
+            enabled: command && command.enabled
+            onClicked: dialog.manager.runCommand("calcEditRangePermissionsAction")
         }
         Tk.Label {
             text: qsTr("Sheet and range protection prevent accidental edits; they do not encrypt cell data.")

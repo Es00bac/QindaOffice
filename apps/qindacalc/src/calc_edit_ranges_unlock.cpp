@@ -2,6 +2,7 @@
 #include "calc_edit_ranges.h"
 #include "calc_edit_ranges_refs.h"
 #include "calc_edit_access.h"
+#include "calc_windows_identity.h"
 #include "calc_host.h"
 #include <QEventLoop>
 #include <QMetaMethod>
@@ -75,7 +76,10 @@ QVariantMap CalcEditRanges::unlockState() const
     QVariantList ranges;
     for (const auto &range : m_unlockRanges) ranges.append(QVariantMap{{QStringLiteral("label"), range.name + QStringLiteral(" — ") + editRangeReferenceText(range.areas)}});
     const bool stale = m_unlockRevision != m_host->spreadsheetDocument()->editAccess()->revision();
+    bool hasPermissions = false;
+    for (const auto &range : m_unlockRanges) hasPermissions = hasPermissions || !range.securityDescriptor.isEmpty();
     return {{QStringLiteral("ranges"), ranges}, {QStringLiteral("index"), m_unlockIndex}, {QStringLiteral("location"), m_unlockLocation},
+        {QStringLiteral("identity"), hasPermissions ? m_host->spreadsheetDocument()->editAccess()->windowsIdentity()->status() : QString()},
         {QStringLiteral("error"), stale ? tr("The workbook changed. Cancel and try the edit again.") : m_unlockError},
         {QStringLiteral("pending"), m_unlockPending}, {QStringLiteral("stale"), stale}, {QStringLiteral("checking"), m_checkingPassword}};
 }

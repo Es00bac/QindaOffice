@@ -13,6 +13,7 @@ set(qindacalc_qml
     qml/WorkbookStatisticsDialog.qml
     qml/AccessibilityDialog.qml
     qml/EditRangesDialog.qml qml/EditRangeUnlockDialog.qml
+    qml/EditRangePermissionsDialog.qml
     qml/ThreadCommentsDialog.qml
     qml/CalcReviewDialogs.qml
     qml/CommentDialog.qml
@@ -168,6 +169,8 @@ qt_add_qml_module(qindacalc_app
         src/calc_review.cpp src/calc_review.h
         src/calc_edit_access.cpp src/calc_edit_access.h
         src/calc_edit_ranges.h src/calc_edit_ranges.cpp src/calc_edit_ranges_edit.cpp src/calc_edit_ranges_unlock.cpp
+        src/calc_windows_identity.h src/calc_windows_identity.cpp
+        src/calc_edit_ranges_permissions.cpp
         src/calc_edit_ranges_refs.h src/calc_edit_ranges_refs.cpp
         src/calc_review_statistics.cpp
         src/calc_accessibility_scan.h src/calc_accessibility_scan.cpp src/calc_accessibility_contrast.cpp

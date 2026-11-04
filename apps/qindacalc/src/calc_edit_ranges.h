@@ -3,6 +3,7 @@
 #include "protected_range.h"
 #include <QObject>
 #include <QVariantMap>
+#include <optional>
 #include <QtQml/qqmlregistration.h>
 class QEventLoop;
 namespace QindaOffice::Quick { class ActionModel; class MenuTree; }
@@ -17,6 +18,7 @@ class CalcEditRanges final : public QObject {
     QML_UNCREATABLE("Owned by CalcReview.")
     Q_PROPERTY(QVariantMap state READ state NOTIFY changed)
     Q_PROPERTY(QVariantMap unlockState READ unlockState NOTIFY unlockChanged)
+    Q_PROPERTY(QVariantMap permissionState READ permissionState NOTIFY permissionsChanged)
 public:
     explicit CalcEditRanges(CalcHost *host, QObject *parent);
     ~CalcEditRanges() override;
@@ -24,10 +26,12 @@ public:
     void insertMenus(Quick::MenuTree *);
     [[nodiscard]] QVariantMap state() const;
     [[nodiscard]] QVariantMap unlockState() const;
+    [[nodiscard]] QVariantMap permissionState() const;
     Q_INVOKABLE void begin();
     Q_INVOKABLE void finish();
     Q_INVOKABLE void select(int index);
     Q_INVOKABLE void selectUnlock(int index);
+    Q_INVOKABLE void selectPermission(int index);
     Q_INVOKABLE QString runCommand(const QString &id, const QVariantMap &draft = {});
 signals:
     void changed();
@@ -36,6 +40,10 @@ signals:
     void unlockRequested();
     void unlockChanged();
     void unlockFinished();
+    void permissionsRequested();
+    void permissionsFinished();
+    void permissionsChanged();
+    void principalResolved(const QString &name, const QString &sid);
 private:
     [[nodiscard]] int sheetIndex() const;
     [[nodiscard]] int selectedIndex() const;
@@ -44,6 +52,13 @@ private:
     [[nodiscard]] QString nextTitle() const;
     void refresh();
     void sync();
+    void beginEdit(bool adding);
+    void createPermissionActions(Quick::ActionModel *);
+    void syncPermissions();
+    void beginPermissions();
+    void finishPermissions(bool accepted);
+    void changePermission(std::optional<bool> deny);
+    void resolvePrincipal();
     QString save(const QVariantMap &);
     QString remove();
     bool requestUnlock(qint32 sheet, QindaOffice::Calc::CellAddr, const QList<int> &, bool wait = true);
@@ -64,5 +79,9 @@ private:
     bool m_checkingPassword = false;
     quint64 m_unlockGeneration = 0;
     QEventLoop *m_wait = nullptr;
+    QString m_rangeDescriptor, m_permissionDescriptor, m_permissionError;
+    int m_permissionIndex = -1;
+    bool m_permissionsOpen = false, m_permissionsReadOnly = false, m_resolvingPrincipal = false;
+    quint64 m_permissionGeneration = 0;
 };
 } // namespace QindaOffice::Apps::QindaCalc

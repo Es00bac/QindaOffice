@@ -39,6 +39,7 @@ Tk.Dialog {
             label: qsTr("Range password")
             Tk.TextField { id: password; objectName: "editRangeUnlockPassword"; maximumLength: 255; echoMode: TextInput.Password; onAccepted: dialog.submit() }
         }
+        Tk.Label { objectName: "editRangeUnlockIdentity"; text: dialog.state.identity || ""; visible: text.length > 0; wrapMode: Text.Wrap }
         Tk.Button { objectName: "editRangeUnlockSubmit"; text: dialog.state.checking ? qsTr("Checking password…") : qsTr("Unlock and Continue"); enabled: !dialog.state.stale && !dialog.state.checking; onClicked: dialog.submit() }
         Tk.Notice { objectName: "editRangeUnlockError"; variant: "warning"; text: dialog.state.error || ""; visible: text.length > 0 }
     }

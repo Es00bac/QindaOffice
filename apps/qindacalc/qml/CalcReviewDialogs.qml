@@ -14,12 +14,16 @@ QtObject {
     property AccessibilityDialog accessibility: AccessibilityDialog { host: root.host; hostItem: root.hostItem }
     property EditRangesDialog editRanges: EditRangesDialog { host: root.host; hostItem: root.hostItem }
     property EditRangeUnlockDialog unlockRange: EditRangeUnlockDialog { host: root.host; hostItem: root.hostItem }
+    property EditRangePermissionsDialog rangePermissions: EditRangePermissionsDialog { host: root.host; hostItem: root.hostItem }
     property Connections editRangeRequests: Connections {
         target: root.host.review.editRanges
         function onDialogRequested() { root.editRanges.load(); root.editRanges.open() }
         function onUnlockRequested() { root.unlockRange.open() }
         function onUnlockFinished() { root.unlockRange.close() }
         function onSelectionPicked(references) { root.editRanges.useReferences(references) }
+        function onPermissionsRequested() { root.rangePermissions.load(); root.rangePermissions.open() }
+        function onPermissionsFinished() { root.rangePermissions.close() }
+        function onPrincipalResolved(name, sid) { root.rangePermissions.resolve(name, sid) }
     }
     property Connections accessibilityRequests: Connections {
         target: root.host.review.accessibility

@@ -26,6 +26,7 @@ qqo_add_calc_test(tst_calc_spill)
 # M66 (D-075): links, outlines, protection and the source journal.
 qqo_add_calc_test(tst_calc_features)
 qqo_add_calc_test(tst_calc_protected_ranges)
+qqo_add_calc_test(tst_calc_range_permissions)
 # M69 (D-078): Excel tables and structured references; array constants,
 # lifting, implicit intersection, legacy array formulas, relative names.
 qqo_add_calc_test(tst_calc_tables)

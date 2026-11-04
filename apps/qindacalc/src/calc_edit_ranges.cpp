@@ -2,6 +2,7 @@
 #include "calc_edit_ranges.h"
 #include "calc_edit_ranges_refs.h"
 #include "calc_edit_access.h"
+#include "calc_windows_identity.h"
 #include "calc_host.h"
 #include "standard_actions.h"
 namespace QindaOffice::Apps::QindaCalc {
@@ -12,6 +13,7 @@ CalcEditRanges::CalcEditRanges(CalcHost *host, QObject *parent) : QObject(parent
     connect(host->spreadsheetDocument(), &SpreadsheetDocument::contentChanged, this, [this] { sync(); emit changed(); emit unlockChanged(); });
     connect(host->spreadsheetDocument()->editAccess(), &CalcEditAccess::changed, this, [this] { sync(); emit changed(); emit unlockChanged(); });
     host->spreadsheetDocument()->editAccess()->setPrompt([this](qint32 s, CellAddr at, const QList<int> &candidates) { return requestUnlock(s, at, candidates); });
+    connect(host->spreadsheetDocument()->editAccess()->windowsIdentity(), &CalcWindowsIdentity::changed, this, &CalcEditRanges::permissionsChanged);
 }
 CalcEditRanges::~CalcEditRanges()
 {
@@ -26,8 +28,8 @@ void CalcEditRanges::createActions(Quick::ActionModel *model)
     };
     make(ActionId::kCalcAllowEditRanges, tr("Allow Edit &Ranges…"), "key-round", [this] { begin(); });
     make(ActionId::kCalcEditRangesRefresh, tr("Refresh Ranges"), "refresh-cw", [this] { m_mode = QStringLiteral("list"); refresh(); });
-    make(ActionId::kCalcEditRangeNew, tr("New Range"), "plus", [this] { m_mode = QStringLiteral("new"); m_initialRefs = selectionText(); m_error.clear(); ++m_epoch; sync(); emit changed(); });
-    make(ActionId::kCalcEditRangeModify, tr("Modify Range"), "pencil", [this] { m_mode = QStringLiteral("edit"); m_error.clear(); ++m_epoch; sync(); emit changed(); });
+    make(ActionId::kCalcEditRangeNew, tr("New Range"), "plus", [this] { beginEdit(true); });
+    make(ActionId::kCalcEditRangeModify, tr("Modify Range"), "pencil", [this] { beginEdit(false); });
     make(ActionId::kCalcEditRangeDelete, tr("Delete Range"), "trash-2", [this] { m_error = remove(); emit changed(); });
     make(ActionId::kCalcEditRangeSave, tr("Save Range"), "check", [this] { m_error = save(m_draft); emit changed(); });
     make(ActionId::kCalcEditRangeCancelEdit, tr("Cancel Range Edit"), "x", [this] { m_mode = QStringLiteral("list"); refresh(); });
@@ -36,7 +38,7 @@ void CalcEditRanges::createActions(Quick::ActionModel *model)
     make(ActionId::kCalcEditRangesRelock, tr("Lock Password Ranges Again"), "lock", [this] { m_host->spreadsheetDocument()->editAccess()->relock(); refresh(); });
     make(ActionId::kCalcEditRangeSubmitPassword, tr("Unlock Range"), "key-round", [this] { submitPassword(m_draft.value(QStringLiteral("password")).toString()); });
     make(ActionId::kCalcEditRangeCancelUnlock, tr("Cancel Unlock"), "x", [this] { finishUnlock(false); });
-    sync();
+    createPermissionActions(model); sync();
 }
 void CalcEditRanges::insertMenus(Quick::MenuTree *tree) { tree->appendTo(QStringLiteral("calcReviewMenu"), Quick::MenuNode::action(QString::fromLatin1(ActionId::kCalcAllowEditRanges))); }
 int CalcEditRanges::sheetIndex() const { return m_host->spreadsheetDocument()->workbook()->sheetIndex(m_sheet); }
@@ -78,10 +80,12 @@ QString CalcEditRanges::nextTitle() const
 }
 void CalcEditRanges::begin()
 {
+    if (m_unlockPending) return;
+    finishPermissions(false);
     m_sheet = m_host->spreadsheetDocument()->workbook()->sheetName(m_host->spreadsheetDocument()->activeSheet());
     m_mode = QStringLiteral("list"); m_open = true; m_selected.clear(); refresh(); emit dialogRequested();
 }
-void CalcEditRanges::finish() { m_open = false; m_draft.clear(); sync(); }
+void CalcEditRanges::finish() { finishPermissions(false); m_open = false; m_draft.clear(); m_rangeDescriptor.clear(); sync(); }
 void CalcEditRanges::refresh()
 {
     m_revision = m_host->spreadsheetDocument()->editAccess()->revision();
@@ -95,7 +99,7 @@ void CalcEditRanges::refresh()
 void CalcEditRanges::select(int index)
 {
     const int s = sheetIndex();
-    if (s < 0 || m_mode != QLatin1String("list")) return;
+    if (s < 0 || m_mode != QLatin1String("list") || m_permissionsOpen) return;
     const auto &ranges = m_host->spreadsheetDocument()->workbook()->sheetAt(s).protectedRanges();
     m_selected = index >= 0 && index < ranges.size() ? protectedRangeAccessKey(ranges.at(index)) : QByteArray{};
     m_error.clear(); ++m_epoch; sync(); emit changed();
@@ -105,23 +109,25 @@ void CalcEditRanges::sync()
     auto *model = m_host->actions();
     const bool current = m_host->spreadsheetDocument()->editAccess()->revision() == m_revision;
     const bool list = m_mode == QLatin1String("list"), selected = selectedIndex() >= 0;
-    const bool editing = m_open && !m_unlockPending && definitionRefusal().isEmpty();
+    const bool editing = m_open && !m_unlockPending && !m_permissionsOpen && definitionRefusal().isEmpty();
     const auto enabled = [&](const char *id, bool on) { model->setEnabled(QString::fromLatin1(id), on); };
-    enabled(ActionId::kCalcEditRangesRefresh, m_open && !m_unlockPending);
+    enabled(ActionId::kCalcAllowEditRanges, !m_unlockPending && !m_permissionsOpen);
+    enabled(ActionId::kCalcEditRangesRefresh, m_open && !m_unlockPending && !m_permissionsOpen);
     enabled(ActionId::kCalcEditRangeNew, editing && list);
     enabled(ActionId::kCalcEditRangeModify, editing && list && selected);
     enabled(ActionId::kCalcEditRangeDelete, editing && list && selected);
-    enabled(ActionId::kCalcEditRangeSave, editing && !list);
-    enabled(ActionId::kCalcEditRangeCancelEdit, m_open && !list && !m_unlockPending);
+    enabled(ActionId::kCalcEditRangeSave, editing && !list && !m_permissionsOpen);
+    enabled(ActionId::kCalcEditRangeCancelEdit, m_open && !list && !m_unlockPending && !m_permissionsOpen);
     enabled(ActionId::kCalcEditRangeUseSelection, editing && !list && m_host->spreadsheetDocument()->activeSheet() == sheetIndex());
     const int s = sheetIndex();
     const auto &book = *m_host->spreadsheetDocument()->workbook();
     const bool protectedSheet = s >= 0 && book.sheetAt(s).protection().enabled;
-    enabled(ActionId::kCalcEditRangeUnlock, m_open && list && current && selected && protectedSheet && !m_unlockPending
+    enabled(ActionId::kCalcEditRangeUnlock, m_open && list && current && selected && protectedSheet && !m_unlockPending && !m_permissionsOpen
         && !m_host->spreadsheetDocument()->editAccess()->isUnlocked(s, selectedIndex()));
-    enabled(ActionId::kCalcEditRangesRelock, m_open && protectedSheet && !m_unlockPending);
+    enabled(ActionId::kCalcEditRangesRelock, m_open && protectedSheet && !m_unlockPending && !m_permissionsOpen);
     enabled(ActionId::kCalcEditRangeSubmitPassword, m_unlockPending && !m_checkingPassword && m_unlockRevision == m_host->spreadsheetDocument()->editAccess()->revision());
     enabled(ActionId::kCalcEditRangeCancelUnlock, m_unlockPending);
+    syncPermissions();
 }
 QVariantMap CalcEditRanges::state() const
 {
@@ -135,6 +141,7 @@ QVariantMap CalcEditRanges::state() const
         QVariantMap record{{QStringLiteral("title"), range.name}, {QStringLiteral("refs"), refs},
             {QStringLiteral("label"), range.name + QStringLiteral(" — ") + refs}, {QStringLiteral("password"), range.hasPassword()},
             {QStringLiteral("known"), range.referencesKnown}, {QStringLiteral("unlocked"), m_host->spreadsheetDocument()->editAccess()->isUnlocked(s, i)},
+            {QStringLiteral("identityAllowed"), m_host->spreadsheetDocument()->editAccess()->identityAllows(s, i)},
             {QStringLiteral("descriptor"), range.securityDescriptor}, {QStringLiteral("hasDescriptor"), !range.securityDescriptor.isEmpty() || range.sourceXml.contains("securityDescriptor")}};
         definitions.append(record); if (i == selected) current = record;
     }

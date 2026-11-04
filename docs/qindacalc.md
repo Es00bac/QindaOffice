@@ -1433,8 +1433,31 @@ Again revokes password grants; passwordless ranges remain editable by everyone.
 Reload/recovery and protection cycles require passwords again. Formatting and
 sorting still follow their command-specific protection rules.
 
-Windows user permissions are retained but cannot yet be edited or authenticated
-here; the manager explains this when a definition contains them. M111 remains
-in progress for that work. Spelling of unmodelled drawing-object text
+User Permissions inspects a range's Windows user/group list. Choose Modify on
+an unprotected sheet to add a SID, resolve `DOMAIN\account` with Check Name,
+allow editing, require the password, or remove an entry. Done keeps a draft;
+Save Range commits it with the rest of the definition in one undo step. Cancel
+discards the permission draft. Without a range password everyone can edit,
+regardless of the Windows list.
+
+On a domain-configured Linux system, QindaCalc checks the current system UID
+through Winbind and obtains its full Windows group token. A matching permission
+lets that account edit without a range password. No domain password is collected.
+Account results expire after 30 seconds; Check Signed-in Account refreshes them.
+Lock Password Ranges Again revokes password grants while legitimate account
+permissions remain effective. Failed identity lookup falls back to the range
+password and explains the missing system integration. Literal SID authoring
+works without Winbind or a domain connection.
+
+Ordinary explicit allow/deny edit lists can be authored. Conditional,
+object-specific, generic-mapped or additional integrity rules remain retained
+metadata and cannot grant access here; the password route remains available.
+Unfamiliar rules are never silently rewritten. Excel's ignored descriptor child
+elements are retained but do not authorize edits. Identity state is never saved,
+copied into a workbook or recovered from a journal.
+
+M111 remains in progress for the Excel/VBA range-permissions object model and
+advanced Windows rule coverage, plus mention/cloud notification authoring.
+Spelling of unmodelled drawing-object text
 follows M109; AutoCorrect and the remaining advanced proofing options belong
 to M113's Options work. See [the parity tracker](plans/excel-parity.md).

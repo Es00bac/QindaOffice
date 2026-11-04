@@ -7349,8 +7349,60 @@ and buttons, populated reference/password fields, masked/cleared passwords,
 wrong-password feedback and protected-sheet status. The manager remains usable
 at 520 pixels and all Review strip commands remain reachable.
 
-Windows user permission authoring/authentication remains open, with its
-retention-only status visible in the manager. Group-wide cancellation/preflight
+The subsequent checkpoint below adds Windows permission editing and identity
+access. Group-wide cancellation/preflight
 is a separate M106 follow-up: these gates prove single-document batches and
 existing grouped-edit regressions, not atomic rollback across a group after a
 later refusal. M111 and the complete Excel parity program remain open.
+
+## M111 Windows range-permission gates (D-128, in progress)
+
+Seven selected suites passed across the 2026-11-04 runs, including the final
+four-suite permission/dialog/menu run. Builds inherited the configured
+MAKEOPTS unchanged (`-j24 -l24`); parallel tests used matching job/load limits.
+All window tests used offscreen/software. No installation, live desktop launch,
+voice or model worker was used.
+
+- `tst_calc_range_permissions`: the vendor Excel-shaped A/D CC descriptors;
+  source-order access checks, group and deny-only SIDs, restricting sets,
+  inherit-only ACEs, empty versus null DACLs, numeric/combined rights and SID
+  validation. Malformed, conditional, object-specific, generic-mapped and
+  integrity restrictions cannot grant access. Authoring preserves other
+  descriptor components and unrelated ACE order; unsupported edits leave the
+  original descriptor unchanged.
+- `tst_calc_range_permissions_ui`: the exact UID/SID/reverse-UID/full-token
+  Winbind protocol through a detached fake query seam, with failures, partial
+  tokens, unrelated Unix identities, principal resolution and deleted accounts.
+  Account-based edits retain physical Locked formatting and do not create
+  workbook history or recovery state. Group revocation removes that access;
+  password relock does not remove a legitimate account permission. Denied or
+  unsupported rules and ignored descriptor children retain password fallback.
+- The same suite verifies real 30-second cache expiry and its UI notification,
+  bounded failure caching, canceled/stale worker completions, a document edit
+  during awaited lookup, and a group change during a password prompt canceling
+  the whole pending input batch. Explicit worker gates make the outside-edit
+  interleaving deterministic. Permission drafts cancel cleanly, save with the
+  range in one Undo, retain original source XML and cannot apply a late canceled
+  name-check result. The actual Allow button and Escape cancellation work in
+  both themes and widths, with inline errors and reachable actions.
+- `tst_calc_protected_ranges_ui`, `tst_calc_menu_export` and `tst_calc_ui`:
+  existing password/session/definition behavior, structural fixtures, desktop
+  menu validation and ribbon squeeze. `tst_calc_vba` and
+  `tst_calc_io_protected_ranges`: existing macro guards and descriptor/package
+  persistence regressions.
+
+Logs: `/tmp/qindacalc-permissions-gates.log` (7/7),
+`/tmp/qindacalc-permissions-revocation-gates.log` (3/3),
+`/tmp/qindacalc-permissions-final-gates.log` (4/4), and
+`/tmp/qindacalc-permissions-interleaving-gate.log` (focused outside-edit case).
+Inspected `M111-range-permissions-*` and `M111-range-permissions-error-*` PNGs
+in `/home/cabewse/scratch/qqo/xl/review`: 1280/520, sloom-dark/light, selected
+principal/count, wrapped labels and buttons, error text and Done/Cancel. Main
+window fixtures remain unchanged. Winbind is absent on this machine; identity
+protocol and revocation were verified offline, without claiming a live domain
+login test.
+
+M111 remains open for the range-permissions VBA object model, advanced Windows
+rules, mention/cloud notification authoring and drawing/proofing dependencies.
+Group-wide rollback after a later refusal remains a required M106 follow-up.
+The complete Excel parity program remains open.

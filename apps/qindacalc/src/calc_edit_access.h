@@ -5,6 +5,7 @@
 #include <QSet>
 namespace QindaOffice::Apps::QindaCalc {
 class SpreadsheetDocument;
+class CalcWindowsIdentity;
 // GUI-thread, document-owned session state. Not part of the workbook, history
 // or journal. Its host may supply a modal prompt; tests/headless callers can
 // authenticate explicitly without installing a prompt.
@@ -19,6 +20,8 @@ public:
     // refuses the pending command, so callers can discard borrowed references.
     [[nodiscard]] QString authorize(qint32 sheet, const QindaOffice::Calc::CellRange &);
     [[nodiscard]] bool isUnlocked(qint32 sheet, int definition) const;
+    [[nodiscard]] bool identityAllows(qint32 sheet, int definition) const;
+    [[nodiscard]] CalcWindowsIdentity *windowsIdentity() const { return m_identity; }
     [[nodiscard]] QString unlock(qint32 sheet, const QByteArray &definitionKey, const QString &password);
     void relock();
     void invalidateSheet(qint32 sheet); // called before a protection cycle, including VBA's batched changes
@@ -35,6 +38,7 @@ private:
     [[nodiscard]] QByteArray grantKey(qint32 sheet, int definition) const;
     void documentChanged();
     SpreadsheetDocument *m_document;
+    CalcWindowsIdentity *m_identity;
     QSet<QByteArray> m_grants;
     Prompt m_prompt;
     quint64 m_revision = 0;

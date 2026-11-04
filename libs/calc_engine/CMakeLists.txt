@@ -14,6 +14,7 @@
 # behavior here is testable offscreen.
 add_library(calc_engine STATIC
     src/protected_range.h src/protected_range.cpp src/protected_range_json.cpp
+    src/range_permissions.h src/range_permissions.cpp
     src/cell_protection.h src/cell_protection.cpp
     src/drawing_info.h src/drawing_info.cpp
     src/comment_threads.cpp src/comment_threads.h src/comment_threads_json.cpp

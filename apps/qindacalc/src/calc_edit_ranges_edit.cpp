@@ -7,6 +7,7 @@ using namespace QindaOffice::Calc;
 QString CalcEditRanges::save(const QVariantMap &draft)
 {
     if (const auto why = definitionRefusal(); !why.isEmpty()) return why;
+    if (m_permissionsOpen) return tr("Finish editing user permissions first.");
     if (m_mode != QLatin1String("new") && m_mode != QLatin1String("edit")) return tr("Choose New or Modify first.");
     const int s = sheetIndex(), i = selectedIndex();
     const bool adding = m_mode == QLatin1String("new");
@@ -21,6 +22,7 @@ QString CalcEditRanges::save(const QVariantMap &draft)
     const auto areas = editRangeReferences(*doc->workbook(), s, draft.value(QStringLiteral("refs")).toString(), &why);
     if (areas.isEmpty()) return why;
     ProtectedRange range = adding ? ProtectedRange{} : definitions.at(i);
+    range.securityDescriptor = m_rangeDescriptor;
     range.name = title; range.areas = areas; range.referencesKnown = true; range.unreadReference.clear();
     const auto mode = draft.value(QStringLiteral("passwordMode"), adding ? QStringLiteral("none") : QStringLiteral("keep")).toString();
     if (mode == QLatin1String("set")) {

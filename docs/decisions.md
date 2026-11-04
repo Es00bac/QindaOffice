@@ -55,7 +55,7 @@ following [Microsoft's print modes](https://support.microsoft.com/en-us/excel/pr
 extension schema tests, hand-built Excel packages, recovery compatibility,
 real-window review/clipboard tests, PDF text checks and 1280/520 dark/light
 grabs cover this component. See [verification](verification.md#m111-comment-thread-component-gates-d-128).
-The complete milestone remains open: Allow Edit Ranges is next. Native mention authoring and cloud notifications
+The complete milestone remains open; later checkpoints below track Allow Edit Ranges. Native mention authoring and cloud notifications
 are not implemented.
 
 **Spelling component.** F7 uses Sonnet Core, without its QWidget UI. Detached
@@ -193,7 +193,7 @@ descriptor attributes/children and unmodelled XML. No plaintext password or
 successful authentication belongs in a workbook, undo snapshot or recovery
 payload. Authentication grants are document-session state; the manager and
 password/edit-guard implementation are described below. Windows user
-permission authoring/authentication remains required for the complete feature.
+permission authoring/authentication is described in the subsequent checkpoint below.
 
 The reader accepts standard SpreadsheetML and
 [Excel 2010 protected ranges](https://learn.microsoft.com/en-us/openspecs/office_standards/ms-xlsx/85f5567f-2599-41ad-ae26-8cfab23ce754).
@@ -232,9 +232,9 @@ definitions requires unprotecting the sheet.
 passwordless ranges according to ISO semantics and caches verified passwords
 against the sheet, source, protection and exact range definition. Copies,
 reloads/recovery, definition edits/deletions and protection cycles cannot carry
-or resurrect grants. Revocation invalidates pending edits. Windows descriptors
-remain retained metadata; the UI states that Windows identity/permission editing
-is not yet available.
+or resurrect grants. Revocation invalidates pending edits. The subsequent
+checkpoint adds Windows identity and permission editing separately from these
+password grants.
 
 Cell-content guards can suspend for a modal range-password prompt and resume
 the original edit after successful authorization. Input, Replace and spelling
@@ -261,8 +261,52 @@ large-range refusal or rectangular cell walk. Single-cell checks retain direct
 lookup cost. Overlapping exceptions are combined; unreadable references and
 ambiguous duplicate titles cannot grant access. The tests compare mixed sparse
 formats against individual physical-cell checks and exercise the real dialogs
-at both window widths/themes. M111 remains open for Windows permissions and
-the remaining drawing/proofing dependencies; the full parity program is open.
+at both window widths/themes. The full parity program remains open.
+
+**Windows range permissions.** The range editor now drafts ordinary explicit
+Windows SID allow/deny lists, resolves account names through the system's
+Winbind service, and commits permissions with the range in one undo step.
+Canceling either the permission draft or the range edit cannot write metadata.
+Owner/group/SACL and DACL flags are preserved; unsupported edits refuse the
+specific operation and retain the original descriptor.
+
+The Qt Core permission evaluator checks edit bit 1 in source ACE order, not
+an unconditional deny-wins approximation. It supports numeric/CC rights,
+absolute well-known aliases, ordinary allow/deny ACEs, empty-GUID object ACEs,
+inherit-only flags, deny-only identities and restricting SID sets. Empty and
+null DACLs remain distinct. The CC edit bit is evidenced by the A/D descriptors
+in the vendor [enhanced-protection fixture](https://raw.githubusercontent.com/LibreOffice/core/master/sc/qa/unit/data/xlsx/enhanced-protection.xlsx).
+Order and token behavior follow [Windows DACL access checks](https://learn.microsoft.com/en-us/windows/win32/secauthz/how-dacls-control-access-to-an-object)
+and [SDDL ACE syntax](https://learn.microsoft.com/en-us/windows/win32/secauthz/ace-strings).
+Conditional/object-specific ACEs, unresolved domain-relative aliases, generic
+right mappings and SACL integrity/attribute restrictions cannot grant an
+exemption. Their full Windows semantics remain required follow-up work.
+[Office ignores securityDescriptor children](https://learn.microsoft.com/en-us/openspecs/office_standards/ms-oi29500/d162cec2-0b0d-4de4-8edc-e1641a455d05);
+they stay opaque preserved XML, not an alternate identity authority.
+
+`CalcWindowsIdentity` resolves the real system UID (never a workbook name or
+USER environment variable), verifies the reverse UID mapping, and requests the
+full user/group token with local-alias expansion. This is the Unix system
+login's domain identity, not Windows UAC token impersonation. The protocol
+follows [wbinfo](https://www.samba.org/samba/docs/current/man-html/wbinfo.1.html)
+and Samba's [GETUSERSIDS implementation](https://raw.githubusercontent.com/samba-team/samba/master/source3/winbindd/winbindd_getusersids.c).
+Fixed system executable paths, argument arrays, bounded output/time and detached
+workers keep account lookup out of document code and the GUI thread. No domain
+credentials are collected. Missing/failed identity integration falls back to
+password access with a visible explanation. Literal SID authoring needs no
+domain connection.
+
+Account results, including failures, expire after 30 seconds; explicit refresh
+rechecks them. Grants are computed from the current descriptor and current
+verified identity, not added to the password cache. Password relock does not
+revoke legitimate account permissions. Load/recovery clears both caches; reset
+invalidates late identity completions; canceling a name check discards its late
+result. A workbook revision or sheet switch during an awaited lookup refuses
+the pending edit. A changed group token during a password prompt also refuses
+the pending batch, including cells preflighted with the earlier identity. Unknown rules
+cannot silently become grants, and a denied account can still use a valid range
+password. M111 remains open for range-permission VBA APIs, advanced Windows
+rules and the drawing/proofing dependencies; the full Excel parity goal is open.
 
 ## D-137: Filter using the selected cell (M108 follow-up)
 

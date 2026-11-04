@@ -2,15 +2,17 @@
 #include "calc_edit_access.h"
 #include "spreadsheet_document.h"
 #include "cell_protection.h"
+#include "calc_windows_identity.h"
 #include <QCryptographicHash>
 #include <QDataStream>
 #include <QIODevice>
 #include <QScopedValueRollback>
 namespace QindaOffice::Apps::QindaCalc {
 using namespace QindaOffice::Calc;
-CalcEditAccess::CalcEditAccess(SpreadsheetDocument *document) : QObject(document), m_document(document)
+CalcEditAccess::CalcEditAccess(SpreadsheetDocument *document) : QObject(document), m_document(document), m_identity(new CalcWindowsIdentity(this))
 {
     connect(document, &SpreadsheetDocument::contentChanged, this, &CalcEditAccess::documentChanged);
+    connect(m_identity, &CalcWindowsIdentity::changed, this, &CalcEditAccess::changed);
 }
 QByteArray CalcEditAccess::grantKey(qint32 s, int i) const
 {
@@ -32,7 +34,13 @@ bool CalcEditAccess::isUnlocked(qint32 s, int i) const
     if (!range.referencesKnown || range.name.isEmpty()) return false;
     int names = 0;
     for (const auto &other : sheet.protectedRanges()) if (other.name.compare(range.name, Qt::CaseInsensitive) == 0) ++names;
-    return names == 1 && (!range.hasPassword() || m_grants.contains(grantKey(s, i)));
+    return names == 1 && (!range.hasPassword() || m_grants.contains(grantKey(s, i)) || identityAllows(s, i));
+}
+bool CalcEditAccess::identityAllows(qint32 s, int i) const
+{
+    const auto &book = *m_document->workbook();
+    if (!m_identity->valid() || s < 0 || s >= book.sheetCount() || i < 0 || i >= book.sheetAt(s).protectedRanges().size()) return false;
+    return rangePermissionAccess(book.sheetAt(s).protectedRanges().at(i).securityDescriptor, m_identity->identity()) == RangePermissionResult::Allowed;
 }
 QList<CellRange> CalcEditAccess::areas(qint32 s, bool allPasswords) const
 {
@@ -58,7 +66,20 @@ QString CalcEditAccess::authorize(qint32 s, const CellRange &range)
 {
     if (canEdit(s, range)) return {};
     const auto version = m_revision;
+    auto identityVersion = m_identity->revision();
     const int active = m_document->activeSheet();
+    const auto &book = *m_document->workbook();
+    bool hasPermissions = false;
+    if (s >= 0 && s < book.sheetCount() && book.sheetAt(s).protectedRangesInitialized())
+        for (const auto &definition : book.sheetAt(s).protectedRanges()) hasPermissions = hasPermissions || !definition.securityDescriptor.isEmpty();
+    if (hasPermissions && !m_identity->fresh() && !lockedCellInRange(book, s, range, areas(s, true))) {
+        const bool hadIdentity = m_identity->hasPreviousIdentity();
+        m_identity->refresh(true);
+        if (version != m_revision || active != m_document->activeSheet()) return tr("The workbook changed while Windows permissions were checked. Try the edit again.");
+        if (hadIdentity && identityVersion != m_identity->revision()) return tr("Your Windows account permissions changed. Try the edit again.");
+        identityVersion = m_identity->revision();
+        if (canEdit(s, range)) return {};
+    }
     if (m_prompt && !m_prompting && !lockedCellInRange(*m_document->workbook(), s, range, areas(s, true))) {
         QScopedValueRollback<bool> prompting(m_prompting, true);
         while (const auto cell = lockedCellInRange(*m_document->workbook(), s, range, areas(s))) {
@@ -71,7 +92,12 @@ QString CalcEditAccess::authorize(qint32 s, const CellRange &range)
             }
             // No references or workbook objects may be used across the prompt.
             const bool accepted = !candidates.isEmpty() && m_prompt(s, *cell, candidates);
+            // An earlier cell in the same batch may have depended on this
+            // identity. Recheck an expired token before accepting the prompt;
+            // a changed/failed token refuses the pending command as a whole.
+            if (accepted && hasPermissions && identityVersion && !m_identity->fresh()) m_identity->refresh(true);
             if (version != m_revision || active != m_document->activeSheet()) return tr("The workbook changed while a range was being unlocked. Try the edit again.");
+            if (identityVersion != m_identity->revision()) return tr("Your Windows account permissions changed. Try the edit again.");
             if (!accepted) return tr("The edit was cancelled; the protected cells were not changed.");
             if (lockedCellInRange(*m_document->workbook(), s, {*cell, *cell}, areas(s))) return tr("The requested range was not unlocked.");
         }
@@ -129,5 +155,5 @@ void CalcEditAccess::invalidateSheet(qint32 s)
     if (s >= 0 && s < book.sheetCount()) for (int i = 0; i < book.sheetAt(s).protectedRanges().size(); ++i) m_grants.remove(grantKey(s, i));
     ++m_revision; emit changed();
 }
-void CalcEditAccess::reset() { relock(); }
+void CalcEditAccess::reset() { m_identity->reset(); relock(); }
 } // namespace QindaOffice::Apps::QindaCalc
