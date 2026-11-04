@@ -88,13 +88,33 @@ Value RangeObject::invoke(Vba::Interpreter &vm, const QString &name, const Args 
     const auto arg = [&](int i) { return i < args.size() && !args.at(i).missing ? vm.scalar(args.at(i).value) : Value(); };
     const qint32 rows = m_range.bottomRight.row - m_range.topLeft.row + 1;
     const qint32 cols = m_range.bottomRight.col - m_range.topLeft.col + 1;
+    if (name == QLatin1String("AREAS")) {
+        auto self = std::dynamic_pointer_cast<RangeObject>(weak_from_this().lock());
+        if (!self) self = std::make_shared<RangeObject>(m_st, sheetPtr(), m_areas, m_view);
+        auto collection = areaCollection(self);
+        return args.isEmpty() ? Value::object(collection) : collection->defaultGet(vm, args);
+    }
+    if (m_areas.size() > 1) {
+        static const QSet<QString> rectangular{QStringLiteral("INSERT"), QStringLiteral("DELETE"), QStringLiteral("COPY"),
+            QStringLiteral("CUT"), QStringLiteral("PASTESPECIAL"), QStringLiteral("SORT"), QStringLiteral("AUTOFILTER"),
+            QStringLiteral("MERGE"), QStringLiteral("UNMERGE"), QStringLiteral("MERGECELLS"), QStringLiteral("NAME")};
+        if (rectangular.contains(name)) (void)range();
+    }
     if (name == QLatin1String("VALUE")) return values(false);
     if (name == QLatin1String("VALUE2")) return values(true);
     if (name == QLatin1String("FORMULA") || name == QLatin1String("FORMULALOCAL")) return formulas(false);
     if (name == QLatin1String("FORMULAR1C1")) return formulas(true);
     if (name == QLatin1String("HASFORMULA")) {
-        const Calc::Cell *cell = sheet().cellAt(m_range.topLeft);
-        return Value::boolean(m_range.cellCount() == 1 && cell && cell->hasFormula());
+        if (cellCount() == 1) {
+            const auto *cell = sheet().cellAt(m_range.topLeft);
+            return Value::boolean(cell && cell->hasFormula());
+        }
+        qint64 formulas = 0;
+        for (auto it = sheet().cells().cbegin(); it != sheet().cells().cend(); ++it) {
+            const Calc::CellAddr at{qint32(it.key() & 0xffffffffu), qint32(it.key() >> 32)};
+            if (it.value().hasFormula() && contains(at)) ++formulas;
+        }
+        return formulas == 0 ? Value::boolean(false) : formulas == cellCount() ? Value::boolean(true) : Value::null();
     }
     if (name == QLatin1String("TEXT")) {
         const Calc::Value v = m_st->wb->cellValue(sheetIndex(), m_range.topLeft.row, m_range.topLeft.col);
@@ -108,7 +128,9 @@ Value RangeObject::invoke(Vba::Interpreter &vm, const QString &name, const Args 
         const bool r1c1 = a.has(2) && vm.scalar(a.at(2)).toLong() == -4150;
         Calc::CellAddr relativeTo{0, 0};
         if (a.has(4)) relativeTo = m_st->rangeArg(a.at(4), sheetPtr()).second.topLeft;
-        QString text = addressText(m_range, absRow, absCol, r1c1, relativeTo);
+        QStringList parts;
+        for (const auto &area : m_areas) parts.append(addressText(area, absRow, absCol, r1c1, relativeTo));
+        QString text = parts.join(QLatin1Char(','));
         if (a.has(3) && vm.scalar(a.at(3)).toBool()) {
             const QString book = m_st->ui.fullName ? m_st->ui.fullName().section(QLatin1Char('/'), -1) : QString();
             text = QStringLiteral("[%1]%2!").arg(book.isEmpty() ? QStringLiteral("Book1") : book, Calc::quotedSheetName(sheet().name())) + text;
@@ -118,7 +140,8 @@ Value RangeObject::invoke(Vba::Interpreter &vm, const QString &name, const Args 
     if (name == QLatin1String("ROW")) return Value::longValue(m_range.topLeft.row + 1);
     if (name == QLatin1String("COLUMN")) return Value::longValue(m_range.topLeft.col + 1);
     if (name == QLatin1String("COUNT") || name == QLatin1String("COUNTLARGE")) {
-        const qint64 n = m_view == View::Rows ? rows : m_view == View::Columns ? cols : m_range.cellCount();
+        const qint64 n = m_view == View::Rows ? rows : m_view == View::Columns ? cols : cellCount();
+        if (name == QLatin1String("COUNT") && n > 2147483647LL) raise(6);
         return name == QLatin1String("COUNT") && n <= 2147483647LL ? Value::longValue(n) : Value::number(double(n));
     }
     if (name == QLatin1String("ROWS") || name == QLatin1String("COLUMNS")) {
@@ -127,7 +150,7 @@ Value RangeObject::invoke(Vba::Interpreter &vm, const QString &name, const Args 
         return args.isEmpty() ? Value::object(view) : view->item(args);
     }
     if (name == QLatin1String("CELLS")) {
-        if (args.isEmpty()) return Value::object(std::make_shared<RangeObject>(m_st, sheetPtr(), m_range));
+        if (args.isEmpty()) return Value::object(std::make_shared<RangeObject>(m_st, sheetPtr(), m_areas, View::Cells));
         RangeObject cells(m_st, sheetPtr(), m_range);
         return cells.item(args);
     }
@@ -136,28 +159,39 @@ Value RangeObject::invoke(Vba::Interpreter &vm, const QString &name, const Args 
         const ArgList a(args, {QStringLiteral("ROWOFFSET"), QStringLiteral("COLUMNOFFSET")});
         const qint64 dr = a.has(0) ? vm.scalar(a.at(0)).toLong() : 0;
         const qint64 dc = a.has(1) ? vm.scalar(a.at(1)).toLong() : 0;
-        const Calc::CellRange moved{{qint32(m_range.topLeft.row + dr), qint32(m_range.topLeft.col + dc)},
-                                    {qint32(m_range.bottomRight.row + dr), qint32(m_range.bottomRight.col + dc)}};
-        if (!moved.isValid() || moved.bottomRight.row > kMaxRow || moved.bottomRight.col > kMaxCol) raise(1004);
-        return Value::object(m_st->range(sheetPtr(), moved));
+        QList<Calc::CellRange> moved;
+        for (const auto &area : m_areas) {
+            if (area.topLeft.row + dr < 0 || area.topLeft.col + dc < 0 || area.bottomRight.row + dr > kMaxRow || area.bottomRight.col + dc > kMaxCol) raise(1004);
+            moved.append(Calc::CellRange{{qint32(area.topLeft.row + dr), qint32(area.topLeft.col + dc)},
+                {qint32(area.bottomRight.row + dr), qint32(area.bottomRight.col + dc)}});
+        }
+        return Value::object(m_st->multiRange(sheetPtr(), moved));
     }
     if (name == QLatin1String("RESIZE")) {
         const ArgList a(args, {QStringLiteral("ROWSIZE"), QStringLiteral("COLUMNSIZE")});
-        const qint64 h = a.has(0) ? vm.scalar(a.at(0)).toLong() : rows;
-        const qint64 w = a.has(1) ? vm.scalar(a.at(1)).toLong() : cols;
-        if (h < 1 || w < 1 || m_range.topLeft.row + h - 1 > kMaxRow || m_range.topLeft.col + w - 1 > kMaxCol) raise(1004);
-        return Value::object(m_st->range(sheetPtr(), {m_range.topLeft, {qint32(m_range.topLeft.row + h - 1), qint32(m_range.topLeft.col + w - 1)}}));
+        QList<Calc::CellRange> resized;
+        for (const auto &area : m_areas) {
+            const qint64 h = a.has(0) ? vm.scalar(a.at(0)).toLong() : area.bottomRight.row - area.topLeft.row + 1;
+            const qint64 w = a.has(1) ? vm.scalar(a.at(1)).toLong() : area.bottomRight.col - area.topLeft.col + 1;
+            if (h < 1 || w < 1 || area.topLeft.row + h - 1 > kMaxRow || area.topLeft.col + w - 1 > kMaxCol) raise(1004);
+            resized.append(Calc::CellRange{area.topLeft, {qint32(area.topLeft.row + h - 1), qint32(area.topLeft.col + w - 1)}});
+        }
+        return Value::object(m_st->multiRange(sheetPtr(), resized));
     }
+
     if (name == QLatin1String("END")) return end(arg(0).toLong());
     if (name == QLatin1String("CURRENTREGION")) return currentRegion();
-    if (name == QLatin1String("ENTIREROW"))
-        return Value::object(m_st->range(sheetPtr(), {{m_range.topLeft.row, 0}, {m_range.bottomRight.row, kMaxCol}}));
-    if (name == QLatin1String("ENTIRECOLUMN"))
-        return Value::object(m_st->range(sheetPtr(), {{0, m_range.topLeft.col}, {kMaxRow, m_range.bottomRight.col}}));
+    if (name == QLatin1String("ENTIREROW") || name == QLatin1String("ENTIRECOLUMN")) {
+        QList<Calc::CellRange> entire;
+        for (const auto &area : m_areas) entire.append(name == QLatin1String("ENTIREROW")
+            ? Calc::CellRange{{area.topLeft.row, 0}, {area.bottomRight.row, kMaxCol}}
+            : Calc::CellRange{{0, area.topLeft.col}, {kMaxRow, area.bottomRight.col}});
+        return Value::object(m_st->multiRange(sheetPtr(), entire));
+    }
     if (name == QLatin1String("WORKSHEET") || name == QLatin1String("PARENT")) return Value::object(m_st->sheetObject(sheetPtr()));
     if (name == QLatin1String("APPLICATION")) return Value::object(m_st->applicationObject());
     if (name == QLatin1String("FONT") || name == QLatin1String("INTERIOR")) {
-        return Value::object(std::make_shared<FormatObject>(std::make_shared<RangeObject>(m_st, sheetPtr(), m_range),
+        return Value::object(std::make_shared<FormatObject>(std::make_shared<RangeObject>(m_st, sheetPtr(), m_areas, View::Cells),
                                                             name == QLatin1String("FONT")));
     }
     if (name == QLatin1String("SELECT") || name == QLatin1String("ACTIVATE")) {
@@ -201,6 +235,7 @@ void RangeObject::assign(Vba::Interpreter &vm, const QString &name, const Args &
     if (name == QLatin1String("FORMULA") || name == QLatin1String("FORMULALOCAL")) return setFormulas(value, false);
     if (name == QLatin1String("FORMULAR1C1")) return setFormulas(value, true);
     if (name == QLatin1String("NAME")) {
+        (void)range();
         m_st->beforeStructureChange(nullptr);
         Calc::RangeRef ref;
         ref.sheet = Calc::quotedSheetName(sheet().name());

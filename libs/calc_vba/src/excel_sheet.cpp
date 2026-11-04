@@ -77,9 +77,14 @@ Value SheetObject::invoke(Vba::Interpreter &vm, const QString &name, const Args 
     if (name == QLatin1String("CODENAME")) return Value::string(s.source().codeName);
     if (name == QLatin1String("RANGE")) {
         const ArgList a(args, {QStringLiteral("CELL1"), QStringLiteral("CELL2")});
+        if (!a.has(1)) {
+            const auto [target, areas] = m_st->areaArg(a.at(0), m_sheet);
+            return Value::object(m_st->multiRange(target, areas));
+        }
         auto [sheet, range] = m_st->rangeArg(a.at(0), m_sheet);
         if (a.has(1)) {
-            const auto second = m_st->rangeArg(a.at(1), m_sheet).second;
+            const auto [otherSheet, second] = m_st->rangeArg(a.at(1), m_sheet);
+            if (sheet != otherSheet) raise(1004, QStringLiteral("The ranges are on different sheets"));
             range = {{qMin(range.topLeft.row, second.topLeft.row), qMin(range.topLeft.col, second.topLeft.col)},
                      {qMax(range.bottomRight.row, second.bottomRight.row), qMax(range.bottomRight.col, second.bottomRight.col)}};
         }

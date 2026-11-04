@@ -8,22 +8,25 @@
 
 #include "parser.h"
 #include "structure.h"
+#include "range_math.h"
 
 namespace QindaOffice::CalcVba {
 
 void RangeObject::clear(bool contents, bool formats)
 {
     const qint32 index = sheetIndex();
-    if (formats) m_st->beforeFormatChange(sheetPtr(), m_range, sheet().protection().formatCells);
-    m_st->beforeChange(sheetPtr(), m_range, contents);
+    if (formats && m_st->macroProtected(sheetPtr()) && sheet().protection().formatCells)
+        raise(1004, QStringLiteral("The worksheet protection does not allow this formatting operation"));
+    for (const auto &area : m_areas) m_st->checkChange(sheetPtr(), area, contents);
     if (contents) refuseArrayPart();
+    m_st->beginChange();
     Calc::Sheet &s = sheet();
     Calc::Workbook &wb = *m_st->wb;
     if (contents) {
         QList<Calc::CellAddr> filled;
         for (auto it = s.cells().constBegin(); it != s.cells().constEnd(); ++it) {
             const Calc::CellAddr addr{qint32(it.key() & 0xffffffffu), qint32(it.key() >> 32)};
-            if (m_range.contains(addr) && !it.value().isSpilled()) filled.append(addr);
+            if (contains(addr) && !it.value().isSpilled()) filled.append(addr);
         }
         wb.beginBatch();
         for (const Calc::CellAddr &addr : std::as_const(filled)) wb.setCellValue(index, addr, Calc::Value());
@@ -33,14 +36,14 @@ void RangeObject::clear(bool contents, bool formats)
         QList<Calc::CellAddr> styled;
         for (auto it = s.styleIds().constBegin(); it != s.styleIds().constEnd(); ++it) {
             const Calc::CellAddr addr{qint32(it.key() & 0xffffffffu), qint32(it.key() >> 32)};
-            if (m_range.contains(addr)) styled.append(addr);
+            if (contains(addr)) styled.append(addr);
         }
         for (const Calc::CellAddr &addr : std::as_const(styled)) s.setStyleIdAt(addr, 0);
         for (const Calc::CellRange &merge : QList<Calc::CellRange>(s.merges())) {
-            if (m_range.contains(merge.topLeft) && m_range.contains(merge.bottomRight)) s.removeMergeAt(merge.topLeft);
+            if (Calc::coveredBy(merge, m_areas)) s.removeMergeAt(merge.topLeft);
         }
     }
-    if (contents) m_st->afterChange(sheetPtr(), m_range);
+    if (contents) m_st->afterAreaChange(sheetPtr(), m_areas);
 }
 
 void RangeObject::insertOrDelete(bool insert, const Value &shift)
@@ -216,7 +219,7 @@ Value RangeObject::invokeEdit(Vba::Interpreter &vm, const QString &name, const A
         QList<Calc::CellAddr> noted;
         for (auto it = s.comments().constBegin(); it != s.comments().constEnd(); ++it) {
             const Calc::CellAddr addr{qint32(it.key() & 0xffffffffu), qint32(it.key() >> 32)};
-            if (m_range.contains(addr)) noted.append(addr);
+            if (contains(addr)) noted.append(addr);
         }
         for (const Calc::CellAddr &addr : std::as_const(noted)) s.clearCommentAt(addr);
         return {};
@@ -237,6 +240,7 @@ void RangeObject::select(bool activate)
     if (m_st->readOnly) raise(1004, QStringLiteral("A function used in a cell cannot change the selection"));
     const qint32 index = sheetIndex();
     if (index != m_st->activeSheet) raise(1004, QStringLiteral("Select method of Range class failed: the range is not on the active sheet"));
+    if (m_areas.size() > 1) raise(1004, QStringLiteral("Selecting several areas from VBA is not implemented yet"));
     if (activate && m_st->selection.contains(m_range.topLeft) && m_range.cellCount() == 1) {
         m_st->activeCell = m_range.topLeft;
     } else {

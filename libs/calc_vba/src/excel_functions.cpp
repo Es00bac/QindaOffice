@@ -19,7 +19,9 @@ Calc::Arg toArg(SessionState &st, Vba::Interpreter &vm, const Value &v)
 {
     if (v.isObject()) {
         if (const auto *range = dynamic_cast<const RangeObject *>(v.objectRef().get())) {
-            return Calc::RangeView{st.indexOf(range->sheetPtr()), range->range()};
+            Calc::RangeView view{st.indexOf(range->sheetPtr()), range->areas().first()};
+            if (range->areas().size() > 1) view.more = std::make_shared<const QVector<Calc::CellRange>>(range->areas().mid(1));
+            return view;
         }
         return toCalc(vm.scalar(v));
     }
@@ -46,7 +48,9 @@ Value fromArg(SessionState &st, const Calc::Arg &arg)
 {
     if (const auto *view = std::get_if<Calc::RangeView>(&arg)) {
         if (view->sheet < 0 || view->sheet >= st.wb->sheetCount()) return Value::error(2023);
-        return Value::object(st.range(&st.wb->sheetAt(view->sheet), view->range));
+        QList<Calc::CellRange> areas{view->range};
+        if (view->more) areas += *view->more;
+        return Value::object(st.multiRange(&st.wb->sheetAt(view->sheet), areas));
     }
     if (const auto *array = std::get_if<Calc::ArrayValue>(&arg)) {
         if (array->isSingleCell()) return toVba(array->cells.first());
@@ -85,7 +89,12 @@ Value callWorksheetFunction(SessionState &st, const QString &name, const Args &a
     const Calc::FunctionSpec &spec = it.value();
     if (args.size() < spec.minArgs || args.size() > spec.maxArgs) raise(450);
     QVector<Calc::Arg> converted;
-    for (const Vba::CallArg &a : args) converted.append(a.missing ? Calc::Arg(Calc::Value()) : toArg(st, vm, a.value));
+    for (const Vba::CallArg &a : args) {
+        auto arg = a.missing ? Calc::Arg(Calc::Value()) : toArg(st, vm, a.value);
+        if (const auto *view = std::get_if<Calc::RangeView>(&arg); view && view->more && !spec.acceptsAreas)
+            raise(1004, QStringLiteral("This worksheet function does not accept multiple areas"));
+        converted.append(arg);
+    }
     Calc::EvalContext ctx;
     ctx.host = st.wb;
     ctx.sheet = st.activeSheet;

@@ -7518,3 +7518,47 @@ fixtures, ribbon squeeze and desktop menu validation pass unchanged.
 Multi-area VBA ranges, remaining macro/runtime/Developer features, M111 advanced
 Windows rules and mentions/cloud notifications, M106 group-wide rollback and
 the rest of the Excel parity program remain required work.
+
+## M114 Multi-area reference and write gates (D-139)
+
+The six selected suites passed on 2026-11-04 in
+`/tmp/qindacalc-vba-areas-final-gates2.log`. The final three-suite API run also
+passed in `/tmp/qindacalc-vba-areas-api-gates.log`, including alphabetic column
+Item indexing and native Count overflow. Builds inherited MAKEOPTS unchanged
+(`-j24 -l24`); ctest used matching job/load limits. All window checks used
+offscreen/software. No installation, live desktop launch, voice or model worker
+was used.
+
+- `tst_calc_vba_areas`: address strings, Areas Count/Item/default/For Each,
+  single-area object identity, cell iteration across all areas, first-area
+  Rows/Columns and Item indexing, out-of-range collection errors; scalar values,
+  A1/R1C1 formulas, first-area array reads, formatting, clears, dimension writes,
+  hidden lines, Find, worksheet functions and Evaluate. Tests check gaps,
+  overlapping unions by cell coverage/count, exact contiguous unions, empty
+  intersections and reference names. CountLarge handles the whole sheet;
+  Count overflows. HasFormula distinguishes all/none/mixed. Protected-range
+  Add/Range and session unlocking retain all areas. A later protected cell or
+  partial legacy array refuses before earlier cells change, including a sparse
+  200,000-cell clear. Unsupported array assignment, Copy and Delete refuse.
+- `tst_calc_vba_areas_ui`: the real window prompts for two distinct password
+  ranges. Granting the first and canceling the second changes neither cells,
+  recovery bytes nor Undo history. The first grant stays session-only; retrying
+  needs only the second password and commits both areas in one Undo step.
+  Undo restores both original values. A separate value/format run changes
+  A1 and C1:D1, leaves B1 empty, and shares one Undo/Redo step.
+- `tst_calc_vba`, `tst_calc_vba_protection`, `tst_calc_macros_ui` and
+  `tst_calc_sheet_protection_ui`: existing object model, macro security/events,
+  UDFs, Stop/prompts, protection targets/options, stable identity, Undo/recovery
+  and masked-dialog regressions.
+
+The focused final cell-render/Undo capture is recorded in
+`/tmp/qindacalc-vba-areas-grab-final-gate.log`. Inspected
+`M114-vba-multiple-areas-1280.png` in `/home/cabewse/scratch/qqo/xl/review`:
+bold 7s in A1/C1/D1, the empty B1 gap, formula bar and normal window chrome.
+This component adds no QML, action or menu layout; the D-138 structural/menu
+fixtures remain applicable.
+
+VBA multi-area selection, copy/paste, structural operations and name authoring still
+refuse. Exact complex-overlap topology/order, mixed getters, whole-line style
+inheritance and structural tracking of held coordinates remain required work,
+along with the other M114 follow-ups and the full Excel parity program.

@@ -82,6 +82,11 @@ const Calc::Sheet *SessionState::activeSheetPtr() const
 
 void SessionState::beforeChange(const Calc::Sheet *s, const Calc::CellRange &range, bool cellsOnly, bool allowEditRanges)
 {
+    checkChange(s, range, cellsOnly, allowEditRanges);
+    beginChange();
+}
+void SessionState::checkChange(const Calc::Sheet *s, const Calc::CellRange &range, bool cellsOnly, bool allowEditRanges)
+{
     if (readOnly) raise(1004, QStringLiteral("A function used in a cell cannot change the workbook"));
     Calc::Sheet &target = sheet(s);
     if (target.isChartSheet()) raise(1004, QStringLiteral("A chart sheet has no cells"));
@@ -101,6 +106,9 @@ void SessionState::beforeChange(const Calc::Sheet *s, const Calc::CellRange &ran
                                        "To make a change, unprotect the sheet."));
         }
     }
+}
+void SessionState::beginChange()
+{
     if (!changed) {
         changed = true;
         if (ui.aboutToChange) ui.aboutToChange();
@@ -122,6 +130,10 @@ void SessionState::beforeStructureChange(const Calc::Sheet *s)
 
 void SessionState::afterChange(const Calc::Sheet *s, const Calc::CellRange &range)
 {
+    afterAreaChange(s, {range});
+}
+void SessionState::afterAreaChange(const Calc::Sheet *s, const QList<Calc::CellRange> &areas)
+{
     if (!enableEvents || readOnly || eventDepth >= 32) return;
     const QString module = moduleOf(s);
     Vba::RunResult result;
@@ -130,7 +142,7 @@ void SessionState::afterChange(const Calc::Sheet *s, const Calc::CellRange &rang
         int &depth;
         ~Down() { --depth; }
     } down{eventDepth};
-    const Value target = Value::object(this->range(s, range));
+    const Value target = Value::object(multiRange(s, areas));
     if (!module.isEmpty()) {
         runHandler(module, QStringLiteral("Worksheet_Change"), {Vba::CallArg{{}, target, false, nullptr}}, &result);
         if (!result.ok && !result.stopped) raise(result.errorNumber, result.errorText);
@@ -192,52 +204,9 @@ std::shared_ptr<Object> SessionState::namesObject()
 
 QPair<const Calc::Sheet *, Calc::CellRange> SessionState::parseAddress(const QString &text, const Calc::Sheet *onSheet) const
 {
-    const QString address = text.trimmed();
-    if (address.isEmpty()) raise(1004, QStringLiteral("Method 'Range' of object '_Global' failed"));
-    const Calc::ParseResult parsed = Calc::parseFormula(address);
-    Calc::RangeRef ref;
-    bool found = false;
-    if (parsed.error.isEmpty() && parsed.root && parsed.root->kind == Calc::Node::Kind::Ref) {
-        ref = parsed.root->ref;
-        found = true;
-    } else if (parsed.error.isEmpty() && parsed.root && parsed.root->kind == Calc::Node::Kind::Name) {
-        // A defined name: the workbook's table, then one scoped to the sheet.
-        if (const auto named = wb->namedRange(parsed.root->text)) {
-            ref = *named;
-            found = true;
-        } else {
-            const qint32 here = indexOf(onSheet);
-            for (const Calc::DefinedName &name : wb->definedNames()) {
-                if (name.name.compare(parsed.root->text, Qt::CaseInsensitive) != 0 || (name.sheet >= 0 && name.sheet != here)) continue;
-                if (name.ast && name.ast->kind == Calc::Node::Kind::Ref) {
-                    ref = name.ast->ref;
-                    found = true;
-                    break;
-                }
-            }
-        }
-    } else if (parsed.error.isEmpty() && parsed.root && parsed.root->kind == Calc::Node::Kind::Binary
-               && parsed.root->op == Calc::Op::Union) {
-        raise(1004, QStringLiteral("A range of several areas (%1) is not supported in QindaCalc macros").arg(address));
-    }
-    if (!found) raise(1004, QStringLiteral("Method 'Range' of object '_Global' failed: %1").arg(address));
-    const Calc::Sheet *sheetPtr = onSheet;
-    if (!ref.sheet.isEmpty()) {
-        const qint32 index = wb->sheetIndex(Calc::unquotedSheetName(ref.sheet));
-        if (index < 0) raise(9);
-        sheetPtr = &wb->sheetAt(index);
-    }
-    Calc::CellRange r = ref.range;
-    if (ref.wholeCols) {
-        r.topLeft.row = 0;
-        r.bottomRight.row = kMaxRow;
-    }
-    if (ref.wholeRows) {
-        r.topLeft.col = 0;
-        r.bottomRight.col = kMaxCol;
-    }
-    if (!r.isValid()) raise(1004, QStringLiteral("Method 'Range' of object '_Global' failed: %1").arg(address));
-    return {sheetPtr, r};
+    const auto [target, areas] = parseAreas(text, onSheet);
+    if (areas.size() != 1) raise(1004, QStringLiteral("This operation requires a single rectangular range"));
+    return {target, areas.first()};
 }
 
 QPair<const Calc::Sheet *, Calc::CellRange> SessionState::rangeArg(const Value &v, const Calc::Sheet *onSheet) const

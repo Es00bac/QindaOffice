@@ -5,6 +5,59 @@ Durable cross-cutting choices, newest first. Each entry: context, decision,
 consequences. For desktop-level architecture see
 `container-wm/docs/wiki/adr/`.
 
+## D-139: VBA multi-area references and preflighted writes (M114 follow-up, in progress)
+
+**Date:** 2026-11-04 · **Status:** component implemented; remaining range work below is required.
+
+**Context.** Native editable-range definitions and formula references could
+contain multiple areas, but the VBA bridge refused them or reduced a Union
+to one rectangle. A held Range could not inspect or edit separated inputs.
+
+**Decision.** RangeObject holds a nonempty ordered set of rectangles on one
+stable sheet identity. Address strings, unions, intersections and reference
+names resolve without reading cell values. Overlaps are removed and exact
+neighboring rectangles may coalesce; a gap is never included. Application
+Union/Intersect accept the thirty native argument positions/names. A
+single-rectangle consumer must explicitly request one and refuse multiple
+areas before mutation, preventing silent edits to only the first area.
+
+Areas supports Count, Item/Index, its default member and For Each. A single
+area returns the original Range object. Cell enumeration visits every area;
+Rows/Columns and relative Item/Cells indexing use the first area, following
+[Rows](https://learn.microsoft.com/en-us/office/vba/api/excel.range.rows)
+and [Item](https://learn.microsoft.com/en-us/office/vba/api/excel.range.item).
+Value/Value2 reads use the first area as documented by
+[Microsoft](https://learn.microsoft.com/en-gb/office/vba/api/excel.range.value).
+Scalar values, A1/R1C1 formulas, formatting and clears affect all areas;
+array assignment to multiple areas refuses with instructions to assign each
+Area. Offset/Resize and EntireRow/EntireColumn retain their areas. Find searches
+the represented cells; geometry writes and comment clearing cover all areas.
+HasFormula reports all/none/mixed and Count preserves native overflow behavior
+while CountLarge can represent the entire worksheet.
+
+WorksheetFunction, Evaluate and UDF reference conversion retain all areas.
+Functions not accepting area references refuse them instead of reading only
+the first. AllowEditRanges.Add and AllowEditRange.Range retain every area.
+Authorization and array boundaries are checked across the full destination
+before taking a mutation snapshot or writing. A canceled later password
+prompt cannot leave an earlier area changed or create an empty macro Undo.
+Small writes retain direct array lookup; large clears inspect sparse array
+anchors rather than skipping checks by size. One complete change event follows
+the batch, with a multi-area Target.
+
+**Verification.** Real VBA tests and offscreen application tests cover the
+represented cells, events, protected/array refusals, actual password
+cancellation without Undo, and successful batch Undo/Redo. See
+[the gates](verification.md#m114-multi-area-reference-and-write-gates-d-139).
+
+**Required follow-ups.** VBA Select/Activate still refuses multiple areas;
+the grid's selection/cursor model needs a separate integration. Copy/Cut/Paste,
+Insert/Delete, Merge and multi-area name authoring also refuse instead of
+partially executing. Native topology/order for complex overlapping unions,
+mixed formatting/Text/geometry getters, persistent whole-row/column formatting,
+and held coordinates following structural edits still require work. These
+limits do not close M114 or the full parity program.
+
 ## D-138: Independent protection targets and VBA interface-only mode (M114 follow-up)
 
 **Date:** 2026-11-04 · **Status:** implemented; the Excel parity program remains open.
@@ -58,7 +111,8 @@ application tests cover the targets, arguments/defaults, password refusals,
 session lifetime, stable handles, copying, recovery and command permissions.
 Password dialogs were inspected at 1280/520 in sloom-dark/light. See
 [the gates](verification.md#m114-protect-options-and-session-mode-gates-d-138).
-Multi-area VBA ranges and the other M114 follow-ups remain required work.
+D-139 adds multi-area reference/value/format operations; its remaining range
+integration and the other M114 follow-ups remain required work.
 
 ## D-128: Native comment conversations and Review tools (M111, in progress)
 
@@ -405,9 +459,9 @@ switch. Principal name/SID queries use bounded workers and revalidate the
 definition before applying a resolved name. Protection option getters invert
 the file's locked-action flags and remain read-only.
 
-This checkpoint does not implement multi-area VBA Range objects; these are required
-M114 follow-ups. Multi-area native definitions remain intact and a VBA Range
-request refuses explicitly. Advanced Windows rules, mentions/notifications,
+The later D-139 checkpoint exposes multi-area native definitions through VBA
+Range objects; its selection/copy/structural integration remains required M114
+work. Advanced Windows rules, mentions/notifications,
 drawing/proofing dependencies and the full Excel parity program remain open.
 
 ## D-137: Filter using the selected cell (M108 follow-up)

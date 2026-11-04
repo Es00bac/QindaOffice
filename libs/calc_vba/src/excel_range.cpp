@@ -6,6 +6,7 @@
 #include "excel_objects.h"
 
 #include "number_format.h"
+#include "range_math.h"
 #include "table_edit.h"
 
 #include <QRegularExpression>
@@ -45,18 +46,35 @@ const QSet<QString> &members()
         QStringLiteral("HORIZONTALALIGNMENT"), QStringLiteral("VERTICALALIGNMENT"), QStringLiteral("WRAPTEXT"),
         QStringLiteral("COLUMNWIDTH"), QStringLiteral("ROWHEIGHT"), QStringLiteral("HIDDEN"), QStringLiteral("WIDTH"),
         QStringLiteral("HEIGHT"), QStringLiteral("WORKSHEET"), QStringLiteral("PARENT"), QStringLiteral("APPLICATION"),
-        QStringLiteral("NAME"), QStringLiteral("LOCKED")};
+        QStringLiteral("NAME"), QStringLiteral("LOCKED"), QStringLiteral("AREAS")};
     return names;
 }
 
 } // namespace
 
 RangeObject::RangeObject(std::shared_ptr<SessionState> st, const Calc::Sheet *sheet, const Calc::CellRange &range)
-    : m_st(std::move(st))
-    , m_sheetIdentity(m_st->sheet(sheet).identity())
-    , m_range(range)
+    : RangeObject(std::move(st), sheet, QList<Calc::CellRange>{range}, View::Cells)
 {
 }
+
+RangeObject::RangeObject(std::shared_ptr<SessionState> st, const Calc::Sheet *sheet, const QList<Calc::CellRange> &areas, View view)
+    : m_st(std::move(st))
+    , m_sheetIdentity(m_st->sheet(sheet).identity())
+    , m_areas(unionAreas(areas))
+    , m_view(view)
+{
+    if (m_areas.isEmpty()) raise(1004, QStringLiteral("A Range must contain cells"));
+    m_range = m_areas.first();
+}
+
+Calc::CellRange RangeObject::range() const
+{
+    if (m_areas.size() != 1) raise(1004, QStringLiteral("This operation requires a single rectangular range"));
+    return m_range;
+}
+qint64 RangeObject::cellCount() const { qint64 n = 0; for (const auto &area : m_areas) n += area.cellCount(); return n; }
+bool RangeObject::contains(const Calc::CellAddr &cell) const { for (const auto &area : m_areas) if (area.contains(cell)) return true; return false; }
+Value RangeObject::areaAt(qsizetype index) const { return Value::object(m_st->range(sheetPtr(), m_areas.at(index))); }
 
 qint32 RangeObject::sheetIndex() const
 {
@@ -108,14 +126,25 @@ Value RangeObject::values(bool value2) const
 void RangeObject::refuseArrayPart() const
 {
     const qint32 index = sheetIndex();
-    if (m_range.cellCount() > 100000) return;
-    for (qint32 r = m_range.topLeft.row; r <= m_range.bottomRight.row; ++r) {
-        for (qint32 c = m_range.topLeft.col; c <= m_range.bottomRight.col; ++c) {
-            if (const auto block = m_st->wb->arrayBlockAt(index, {r, c});
-                block && !(m_range.contains(block->topLeft) && m_range.contains(block->bottomRight))) {
-                raise(1004, QStringLiteral("You can't change part of an array."));
-            }
-        }
+    QSet<quint64> checked;
+    const auto check = [&](const Calc::CellRange &block) {
+        const auto key = quint64(quint32(block.topLeft.col)) << 32 | quint32(block.topLeft.row);
+        if (checked.contains(key)) return;
+        checked.insert(key);
+        bool overlaps = false;
+        for (const auto &area : m_areas) overlaps = overlaps || Calc::rangesOverlap(area, block);
+        if (overlaps && !Calc::coveredBy(block, m_areas)) raise(1004, QStringLiteral("You can't change part of an array."));
+    };
+    if (cellCount() <= 100000) {
+        // Preserve constant-time single-cell writes in large sparse sheets.
+        for (const auto &area : m_areas) for (qint32 r = area.topLeft.row; r <= area.bottomRight.row; ++r)
+            for (qint32 c = area.topLeft.col; c <= area.bottomRight.col; ++c)
+                if (const auto block = m_st->wb->arrayBlockAt(index, {r,c})) check(*block);
+    } else {
+        // Large clears still check arrays, including an anchor outside the
+        // selection whose block overlaps it. Never skip this guard by size.
+        for (auto it = sheet().cells().cbegin(); it != sheet().cells().cend(); ++it)
+            if (it.value().isArrayAnchor()) check(it.value().arrayRange);
     }
 }
 
@@ -157,9 +186,13 @@ void RangeObject::writeCell(qint32 sheet, const Calc::CellAddr &addr, const Valu
 void RangeObject::setValues(const Value &value)
 {
     const qint32 index = sheetIndex();
-    m_st->beforeChange(sheetPtr(), m_range);
+    if (value.isArray() && m_areas.size() > 1)
+        raise(1004, QStringLiteral("Assign arrays to each Area separately"));
+    if (value.isObject() || value.type() == Vba::VType::Udt) raise(13);
+    if (cellCount() > 2'000'000) raise(7);
+    for (const auto &area : m_areas) m_st->checkChange(sheetPtr(), area);
     refuseArrayPart();
-    if (m_range.cellCount() > 2'000'000) raise(7);
+    m_st->beginChange();
     Calc::Workbook &wb = *m_st->wb;
     {
     // One recalculation for all the cells, before Worksheet_Change runs.
@@ -192,12 +225,12 @@ void RangeObject::setValues(const Value &value)
             }
         }
     } else {
-        for (qint32 r = m_range.topLeft.row; r <= m_range.bottomRight.row; ++r) {
-            for (qint32 c = m_range.topLeft.col; c <= m_range.bottomRight.col; ++c) writeCell(index, {r, c}, value);
+        for (const auto &area : m_areas) for (qint32 r = area.topLeft.row; r <= area.bottomRight.row; ++r) {
+            for (qint32 c = area.topLeft.col; c <= area.bottomRight.col; ++c) writeCell(index, {r, c}, value);
         }
     }
     }
-    m_st->afterChange(sheetPtr(), m_range);
+    m_st->afterAreaChange(sheetPtr(), m_areas);
 }
 
 Value RangeObject::formulas(bool r1c1) const
@@ -235,17 +268,18 @@ void RangeObject::setFormulas(const Value &value, bool r1c1)
     }
     // R1C1 is relative to each cell: convert per cell.
     const qint32 index = sheetIndex();
-    m_st->beforeChange(sheetPtr(), m_range);
+    if (cellCount() > 2'000'000) raise(7);
+    for (const auto &area : m_areas) m_st->checkChange(sheetPtr(), area);
     refuseArrayPart();
-    if (m_range.cellCount() > 2'000'000) raise(7);
+    m_st->beginChange();
     m_st->wb->beginBatch();
-    for (qint32 r = m_range.topLeft.row; r <= m_range.bottomRight.row; ++r) {
-        for (qint32 c = m_range.topLeft.col; c <= m_range.bottomRight.col; ++c) {
+    for (const auto &area : m_areas) for (qint32 r = area.topLeft.row; r <= area.bottomRight.row; ++r) {
+        for (qint32 c = area.topLeft.col; c <= area.bottomRight.col; ++c) {
             Calc::setTableAwareInput(*m_st->wb, index, {r, c}, formulaFromR1C1(value.toString(), {r, c}));
         }
     }
     m_st->wb->endBatch();
-    m_st->afterChange(sheetPtr(), m_range);
+    m_st->afterAreaChange(sheetPtr(), m_areas);
 }
 
 Value RangeObject::cellAt(qint64 row, qint64 col) const
@@ -262,13 +296,22 @@ Value RangeObject::item(const Args &args) const
     const qint32 cols = m_range.bottomRight.col - m_range.topLeft.col + 1;
     const ArgList a(args, {QStringLiteral("ROWINDEX"), QStringLiteral("COLUMNINDEX")});
     if (m_view != View::Cells) {
-        const qint64 i = m_st->vm->scalar(a.at(0)).toLong();
+        if (a.has(1)) raise(1004, QStringLiteral("Row and column collections take one index"));
+        const auto index = m_st->vm->scalar(a.at(0));
+        qint64 i = 0;
+        if (m_view == View::Columns && index.type() == Vba::VType::String) {
+            const auto column = Calc::colFromName(index.rawString().toUpper());
+            if (!column) raise(13);
+            i = *column + 1;
+        } else i = index.toLong();
         if (m_view == View::Rows) {
+            if (m_range.topLeft.row + i - 1 < 0 || m_range.topLeft.row + i - 1 > kMaxRow) raise(1004);
             auto row = std::make_shared<RangeObject>(m_st, sheetPtr(),
                                                      Calc::CellRange{{qint32(m_range.topLeft.row + i - 1), m_range.topLeft.col},
                                                                      {qint32(m_range.topLeft.row + i - 1), m_range.bottomRight.col}});
             return Value::object(row);
         }
+        if (m_range.topLeft.col + i - 1 < 0 || m_range.topLeft.col + i - 1 > kMaxCol) raise(1004);
         return Value::object(std::make_shared<RangeObject>(m_st, sheetPtr(),
                                                            Calc::CellRange{{m_range.topLeft.row, qint32(m_range.topLeft.col + i - 1)},
                                                                            {m_range.bottomRight.row, qint32(m_range.topLeft.col + i - 1)}}));
@@ -295,7 +338,7 @@ QList<Value> RangeObject::enumerate(Vba::Interpreter &vm)
 {
     Q_UNUSED(vm);
     QList<Value> out;
-    if (m_range.cellCount() > 5'000'000) raise(7);
+    if (cellCount() > 5'000'000) raise(7);
     if (m_view == View::Rows) {
         for (qint32 r = m_range.topLeft.row; r <= m_range.bottomRight.row; ++r)
             out.append(Value::object(m_st->range(sheetPtr(), {{r, m_range.topLeft.col}, {r, m_range.bottomRight.col}})));
@@ -303,8 +346,8 @@ QList<Value> RangeObject::enumerate(Vba::Interpreter &vm)
         for (qint32 c = m_range.topLeft.col; c <= m_range.bottomRight.col; ++c)
             out.append(Value::object(m_st->range(sheetPtr(), {{m_range.topLeft.row, c}, {m_range.bottomRight.row, c}})));
     } else {
-        for (qint32 r = m_range.topLeft.row; r <= m_range.bottomRight.row; ++r) {
-            for (qint32 c = m_range.topLeft.col; c <= m_range.bottomRight.col; ++c)
+        for (const auto &area : m_areas) for (qint32 r = area.topLeft.row; r <= area.bottomRight.row; ++r) {
+            for (qint32 c = area.topLeft.col; c <= area.bottomRight.col; ++c)
                 out.append(Value::object(m_st->range(sheetPtr(), {{r, c}, {r, c}})));
         }
     }

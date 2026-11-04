@@ -120,23 +120,24 @@ Value RangeObject::find(const Args &args, bool next, bool previous)
         search.byColumns = a.has(4) && vm.scalar(a.at(4)).toLong() == 2;
         backwards = a.has(5) && vm.scalar(a.at(5)).toLong() == 2;
         search.matchCase = a.has(6) && vm.scalar(a.at(6)).toBool();
-        search.sheet = sheetPtr();
-        search.within = m_range;
+        search.sheetIdentity = sheet().identity();
+        search.within = m_areas;
         // Without After the search starts after the range's last cell, so
         // its first cell is found first.
         after = a.has(1) ? m_st->rangeArg(a.at(1), sheetPtr()).second.topLeft : m_range.bottomRight;
     } else {
-        if (!search.sheet) return Value::object(nullptr);
+        if (search.sheetIdentity.isNull()) return Value::object(nullptr);
         const ArgList a(args, {QStringLiteral("AFTER")});
         after = a.has(0) ? m_st->rangeArg(a.at(0), sheetPtr()).second.topLeft : m_range.topLeft;
     }
-    const qint32 index = m_st->indexOf(search.sheet);
+    const auto *searchSheet = m_st->sheetByIdentity(search.sheetIdentity);
+    const qint32 index = m_st->indexOf(searchSheet);
     if (index < 0) return Value::object(nullptr);
     const Calc::Sheet &s = m_st->wb->sheetAt(index);
     // The matching cells, in search order, then the first one after `after`.
     QList<Calc::CellAddr> hits;
     const Qt::CaseSensitivity cs = search.matchCase ? Qt::CaseSensitive : Qt::CaseInsensitive;
-    for (const auto &[addr, value] : m_st->wb->nonBlankCellsIn(index, search.within)) {
+    for (const auto &area : search.within) for (const auto &[addr, value] : m_st->wb->nonBlankCellsIn(index, area)) {
         QString text = Vba::Value(toVba(value)).toString();
         if (search.formulas) {
             if (const Calc::Cell *cell = s.cellAt(addr); cell && cell->hasFormula()) text = QLatin1Char('=') + cell->formula;
@@ -160,7 +161,7 @@ Value RangeObject::find(const Args &args, bool next, bool previous)
             if (key(hit) > from) { found = hit; break; }
         }
     }
-    return Value::object(m_st->range(search.sheet, {found, found}));
+    return Value::object(m_st->range(searchSheet, {found, found}));
 }
 
 } // namespace QindaOffice::CalcVba

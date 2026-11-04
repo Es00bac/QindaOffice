@@ -18,6 +18,7 @@ add_library(calc_vba STATIC
     src/excel_sheet_protection.cpp
     src/excel_workbook_protection.cpp
     src/excel_range.cpp
+    src/excel_range_areas.cpp
     src/excel_range_data.cpp
     src/excel_range_edit.cpp
     src/excel_range_format.cpp

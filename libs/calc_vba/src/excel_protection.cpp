@@ -56,8 +56,7 @@ public:
         if (name == QLatin1String("RANGE")) {
             ArgList a(args, {});
             if (!range.referencesKnown || range.areas.isEmpty()) raise(1004, QStringLiteral("The editable range's cell references cannot be read"));
-            if (range.areas.size() != 1) raise(1004, QStringLiteral("Multi-area VBA Range objects are not implemented yet; the complete editable-range definition is retained"));
-            return Value::object(m_target.state->range(&m_target.sheet(), range.areas.first()));
+            return Value::object(m_target.state->multiRange(&m_target.sheet(), range.areas));
         }
         if (name == QLatin1String("USERS")) {
             auto users = userAccessListObject(m_target); return args.isEmpty() ? Value::object(users) : users->defaultGet(vm, args);
@@ -140,7 +139,7 @@ public:
             definitions(); validateTitle(m_target.sheet(), range.name);
             const auto object = a.at(1).toObject(); const auto *cells = dynamic_cast<const RangeObject *>(object.get());
             if (!cells || cells->sheetPtr() != &m_target.sheet()) raise(1004, QStringLiteral("An editable range must use a Range on this worksheet"));
-            range.areas = {cells->range()};
+            range.areas = cells->areas();
             if (!Calc::setProtectedRangePassword(&range, a.has(2) ? vm.scalar(a.at(2)).toString() : QString())) raise(1004, QStringLiteral("The range password is too long or invalid"));
             m_target.beforeChange(); auto ranges = definitions(); ranges.append(range); m_target.sheet().setProtectedRanges(ranges);
             return Value::object(editRangeObject({m_target.state, &m_target.sheet(), range.identity}));

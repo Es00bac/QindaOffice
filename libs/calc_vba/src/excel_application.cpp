@@ -98,26 +98,29 @@ Value ApplicationObject::invoke(Vba::Interpreter &vm, const QString &name, const
     }
     if (name == QLatin1String("EVALUATE")) return evaluateFormula(st, vm.scalar(args.value(0).value).toString());
     if (name == QLatin1String("INTERSECT") || name == QLatin1String("UNION")) {
-        if (args.size() < 2) raise(450);
-        auto [sheet, area] = st.rangeArg(args.first().value, active);
-        for (qsizetype i = 1; i < args.size(); ++i) {
-            if (args.at(i).missing) continue;
-            const auto [otherSheet, other] = st.rangeArg(args.at(i).value, active);
+        QStringList parameters;
+        for (int i = 1; i <= 30; ++i) parameters.append(QStringLiteral("ARG%1").arg(i));
+        const ArgList a(args, parameters);
+        auto [sheet, areas] = st.areaArg(a.at(0), active);
+        (void)a.at(1); // both required arguments must be supplied
+        for (int i = 1; i < 30; ++i) {
+            if (!a.has(i)) continue;
+            const auto [otherSheet, other] = st.areaArg(a.at(i), active);
             if (otherSheet != sheet) raise(1004, QStringLiteral("The ranges are on different sheets"));
-            if (name == QLatin1String("INTERSECT")) {
-                area = intersect(area, other);
-                if (!area.isValid()) return Value::object(nullptr);
-            } else {
-                const Calc::CellRange box{{qMin(area.topLeft.row, other.topLeft.row), qMin(area.topLeft.col, other.topLeft.col)},
-                                          {qMax(area.bottomRight.row, other.bottomRight.row), qMax(area.bottomRight.col, other.bottomRight.col)}};
-                // A union that is not one rectangle has several areas.
-                if (box.cellCount() > area.cellCount() + other.cellCount() - qMax<qint64>(0, intersect(area, other).cellCount()))
-                    raise(1004, QStringLiteral("A union of separate ranges (several areas) is not supported in QindaCalc macros"));
-                area = box;
+            if (name == QLatin1String("UNION")) areas += other;
+            else {
+                QList<Calc::CellRange> shared;
+                for (const auto &left : std::as_const(areas)) for (const auto &right : other) {
+                    const auto common = intersect(left, right);
+                    if (common.isValid()) shared.append(common);
+                }
+                areas = shared;
             }
+            areas = unionAreas(areas);
         }
-        return Value::object(st.range(sheet, area));
+        return areas.isEmpty() ? Value::object(nullptr) : Value::object(st.multiRange(sheet, areas));
     }
+
     if (name == QLatin1String("RUN")) {
         if (args.isEmpty()) raise(449);
         const QString macro = vm.scalar(args.first().value).toString();
@@ -150,7 +153,10 @@ Value ApplicationObject::invoke(Vba::Interpreter &vm, const QString &name, const
         if (!st.ui.inputBox) raise(1004);
         const std::optional<QString> answer = st.ui.inputBox(prompt, title, initial);
         if (!answer) return Value::boolean(false);
-        if (type & 8) return Value::object(st.range(st.parseAddress(*answer, active).first, st.parseAddress(*answer, active).second));
+        if (type & 8) {
+            const auto [target, areas] = st.parseAreas(*answer, active);
+            return Value::object(st.multiRange(target, areas));
+        }
         if (type & 1) {
             const auto n = Vba::parseNumber(*answer);
             if (!n) raise(13, QStringLiteral("Number is not valid"));

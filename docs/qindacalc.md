@@ -881,7 +881,7 @@ The library is:
   Cursor are accepted and not acted on. Calculation and ScreenUpdating
   are restored when the run ends.
 - Workbook: Name, FullName, Path, CodeName, Sheets, Worksheets, Names,
-  ActiveSheet, Save, Saved, Protect, Unprotect and ProtectStructure.
+  ActiveSheet, Save, Saved, Protect, Unprotect, ProtectStructure and ProtectWindows.
 - Worksheets and Sheets: Item, Count, Add, Delete, Copy, Move, Name,
   CodeName, Index, Visible, Activate, Select, Range, Cells, Rows, Columns,
   UsedRange, Protect, Unprotect, Calculate, Evaluate, Paste and
@@ -894,7 +894,7 @@ The library is:
   Add, DeleteAll and For Each; each user supports Name, AllowEdit and Delete.
 - Range: Value, Value2, Formula, FormulaR1C1, FormulaLocal, Text,
   NumberFormat, HasFormula, Address (every argument), Row, Column, Rows,
-  Columns, Cells, Count, Item, Offset, Resize, End, CurrentRegion,
+  Columns, Cells, Areas, Count, CountLarge, Item, Offset, Resize, End, CurrentRegion,
   EntireRow, EntireColumn, Select, Activate, Clear, ClearContents,
   ClearFormats, ClearComments, AddComment, Copy, Cut, PasteSpecial,
   Insert, Delete, Merge, UnMerge, MergeCells, Find, FindNext,
@@ -1475,8 +1475,8 @@ Range("B2").Value = 12
 Definitions and user lists can be changed on an unprotected sheet. Collection
 items remain attached to the same range after a title change, structural edit
 or collection-index shift; deleting and recreating a title cannot retarget a
-held object. `Range` is read-only and currently exposes single-area VBA ranges;
-multi-area VBA Range support remains a required M114 follow-up. `Title`, user
+held object. `Range` is read-only and exposes every area through the VBA
+Areas collection (D-139). `Title`, user
 `Name` and user `AllowEdit` are writable. Name resolution uses the same bounded
 system Winbind bridge as the manager, with literal SID support offline.
 
@@ -1489,7 +1489,8 @@ definition edits in a macro share its one Undo step. Worksheet functions cannot
 change definitions or unlock ranges.
 
 M111 remains in progress for advanced Windows rule coverage and mention/cloud
-notification authoring. M114 still requires multi-area VBA Range support.
+notification authoring. M114 still requires the remaining multi-area selection,
+copy/paste and structural integration described below.
 Spelling of unmodelled drawing-object text
 follows M109; AutoCorrect and the remaining advanced proofing options belong
 to M113's Options work. See [the parity tracker](plans/excel-parity.md).
@@ -1531,3 +1532,47 @@ Workbook.Protect accepts Password, Structure and Windows. Structure and Windows
 both default to False. ProtectStructure and ProtectWindows report them.
 Workbook.Unprotect checks the current password and clears those two targets,
 while retaining separate revision/sharing protection metadata.
+
+
+### Multiple-area VBA ranges (D-139, in progress)
+
+```vb
+Dim inputs As Range, area As Range
+Set inputs = Range("A1:A3,C1:C3")
+inputs.Value = 7
+inputs.Font.Bold = True
+For Each area In inputs.Areas
+    Debug.Print area.Address, area.Count
+Next
+Debug.Print WorksheetFunction.Sum(inputs)
+```
+
+The gaps stay untouched. Areas is read-only, indexed from one, and supports
+Item(Index:=...), Count and For Each. Address includes every area. Union and
+Intersect work with separated ranges on one worksheet; an empty intersection
+returns Nothing. Reference names, Evaluate, worksheet functions and UDF range
+arguments preserve the areas. Functions that require a rectangular argument
+report an error for multiple areas.
+
+Value/Value2 reads return the first area's value or two-dimensional array.
+Rows, Columns and Item indexing also refer to the first area. For Each over
+Cells or the range itself visits all cells. Scalar values and formulas,
+Font/Interior formatting, clears, dimension writes and Find cover all areas.
+HasFormula is True for all formulas, False for none and Null for mixed cells.
+Count raises overflow beyond 2,147,483,647 cells; CountLarge handles the whole
+worksheet without materializing its cells.
+
+A content write checks all cell permissions and array boundaries before
+writing. Canceling the password for a later area leaves all cells unchanged
+and creates no Undo step. A successful macro still creates one Undo step, and
+its change event receives the complete multi-area Target. Previously granted
+access remains session state; cancellation does not rewrite range definitions.
+Assign arrays to individual Areas: Excel's multi-area array assignment is not
+properly supported, and Calc refuses it explicitly.
+
+Remaining work includes selecting/activating multiple areas from VBA, their
+copy/paste and structural operations, multi-area names, exact complex-overlap
+area topology/order, mixed formatting/Text/geometry getters, whole-line style
+inheritance and held coordinates following structural edits. Operations that
+still require one rectangle refuse before mutation. These remain required
+parity work alongside Record Macro, form controls and the other M114 follow-ups.

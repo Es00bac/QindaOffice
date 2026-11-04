@@ -83,8 +83,8 @@ struct SessionState : std::enable_shared_from_this<SessionState> {
         bool matchCase = false;
         bool formulas = false;
         bool byColumns = false;
-        const Calc::Sheet *sheet = nullptr;
-        Calc::CellRange within;
+        QUuid sheetIdentity;
+        QList<Calc::CellRange> within;
     } search;
 
     // ---- helpers (excel_state.cpp) ----
@@ -94,12 +94,19 @@ struct SessionState : std::enable_shared_from_this<SessionState> {
     // Before a change: refused while a UDF runs, on a protected sheet's
     // locked cells, on a chart sheet; the run's first change tells the app.
     void beforeChange(const Calc::Sheet *sheet, const Calc::CellRange &range, bool cellsOnly = true, bool allowEditRanges = true);
+    // AGENT-CONTRACT (calc_vba / CalcMacros, D-139): multi-area writers check
+    // every area and array boundary before beginChange takes the snapshot.
+    // Authorization may prompt; cancellation must not create an Undo step.
+    void checkChange(const Calc::Sheet *, const Calc::CellRange &, bool cellsOnly = true, bool allowEditRanges = true);
+    void beginChange();
     void beforeStructureChange(const Calc::Sheet *sheet);
     // After cells changed: Worksheet_Change (and Workbook_SheetChange).
     void afterChange(const Calc::Sheet *sheet, const Calc::CellRange &range);
+    void afterAreaChange(const Calc::Sheet *, const QList<Calc::CellRange> &);
     void noteViewChanged();
 
     std::shared_ptr<Object> range(const Calc::Sheet *sheet, const Calc::CellRange &r);
+    std::shared_ptr<Object> multiRange(const Calc::Sheet *, const QList<Calc::CellRange> &);
     std::shared_ptr<Object> sheetObject(const Calc::Sheet *sheet);
     std::shared_ptr<Object> workbookObject();
     std::shared_ptr<Object> applicationObject();
@@ -111,6 +118,8 @@ struct SessionState : std::enable_shared_from_this<SessionState> {
     [[nodiscard]] QPair<const Calc::Sheet *, Calc::CellRange> parseAddress(const QString &text, const Calc::Sheet *onSheet) const;
     // A Range argument: a Range object or an address string.
     [[nodiscard]] QPair<const Calc::Sheet *, Calc::CellRange> rangeArg(const Value &v, const Calc::Sheet *onSheet) const;
+    [[nodiscard]] QPair<const Calc::Sheet *, QList<Calc::CellRange>> parseAreas(const QString &, const Calc::Sheet *) const;
+    [[nodiscard]] QPair<const Calc::Sheet *, QList<Calc::CellRange>> areaArg(const Value &, const Calc::Sheet *) const;
     // The workbook's code name module of a sheet ("" when none).
     [[nodiscard]] QString moduleOf(const Calc::Sheet *sheet) const;
     // Runs `procedure` of `module` if it exists (events).

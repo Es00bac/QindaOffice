@@ -24,10 +24,17 @@ public:
     [[nodiscard]] bool hasMember(const QString &name) const override;
 
     [[nodiscard]] const Calc::Sheet *sheetPtr() const { return m_st->sheetByIdentity(m_sheetIdentity); }
-    [[nodiscard]] Calc::CellRange range() const { return m_range; }
+    // AGENT-GUARD (D-139): single-rectangle consumers must refuse multiple
+    // areas, never use their bounding box or silently edit just the first.
+    [[nodiscard]] Calc::CellRange range() const;
+    [[nodiscard]] const QList<Calc::CellRange> &areas() const { return m_areas; }
+    [[nodiscard]] qint64 cellCount() const;
+    [[nodiscard]] bool contains(const Calc::CellAddr &) const;
+    [[nodiscard]] Value areaAt(qsizetype index) const;
     // Range.Rows / Range.Columns: the same cells counted, indexed and
     // enumerated by row or by column.
     enum class View { Cells, Rows, Columns };
+    RangeObject(std::shared_ptr<SessionState>, const Calc::Sheet *, const QList<Calc::CellRange> &, View);
     void setView(View view) { m_view = view; }
 
     // excel_range.cpp: values and navigation.
@@ -67,12 +74,18 @@ private:
     std::shared_ptr<SessionState> m_st;
     QUuid m_sheetIdentity;
     Calc::CellRange m_range;
+    QList<Calc::CellRange> m_areas;
     View m_view = View::Cells;
     [[nodiscard]] Value item(const Args &args) const;
     [[nodiscard]] Value cellValue(qint32 sheet, const Calc::CellAddr &addr, bool value2) const;
     void writeCell(qint32 sheet, const Calc::CellAddr &addr, const Value &value);
     void refuseArrayPart() const;
 };
+
+[[nodiscard]] std::shared_ptr<Object> areaCollection(const std::shared_ptr<RangeObject> &);
+// A union of rectangles without duplicate cells; exact neighboring rectangles
+// may coalesce, but a gap must never turn into an included cell.
+[[nodiscard]] QList<Calc::CellRange> unionAreas(const QList<Calc::CellRange> &);
 
 // Range.Font and Range.Interior.
 class FormatObject final : public Object {
