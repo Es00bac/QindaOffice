@@ -406,7 +406,10 @@ void SpreadsheetItem::hoverMoveEvent(QHoverEvent *event)
     const Sheet *sheet = activeSheet();
     if (sheet != nullptr && pos.x() >= headerWidth() && pos.y() >= headerHeight()) {
         const CellAddr addr = cellAtPos(pos - QPointF(headerWidth(), headerHeight()));
-        if (const CellComment *found = sheet->commentAt(addr)) {
+        if (const auto *thread = commentThreadAt(sheet->threadedComments(), addr)) {
+            comment = commentThreadTranscript(sheet->threadedComments(), thread->id);
+            if (thread->done) comment += QStringLiteral("\n") + tr("Resolved");
+        } else if (const CellComment *found = sheet->commentAt(addr)) {
             comment = found->author.isEmpty()
                 ? found->text
                 : QStringLiteral("%1:\n%2").arg(found->author, found->text);

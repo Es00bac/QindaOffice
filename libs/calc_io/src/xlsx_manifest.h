@@ -60,6 +60,7 @@ struct PatchManifest {
         QByteArray autoFilterXml; // "<autoFilter ...>...</autoFilter>", or empty
         QString commentsPart;    // "xl/comments1.xml", or empty
         QByteArray commentsXml;  // the comments part's content
+        CommentThreads threads; // M111: native threaded messages and author identities
         QList<CellAddr> commentCells; // where the notes sit (their legacy VML shapes)
         int vmlNumber = 0;       // N of xl/drawings/vmlDrawingN.vml (and its shape-id block)
         QList<TablePart> tables; // structured tables (parts + tableParts element)

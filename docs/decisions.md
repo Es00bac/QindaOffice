@@ -5,6 +5,60 @@ Durable cross-cutting choices, newest first. Each entry: context, decision,
 consequences. For desktop-level architecture see
 `container-wm/docs/wiki/adr/`.
 
+## D-128: Native comment conversations and Review tools (M111, in progress)
+
+**Date:** 2026-11-04 · **Status:** in progress.
+
+**Context.** Imported threaded comments previously survived only while their
+legacy note proxy remained unchanged. There was no author/reply/resolve model
+or conversation editor, so editing a note downgraded the thread.
+
+**Decision.** `calc_engine::CommentThreads` owns messages, stable GUIDs,
+parent links, people, original UTC timestamps and resolved state separately
+from legacy `CellComment` notes. All messages in a thread share its cell.
+Graph validation rejects duplicate IDs, missing authors, cycles, mismatched
+anchors and multiple roots at one cell. Structural edits and sorting move the
+whole conversation; copies assign fresh message IDs and retain people. Undo
+and recovery include both the interpreted state and preserved source XML.
+Older recovery journals hydrate unclaimed threads from the carried package,
+map their structural journal once, and honor earlier note edits/deletions.
+
+`calc_io` writes native worksheet threaded-comment and workbook person parts,
+following [MS-XLSX threaded-comment relationships](https://learn.microsoft.com/en-us/openspecs/office_standards/ms-xlsx/66e1875d-c60a-48eb-bf88-41066d45fea8)
+and [CT_ThreadedComment](https://learn.microsoft.com/en-us/openspecs/office_standards/ms-xlsx/42f9b03d-9662-4204-9783-dbeb324a691c).
+Untouched thread XML stays byte for byte. Edited messages patch preserved XML;
+unknown extensions survive, while a text edit removes stale mention offsets.
+Malformed native metadata stays read-only and is carried intact alongside new
+native threads and their authors. Its unmodelled cell anchors remain original;
+a full-row/column structural journal produces a visible save warning. Duplicating
+a sheet with an unmodelled thread graph is refused before any change, since
+fresh message identities cannot safely be assigned.
+
+A window-owned `CalcReview` exposes New/Show/Previous/Next Comment,
+Resolve/Reopen/Delete Thread and workbook-wide Convert Notes to Comments.
+The existing note action IDs remain unchanged. The conversation dialog pins
+a stable thread ID through sheet switches and undo, preserves unsent drafts,
+and supports editing and deleting individual replies. Named authors are local
+workbook identities; this does not implement Microsoft cloud co-authoring or
+mention notifications. Sheet object protection applies to review edits,
+comment pastes and Clear Comments and Notes.
+
+The rich clipboard's version 4 payload reads version 3 too. Conversations
+have relative anchors, travel independently of values, receive new IDs per
+pasted tile and transpose, and replace destination annotations consistently
+with Paste Special. Identity/protection checks happen before any cell write.
+End-of-sheet printing includes the current root and replies once, superseding
+legacy compatibility placeholders. As-displayed printing remains for notes,
+following [Microsoft's print modes](https://support.microsoft.com/en-us/excel/print-comments-and-notes-in-excel).
+
+**Verification.** Engine graph/lifecycle/movement tests, native-part I/O and
+extension schema tests, hand-built Excel packages, recovery compatibility,
+real-window review/clipboard tests, PDF text checks and 1280/520 dark/light
+grabs cover this component. See [verification](verification.md#m111-comment-thread-component-gates-d-128).
+The complete milestone remains open: spelling, accessibility checker,
+workbook statistics and Allow Edit Ranges are next. Native mention authoring
+and cloud notifications are not implemented.
+
 ## D-137: Filter using the selected cell (M108 follow-up)
 
 **Date:** 2026-11-04 · **Status:** accepted · **Amends:** D-125.

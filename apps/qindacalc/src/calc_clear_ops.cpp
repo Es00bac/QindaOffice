@@ -58,6 +58,23 @@ void SpreadsheetDocument::clearAreas(const QList<CellRange> &areas, ClearWhat wh
     if (replayOnGroup([=, this] { clearAreas(areas, what); }, tr("Clear cells"))) {
         return; // cleared on every grouped sheet (M106)
     }
+    if (what == ClearWhat::All || what == ClearWhat::Notes) {
+        const auto &sheet = m_workbook.sheetAt(m_activeSheet);
+        bool annotations = false;
+        for (const auto &area : areas) {
+            for (auto it = sheet.comments().cbegin(); it != sheet.comments().cend(); ++it)
+                annotations = annotations || area.contains({qint32(it.key() & 0xffffffffu), qint32(it.key() >> 32)});
+            for (const auto &message : sheet.threadedComments().comments) annotations = annotations || area.contains(message.cell);
+        }
+        if (annotations && sheet.protection().enabled && sheet.protection().objects) {
+            emit editRefused(tr("Unprotect the sheet before clearing comments or notes."));
+            return;
+        }
+        if (!sheet.threadedComments().managed && !sheet.threadedComments().sourcePart.isEmpty()) {
+            emit editRefused(tr("This worksheet's comment metadata is read-only."));
+            return;
+        }
+    }
     const WorkbookSnapshot before = takeSnapshot(m_workbook, m_activeSheet);
     // A selection holding a whole PivotTable (or data table) deletes it, Excel's Delete (M74, M78);
     // part of one is refused below.
@@ -169,6 +186,13 @@ void SpreadsheetDocument::clearAreas(const QList<CellRange> &areas, ClearWhat wh
             sheet.setValidations(validations);
         }
         if (what == ClearWhat::All || what == ClearWhat::Notes) {
+            auto threads = sheet.threadedComments();
+            const qsizetype count = threads.comments.size();
+            mapCommentThreads(&threads, [&](CellAddr at) -> std::optional<CellAddr> {
+                return range.contains(at) ? std::nullopt : std::optional<CellAddr>(at);
+            });
+            changed = threads.comments.size() != count || changed;
+            sheet.setThreadedComments(std::move(threads));
             for (qint32 row = range.topLeft.row; row <= range.bottomRight.row; ++row) {
                 for (qint32 col = range.topLeft.col; col <= range.bottomRight.col; ++col) {
                     changed = sheet.clearCommentAt({row, col}) || changed;

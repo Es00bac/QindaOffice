@@ -407,6 +407,14 @@ void moveSheetContents(Sheet &sheet, const StructureEdit &edit)
     sheet.setAutoFilter(std::move(filter));
     sheet.setTables(std::move(tables));
     sheet.setComments(std::move(comments));
+    CommentThreads threads = sheet.threadedComments();
+    mapCommentThreads(&threads, [&](CellAddr addr) -> std::optional<CellAddr> {
+        const qint32 moved = movedIndex(rows ? addr.row : addr.col, band);
+        if (moved < 0) return std::nullopt;
+        (rows ? addr.row : addr.col) = moved;
+        return addr;
+    });
+    sheet.setThreadedComments(std::move(threads));
     moveSheetPrintAndKept(sheet, edit); // print area, titles, breaks, kept rules (M78)
     moveCustomViews(sheet, edit);       // the Custom Views' parts (M82)
     moveSheetDefaultStyles(sheet, edit); // whole-row and whole-column formats (M107)

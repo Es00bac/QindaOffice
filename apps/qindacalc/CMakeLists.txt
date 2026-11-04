@@ -9,6 +9,8 @@ set(qindacalc_qml
     qml/CalcWindow.qml
     qml/CalcRibbonLayout.qml
     qml/ChartDialog.qml
+    qml/ThreadCommentsDialog.qml
+    qml/CalcReviewDialogs.qml
     qml/CommentDialog.qml
     qml/CondFormatDialog.qml
     qml/FilterPopover.qml
@@ -157,6 +159,7 @@ qt_add_qml_module(qindacalc_app
     DEPENDENCIES QtQuick QindaTK QindaOffice.Shell QindaOffice.Ai
     SOURCES
         src/calc_clipboard.cpp src/calc_clipboard.h
+        src/calc_review.cpp src/calc_review.h
         src/calc_host.cpp src/calc_host.h
         src/calc_host_ai.cpp
         src/calc_host_completion.cpp
@@ -281,7 +284,7 @@ qt_add_qml_module(qindacalc_app
         src/calc_table_look.cpp src/calc_table_look.h
         # M106 (D-123): everyday editing — Paste Special and the clipboard's
         # blocks (JSON, HTML, text).
-        src/calc_clip_block.cpp src/calc_clip_block.h
+        src/calc_clip_threads.cpp src/calc_clip_block.cpp src/calc_clip_block.h
         src/calc_clip_json.cpp
         src/calc_clip_html.cpp
         src/calc_clip_html_parse.cpp

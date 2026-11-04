@@ -255,6 +255,11 @@ void applySortMove(Workbook &book, qint32 sheetIndex, const SortMove &move)
         comments.insert(movedAddr(g, move.block, addr).value_or(addr).key(), comment);
     }
     sheet.setComments(comments);
+    CommentThreads threads = sheet.threadedComments();
+    mapCommentThreads(&threads, [&](CellAddr at) -> std::optional<CellAddr> {
+        return movedAddr(g, move.block, at).value_or(at);
+    });
+    sheet.setThreadedComments(std::move(threads));
 
     // Hyperlinks of one cell.
     QList<Hyperlink> links = sheet.hyperlinks();

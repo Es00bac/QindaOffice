@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "xlsx_post.h"
 #include "xlsx_vba.h"
+#include "xlsx_threads.h"
 
 #include "xlsx_post_book.h"
 #include "xlsx_post_cells.h"
@@ -398,6 +399,7 @@ bool applyPatchManifest(QByteArray *package, const PatchManifest &manifest, QStr
     if (!applyCarry(&parts, manifest, tableSources, &drawingPartCount, error)) {
         return false;
     }
+    if (!applyThreadedComments(&parts, manifest, error)) return false;
     // M114 (D-131): a VBA project whose code changed, written from the model
     // (the carry stage left the source's behind).
     if (!applyVbaProject(&parts, manifest, error)) {

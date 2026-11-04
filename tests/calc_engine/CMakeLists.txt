@@ -133,3 +133,6 @@ qqo_add_calc_test(tst_calc_forecast_sheet)
 qqo_add_calc_test(tst_calc_toolpak)
 qqo_add_calc_test(tst_calc_toolpak_tables)
 qqo_add_calc_test(tst_calc_text_query)
+
+# M111: comment identities, replies, resolution and structural movement.
+qqo_add_calc_test(tst_calc_threads)

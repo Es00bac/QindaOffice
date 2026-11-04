@@ -1308,3 +1308,34 @@ Creation and filtering undo together. Other columns keep their criteria. No Fill
 automatic font color and No Cell Icon work too, and saved workbooks preserve the
 criteria and hidden rows. Select a data cell below the column headings. Protected
 sheets require permission to filter, and creating a filter requires unprotecting.
+
+## M111 Review (in progress)
+
+Review ▸ New Comment (`Ctrl+Alt+M`) starts a native conversation at the current
+cell or opens its existing thread. Show Comments lists conversations across
+the workbook; Previous/Next navigate by sheet and cell. The dialog supports
+replies, editing messages, deleting replies, resolving/reopening and deleting
+the whole thread. `Ctrl+Return` posts the draft. The Author field supplies a
+local author label; the saved workbook retains authors and UTC creation times.
+
+Edit Note (`Shift+F2`) keeps the legacy note workflow. Convert Notes to Comments
+converts all workbook notes in one undo step, preserving their author labels;
+compatibility notes belonging to existing native conversations are skipped.
+Modern comments and legacy notes both follow cells through edits and sorting.
+Copy/Paste and Paste Special ▸ Comments and Notes copy conversations with fresh
+message IDs, including tiled and transposed pastes. Undo and crash recovery
+retain the full conversation. Sheet object protection prevents annotation edits.
+
+Page Setup ▸ Sheet ▸ Comments and notes ▸ At end of sheet prints each root and
+all replies with its cell address and authors. Native conversation text replaces
+imported legacy placeholders in the printout. As displayed on sheet prints
+legacy notes only. Native threaded-comment/person XML is read and written;
+untouched thread parts retain their original bytes. Unknown extensions survive
+edits; editing text removes stale mention offsets. Malformed comment metadata
+is read-only and retains its original anchors, with a save warning after recorded
+row/column edits. Duplicating such a sheet is refused before changing it.
+The UI does not send cloud notifications or author mentions.
+
+This is the comment component of M111, not completion of the milestone.
+Spelling, the accessibility checker, Workbook Statistics and Allow Edit Ranges
+remain open in [the parity tracker](plans/excel-parity.md).

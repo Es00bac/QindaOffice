@@ -72,6 +72,7 @@ struct ClipBlock {
     QList<CalcEng::ValidationRule> validations;  // one rectangle each
     QList<CalcEng::CondFormatRule> condFormats;  // one rectangle each, formulas anchored at it
     QList<ClipArray> arrays;
+    CalcEng::CommentThreads threads; // anchors relative; detached source package
     bool formatsKnown = true;
     bool cut = false;
 
@@ -92,6 +93,9 @@ struct ClipBlock {
 [[nodiscard]] ClipBlock clipFromText(const QString &text);
 // The first table of an HTML fragment (calc_clip_html.cpp); empty when it has none.
 [[nodiscard]] ClipBlock clipFromHtml(const QString &html);
+
+// A detached subset; messages keep identity until paste assigns fresh IDs.
+[[nodiscard]] CalcEng::CommentThreads clipThreads(const CalcEng::CommentThreads &state, const CalcEng::CellRange &range);
 
 // ---- consumers ---------------------------------------------------------------------
 

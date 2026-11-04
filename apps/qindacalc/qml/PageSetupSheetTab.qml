@@ -68,11 +68,11 @@ Loader {
                 }
             }
             Tk.PropertyRow {
-                label: qsTr("Comments")
+                label: qsTr("Comments and notes")
                 Tk.ComboBox {
                     objectName: "sheetComments"
                     width: Tk.Theme.size.fieldWidth * 2
-                    model: [qsTr("(None)"), qsTr("At end of sheet"), qsTr("As displayed on sheet")]
+                    model: [qsTr("(None)"), qsTr("At end of sheet"), qsTr("As displayed on sheet (notes only)")]
                     currentIndex: tab.dialog.draft.cellComments || 0
                     onActivated: function(index) { tab.dialog.set("cellComments", index) }
                 }

@@ -82,10 +82,13 @@ CalcHost::CalcHost()
     m_formatCells->createAll(actions()); // Format Cells, styles, Format Painter, the Format menu (M107)
     m_editing = new CalcEditing(this); // Paste Special, AutoFill, cells, Go To, Find, grouping (M106)
     m_editing->createActions(actions());
+    m_review = new CalcReview(this);
+    m_review->createActions(actions());
     createAssistant();
     insertMenus();
     insertLookMenus();         // M99
     insertFeatureMenus();
+    m_review->insertMenus(menuTree());
     insertTableMenus();
     insertPivotMenus();
     insertPageLayoutMenus();
@@ -260,6 +263,7 @@ void CalcHost::syncFromCursor()
     syncChartsFromCursor();     // M105
     m_formatCells->sync(actions()); // M107
     m_editing->sync(actions()); // M106
+    m_review->sync(actions()); // M111
 }
 
 void CalcHost::commitInput(const CellAddr &addr, const QString &input)

@@ -8,6 +8,7 @@
 // formula; xlsx_read_book reads workbook names, theme and properties.
 
 #include "xlsx_bridge.h"
+#include "xlsx_threads.h"
 
 #include "xlsx_formula.h"
 #include "xlsx_noise_filter.h"
@@ -515,6 +516,7 @@ bool readXlsxFile(const QString &path, Workbook *out, QString *error, QStringLis
     QStringList notes = keptRuleNotes(*out); // M78 (D-087): kept rules, said
     readPivotTables(source, out, &notes); // M74 (D-083): the model's pivots, before the carried copy
     out->source.carried = buildCarriedPackage(source, *out, &notes);
+    readThreadedComments(out, &notes);
     if (warnings != nullptr) {
         *warnings = notes;
     }

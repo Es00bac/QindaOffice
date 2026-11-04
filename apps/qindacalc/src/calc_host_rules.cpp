@@ -58,12 +58,14 @@ void CalcHost::createRuleActions()
             toggleFilter(on);
         }
     });
-    connect(model->add(QString::fromLatin1(ActionId::kCalcComment), tr("Co&mment…"),
+    connect(model->add(QString::fromLatin1(ActionId::kCalcComment), tr("Edit &Note…"),
                        QKeySequence(QStringLiteral("Shift+F2")), QStringLiteral("message-square")),
             &ActionEntry::triggered, this, [this] {
-                emit commentRequested(addrText(cursor()), commentAtCursor());
+                if (const auto *thread = commentThreadAt(sheet().threadedComments(), cursor())) {
+                    m_review->showThread(thread->id);
+                } else emit commentRequested(addrText(cursor()), commentAtCursor());
             });
-    connect(model->add(QString::fromLatin1(ActionId::kCalcDeleteComment), tr("Delete Co&mment")),
+    connect(model->add(QString::fromLatin1(ActionId::kCalcDeleteComment), tr("Delete &Note")),
             &ActionEntry::triggered, this, [this] {
                 m_document->setComment(cursor(), CellComment{});
                 refreshGrid();
@@ -76,7 +78,7 @@ void CalcHost::syncRulesFromCursor()
     m_syncing = true;
     const Sheet &s = sheet();
     actions()->setChecked(QString::fromLatin1(ActionId::kCalcAutoFilter), s.autoFilter().active);
-    actions()->setEnabled(QString::fromLatin1(ActionId::kCalcDeleteComment), s.commentAt(cursor()) != nullptr);
+    actions()->setEnabled(QString::fromLatin1(ActionId::kCalcDeleteComment), s.commentAt(cursor()) != nullptr && commentThreadAt(s.threadedComments(), cursor()) == nullptr);
     m_syncing = false;
     // A validated cell's input message (M78, D-087), where Excel shows its
     // tooltip: in the status line while the cell is selected.

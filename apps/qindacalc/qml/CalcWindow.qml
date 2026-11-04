@@ -506,6 +506,7 @@ OfficeWindow {
         onDialogRequested: function(kind, column, preset) { dataDialogs.openFilterDialog(kind, column, preset) }
     }
     // M108 (D-125): Sort, the Custom AutoFilter and Top 10 dialogs.
+    CalcReviewDialogs { host: window.calc; hostItem: window.contentItem }
     CalcDataDialogs { id: dataDialogs; host: window.calc; hostItem: window.contentItem }
     CalcChartDialogs { host: window.calc; hostItem: window.contentItem } // M105: Insert Chart, Select Data, Change Type, Move
     LinkDialog { id: linkDialog; host: window.calc }

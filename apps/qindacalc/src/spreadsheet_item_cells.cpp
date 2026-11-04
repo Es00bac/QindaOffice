@@ -252,16 +252,19 @@ void SpreadsheetItem::paintPaneCells(QPainter &p, const QVector<Band> &rows, con
     for (const FilterView &view : filterViews(sheet)) {
         filterPaints.append({view, filterOf(sheet, view)});
     }
+    QHash<quint64, const ThreadedComment *> threads;
+    for (const auto &entry : sheet.threadedComments().comments) if (entry.parentId.isEmpty()) threads.insert(entry.cell.key(), &entry);
     for (const CellLook &look : std::as_const(looks)) {
         const QRectF &cell = look.rect;
         const CellAddr &addr = look.addr;
         // A comment marker: the small corner triangle every spreadsheet
         // uses. The text itself is the hover tooltip.
-        if (sheet.commentAt(addr) != nullptr) {
+        const auto *thread = threads.value(addr.key(), nullptr);
+        if ((thread != nullptr && !thread->done) || (thread == nullptr && sheet.commentAt(addr) != nullptr)) {
             const QPolygonF marker({cell.topRight() + QPointF(-7, 1), cell.topRight() + QPointF(-1, 1),
                                     cell.topRight() + QPointF(-1, 7)});
             p.setPen(Qt::NoPen);
-            p.setBrush(kCommentMarker);
+            p.setBrush(thread != nullptr ? m_cursorColor : kCommentMarker);
             p.drawPolygon(marker);
             p.setBrush(Qt::NoBrush);
         }

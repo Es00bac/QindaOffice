@@ -200,6 +200,7 @@ QByteArray snapshotToJson(const WorkbookSnapshot &snapshot)
         out.insert(QStringLiteral("validations"), validationsToJson(sheet.validations));
         out.insert(QStringLiteral("filter"), autoFilterToJson(sheet.filter));
         out.insert(QStringLiteral("comments"), commentsToJson(sheet.comments));
+        out.insert(QStringLiteral("threads"), CalcEng::commentThreadsToJson(sheet.threads));
         out.insert(QStringLiteral("tables"), tablesToJson(sheet.tables));
         // View & print state (M37): round-trips to xlsx, rides recovery.
         if (sheet.freezeRows != 0 || sheet.freezeCols != 0) {
@@ -357,6 +358,7 @@ bool snapshotFromJson(const QByteArray &json, WorkbookSnapshot *out, QString *er
             validationsFromJson(object.value(QStringLiteral("validations")).toObject());
         sheet.filter = autoFilterFromJson(object.value(QStringLiteral("filter")).toObject());
         sheet.comments = commentsFromJson(object.value(QStringLiteral("comments")).toArray());
+        sheet.threads = CalcEng::commentThreadsFromJson(object.value(QStringLiteral("threads")).toObject());
         sheet.tables = tablesFromJson(object.value(QStringLiteral("tables")).toArray());
         const QJsonArray freeze = object.value(QStringLiteral("freeze")).toArray();
         if (freeze.size() == 2) {

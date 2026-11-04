@@ -2,6 +2,7 @@
 #pragma once
 
 #include "cell.h"
+#include "comment_threads.h"
 #include "data_table.h"
 #include "error_rules.h"
 #include "hyperlink.h"
@@ -99,6 +100,9 @@ public:
     [[nodiscard]] const CellComment *commentAt(const CellAddr &addr) const;
     void setCommentAt(const CellAddr &addr, const CellComment &comment);
     bool clearCommentAt(const CellAddr &addr);
+
+    [[nodiscard]] const CommentThreads &threadedComments() const { return m_threads; }
+    void setThreadedComments(CommentThreads state) { m_threads = std::move(state); }
 
     // Structured tables (sheet_rules.h): range-addressed like every other
     // rule, moved by structure.cpp and carried by undo/recovery.
@@ -371,6 +375,7 @@ private:
     QList<ValidationRule> m_validations;
     AutoFilter m_filter;
     QHash<quint64, CellComment> m_comments;
+    CommentThreads m_threads;
     QList<TableSpec> m_tables;
     qint32 m_freezeRows = 0;
     qint32 m_freezeCols = 0;

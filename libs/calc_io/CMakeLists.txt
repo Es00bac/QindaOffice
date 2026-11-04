@@ -21,6 +21,7 @@
 # scenarios and data tables. Qt Core+Gui + KArchive.
 add_library(calc_io STATIC
     src/xlsx_bridge.h
+    src/xlsx_threads.h src/xlsx_read_threads.cpp src/xlsx_write_threads.cpp
     src/xlsx_print_assets.cpp
     src/xlsx_print_assets.h
     src/xlsx_carry.h

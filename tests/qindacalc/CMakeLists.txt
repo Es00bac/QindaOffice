@@ -27,7 +27,7 @@ foreach(name IN ITEMS tst_calc_window tst_calc_sample tst_calc_ui tst_calc_rules
                       tst_calc_formulas_library_ui tst_calc_formulas_names_ui
                       tst_calc_formulas_audit_ui tst_calc_formulas_errors_ui tst_calc_formulas_calc_ui
                       tst_calc_format_dialog_ui tst_calc_styles_ui tst_calc_table_styles_ui
-                      tst_calc_format_number_ui tst_calc_data_ui tst_calc_analysis_ui)
+                      tst_calc_format_number_ui tst_calc_data_ui tst_calc_analysis_ui tst_calc_review_ui)
     add_executable(${name} ${name}.cpp calc_test_support.h calc_m78_support.h calc_format_support.h
                    calc_formulas_support.h)
     target_link_libraries(${name} PRIVATE qindacalc_app qindacalc_appplugin Qt6::Test)
@@ -115,3 +115,6 @@ endforeach()
 
 # Selection-filter commands save real packages and validate their filter markup.
 target_link_libraries(tst_calc_data_ui PRIVATE office_ooxml KF6::Archive)
+
+# M111: legacy-source and recovery fixtures use the OPC package builder.
+target_link_libraries(tst_calc_review_ui PRIVATE office_ooxml KF6::Archive)

@@ -79,6 +79,12 @@ struct PasteOutcome {
 [[nodiscard]] PasteOutcome pasteClipInto(CalcEng::Workbook &book, qint32 sheet, const CalcEng::CellRange &target,
                                          const ClipBlock &clip, const PasteOptions &options, const QString &documentId);
 
+// Preflight the conversation part of a paste. A refusal leaves both inputs
+// unchanged. Called before the first cell is written; result commits with it.
+[[nodiscard]] QString preparePasteThreads(const CalcEng::Sheet &sheet, const ClipBlock &clip,
+                                           const CalcEng::CellRange &area, const PasteOptions &options,
+                                           CalcEng::CommentThreads *result);
+
 // What the Paste Options button offers after a paste (labels and the options
 // each stands for), in Excel's order.
 struct PasteChoice {

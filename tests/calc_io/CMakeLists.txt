@@ -142,3 +142,7 @@ set_tests_properties(tst_calc_io_filter PROPERTIES TIMEOUT 600)
 # stays byte for byte, removed, and re-opened by LibreOffice.
 qqo_add_calc_io_test(tst_calc_io_queries)
 set_tests_properties(tst_calc_io_queries PROPERTIES TIMEOUT 600)
+
+# M111: native threaded comments and person parts.
+qqo_add_calc_io_test(tst_calc_io_threads)
+target_compile_definitions(tst_calc_io_threads PRIVATE QQO_CALC_THREADS_SCHEMA="${CMAKE_CURRENT_SOURCE_DIR}/threaded_comments.xsd")

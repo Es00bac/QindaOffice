@@ -145,6 +145,16 @@ inline const char kCalcValidation[] = "calcValidationAction";
 inline const char kCalcAutoFilter[] = "calcAutoFilterAction";
 inline const char kCalcComment[] = "calcCommentAction";
 inline const char kCalcDeleteComment[] = "calcDeleteCommentAction";
+// M111: modern threaded comments; the older comment IDs stay legacy notes.
+inline const char kCalcNewComment[] = "calcNewCommentAction";
+inline const char kCalcShowComments[] = "calcShowCommentsAction";
+inline const char kCalcPreviousComment[] = "calcPreviousCommentAction";
+inline const char kCalcNextComment[] = "calcNextCommentAction";
+inline const char kCalcConvertNotes[] = "calcConvertNotesAction";
+inline const char kCalcResolveComment[] = "calcResolveCommentAction";
+inline const char kCalcReopenComment[] = "calcReopenCommentAction";
+inline const char kCalcDeleteCommentReply[] = "calcDeleteCommentReplyAction";
+inline const char kCalcDeleteThread[] = "calcDeleteThreadAction";
 // M66 (D-075): links (Insert ▸ Link is the shared kInsertHyperlink),
 // outlines and hidden lines, protection.
 inline const char kCalcEditHyperlink[] = "calcEditHyperlinkAction";

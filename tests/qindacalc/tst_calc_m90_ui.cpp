@@ -150,6 +150,42 @@ private slots:
         QVERIFY2(red > 500, qPrintable(QString::number(red)));
         QCOMPARE(blue, 0);
     }
+    void nativeConversationsPrintAllRepliesWithoutCompatibilityNotes()
+    {
+        Scene scene;
+        QVERIFY2(scene.ready(), qPrintable(scene.error));
+        type(scene, 0, 0, QStringLiteral("Printed data"));
+        scene.doc->setComment({0, 0}, {QStringLiteral("Proxy"), QStringLiteral("COMPATIBILITY PLACEHOLDER")});
+        scene.doc->setComment({1, 0}, {QStringLiteral("Note author"), QStringLiteral("A distinct legacy note")});
+        CommentThreads comments;
+        QString root;
+        QCOMPARE(addCommentThread(&comments, {0, 0}, makeCommentPerson(QStringLiteral("Owner")), QStringLiteral("A native conversation"), &root), QString());
+        QCOMPARE(replyToComment(&comments, root, makeCommentPerson(QStringLiteral("Reviewer")), QStringLiteral("A reply printed once")), QString());
+        QCOMPARE(resolveCommentThread(&comments, root, true), QString());
+        scene.doc->workbook()->sheetAt(0).setThreadedComments(comments);
+        auto setup = scene.doc->workbook()->sheetAt(0).pageSetup();
+        setup.cellComments = 1;
+        scene.doc->setPrintSettings(0, setup, std::nullopt, std::nullopt, std::nullopt, QStringLiteral("Print conversations"));
+        QTemporaryDir dir;
+        const QString path = dir.filePath(QStringLiteral("conversations.pdf"));
+        QVERIFY(scene.host.exportPdf(path));
+        std::unique_ptr<Poppler::Document> pdf(Poppler::Document::load(path));
+        QVERIFY(pdf != nullptr);
+        QString text;
+        for (int p = 0; p < pdf->numPages(); ++p) {
+            const std::unique_ptr<Poppler::Page> page(pdf->page(p));
+            text += page->text(QRectF());
+        }
+        QCOMPARE(text.count(QStringLiteral("A1: Owner: A native conversation")), 1);
+        QCOMPARE(text.count(QStringLiteral("Reviewer: A reply printed once")), 1);
+        QCOMPARE(text.count(QStringLiteral("A distinct legacy note")), 1);
+        QVERIFY(!text.contains(QStringLiteral("COMPATIBILITY PLACEHOLDER")));
+        const QString grabs = qEnvironmentVariable("QQO_GRAB_DIR");
+        if (!grabs.isEmpty()) {
+            const std::unique_ptr<Poppler::Page> page(pdf->page(pdf->numPages() - 1));
+            QVERIFY(page->renderToImage(96, 96).save(grabs + QStringLiteral("/M111-comments-print.png")));
+        }
+    }
     void notesAtEndPaginate()
     {
         Scene scene(QSize(1280, 800));

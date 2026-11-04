@@ -38,6 +38,7 @@ struct SheetSnapshot {
     QList<CalcEng::ValidationRule> validations;
     CalcEng::AutoFilter filter;
     QHash<quint64, CalcEng::CellComment> comments;
+    CalcEng::CommentThreads threads;
     QList<CalcEng::TableSpec> tables;
     // View & print state is document state (M37): it round-trips to xlsx.
     qint32 freezeRows = 0;

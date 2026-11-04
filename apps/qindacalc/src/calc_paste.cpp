@@ -282,6 +282,13 @@ PasteOutcome pasteClipInto(Workbook &book, qint32 sheetIndex, const CellRange &t
         }
     }
 
+    CommentThreads pastedThreads;
+    if (const auto why = preparePasteThreads(sheet, clip, area, options, &pastedThreads); !why.isEmpty()) {
+        outcome.refusal = why;
+        return outcome;
+    }
+    QSet<quint64> threadCells;
+    for (const auto &message : clip.threads.comments) if (message.parentId.isEmpty()) threadCells.insert(message.cell.key());
     const qint32 blockRows = options.transpose ? clip.cols : clip.rows;
     const qint32 blockCols = options.transpose ? clip.rows : clip.cols;
     const bool known = clip.formatsKnown;
@@ -312,7 +319,7 @@ PasteOutcome pasteClipInto(Workbook &book, qint32 sheetIndex, const CellRange &t
                 for (qint32 c = 0; c < clip.cols; ++c) {
                     const ClipCell &src = clip.at(r, c);
                     const CellAddr dest{origin.row + (options.transpose ? c : r), origin.col + (options.transpose ? r : c)};
-                    if (options.skipBlanks && !src.present && !src.comment && !src.link) {
+                    if (options.skipBlanks && !src.present && !src.comment && !src.link && !threadCells.contains(CellAddr{r, c}.key())) {
                         continue;
                     }
                     if (parts.contents) {
@@ -361,8 +368,8 @@ PasteOutcome pasteClipInto(Workbook &book, qint32 sheetIndex, const CellRange &t
                         }
                         sheet.setStyleIdAt(dest, book.addStyle(next));
                     }
-                    if (parts.comments && (src.comment.has_value() || parts.replaceComments)) {
-                        if (src.comment.has_value()) {
+                    if (parts.comments && (src.comment.has_value() || parts.replaceComments || threadCells.contains(CellAddr{r, c}.key()))) {
+                        if (src.comment.has_value() && !threadCells.contains(CellAddr{r, c}.key())) {
                             sheet.setCommentAt(dest, *src.comment);
                         } else {
                             sheet.clearCommentAt(dest);
@@ -440,6 +447,7 @@ PasteOutcome pasteClipInto(Workbook &book, qint32 sheetIndex, const CellRange &t
         rules += addedValidations;
         sheet.setValidations(rules);
     }
+    sheet.setThreadedComments(std::move(pastedThreads));
     book.endBatch();
     if (!w.erased.isEmpty()) {
         book.recalc(w.erased);

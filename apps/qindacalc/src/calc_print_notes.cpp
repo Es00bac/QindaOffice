@@ -39,15 +39,32 @@ NotePages endNotePages(const Canvas &canvas, const PrintContext &ctx, const Prin
     NotePages pages;
     if (ctx.setup->cellComments != 1) return pages;
     const Sheet &sheet = ctx.book->sheetAt(ctx.sheet);
+    QHash<quint64, QString> annotations;
+    const auto &state = sheet.threadedComments();
+    const auto roots = commentRoots(state);
+    QHash<QString, QString> authors;
+    QHash<QString, QStringList> transcripts;
+    for (const auto &person : state.people) authors.insert(person.id.toUpper(), person.displayName);
+    for (const auto &comment : state.comments)
+        transcripts[roots.value(comment.id.toUpper()).toUpper()].append(authors.value(comment.personId.toUpper()) + QStringLiteral(": ") + comment.text);
+    QHash<quint64, QString> threads;
+    for (const auto &comment : state.comments) {
+        if (!comment.parentId.isEmpty()) continue;
+        threads.insert(comment.cell.key(), transcripts.value(comment.id.toUpper()).join(QLatin1Char('\n')));
+    }
     QList<CellAddr> cells;
     for (auto it = sheet.comments().cbegin(); it != sheet.comments().cend(); ++it)
+        annotations.insert(it.key(), noteText(it.value()));
+    // Native text supersedes Excel's legacy compatibility placeholder.
+    for (auto it = threads.cbegin(); it != threads.cend(); ++it) annotations.insert(it.key(), it.value());
+    for (auto it = annotations.cbegin(); it != annotations.cend(); ++it)
         cells.append({qint32(it.key() & 0xffffffffu), qint32(it.key() >> 32)});
     std::sort(cells.begin(), cells.end(), [](const auto &a, const auto &b) { return a.row == b.row ? a.col < b.col : a.row < b.row; });
     const qreal lineHeight = QFontMetricsF(ctx.base, canvas.p->device()).height() / canvas.dpp;
     const int capacity = qMax(1, int(layout.contentHeightPt / lineHeight) - 2);
     QStringList current;
     for (const auto &cell : cells) {
-        QStringList lines = wrap(addrText(cell) + QStringLiteral(": ") + noteText(*sheet.commentAt(cell)), ctx.base,
+        QStringList lines = wrap(addrText(cell) + QStringLiteral(": ") + annotations.value(cell.key()), ctx.base,
                                  canvas.p->device(), layout.contentWidthPt * canvas.dpp);
         lines.append(QString());
         for (const auto &line : lines) {
@@ -66,7 +83,7 @@ void paintEndNotes(const Canvas &canvas, const PrintContext &ctx, const PrintLay
     p.setPen(kInk);
     const qreal height = QFontMetricsF(ctx.base, p.device()).height() / canvas.dpp;
     qreal y = layout.contentTopPt;
-    QStringList all{QObject::tr("Notes — %1").arg(ctx.book->sheetName(ctx.sheet)), QString()};
+    QStringList all{QObject::tr("Comments and notes — %1").arg(ctx.book->sheetName(ctx.sheet)), QString()};
     all += lines;
     for (const auto &line : all) {
         p.drawText(canvas.rect(QRectF(layout.contentLeftPt, y, layout.contentWidthPt, height)), Qt::AlignLeft | Qt::AlignVCenter, line);
@@ -79,6 +96,9 @@ void paintDisplayedNotes(const Canvas &canvas, const PrintContext &ctx, const QL
 {
     const Sheet &sheet = ctx.book->sheetAt(ctx.sheet);
     for (const auto &note : assets.notes) {
+        // Excel's "as displayed" mode is for notes only; conversation text
+        // belongs to the end-of-sheet print mode, never the VML proxy.
+        if (commentThreadAt(sheet.threadedComments(), note.cell) != nullptr) continue;
         const CellAddr anchor = note.anchor.value_or(note.cell);
         const auto r = std::find_if(rows.begin(), rows.end(), [&](const auto &line) { return line.index == anchor.row; });
         const auto c = std::find_if(cols.begin(), cols.end(), [&](const auto &line) { return line.index == anchor.col; });

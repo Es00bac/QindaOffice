@@ -223,6 +223,7 @@ void fillSheetPatch(const Sheet &sheet, qint32 index, const QList<PatchManifest:
 {
     // M108 (D-125): the criteria (colour filters name dxfs of this save) and the sort state.
     patch->autoFilterXml = autoFilterXml(sheet.autoFilter(), dxfs);
+    patch->threads = sheet.threadedComments();
     if (!sheet.comments().isEmpty()) {
         patch->commentsPart = QStringLiteral("xl/comments%1.xml").arg(index + 1);
         patch->commentsXml = commentsPartXml(sheet.comments());

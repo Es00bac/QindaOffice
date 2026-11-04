@@ -185,6 +185,7 @@ ClipBlock captureClip(const SpreadsheetDocument &document, const CellRange &rang
             clip.merges.append(translatedRange(merge, -range.topLeft.row, -range.topLeft.col));
         }
     }
+    clip.threads = clipThreads(sheet.threadedComments(), range);
     clip.validations = clipValidations(sheet.validations(), range);
     clip.condFormats = clipCondFormats(sheet.condFormats(), range);
     return clip;
@@ -228,6 +229,7 @@ ClipBlock subClip(const ClipBlock &clip, qint32 row0, qint32 col0, qint32 rows, 
             out.arrays.append(ClipArray{translatedRange(array.block, -row0, -col0), array.formula});
         }
     }
+    out.threads = clipThreads(clip.threads, window);
     // Rules: the part of each inside the window, its formulas anchored there.
     for (const ValidationRule &rule : clip.validations) {
         if (const std::optional<CellRange> part = intersectRanges(rule.range, window)) {

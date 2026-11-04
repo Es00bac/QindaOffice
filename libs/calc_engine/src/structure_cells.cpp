@@ -325,6 +325,9 @@ void moveSheetContents(Workbook &book, const Map &map)
     }
     sheet.replaceContents(std::move(cells), std::move(styles), sheet.columnWidths(), sheet.rowHeights(), std::move(merges));
     sheet.setComments(std::move(comments));
+    CommentThreads threads = sheet.threadedComments();
+    mapCommentThreads(&threads, map.cell);
+    sheet.setThreadedComments(std::move(threads));
     sheet.setHyperlinks(std::move(links));
     sheet.setTables(std::move(tables));
     sheet.setAutoFilter(std::move(filter));

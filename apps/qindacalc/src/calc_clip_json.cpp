@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // A ClipBlock as application/x-qindacalc-cells (calc_clip_block.h): the JSON
-// that carries a copy between QindaCalc windows and processes, version 3.
+// that carries a copy between QindaCalc windows and processes, version 4 (reads version 3 too).
 // The clipboard is input from outside the process: every size and index is
 // checked before it is used, and a payload that does not fit is no clip.
 
@@ -22,7 +22,7 @@ using namespace CalcEng;
 
 namespace {
 
-constexpr int kVersion = 3;
+constexpr int kVersion = 4;
 constexpr qint64 kMaxCells = 4'000'000;
 
 QJsonObject valueToJson(const Value &value)
@@ -164,6 +164,7 @@ QByteArray clipToJson(const ClipBlock &clip)
         arrays.append(QJsonObject{{QStringLiteral("b"), rangeToJson(array.block)}, {QStringLiteral("f"), array.formula}});
     }
     root.insert(QStringLiteral("arrays"), arrays);
+    root.insert(QStringLiteral("threads"), commentThreadsToJson(clip.threads));
     return QJsonDocument(root).toJson(QJsonDocument::Compact);
 }
 
@@ -175,7 +176,8 @@ ClipBlock clipFromJson(const QByteArray &json)
         return clip;
     }
     const QJsonObject root = document.object();
-    if (root.value(QStringLiteral("v")).toInt() != kVersion) {
+    const int version = root.value(QStringLiteral("v")).toInt();
+    if (version != kVersion && version != 3) {
         return clip;
     }
     const qint64 rows = root.value(QStringLiteral("nr")).toInt();
@@ -248,6 +250,11 @@ ClipBlock clipFromJson(const QByteArray &json)
         clip.rowHeights.append(0);
     }
     const CellRange whole{{0, 0}, {clip.rows - 1, clip.cols - 1}};
+    clip.threads = commentThreadsFromJson(root.value(QStringLiteral("threads")).toObject());
+    if (!validateCommentThreads(clip.threads).isEmpty()) return {};
+    for (const auto &comment : clip.threads.comments) if (!whole.contains(comment.cell)) return {};
+    // The clipboard cannot claim or overwrite a package part from its producer.
+    clip.threads = clipThreads(clip.threads, whole);
     for (const QJsonValue &merge : root.value(QStringLiteral("merges")).toArray()) {
         if (const auto range = rangeFromJson(merge); range && rangeContains(whole, *range)) {
             clip.merges.append(*range);

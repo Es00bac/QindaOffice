@@ -2,7 +2,7 @@
 import QtQuick
 import QindaTK as Tk
 
-// The comment on one cell (Shift+F2): a text area; an emptied comment is
+// The legacy note on one cell (Shift+F2): a text area; an emptied comment is
 // removed by the host.
 Tk.Dialog {
     id: dialog
@@ -12,8 +12,8 @@ Tk.Dialog {
     signal commentApplied(string text)
 
     objectName: "commentDialog"
-    title: qsTr("Comment on %1").arg(cell)
-    dialogWidth: 420
+    title: qsTr("Note on %1").arg(cell)
+    dialogWidth: Tk.Theme.size.dialogWidth
     primaryText: qsTr("Save")
     onAccepted: dialog.commentApplied(area.text)
     onOpened: area.forceActiveFocus(Qt.TabFocusReason)

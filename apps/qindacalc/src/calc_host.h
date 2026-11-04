@@ -27,6 +27,7 @@
 #include "calc_analysis.h"
 #include "calc_links.h"
 #include "calc_queries.h"
+#include "calc_review.h"
 #include "document_host.h"
 #include "filter_apply.h"
 #include "spreadsheet_document.h"
@@ -107,6 +108,7 @@ class CalcHost : public Quick::DocumentHost {
     // From Text/CSV, Refresh and Connections (calc_queries.h).
     Q_PROPERTY(QindaOffice::Apps::QindaCalc::CalcAnalysis *analysis READ analysis CONSTANT)
     Q_PROPERTY(QindaOffice::Apps::QindaCalc::CalcQueries *queries READ queries CONSTANT)
+    Q_PROPERTY(QindaOffice::Apps::QindaCalc::CalcReview *review READ review CONSTANT)
 public:
     CalcHost();
     ~CalcHost() override;
@@ -210,6 +212,7 @@ public:
     [[nodiscard]] QString title() const override;
     [[nodiscard]] CalcAnalysis *analysis() const { return m_analysis; }
     [[nodiscard]] CalcQueries *queries() const { return m_queries; }
+    [[nodiscard]] CalcReview *review() const { return m_review; }
     // ---- M90: Table Design (calc_host_m90.cpp): "" or Excel's message ----
     [[nodiscard]] QString tableName() const;
     Q_INVOKABLE QVariantList pivotCalculatedFields() const;
@@ -565,6 +568,7 @@ private:
     friend class CalcEditing; // M106
     friend class CalcAnalysis;
     friend class CalcQueries;
+    friend class CalcReview;
     void createM90Actions();
     void insertM90Menus();
     void syncM90FromCursor();
@@ -605,6 +609,7 @@ private:
     CalcSparklines *m_sparklines = nullptr; // M90: Insert ▸ Sparklines, the Sparkline tab
     CalcLinks *m_links = nullptr;           // M103: Data ▸ Edit Links, the update notice bar
     CalcFormulas *m_formulas = nullptr;     // M104: the Formulas tab
+    CalcReview *m_review = nullptr;
     CalcMacros *m_macros = nullptr;         // M114: macros and the Developer tab
     CalcCharts *m_charts = nullptr;         // M105: Chart Design and Format, Insert ▸ Chart
     CalcFormatCells *m_formatCells = nullptr; // M107: Format Cells, Cell Styles, table styles, Format Painter

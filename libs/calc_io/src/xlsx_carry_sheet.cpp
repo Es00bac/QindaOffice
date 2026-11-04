@@ -486,7 +486,18 @@ bool carrySheets(Context &ctx, CarryState &state, int *drawingPartCount, QString
             return false;
         }
         carryElements(ctx, state, dest, shapeIds);
-        if (!dest.patch->commentsPart.isEmpty()) {
+        if (dest.patch->threads.managed) {
+            // M111: the native model writes these after carry. A plain-note
+            // fallback is no longer the authority for a conversation.
+        } else if (!dest.patch->threads.sourcePart.isEmpty()) {
+            // The reader identified malformed native metadata, not a note edit.
+            // Keep that opaque part intact instead of downgrading its messages.
+            for (const auto &rel : ctx.source().relationships(dest.patch->source.part)) {
+                if (!rel.external && relKind(rel.type) == QLatin1String("threadedComment"))
+                    ctx.copyRelationship(dest.patch->source.part, rel.id, dest.part);
+            }
+            if (!dest.patch->source.steps.isEmpty()) ctx.warn(QObject::tr("Read-only comment metadata on “%1” keeps its original cell anchors.").arg(dest.name));
+        } else if (!dest.patch->commentsPart.isEmpty()) {
             carryThreads(ctx, dest);
         } else if (!sourceTarget(ctx.source(), dest.patch->source.part, QStringLiteral("threadedComment")).isEmpty()) {
             ctx.warn(QObject::tr("The comment threads on “%1” were not kept: their notes were deleted.").arg(dest.name));

@@ -321,6 +321,13 @@ void SpreadsheetDocument::duplicateSheet(qint32 index, const QString &name)
         emit editRefused(tr("A chart sheet cannot be duplicated in QindaCalc."));
         return;
     }
+    const auto &threads = m_workbook.sheetAt(index).threadedComments();
+    if (!threads.managed && !threads.sourcePart.isEmpty()) {
+        // Fresh identities cannot be assigned to an unmodelled graph. Refuse
+        // before creating a copy that would silently omit the conversation.
+        emit editRefused(tr("This sheet contains read-only comment metadata and cannot be duplicated."));
+        return;
+    }
     const WorkbookSnapshot before = takeSnapshot(m_workbook, m_activeSheet);
     const CalcEng::Sheet &source = m_workbook.sheetAt(index);
     CalcEng::Sheet &copy = m_workbook.insertSheet(index + 1, name);
@@ -339,6 +346,7 @@ void SpreadsheetDocument::duplicateSheet(qint32 index, const QString &name)
     copy.setValidations(source.validations());
     copy.setAutoFilter(source.autoFilter());
     copy.setComments(source.comments());
+    copy.setThreadedComments(CalcEng::duplicateCommentThreads(source.threadedComments()));
     // Its PivotTables come along on the same caches under names of their own
     // (Excel's Move or Copy); a read-only one stays with its sheet (M74).
     for (CalcEng::PivotTable pivot : source.pivots()) {

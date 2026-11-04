@@ -7058,3 +7058,47 @@ Headless on qinda, 2026-11-04, with the ECMA-376 schemas enabled.
   opens the actual dropdown, checks all four entries, and activates the value
   filter by mouse at 1280 and 520 pixels in dark and light chrome. Grabs inspected:
   `selection-filter-sloom-{dark,light}-{1280,520}.png` in the follow-up grab directory.
+
+## M111 comment-thread component gates (D-128)
+
+Headless on qinda, with the installed QindaTK, system build parallelism
+unchanged, `QQO_OOXML_SCHEMA_DIR=/home/cabewse/scratch/qqo/ecma-xsd`, and
+grabs in `/home/cabewse/scratch/qqo/xl/review`. All **13 selected suites passed**
+across the component and shared-regression runs; the native extension schema
+gate was enabled. Reviewed the Review strip, conversations and resolved state
+at 1280/520 in sloom-dark/light, plus the native PDF annotation page. Existing
+main-window structural fixtures remain unchanged.
+
+- `tst_calc_threads`: thread lifecycle, author/message identity integrity,
+  graph refusals, reply deletion with descendant reparenting, preserved JSON,
+  whole/partial cell moves, sorting and fresh identities on sheet copies.
+- `tst_calc_io_threads`: create/reply/resolve/save/read/delete, native OPC
+  relationships and people, Xstring escaping, unchanged bytes, optional reply
+  anchors, preserved unknown extensions after editing/moving, and malformed
+  read-only parts coexisting with newly authored native conversations.
+  The native extension XSD gate follows MS-XLSX 5.23, importing ECMA shared
+  types; the usual Transitional gate covers the surrounding workbook parts.
+- `tst_calc_review_ui`: real dialog keyboard posting, replies across active
+  sheets, stale IDs after undo, recovery and pre-M111 recovery hydration,
+  protected edits/clear, malformed-comment sheet-copy refusal, workbook-wide
+  note conversion, reply/thread deletion,
+  rich clipboard serialization, tiled and transposed copies with independent
+  IDs, Values-only preservation, malformed clipboard refusal and paste undo.
+  Review strip buttons remain inside the strip at 1280 and 520 px. Inspect
+  `M111-review-*`, `M111-comments-*` and `M111-resolved-*` for sloom-dark/light.
+- `tst_calc_m90_ui`: current native root/replies print once beside legacy notes,
+  with no compatibility placeholder; existing long-note pagination remains.
+  Inspect `M111-comments-print.png` from the produced PDF.
+- Shared regression coverage: `tst_calc_ui` (structural fixtures and all-tab
+  squeeze), `tst_calc_menu_export` (desktop validator and IDs),
+  `tst_calc_rules_ui`, `tst_calc_paste_ui`, `tst_calc_clip_html_ui`,
+  `tst_calc_fill_ui`, `tst_calc_print_ui`, `tst_calc_io_carry_sheet`,
+  and `tst_calc_cells`.
+
+LibreOffice reopened `M111-native-comments.xlsx` headlessly and wrote an XLSX
+without load errors. That LibreOffice output drops native threaded-comment
+parts, so it is a package-opening check, not a conversation oracle.
+
+The full M111 gate remains open for spelling, accessibility checking,
+Workbook Statistics and Allow Edit Ranges. Live panel/keyboard/portal checks
+remain manual and no app was launched into the user's desktop session.

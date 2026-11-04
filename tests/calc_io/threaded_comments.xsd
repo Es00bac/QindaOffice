@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Native extension gate, following MS-XLSX 5.23:
+https://learn.microsoft.com/en-us/openspecs/office_standards/ms-xlsx/adb84732-9fc8-48b6-bddc-6b0bcdaad940
+The test substitutes the ECMA Transitional schemas' local paths. Their
+shared simple types live in sharedTypes, rather than Microsoft's split
+xlbasictypes/xlsst schema files. Future content in extLst stays opaque. -->
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
+ xmlns:x="http://schemas.openxmlformats.org/spreadsheetml/2006/main"
+ xmlns:s="http://schemas.openxmlformats.org/officeDocument/2006/sharedTypes"
+ xmlns:tc="http://schemas.microsoft.com/office/spreadsheetml/2018/threadedcomments"
+ targetNamespace="http://schemas.microsoft.com/office/spreadsheetml/2018/threadedcomments"
+ elementFormDefault="qualified">
+ <xs:import namespace="http://schemas.openxmlformats.org/spreadsheetml/2006/main" schemaLocation="@SML@"/>
+ <xs:import namespace="http://schemas.openxmlformats.org/officeDocument/2006/sharedTypes" schemaLocation="@SHARED@"/>
+ <xs:element name="personList" type="tc:People"/>
+ <xs:complexType name="People">
+  <xs:sequence>
+   <xs:element name="person" type="tc:Person" minOccurs="0" maxOccurs="unbounded"/>
+   <xs:element name="extLst" type="x:CT_ExtensionList" minOccurs="0"/>
+  </xs:sequence>
+ </xs:complexType>
+ <xs:complexType name="Person">
+  <xs:sequence><xs:element name="extLst" type="x:CT_ExtensionList" minOccurs="0"/></xs:sequence>
+  <xs:attribute name="displayName" type="s:ST_Xstring" use="required"/>
+  <xs:attribute name="id" type="s:ST_Guid" use="required"/>
+  <xs:attribute name="userId" type="s:ST_Xstring"/>
+  <xs:attribute name="providerId" type="s:ST_Xstring"/>
+ </xs:complexType>
+ <xs:element name="ThreadedComments" type="tc:Comments"/>
+ <xs:complexType name="Comments">
+  <xs:sequence>
+   <xs:element name="threadedComment" type="tc:Comment" minOccurs="0" maxOccurs="unbounded"/>
+   <xs:element name="extLst" type="x:CT_ExtensionList" minOccurs="0"/>
+  </xs:sequence>
+ </xs:complexType>
+ <xs:complexType name="Comment">
+  <xs:sequence>
+   <xs:element name="text" type="s:ST_Xstring" minOccurs="0"/>
+   <xs:element name="mentions" type="tc:Mentions" minOccurs="0"/>
+   <xs:element name="extLst" minOccurs="0"/>
+  </xs:sequence>
+  <xs:attribute name="ref" type="x:ST_Ref"/>
+  <xs:attribute name="dT" type="xs:dateTime"/>
+  <xs:attribute name="personId" type="s:ST_Guid" use="required"/>
+  <xs:attribute name="id" type="s:ST_Guid" use="required"/>
+  <xs:attribute name="parentId" type="s:ST_Guid"/>
+  <xs:attribute name="done" type="xs:boolean"/>
+ </xs:complexType>
+ <xs:complexType name="Mentions">
+  <xs:sequence><xs:element name="mention" type="tc:Mention" minOccurs="0" maxOccurs="unbounded"/></xs:sequence>
+ </xs:complexType>
+ <xs:complexType name="Mention">
+  <xs:attribute name="mentionpersonId" type="s:ST_Guid" use="required"/>
+  <xs:attribute name="mentionId" type="s:ST_Guid" use="required"/>
+  <xs:attribute name="startIndex" type="xs:unsignedInt" use="required"/>
+  <xs:attribute name="length" type="xs:unsignedInt" use="required"/>
+ </xs:complexType>
+</xs:schema>

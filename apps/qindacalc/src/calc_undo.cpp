@@ -35,6 +35,7 @@ WorkbookSnapshot takeSnapshot(const CalcEng::Workbook &workbook, qint32 activeSh
         ss.validations = sheet.validations();
         ss.filter = sheet.autoFilter();
         ss.comments = sheet.comments();
+        ss.threads = sheet.threadedComments();
         ss.tables = sheet.tables();
         ss.freezeRows = sheet.freezeRows();
         ss.freezeCols = sheet.freezeCols();
@@ -122,6 +123,7 @@ void restoreSnapshot(CalcEng::Workbook *workbook, const WorkbookSnapshot &snapsh
         sheet.setValidations(ss.validations);
         sheet.setAutoFilter(ss.filter);
         sheet.setComments(ss.comments);
+        sheet.setThreadedComments(ss.threads);
         sheet.setTables(ss.tables);
         sheet.setFreeze(ss.freezeRows, ss.freezeCols);
         sheet.setHidden(ss.hidden);
