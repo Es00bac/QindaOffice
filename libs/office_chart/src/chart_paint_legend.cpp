@@ -155,7 +155,7 @@ void paintLegend(const Env &env, const QRectF &box, const QList<LegendEntry> &en
     const QColor ink = env.textColor(legend.text);
     const qreal row = fm.lineSpacing() + env.pt(3);
     env.p->save();
-    env.p->setClipRect(box.adjusted(-1, -1, 1, 1));
+    env.p->setClipRect(box.adjusted(-1, -1, 1, 1), Qt::IntersectClip);
     if (legend.shape.present) {
         drawShape(env, box, legend.shape, Qt::transparent, Qt::transparent, 0.75);
     }

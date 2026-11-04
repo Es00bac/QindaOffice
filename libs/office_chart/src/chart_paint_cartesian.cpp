@@ -284,7 +284,7 @@ void paintLines(const Env &env, const Group &g, int plotIndex, const QRectF &plo
         const bool smooth = series.hasSmooth ? series.smooth : false;
         if (look.stroked) {
             env.p->save();
-            env.p->setClipRect(plot.adjusted(-2, -2, 2, 2));
+            env.p->setClipRect(plot.adjusted(-2, -2, 2, 2), Qt::IntersectClip);
             QPen pen = penOf(env, series.shape.line, look.line, 2.25);
             pen.setCapStyle(Qt::RoundCap);
             pen.setJoinStyle(Qt::RoundJoin);
@@ -370,7 +370,7 @@ void paintAreas(const Env &env, const Group &g, int plotIndex, const QRectF &plo
         path.addPolygon(poly);
         path.closeSubpath();
         env.p->save();
-        env.p->setClipRect(plot.adjusted(-1, -1, 1, 1));
+        env.p->setClipRect(plot.adjusted(-1, -1, 1, 1), Qt::IntersectClip);
         env.p->setBrush(look.filled ? brushOf(env, series.shape.fill, look.fill, path.boundingRect()) : Qt::NoBrush);
         env.p->setPen(look.stroked && series.shape.line.kind == Stroke::Kind::Solid ? penOf(env, series.shape.line, look.line, 0.75) : QPen(Qt::NoPen));
         env.p->drawPath(path);

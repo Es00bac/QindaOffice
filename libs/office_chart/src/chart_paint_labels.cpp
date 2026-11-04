@@ -232,7 +232,7 @@ void paintErrorBarsOf(const Env &env, const Group &g, const Drawn &d, const QRec
         const QList<double> &source = alongX ? series.xValues : series.values;
         const ErrorAmounts amounts = errorAmounts(bars, source);
         env.p->save();
-        env.p->setClipRect(plot.adjusted(-env.pt(6), -env.pt(6), env.pt(6), env.pt(6)));
+        env.p->setClipRect(plot.adjusted(-env.pt(6), -env.pt(6), env.pt(6), env.pt(6)), Qt::IntersectClip);
         env.p->setPen(penOf(env, bars.line.line, QColor(0x40, 0x40, 0x40), 0.75));
         const qreal cap = env.pt(2.5);
         for (int i = 0; i < d.anchors.size(); ++i) {
@@ -299,7 +299,7 @@ void paintTrendlinesOf(const Env &env, const Group &g, const Drawn &d, const QRe
             continue;
         }
         env.p->save();
-        env.p->setClipRect(plot);
+        env.p->setClipRect(plot, Qt::IntersectClip);
         Stroke stroke = line.line.line;
         QColor ink = seriesColor(m, d.series);
         QPen pen = penOf(env, stroke, ink, 2.25);

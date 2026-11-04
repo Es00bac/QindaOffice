@@ -5,6 +5,32 @@ Durable cross-cutting choices, newest first. Each entry: context, decision,
 consequences. For desktop-level architecture see
 `container-wm/docs/wiki/adr/`.
 
+## D-136: Print charts through the shared painter (M105 follow-up)
+
+**Date:** 2026-11-03 · **Status:** accepted · **Amends:** D-122.
+
+**Context.** Worksheet pagination counted floating charts, but Calc's native
+Print/Preview/PDF renderer omitted them. Chart sheets produced no printed page.
+The shared chart painter also replaced the caller's clip, which let charts and
+some chart elements paint across page and frozen-pane boundaries.
+
+**Decision.** Resolve chart series from live workbook cells and call the same
+DrawingML painter for screen and print. Embedded charts retain their size,
+anchor offsets and print scale. Each printed page clips its slice to its body,
+excluding repeated titles; an anchor on a previous page still contributes to
+later pages. Hidden and custom-sized lines affect this positioning. Chart sheets
+print one chart on one page inside their margins, with the sheet's headers and
+footers. Color PDF output stays vector; explicit Black and White uses a bounded
+grayscale surface. Draft worksheet printing omits floating charts as it omits
+pictures. Chart painting intersects every nested clip with the caller's clip.
+
+**Consequences.** Used-range pagination includes chart offsets and hidden lines.
+The shared painter's clip contract is checked for every supported chart kind;
+Calc's PDF gate checks a chart spanning four pages, repeated titles, a chart
+sheet, grayscale output and refreshed live data. Show's chart consumers remain
+covered by their existing regression suites. Unsupported chart rendering types
+remain the limits of D-122; this does not implement ChartEx or 3-D rendering.
+
 ## D-135: Cut is a pending, single-use move (M106 follow-up)
 
 **Date:** 2026-11-03 · **Status:** accepted · **Amends:** D-123.

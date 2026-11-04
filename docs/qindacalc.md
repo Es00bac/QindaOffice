@@ -1029,9 +1029,7 @@ offered; with no series selected the series commands apply to every series
 clicking inside the chart; the Format pane has no gradient, pattern, shadow
 or text-formatting editors (what a file holds there is kept until the user
 replaces it); moving a chart between worksheets writes its parts again
-(style and colour parts are not carried); QindaCalc's own print and PDF output
-does not draw charts yet (a saved .xlsx keeps them, and LibreOffice prints
-them); chart commands act on the chart selected on the sheet or shown by a
+(style and colour parts are not carried); chart commands act on the chart selected on the sheet or shown by a
 chart sheet, and moving the cell cursor lets go of the selection; QindaShow's
 data-patching writer stays in `show_model`.
 
@@ -1291,3 +1289,12 @@ the clipboard cancels it too, so stale coordinates cannot remove newer data.
 Cut/Paste currently moves within one worksheet. Transfers to another worksheet
 or workbook, grouped worksheets and Paste Special of cut cells are refused;
 Copy remains available for those transfers. A completed cut is consumed once.
+
+## Chart printing (M105 follow-up, D-136)
+
+Print, Print Preview and Export PDF now include floating charts from their live
+cell data. Charts crossing page breaks continue on later pages, clipped to the
+page body without covering repeated title rows or columns. Chart sheets print
+one chart per page. Page Setup scale, margins, hidden lines, anchor offsets and
+Black and White apply. Color charts remain vector in PDF; Black and White uses
+a grayscale image. Draft worksheet output omits floating charts.

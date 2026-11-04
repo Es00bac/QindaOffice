@@ -12,6 +12,7 @@
 #include "calc_m78_support.h"
 
 #include "page_layout.h"
+#include "chart_data.h"
 #include "sheet.h"
 
 #include <QUndoStack>
@@ -21,6 +22,7 @@
 using namespace CalcTest;
 using namespace CalcTest::M78;
 using QindaOffice::Calc::Sheet;
+namespace Calc = QindaOffice::Calc;
 
 class CalcPrintUiTest : public QObject {
     Q_OBJECT
@@ -56,6 +58,93 @@ class CalcPrintUiTest : public QObject {
     }
 
 private slots:
+    void chartsPrintAcrossPageBreaksAndOnChartSheets()
+    {
+        Scene scene;
+        QVERIFY2(scene.ready(), qPrintable(scene.error));
+        fillRows(scene, 6);
+        auto chart = Calc::makeChart(*scene.doc->workbook(), QStringLiteral("column.clustered"), 0,
+                                     {{0, 0}, {6, 2}}, {true, true, true}, QStringLiteral("Quarterly chart"), 2, 2);
+        chart.widthPx = 620;
+        chart.heightPx = 800;
+        chart.offsetX = 9;
+        chart.offsetY = 13;
+        scene.doc->addChart(chart);
+        auto pageSetup = setup(scene);
+        pageSetup.rowBreaks = {20};
+        pageSetup.colBreaks = {4};
+        scene.doc->setPrintSettings(0, pageSetup, Calc::CellRange{{0, 0}, {39, 7}},
+                                    Calc::CellRange{{0, 0}, {0, Calc::Sheet::kMaxCols - 1}},
+                                    Calc::CellRange{{0, 0}, {Calc::Sheet::kMaxRows - 1, 0}}, QStringLiteral("Print settings"));
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QString printed = dir.filePath(QStringLiteral("charts.pdf"));
+        QVERIFY(scene.host.exportPdf(printed));
+        std::unique_ptr<Poppler::Document> with(Poppler::Document::load(printed));
+        QVERIFY(with != nullptr);
+        QCOMPARE(with->numPages(), 4);
+        QVERIFY(pdfPages(printed).first().contains(QStringLiteral("Quarterly chart")));
+        scene.doc->deleteChart(0);
+        const QString plain = dir.filePath(QStringLiteral("plain.pdf"));
+        QVERIFY(scene.host.exportPdf(plain));
+        std::unique_ptr<Poppler::Document> without(Poppler::Document::load(plain));
+        QVERIFY(without != nullptr);
+        QCOMPARE(without->numPages(), with->numPages());
+        for (int i = 0; i < with->numPages(); ++i) {
+            std::unique_ptr<Poppler::Page> a(with->page(i));
+            std::unique_ptr<Poppler::Page> b(without->page(i));
+            const QImage image = a->renderToImage(96, 96).convertToFormat(QImage::Format_RGB32);
+            const QImage baseline = b->renderToImage(96, 96).convertToFormat(QImage::Format_RGB32);
+            QCOMPARE(image.size(), baseline.size());
+            const QString grabs = qEnvironmentVariable("QQO_GRAB_DIR");
+            if (!grabs.isEmpty()) {
+                QDir().mkpath(grabs);
+                QVERIFY(image.save(grabs + QStringLiteral("/chart-print-page-%1.png").arg(i + 1)));
+            }
+            // Repeated title rows are outside the chart's body clip.
+            QCOMPARE(image.copy(0, 0, image.width(), 90), baseline.copy(0, 0, baseline.width(), 90));
+            int different = 0;
+            for (int y = 0; y < image.height(); ++y) {
+                for (int x = 0; x < image.width(); ++x) {
+                    different += image.pixel(x, y) != baseline.pixel(x, y) ? 1 : 0;
+                }
+            }
+            QVERIFY2(different > 500, qPrintable(QStringLiteral("chart missing on page %1 (%2 pixels)").arg(i).arg(different)));
+        }
+        scene.doc->addChart(chart);
+        QVERIFY(scene.doc->moveChart(0, true, QStringLiteral("Chart page")));
+        scene.host.setActiveSheet(scene.doc->workbook()->sheetCount() - 1);
+        const QString chartSheet = dir.filePath(QStringLiteral("chart-sheet.pdf"));
+        QVERIFY(scene.host.exportPdf(chartSheet));
+        QCOMPARE(pdfPages(chartSheet).size(), 1);
+        QVERIFY(pdfPages(chartSheet).first().contains(QStringLiteral("Quarterly chart")));
+        auto monochrome = scene.doc->workbook()->sheetAt(scene.doc->activeSheet()).pageSetup();
+        monochrome.blackAndWhite = true;
+        scene.doc->setPrintSettings(scene.doc->activeSheet(), monochrome, std::nullopt, std::nullopt, std::nullopt,
+                                    QStringLiteral("Monochrome chart"));
+        QVERIFY(scene.host.exportPdf(chartSheet));
+        std::unique_ptr<Poppler::Document> mono(Poppler::Document::load(chartSheet));
+        QVERIFY(mono != nullptr);
+        std::unique_ptr<Poppler::Page> monoPage(mono->page(0));
+        const QImage monoImage = monoPage->renderToImage(96, 96).convertToFormat(QImage::Format_RGB32);
+        for (int y = 0; y < monoImage.height(); ++y) {
+            for (int x = 0; x < monoImage.width(); ++x) {
+                const auto pixel = monoImage.pixel(x, y);
+                QCOMPARE(qRed(pixel), qGreen(pixel));
+                QCOMPARE(qRed(pixel), qBlue(pixel));
+            }
+        }
+        // The live data is resolved afresh each time the same renderer is called.
+        monochrome.blackAndWhite = false;
+        scene.doc->setPrintSettings(scene.doc->activeSheet(), monochrome, std::nullopt, std::nullopt, std::nullopt,
+                                    QStringLiteral("Colour chart"));
+        scene.host.setActiveSheet(0);
+        type(scene, 1, 0, QStringLiteral("Updated region"));
+        scene.host.setActiveSheet(scene.doc->workbook()->sheetCount() - 1);
+        QVERIFY(scene.host.exportPdf(chartSheet));
+        QVERIFY(pdfPages(chartSheet).first().contains(QStringLiteral("Updated region")));
+    }
+
     void pageLayoutCommandsAreOneStepEach()
     {
         Scene scene(QSize(1280, 800));

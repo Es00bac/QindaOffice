@@ -27,6 +27,7 @@ private slots:
     void catalogueIsConsistent();
     void everyKindIsSchemaValidAndReadsBack();
     void everyKindPaints();
+    void everyKindPreservesCallerClip();
 };
 
 namespace {
@@ -54,6 +55,34 @@ int distinctColours(const QImage &image)
 }
 
 } // namespace
+
+void ChartKindsTest::everyKindPreservesCallerClip()
+{
+    const QRect clip(30, 40, 120, 90);
+    for (const auto &kind : chartKinds()) {
+        QImage image(QSize(480, 288), QImage::Format_RGB32);
+        image.fill(Qt::magenta);
+        QPainter painter(&image);
+        painter.setClipRect(clip);
+        // The ordinary all-kinds gate below builds the same sample model.
+        const auto model = readModel(*newChartSpace(Test::ChartSamples::sample(kind.id)));
+        PaintOptions options;
+        options.surface = Qt::white;
+        paint(&painter, QRectF(0, 0, 480, 288), model, options);
+        painter.end();
+        int changed = 0;
+        for (int y = 0; y < image.height(); ++y) {
+            for (int x = 0; x < image.width(); ++x) {
+                if (clip.contains(x, y)) {
+                    changed += image.pixel(x, y) != qRgb(255, 0, 255) ? 1 : 0;
+                } else {
+                    QVERIFY2(image.pixel(x, y) == qRgb(255, 0, 255), qPrintable(kind.id));
+                }
+            }
+        }
+        QVERIFY2(changed > 0, qPrintable(kind.id));
+    }
+}
 
 void ChartKindsTest::catalogueIsConsistent()
 {

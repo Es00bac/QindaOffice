@@ -7010,3 +7010,28 @@ configuration. No live desktop window was launched.
 
 Cross-worksheet/workbook moves and grouped-sheet Cut remain open; refusals
 preserve the source and the capability. No hardware or Microsoft Excel gate.
+
+## M105 native chart printing follow-up gates (D-136)
+
+Headless on qinda, 2026-11-03; schemas enabled with
+`QQO_OOXML_SCHEMA_DIR=/home/cabewse/scratch/qqo/ecma-xsd`.
+
+- `tst_calc_print_ui::chartsPrintAcrossPageBreaksAndOnChartSheets`: render a
+  chart across two column bands and two row bands; compare against the same
+  PDF without the chart, checking all four pages have chart pixels and that
+  repeated title rows are identical. A chart sheet prints one page, Black and
+  White is grayscale, and a subsequent cell edit changes its printed labels.
+- Inspect `chart-print-page-{1,2,3,4}.png` in
+  `/home/cabewse/scratch/qqo/xl/codex-followup`: each chart fragment stays inside
+  its body rectangle and joins the fragments on adjacent pages.
+- `tst_calc_pagelayout`: anchor offsets and hidden columns extend the object's
+  printed used range. Existing print settings, page titles, headers and layout
+  tests remain green.
+- `tst_chart_kinds::everyKindPreservesCallerClip`: every classic chart kind
+  paints inside a small supplied clip and leaves every pixel outside it intact.
+  The catalogue/schema and chart edit-operation tests pass as well.
+- `tst_pptx_charts` and `tst_pptx_chart_combo`: existing shared chart consumers
+  pass with the stricter clip contract.
+
+The existing limits on 3-D and ChartEx rendering remain. No live desktop launch
+or Microsoft Excel check was required.

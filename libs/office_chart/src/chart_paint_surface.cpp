@@ -97,7 +97,7 @@ void paintSurface(const Env &env, int plotIndex, const QRectF &area)
     const qreal cellW = plot.width() / subCols;
     const qreal cellH = plot.height() / subRows;
     env.p->save();
-    env.p->setClipRect(plot.adjusted(-1, -1, 1, 1));
+    env.p->setClipRect(plot.adjusted(-1, -1, 1, 1), Qt::IntersectClip);
     QList<QList<int>> bands(subRows, QList<int>(subCols, 0));
     for (int i = 0; i < subRows; ++i) {
         for (int j = 0; j < subCols; ++j) {

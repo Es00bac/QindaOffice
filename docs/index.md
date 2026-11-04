@@ -30,7 +30,7 @@ lists what exists today.
   Name Manager, auditing, Evaluate Formula, Watch Window, calculation options);
   M90/D-098: Solver, sparklines, table design,
   visibility-sensitive totals, calculated pivot fields, date filters and print assets.
-- [QindaCalc charts](qindacalc.md#m105-charts) — M105/D-122: every classic Excel
+- [QindaCalc charts](qindacalc.md#m105-charts) — D-136 adds native chart Print/Preview/PDF and chart-sheet printing. M105/D-122: every classic Excel
   chart type and element on the sheet over one DrawingML model shared with
   QindaShow and QindaWrite (`libs/office_chart`), the Chart Design and Format
   tabs, Select Data, Change Chart Type, Move Chart and the Format pane.

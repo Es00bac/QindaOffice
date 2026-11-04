@@ -76,4 +76,12 @@ struct Segment {
 void paintPageCells(const Canvas &canvas, const PrintContext &ctx, const QList<Segment> &rows,
                     const QList<Segment> &cols);
 
+// Floating charts are clipped to the body, excluding repeated titles. Chart sheets
+// call paintPrintChart directly for their one page.
+void paintPrintChart(const Canvas &canvas, const PrintContext &ctx, const CalcEng::ChartSpec &spec, const QRectF &points);
+void paintPageCharts(const Canvas &canvas, const PrintContext &ctx, const CalcEng::PrintPage &page,
+                     const QList<Line> &rows, const QList<Line> &cols,
+                     const QList<qreal> &ys, const QList<qreal> &xs,
+                     qsizetype titleRows, qsizetype titleCols);
+
 } // namespace QindaOffice::Apps::QindaCalc::PrintDetail

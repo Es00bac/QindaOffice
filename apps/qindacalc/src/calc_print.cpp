@@ -234,6 +234,7 @@ void paintPage(const Canvas &canvas, const PrintContext &ctx, const PrintLayout 
     };
     paintPageCells(canvas, ctx, segments(rows, ys, titleRowCount, page.titleRows, true, area),
                    segments(cols, xs, titleColCount, page.titleCols, false, area));
+    paintPageCharts(canvas, ctx, page, rows, cols, ys, xs, titleRowCount, titleColCount);
     if (setup.cellComments == 2) paintDisplayedNotes(canvas, ctx, rows, cols, xs, ys, assets);
     // Pictures anchored on the page's cells (not in draft quality).
     for (const ImageSpec &image : ctx.book->images) {
@@ -271,7 +272,17 @@ Quick::PrintRenderCallback sheetPrintRender(const SpreadsheetDocument *document,
             return;
         }
         const Workbook &book = *document->workbook();
-        const PrintLayout layout = layoutPrintPages(book, sheet);
+        PrintLayout layout = layoutPrintPages(book, sheet);
+        const bool chartSheet = book.sheetAt(sheet).isChartSheet();
+        if (chartSheet) {
+            const auto &settings = book.sheetAt(sheet).pageSetup();
+            layout.paperPt = sheetPageLayout(document, sheet).fullRect(QPageLayout::Point).size();
+            layout.contentLeftPt = settings.marginLeft * 72;
+            layout.contentTopPt = settings.marginTop * 72;
+            layout.contentWidthPt = qMax(1.0, layout.paperPt.width() - (settings.marginLeft + settings.marginRight) * 72);
+            layout.contentHeightPt = qMax(1.0, layout.paperPt.height() - (settings.marginTop + settings.marginBottom) * 72);
+            layout.pages.append(PrintPage{});
+        }
         const auto assets = IO::legacyPrintAssets(book, sheet);
         if (layout.pages.isEmpty()) {
             return;
@@ -302,7 +313,17 @@ Quick::PrintRenderCallback sheetPrintRender(const SpreadsheetDocument *document,
                 printer->newPage();
             }
             const PrintPage &page = layout.pages.at(i);
-            paintPage(canvas, ctx, layout, page, assets);
+            if (chartSheet) {
+                for (const auto &chart : book.charts) {
+                    if (chart.sheet == sheet) {
+                        paintPrintChart(canvas, ctx, chart, QRectF(layout.contentLeftPt, layout.contentTopPt,
+                                                                  layout.contentWidthPt, layout.contentHeightPt));
+                        break;
+                    }
+                }
+            } else {
+                paintPage(canvas, ctx, layout, page, assets);
+            }
             fields.page = page.number;
             const auto [header, footer] = headerFooterFor(setup, int(i), page.number);
             const QString variant = setup.differentFirst && i == 0 ? QStringLiteral("F")

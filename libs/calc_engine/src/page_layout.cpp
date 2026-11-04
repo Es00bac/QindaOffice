@@ -239,18 +239,20 @@ CellRange printUsedRange(const Workbook &book, qint32 sheetIndex)
     const auto takeObject = [&](int row, int col, int widthPx, int heightPx) {
         take({row, col});
         qint32 lastCol = col;
-        for (double width = sheet.columnWidth(lastCol); width < widthPx && lastCol + 1 < Sheet::kMaxCols;) {
-            width += sheet.columnWidth(++lastCol);
+        for (double width = (sheet.isColumnHidden(lastCol) ? 0 : sheet.columnWidth(lastCol)); width < widthPx && lastCol + 1 < Sheet::kMaxCols;) {
+            ++lastCol;
+            width += sheet.isColumnHidden(lastCol) ? 0 : sheet.columnWidth(lastCol);
         }
         qint32 lastRow = row;
-        for (double height = sheet.rowHeight(lastRow); height < heightPx && lastRow + 1 < Sheet::kMaxRows;) {
-            height += sheet.rowHeight(++lastRow);
+        for (double height = (sheet.isRowHidden(lastRow) ? 0 : sheet.rowHeight(lastRow)); height < heightPx && lastRow + 1 < Sheet::kMaxRows;) {
+            ++lastRow;
+            height += sheet.isRowHidden(lastRow) ? 0 : sheet.rowHeight(lastRow);
         }
         take({lastRow, lastCol});
     };
     for (const ChartSpec &chart : book.charts) {
         if (chart.sheet == sheetIndex && chart.anchorRow >= 0 && chart.anchorCol >= 0) {
-            takeObject(chart.anchorRow, chart.anchorCol, chart.widthPx, chart.heightPx);
+            takeObject(chart.anchorRow, chart.anchorCol, chart.widthPx + chart.offsetX, chart.heightPx + chart.offsetY);
         }
     }
     for (const ImageSpec &image : book.images) {

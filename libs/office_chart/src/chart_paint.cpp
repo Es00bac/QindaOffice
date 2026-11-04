@@ -55,7 +55,7 @@ void paint(QPainter *painter, const QRectF &rect, const Model &model, const Pain
     // the chart is scaled (a slide, a page).
     env.px = options.pointScale > 0 ? options.pointScale : qMax(0.4, rect.height() / 216.0);
     painter->save();
-    painter->setClipRect(rect);
+    painter->setClipRect(rect, Qt::IntersectClip);
     painter->setRenderHint(QPainter::Antialiasing, true);
     painter->setRenderHint(QPainter::TextAntialiasing, true);
     if (options.surface.isValid()) {

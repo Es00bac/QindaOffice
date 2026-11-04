@@ -316,6 +316,12 @@ void CalcPageLayoutTest::usedRangeHoldsStylesMergesAndObjects()
     chart.heightPx = 320; // sixteen default rows
     wb.charts.append(chart);
     QCOMPARE(printUsedRange(wb, 0), range(0, 0, 49, 34));
+    wb.charts[0].offsetX = 96;
+    QCOMPARE(printUsedRange(wb, 0), range(0, 0, 49, 35));
+    auto outline = wb.sheetAt(0).outline();
+    outline.cols[31].hidden = true;
+    wb.sheetAt(0).setOutline(outline);
+    QCOMPARE(printUsedRange(wb, 0), range(0, 0, 49, 36)); // hidden column contributes no printed width
 }
 
 void CalcPageLayoutTest::breakCommandsFollowExcel()

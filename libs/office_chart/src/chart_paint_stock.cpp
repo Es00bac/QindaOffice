@@ -74,7 +74,7 @@ void paintScatterPlot(const Env &env, const Group &g, int plotIndex, const QRect
         const bool smoothed = series.hasSmooth ? series.smooth : (pl.scatterStyle == u"smooth" || pl.scatterStyle == u"smoothMarker");
         if (linesAllowed && look.stroked) {
             env.p->save();
-            env.p->setClipRect(plot.adjusted(-2, -2, 2, 2));
+            env.p->setClipRect(plot.adjusted(-2, -2, 2, 2), Qt::IntersectClip);
             QPen pen = penOf(env, series.shape.line, look.line, 2.25);
             pen.setCapStyle(Qt::RoundCap);
             env.p->setPen(pen);
