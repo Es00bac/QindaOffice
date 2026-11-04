@@ -6644,3 +6644,65 @@ shown), Evaluate Formula stepping into a LAMBDA's body, Show Formulas widening t
 columns or printing, and precision as displayed on General, scientific, time and
 fraction formats; Error Checking's inconsistent-formula rule needs formulas on both
 sides of the cell.
+
+## M105 chart gates (D-122)
+
+Headless on qinda (offscreen, software Quick, `QQO_OOXML_SCHEMA_DIR` for the
+ECMA gate, headless LibreOffice for the re-open and PDF gate); nothing is
+launched into the owner's desktop and no Microsoft Office check is asked for.
+
+- `tests/office_chart` — `tst_chart_kinds` and `tst_chart_doc`: every kind of
+  the catalogue (49) is generated, validated against `dml-chart.xsd`, read back as
+  itself and painted non-blank; every edit operation (Add Chart Element,
+  axes, series and point formatting, Change Chart Type incl. combos and the
+  secondary axis, Select Data, Quick Layout, Change Colors, Chart Styles) leaves a
+  schema-valid part and is refused where Excel refuses it (a trendline on a stacked
+  series, a label position the kind does not allow, a stock chart without three or
+  four series).
+- `tests/calc_io` — `tst_calc_io_xlcharts` (11 hand-built Excel-shaped charts:
+  combo with secondary axis, doughnut, scatter with trendline and custom error
+  bars, bubbles, filled radar, open-high-low-close stock, 3-D column, contour,
+  bar of pie, areas on a date axis, labelled lines): read; saved untouched, every
+  chart part, style and colour part, anchor and relationship comes back byte for
+  byte; a row insertion rewrites only references; a changed cell refreshes only
+  the caches that show it; an edited chart is a patched copy; a new chart is
+  written as Excel writes one; Move Chart onto a chart sheet and back; chart
+  sheets are editable; every saved package validates and every relationship
+  resolves; LibreOffice re-opens and renders the charts to PDF.
+  `tst_calc_io_charts` and `tst_calc_io_chartsheets` (the earlier chart gates)
+  are unchanged and green.
+- QindaShow and QindaWrite read and paint through the same library:
+  `tst_pptx_charts`, `tst_pptx_chart_combo`, `tst_pptx_read`, `tst_pptx_write`,
+  `tst_docx_graphics`, `tst_show_chart_notes`, `tst_write_graphics` unchanged and
+  green.
+- `tests/qindacalc` — `tst_calc_charts_ui` (real window; 7 functions, 8 cases): Insert ▸ Chart through
+  its dialog at 1280 and 520 px (kind picked with the mouse, headers guessed,
+  preview, OK, undo and redo, live data); all 52 kinds (49 and Excel's three
+  combo presets) insert, paint and validate; Select Data (dialog, bad reference
+  refused, hidden and empty cells, Switch Row/Column); Change Chart Type
+  (dialog, Combo with a secondary axis); Add Chart Element, Quick Layout, Change
+  Colors and Chart Styles are one undo step each and leave a valid part; Move
+  Chart to a chart sheet and back with undo; the Format pane's changes.
+  `tst_calc_charts_sheet` (7 functions, 11 cases): the chart paints over the cells and follows them;
+  select, move, resize, Delete and Escape with the mouse and keyboard, one undo
+  step each; a protected sheet keeps its charts; crash recovery keeps the tree
+  as edited; the contextual tabs follow the selection at 1280 and 520 px; the
+  Chart Tools menu stays under its budget; the gallery of every family.
+  `tst_calc_ui` (ribbon gate: every menu command on the ribbon, icons known,
+  every item of the new tabs drawn inside the strip at the test widths),
+  `tst_calc_menu_export` (the validator accepts the tree, every exported id
+  resolves) and the structural fixtures cover the new commands.
+- Whole suite: `ctest --preset dev -R 'tst_calc' -j24` — 78 tests, all passed; with
+  `tst_chart_kinds`, `tst_chart_doc` and the Show and Write chart suites listed above,
+  87 of 87 (245 s on a loaded machine).
+- Grabs read with the image viewer and published to the validation gallery as
+  `M105-…png`: the Insert Chart dialog (both widths), Select Data, Change Chart
+  Type, Move Chart, the Chart Design and Format tabs (1280 and 520), the Format
+  pane, a chart sheet, a sheet with one chart of every family at 1280 and 520 px
+  in the light and the dark theme.
+
+Not covered, and said so: 3-D rendering (3-D kinds draw flat, a surface draws
+as its contour), clicking an element inside a chart to select it, per-point
+formatting in the UI, printing charts from QindaCalc's own print path, and the
+ChartEx kinds (M110) and PivotChart creation (M112), whose parts only need to
+survive a save byte for byte.

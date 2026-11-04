@@ -30,6 +30,9 @@
 namespace QindaOffice::Calc {
 class Workbook;
 }
+namespace QindaOffice::Chart {
+class Doc;
+}
 
 namespace CalcEng = QindaOffice::Calc;
 namespace QindaOffice::Apps::QindaCalc {
@@ -139,6 +142,20 @@ public:
     // dirty, notify. It used to append straight into Workbook::charts, so a
     // chart could not be undone and never reached the recovery journal.
     void addChart(const CalcEng::ChartSpec &spec);
+    // ---- M105 (D-122): calc_chart_ops.cpp. One undo step each. ----
+    // Changes chart `index` through `edit`, which works on a copy of the
+    // chart's tree (Chart::Doc) and answers whether it applied; nothing
+    // changes when it does not. A protected sheet's objects refuse.
+    bool editChart(int index, const QString &undoText, const std::function<bool(QindaOffice::Chart::Doc &)> &edit);
+    // Move and resize on the sheet (pixels at 100 %).
+    bool setChartGeometry(int index, int row, int col, int offsetX, int offsetY, int widthPx, int heightPx);
+    bool deleteChart(int index);
+    // Move Chart: onto a new chart sheet called `name`, or — from a chart
+    // sheet — back onto worksheet `targetSheet` as an object (the chart
+    // sheet goes). The chart keeps its tree and its source part.
+    bool moveChart(int index, bool toNewChartSheet, const QString &name, qint32 targetSheet = -1);
+    // Whether `name` can name a new sheet: "" when it can, else why not.
+    [[nodiscard]] QString sheetNameProblem(const QString &name) const;
     // Inserts a picture anchored at (row, col) as one undo step. `path` is
     // read here so the document owns the bytes; false when the file cannot
     // be read or holds no image this build can decode.

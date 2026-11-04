@@ -11,13 +11,29 @@
 #include <QByteArray>
 #include <QString>
 
+namespace QXlsx {
+class Document;
+}
+
+namespace QindaOffice::Calc {
+class Workbook;
+}
+
 namespace QindaOffice::Calc::IO {
+
+struct PatchManifest;
+
+// Floating charts of a workbook (xlsx_write_chart_objects.cpp, M105): the
+// manifest carries, patches or writes each one; QXlsx gets the ones it can.
+void writeCharts(QXlsx::Document *doc, const Workbook &wb, PatchManifest *manifest);
 
 // A chart part (c:chartSpace) from a ChartSpec with a non-empty series list.
 [[nodiscard]] QByteArray chartPartXml(const ChartSpec &spec);
 
 // A twoCellAnchor graphicFrame referencing chart relationship `rid`.
+// The corners' offsets (EMU) into their cells are 0 unless given (M105).
 [[nodiscard]] QByteArray graphicFrameAnchorXml(const QString &rid, int cNvPrId,
-                                               int fromCol, int fromRow, int toCol, int toRow);
+                                               int fromCol, int fromRow, int toCol, int toRow,
+                                               int fromColOff = 0, int fromRowOff = 0, int toColOff = 0, int toRowOff = 0);
 
 } // namespace QindaOffice::Calc::IO

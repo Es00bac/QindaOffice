@@ -167,7 +167,8 @@ Item {
     }
 
     // A chart sheet (M69, D-078): its chart in the grid's place, the size of
-    // the window.
+    // the window. M105 (D-122): drawn by the same painter as a chart on a
+    // sheet (office_chart); the chart is editable (Chart Design, Format).
     Tk.Box {
         objectName: "chartSheetView"
         anchors.fill: parent
@@ -176,8 +177,8 @@ Item {
         padding: Tk.Theme.space.lg
         ChartItem {
             objectName: "chartSheetChart"
-            chartData: root.host.chartSheetData
-            inkColor: Tk.Theme.color.text
+            host: root.host
+            chartIndex: root.host.chartSheetIndex
         }
     }
 

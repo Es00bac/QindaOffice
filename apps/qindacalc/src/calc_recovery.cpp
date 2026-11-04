@@ -8,6 +8,7 @@
 #include "calc_recovery_links.h"
 #include "calc_recovery_values.h"
 #include "calc_recovery_formulas.h"
+#include "calc_recovery_charts.h"
 #include "calc_recovery_pivots.h"
 #include "calc_recovery_rules.h"
 #include "calc_recovery_views.h"
@@ -24,31 +25,6 @@ namespace CalcEng = QindaOffice::Calc;
 namespace QindaOffice::Apps::QindaCalc {
 
 namespace {
-
-// --- ChartSpec --------------------------------------------------------
-QJsonObject chartToJson(const CalcEng::ChartSpec &chart)
-{
-    QJsonArray series;
-    for (const CalcEng::ChartSeriesSpec &ser : chart.series) {
-        series.append(QJsonObject{{QStringLiteral("name"), ser.name},
-                                  {QStringLiteral("cat"), ser.catRange},
-                                  {QStringLiteral("val"), ser.valRange}});
-    }
-    return QJsonObject{
-        {QStringLiteral("kind"), int(chart.kind)},
-        {QStringLiteral("title"), chart.title},
-        {QStringLiteral("range"), chart.rangeText},
-        {QStringLiteral("headerH"), chart.headerH},
-        {QStringLiteral("headerV"), chart.headerV},
-        {QStringLiteral("series"), series},
-        {QStringLiteral("sheet"), chart.sheet},
-        {QStringLiteral("row"), chart.anchorRow},
-        {QStringLiteral("col"), chart.anchorCol},
-        {QStringLiteral("w"), chart.widthPx},
-        {QStringLiteral("h"), chart.heightPx},
-        {QStringLiteral("pivotSource"), chart.pivotSource}, // M74: carried, not written
-    };
-}
 
 // Pictures carry their encoded bytes base64'd. A crash payload is written
 // on a timer, so this is the one place the bytes are copied per save — the
@@ -82,30 +58,6 @@ CalcEng::ImageSpec imageFromJson(const QJsonObject &object)
     return image;
 }
 
-CalcEng::ChartSpec chartFromJson(const QJsonObject &object)
-{
-    CalcEng::ChartSpec chart;
-    chart.kind = CalcEng::ChartSpec::Kind(
-        qBound(0, object.value(QStringLiteral("kind")).toInt(0), int(CalcEng::ChartSpec::Kind::Scatter)));
-    chart.title = object.value(QStringLiteral("title")).toString();
-    chart.rangeText = object.value(QStringLiteral("range")).toString();
-    chart.headerH = object.value(QStringLiteral("headerH")).toBool(false);
-    chart.headerV = object.value(QStringLiteral("headerV")).toBool(false);
-    for (const QJsonValue &entry : object.value(QStringLiteral("series")).toArray()) {
-        const QJsonObject ser = entry.toObject();
-        chart.series.append(CalcEng::ChartSeriesSpec{
-            ser.value(QStringLiteral("name")).toString(),
-            ser.value(QStringLiteral("cat")).toString(),
-            ser.value(QStringLiteral("val")).toString()});
-    }
-    chart.sheet = object.value(QStringLiteral("sheet")).toInt(0);
-    chart.anchorRow = object.value(QStringLiteral("row")).toInt(0);
-    chart.anchorCol = object.value(QStringLiteral("col")).toInt(0);
-    chart.widthPx = object.value(QStringLiteral("w")).toInt(480);
-    chart.heightPx = object.value(QStringLiteral("h")).toInt(320);
-    chart.pivotSource = object.value(QStringLiteral("pivotSource")).toString();
-    return chart;
-}
 
 // --- Cells ------------------------------------------------------------
 QJsonObject cellToJson(quint64 key, const CalcEng::Cell &cell)

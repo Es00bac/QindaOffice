@@ -68,6 +68,8 @@ add_library(calc_engine STATIC
     src/functions/math_m100.cpp
     src/functions/yield_solver.h
     src/functions/logical.cpp
+    src/chart_data.cpp
+    src/chart_data.h
     src/chart_spec.cpp
     src/chart_spec.h
     src/functions/lookup.cpp
@@ -236,7 +238,8 @@ target_include_directories(calc_engine
         $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}/qindaoffice>
 )
 
-target_link_libraries(calc_engine PUBLIC Qt6::Core)
+# M105 (D-122): a chart is its DrawingML tree (office_chart over office_ooxml).
+target_link_libraries(calc_engine PUBLIC Qt6::Core office_chart)
 
 # M101 (D-117): the statistical functions Excel has that QindaCalc lacked
 # (distributions and inverses, tests, regression, forecasting).

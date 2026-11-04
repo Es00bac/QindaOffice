@@ -19,6 +19,7 @@
 
 #include "assistant_controller.h"
 #include "calc_formulas.h"
+#include "calc_charts.h"
 #include "calc_solver.h"
 #include "calc_sparklines.h"
 #include "calc_links.h"
@@ -60,13 +61,15 @@ class CalcHost : public Quick::DocumentHost {
     Q_PROPERTY(QString cellFontSize READ cellFontSize NOTIFY cursorChanged)
     Q_PROPERTY(int cellNumberFormatIndex READ cellNumberFormatIndex NOTIFY cursorChanged)
     Q_PROPERTY(bool chartsAvailable READ chartsAvailable CONSTANT)
-    // [{index, title, kind, anchorRow, anchorCol, widthPx, heightPx}] —
+    // [{index, title, kindId, anchorRow, anchorCol, widthPx, heightPx}] —
     // the floating charts; a chart sheet's chart is not among them (M69).
     Q_PROPERTY(QVariantList charts READ charts NOTIFY chartsChanged)
-    // M69 (D-078): the active sheet is a chart sheet, and the chart it
-    // shows in the grid's place (chartSeriesData's map).
+    // M69 (D-078): the active sheet is a chart sheet, and the workbook's
+    // index of the chart it shows in the grid's place (-1 when none; M105).
     Q_PROPERTY(bool chartSheetActive READ chartSheetActive NOTIFY chartSheetChanged)
-    Q_PROPERTY(QVariantMap chartSheetData READ chartSheetData NOTIFY chartSheetChanged)
+    Q_PROPERTY(int chartSheetIndex READ chartSheetIndex NOTIFY chartSheetChanged)
+    // M105 (D-122): the chart commands and dialogs (calc_charts.h).
+    Q_PROPERTY(QindaOffice::Apps::QindaCalc::CalcCharts *chartTools READ chartTools CONSTANT)
     Q_PROPERTY(QindaOffice::Ai::AssistantController *assistant READ assistant CONSTANT)
     // M74 (D-083): the cursor is in a PivotTable QindaCalc can change, and
     // the PivotTable Fields pane's model (calc_host_pivot_pane.cpp).
@@ -179,14 +182,10 @@ public:
     // ---- charts ----
     [[nodiscard]] bool chartsAvailable() const;
     [[nodiscard]] QVariantList charts() const;
-    // {kind:int, title, rangeText, headerH, headerV} → the document.
-    Q_INVOKABLE void insertChartSpec(const QVariantMap &spec);
-    // Series data for a chart preview / window (chart_series.h).
-    Q_INVOKABLE QVariantMap chartSeries(const QVariantMap &spec) const;
-    Q_INVOKABLE QVariantMap chartSeriesAt(int index) const;
+    [[nodiscard]] CalcCharts *chartTools() const { return m_charts; }
     // ---- tables and chart sheets (calc_host_tables.cpp, M69) ----
     [[nodiscard]] bool chartSheetActive() const;
-    [[nodiscard]] QVariantMap chartSheetData() const;
+    [[nodiscard]] int chartSheetIndex() const;
 
     [[nodiscard]] Ai::AssistantController *assistant() const { return m_assistant; }
     [[nodiscard]] CalcSolver *solver() const { return m_solver; }
@@ -509,6 +508,13 @@ private:
     friend class CalcLinks;
     friend class CalcFormulas;
     friend class CalcMacros;
+    // calc_host_charts.cpp (M105, D-122): the chart commands, the Chart menu,
+    // the "chart" ribbon context and the grid's chart signals.
+    friend class CalcCharts;
+    void createChartActions();
+    void insertChartMenus();
+    void syncChartsFromCursor();
+    void wireChartGrid();
     void createM90Actions();
     void insertM90Menus();
     void syncM90FromCursor();
@@ -537,6 +543,7 @@ private:
     CalcLinks *m_links = nullptr;           // M103: Data ▸ Edit Links, the update notice bar
     CalcFormulas *m_formulas = nullptr;     // M104: the Formulas tab
     CalcMacros *m_macros = nullptr;         // M114: macros and the Developer tab
+    CalcCharts *m_charts = nullptr;         // M105: Chart Design and Format, Insert ▸ Chart
 };
 
 } // namespace QindaOffice::Apps::QindaCalc

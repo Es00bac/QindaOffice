@@ -7,7 +7,6 @@
 
 #include "calc_host.h"
 
-#include "chart_series.h"
 #include "spreadsheet_item.h"
 #include "standard_actions.h"
 
@@ -98,18 +97,18 @@ bool CalcHost::chartSheetActive() const
     return sheet().isChartSheet();
 }
 
-QVariantMap CalcHost::chartSheetData() const
+int CalcHost::chartSheetIndex() const
 {
     const Workbook *wb = m_document->workbook();
     if (!sheet().isChartSheet()) {
-        return {};
+        return -1;
     }
-    for (const ChartSpec &chart : wb->charts) {
-        if (chart.sheet == m_document->activeSheet()) {
-            return chartSeriesData(chart, *wb);
+    for (int i = 0; i < wb->charts.size(); ++i) {
+        if (wb->charts.at(i).sheet == m_document->activeSheet()) {
+            return i;
         }
     }
-    return {};
+    return -1;
 }
 
 } // namespace QindaOffice::Apps::QindaCalc

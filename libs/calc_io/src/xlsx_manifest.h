@@ -124,6 +124,25 @@ struct PatchManifest {
         bool showFormulas = false;
         QByteArray ignoredErrorsXml;
         QByteArray cellWatchesXml;
+
+        // ---- M105 (D-122): charts read from this sheet's drawing ----
+        // A chart that is still on the sheet it was read from is carried with
+        // its anchor, by the anchor's position in the source drawing. Its
+        // part is the source's bytes unless `partXml` says the chart was
+        // edited (or its caches went stale): then those bytes replace them.
+        struct ChartCarry {
+            QByteArray partXml;
+            bool geometry = false; // moved or resized here: the corners below are the model's
+            int fromCol = 0, fromRow = 0, toCol = 0, toRow = 0;
+            int fromColOff = 0, fromRowOff = 0, toColOff = 0, toRowOff = 0; // EMU into the corner cells
+            int widthPx = 0, heightPx = 0; // a oneCellAnchor's extent
+        };
+        QHash<qint32, ChartCarry> chartCarries;
+        // A chart sheet's chart, written from its tree: the part's bytes (empty:
+        // carried from the source as it is), and whether the sheet has no
+        // source part at all (a chart sheet made here: Move Chart).
+        QByteArray chartSheetPartXml;
+        bool chartSheetNew = false;
     };
     QList<SheetPatch> sheets;
 
@@ -213,6 +232,10 @@ struct PatchManifest {
         ChartSpec spec;
         int toCol = 0;          // anchor's bottom-right, computed from the
         int toRow = 0;          // sheet's geometry while the model is in hand
+        int fromColOff = 0, fromRowOff = 0, toColOff = 0, toRowOff = 0; // EMU into the corner cells (M105)
+        // M105 (D-122): the chart part's bytes — the chart's tree with caches
+        // from the live cells. Empty: chartPartXml(spec), the older path.
+        QByteArray partXml;
     };
     QList<ChartPatch> charts;
 

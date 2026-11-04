@@ -172,6 +172,16 @@ QString Context::copyPart(const QString &sourcePart)
     return m_copier->copyPart(sourcePart);
 }
 
+QString Context::relatedPart(const QString &owner, const QString &id) const
+{
+    for (const Ooxml::Relationship &rel : m_writer.relationshipsOf(owner)) {
+        if (rel.id == id && !rel.external) {
+            return rel.target;
+        }
+    }
+    return {};
+}
+
 void Context::replaceCopied(const QString &destPart, const QByteArray &data)
 {
     m_writer.addPart(destPart, data, m_writer.contentTypeOf(destPart));

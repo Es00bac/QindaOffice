@@ -9,6 +9,8 @@
 
 #include "calc_test_support.h"
 
+#include "chart_data.h"
+
 #include "calc_io/m69_fixtures.h"
 #include "standard_actions.h"
 #include "support/quick_dump.h"
@@ -135,9 +137,12 @@ private slots:
         scene.host.setActiveSheet(1);
         QVERIFY(scene.host.chartSheetActive());
         QTRY_VERIFY(view->isVisible());
-        const QVariantMap data = scene.host.chartSheetData();
-        QCOMPARE(data.value(QStringLiteral("title")).toString(), QStringLiteral("Quarter sales"));
-        QCOMPARE(data.value(QStringLiteral("series")).toList().size(), 1);
+        // M105 (D-122): the chart is DrawingML drawn by office_chart; the sheet shows chart `chartSheetIndex`.
+        const int index = scene.host.chartSheetIndex();
+        QVERIFY(index >= 0);
+        const QindaOffice::Chart::Model model = QindaOffice::Calc::chartModel(scene.doc->workbook()->charts.at(index), *scene.doc->workbook());
+        QCOMPARE(model.title.text, QStringLiteral("Quarter sales"));
+        QCOMPARE(model.series.size(), 1);
         QQuickItem *chart = scene.item(QStringLiteral("chartSheetChart"));
         QVERIFY(chart != nullptr && chart->width() > 800);
         QindaOffice::Test::saveGrab(scene.window, QStringLiteral("qindacalc_m69_chart_sheet"));

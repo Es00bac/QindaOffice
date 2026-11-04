@@ -208,7 +208,7 @@ bool moveAnchors(Ooxml::XmlElement &element, const QList<SourceStep> &steps)
 // Control anchors name their VML shape (a14:compatExt spid); the drawing's
 // own shape ids must be unique in the target. False when a named VML shape
 // was not carried.
-bool renumberShapes(Ooxml::XmlElement &element, const QHash<QString, QString> &shapeIds, int *nextId)
+bool renumberShapes(Ooxml::XmlElement &element, const QHash<QString, QString> &shapeIds, int *nextId, QSet<int> *used)
 {
     QString spid;
     std::function<bool(Ooxml::XmlElement &)> findSpid = [&](Ooxml::XmlElement &e) {
@@ -232,7 +232,23 @@ bool renumberShapes(Ooxml::XmlElement &element, const QHash<QString, QString> &s
     }
     std::function<void(Ooxml::XmlElement &)> number = [&](Ooxml::XmlElement &e) {
         if (e.ns == kXdr && e.name == u"cNvPr") {
-            e.setAttribute(QString(), QStringLiteral("id"), spid.isEmpty() ? QString::number((*nextId)++) : spid);
+            // An object keeps the id its source gave it unless the target
+            // already uses it (M105, D-122: a carried chart's anchor stays
+            // byte for byte); controls take their legacy shape's number.
+            const int own = e.attr(u"id").toInt();
+            QString id = spid;
+            if (spid.isEmpty()) {
+                if (own > 0 && !used->contains(own)) {
+                    id = QString::number(own);
+                } else {
+                    while (used->contains(*nextId)) {
+                        ++*nextId;
+                    }
+                    id = QString::number((*nextId)++);
+                }
+            }
+            used->insert(id.toInt());
+            e.setAttribute(QString(), QStringLiteral("id"), id);
         }
         for (Ooxml::XmlChild &child : e.children) {
             if (child.element) {
@@ -244,6 +260,30 @@ bool renumberShapes(Ooxml::XmlElement &element, const QHash<QString, QString> &s
     return true;
 }
 
+// M105 (D-122): a chart moved or resized here has the model's corners, not
+// the source's (nothing else of the anchor changes).
+void setCorners(Ooxml::XmlElement &anchor, const PatchManifest::SheetPatch::ChartCarry &carry)
+{
+    const auto put = [](Ooxml::XmlElement *corner, int col, int row, int colOff, int rowOff) {
+        if (corner == nullptr) {
+            return;
+        }
+        const std::pair<const char16_t *, int> fields[] = {{u"col", col}, {u"colOff", colOff}, {u"row", row}, {u"rowOff", rowOff}};
+        for (const auto &[name, value] : fields) {
+            if (Ooxml::XmlElement *e = corner->child(kXdr, name)) {
+                e->children.clear();
+                e->appendText(QString::number(value));
+            }
+        }
+    };
+    put(anchor.child(kXdr, u"from"), carry.fromCol, carry.fromRow, carry.fromColOff, carry.fromRowOff);
+    put(anchor.child(kXdr, u"to"), carry.toCol, carry.toRow, carry.toColOff, carry.toRowOff);
+    if (Ooxml::XmlElement *ext = anchor.child(kXdr, u"ext")) { // a oneCellAnchor's extent
+        ext->setAttribute(QString(), QStringLiteral("cx"), QString::number(qint64(carry.widthPx) * 9525));
+        ext->setAttribute(QString(), QStringLiteral("cy"), QString::number(qint64(carry.heightPx) * 9525));
+    }
+}
+
 bool carryAnchors(Context &ctx, const DestSheet &dest, const QString &sourceDrawing,
                   const QHash<QString, QString> &shapeIds, QString *error)
 {
@@ -252,6 +292,7 @@ bool carryAnchors(Context &ctx, const DestSheet &dest, const QString &sourceDraw
         return true;
     }
     QList<Ooxml::XmlElementPtr> carried;
+    QList<const PatchManifest::SheetPatch::ChartCarry *> charts; // per carried anchor
     qint32 index = -1;
     int dropped = 0;
     for (const Ooxml::XmlChild &child : root->children) {
@@ -259,15 +300,23 @@ bool carryAnchors(Context &ctx, const DestSheet &dest, const QString &sourceDraw
             continue;
         }
         ++index;
-        if (dest.patch->source.modelledObjects.contains(index)) {
-            continue; // a chart or a picture: written from the model
+        // A picture is written from the model; so is a chart unless it is
+        // still on this sheet (M105, D-122): then its anchor and part are
+        // carried, the part as it was or as its tree now is.
+        const auto carry = dest.patch->chartCarries.constFind(index);
+        const bool chart = carry != dest.patch->chartCarries.constEnd();
+        if (dest.patch->source.modelledObjects.contains(index) && !chart) {
+            continue;
         }
         Ooxml::XmlElementPtr copy = child.element->clone();
-        if (!moveAnchors(*copy, dest.patch->source.steps)) {
+        if (chart && carry->geometry) {
+            setCorners(*copy, *carry);
+        } else if (!moveAnchors(*copy, dest.patch->source.steps)) {
             ++dropped;
             continue;
         }
         carried.append(copy);
+        charts.append(chart ? &*carry : nullptr);
     }
     if (dropped > 0) {
         ctx.warn(QObject::tr("%n drawing object(s) on “%1” were not kept: the cells they stood on were deleted.", nullptr,
@@ -297,16 +346,35 @@ bool carryAnchors(Context &ctx, const DestSheet &dest, const QString &sourceDraw
               .arg(kXdr)
         : QString::fromUtf8(ctx.part(destDrawing));
     int nextId = 1;
+    QSet<int> usedIds;
     static const QRegularExpression ids(QStringLiteral("\\sid=\"(\\d+)\""));
     for (auto it = ids.globalMatch(target); it.hasNext();) {
-        nextId = qMax(nextId, it.next().captured(1).toInt() + 1);
+        const int id = it.next().captured(1).toInt();
+        usedIds.insert(id);
+        nextId = qMax(nextId, id + 1);
     }
     QString inserted;
-    for (const Ooxml::XmlElementPtr &anchor : std::as_const(carried)) {
-        if (!renumberShapes(*anchor, shapeIds, &nextId)) {
+    for (qsizetype k = 0; k < carried.size(); ++k) {
+        const Ooxml::XmlElementPtr &anchor = carried.at(k);
+        if (!renumberShapes(*anchor, shapeIds, &nextId, &usedIds)) {
             continue; // a control whose legacy shape could not be carried
         }
         ctx.rewrite(*anchor, sourceDrawing, destDrawing);
+        if (const PatchManifest::SheetPatch::ChartCarry *carry = charts.at(k)) {
+            // The chart part just copied with its style, colour and data
+            // parts: its references follow the edits, or an edited chart's
+            // own bytes replace it.
+            if (const Ooxml::XmlElement *frame = anchor->descendant(QString::fromUtf16(Ooxml::Ns::C), u"chart")) {
+                const QString destChart = ctx.relatedPart(destDrawing, frame->attribute(QString::fromUtf16(Ooxml::Ns::R), u"id"));
+                if (!destChart.isEmpty()) {
+                    const QByteArray data = ctx.copiedData(destChart);
+                    const QByteArray next = carry->partXml.isEmpty() ? movedChart(ctx, data) : carry->partXml;
+                    if (next != data) {
+                        ctx.replaceCopied(destChart, next);
+                    }
+                }
+            }
+        }
         inserted += Ooxml::serializeFragment(*anchor);
     }
     const qsizetype close = target.lastIndexOf(QLatin1String("</xdr:wsDr>"));

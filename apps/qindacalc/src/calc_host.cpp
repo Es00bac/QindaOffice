@@ -76,6 +76,7 @@ CalcHost::CalcHost()
     connect(this, &DocumentHost::saveFinished, m_macros, [this](bool ok) {
         if (ok) m_macros->saved();
     });
+    createChartActions();      // Chart Design and Format (M105)
     createAssistant();
     insertMenus();
     insertLookMenus();         // M99
@@ -89,6 +90,7 @@ CalcHost::CalcHost()
     m_links->insertMenus(menuTree());
     m_formulas->insertMenus(menuTree());
     m_macros->insertMenus(menuTree());
+    insertChartMenus();
     wireEditCommands();
     // Undo of a sheet insert/delete (or a load) changes the sheet list.
     connect(m_document, &SpreadsheetDocument::structureChanged, this, [this] {
@@ -220,6 +222,7 @@ void CalcHost::wireGrid()
     connect(m_grid, &SpreadsheetItem::outlineLevelClicked, this, &CalcHost::showOutlineLevel);
     wirePivotGrid(); // M74: a double click on a PivotTable value drills down
     m_formulas->gridAttached(m_grid); // M104: arrows, error indicators, range picking
+    wireChartGrid(); // M105: a chart selected, moved, resized, deleted on the sheet
     connect(m_grid, &SpreadsheetItem::outlineToggled, this, &CalcHost::toggleOutlineGroup);
 }
 
@@ -242,6 +245,7 @@ void CalcHost::syncFromCursor()
     m_syncing = true;
     m_formulas->sync(actions()); // M104
     m_syncing = false;
+    syncChartsFromCursor();     // M105
 }
 
 void CalcHost::commitInput(const CellAddr &addr, const QString &input)

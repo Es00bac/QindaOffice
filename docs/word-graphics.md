@@ -26,6 +26,15 @@ preserved by the shared Show chart patcher. Charts without usable cached
 series, ChartEx and unsupported plot kinds keep the previous preserved
 placeholder and warning.
 
+**Reading and drawing (M105, D-122).** A chart part is read and painted by
+`libs/office_chart`, the DrawingML chart library QindaCalc shares: QindaWrite
+and QindaShow project what it reads onto the table above (`ChartData`) and
+draw through its painter, so a chart looks the same in the three apps and
+every kind and element it knows (stock, radar, bubble, surface, trendlines,
+error bars, secondary axes, data tables, up/down bars) is drawn, not only the
+kinds the editor offers. The editing table, the chart patcher and the
+embedded workbook (`chart_workbook`) stay in `show_model`.
+
 Saving edited data updates the chart's formulas and caches **and** its
 embedded `.xlsx`, through `calc_io`. A chart linked to an external workbook
 retains that link; the external file is never opened or modified. Its next

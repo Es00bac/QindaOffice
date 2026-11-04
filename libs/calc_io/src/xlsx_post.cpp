@@ -332,7 +332,7 @@ bool applyPatchManifest(QByteArray *package, const PatchManifest &manifest, QStr
         // A series-authored chart: a new chart part plus a graphicFrame
         // anchor merged into the sheet's drawing (created when absent).
         const QString chartPart = QStringLiteral("xl/charts/chart%1.xml").arg(++chartPartCount);
-        parts.insert(chartPart, chartPartXml(patch.spec));
+        parts.insert(chartPart, patch.partXml.isEmpty() ? chartPartXml(patch.spec) : patch.partXml);
         appendContentTypeOverride(
             &parts[QStringLiteral("[Content_Types].xml")], QStringLiteral("/") + chartPart,
             QStringLiteral("application/vnd.openxmlformats-officedocument.drawingml.chart+xml"));
@@ -359,7 +359,8 @@ bool applyPatchManifest(QByteArray *package, const PatchManifest &manifest, QStr
         QByteArray &drawingXml = parts[drawingPart];
         const QByteArray frame = graphicFrameAnchorXml(chartRid, nextShapeId(drawingXml),
                                                        patch.spec.anchorCol, patch.spec.anchorRow,
-                                                       patch.toCol, patch.toRow);
+                                                       patch.toCol, patch.toRow, patch.fromColOff, patch.fromRowOff,
+                                                       patch.toColOff, patch.toRowOff);
         if (!insertBeforeFirst(&drawingXml, {QStringLiteral("</xdr:wsDr>")}, frame)) {
             if (error != nullptr) {
                 *error = QStringLiteral("post-pass: malformed drawing %1").arg(drawingPart);

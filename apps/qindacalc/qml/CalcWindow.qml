@@ -255,7 +255,8 @@ OfficeWindow {
                 Tk.Flex.basis: 0
                 Tk.Flex.minHeight: 0
                 host: window.calc
-                contextMenuNode: window.calc.pivotActive ? window.pivotContextNode : window.contextNode
+                contextMenuNode: window.calc.chartTools.current >= 0 && !window.calc.chartSheetActive ? window.chartContextNode
+                                 : (window.calc.pivotActive ? window.pivotContextNode : window.contextNode)
             }
             CalcSheetTabs {
                 host: window.calc
@@ -281,6 +282,18 @@ OfficeWindow {
             extent: 300
             minWidth: 240
             PivotFieldsPane { host: window.calc }
+        }
+        // M105 (D-122): the Format pane (Format Selection, "More … Options", a
+        // double click on a chart); closing it leaves the chart as it is.
+        Tk.DockPanel {
+            panelId: "chartFormat"
+            title: qsTr("Format Chart")
+            iconName: "settings-2"
+            zone: "right"
+            mode: "hidden"
+            extent: 320
+            minWidth: 260
+            ChartFormatPane { host: window.calc }
         }
         onHiddenPanelsChanged: {
             const hidden = dock.hiddenPanels.map(function(e) { return typeof e === "string" ? e : e.panelId })
@@ -318,6 +331,18 @@ OfficeWindow {
             { kind: "action", id: "calcHideRowsAction" }, { kind: "action", id: "calcUnhideRowsAction" },
             { kind: "separator" },
             { kind: "action", id: "calcCondFormatAction" }, { kind: "action", id: "calcValidationAction" }
+        ]
+    })
+    // On a chart (M105): the Chart Design commands that act on it.
+    readonly property var chartContextNode: ({
+        kind: "menu", id: "calcChartContextMenu", title: "",
+        children: [
+            { kind: "action", id: "calcChartChangeTypeAction" }, { kind: "action", id: "calcChartSelectDataAction" },
+            { kind: "action", id: "calcChartMoveAction" }, { kind: "action", id: "calcChartSwitchRowColumnAction" },
+            { kind: "separator" },
+            { kind: "action", id: "calcChartFormatSelectionAction" }, { kind: "action", id: "calcChartResetStyleAction" },
+            { kind: "separator" },
+            { kind: "action", id: "calcChartDeleteAction" }
         ]
     })
     // Inside a PivotTable the grid's menu is Excel's PivotTable menu.
@@ -359,6 +384,13 @@ OfficeWindow {
 
     // ---- the host's questions ----
     Connections {
+        target: window.calc.chartTools
+        function onFormatRequested(element) {
+            window.calc.chartTools.selectElement(element)
+            dock.showPanel("chartFormat")
+        }
+    }
+    Connections {
         target: window.calc
         function onFindRequested(replace) { if (replace) findBar.openReplace(); else findBar.open() }
         function onImageDialogRequested() { imageDialog.open() }
@@ -378,7 +410,6 @@ OfficeWindow {
         function onValidationRequested() { validation.load(); validation.open() }
         function onCommentRequested(cell, text) { commentDialog.cell = cell; commentDialog.text = text; commentDialog.open() }
         function onFilterMenuRequested(column, values, allowed, x, y) { filterPopover.show(column, values, allowed, gridHost.grid.mapToItem(null, x, y)) }
-        function onChartDialogRequested(initialRange) { chartDialog.rangeText = initialRange; chartDialog.open() }
         function onTemplateConsentRequested(path) { templateConsent.path = path; templateConsent.open() }
         function onUnhideSheetRequested(hiddenNames) { unhideSheet.hiddenNames = hiddenNames; unhideSheet.open() }
         // M66 (D-075): links and protection.
@@ -453,11 +484,10 @@ OfficeWindow {
     ValidationDialog { id: validation; host: window.calc }
     CommentDialog { id: commentDialog; onCommentApplied: function(text) { window.calc.setCommentText(text) } }
     FilterPopover { id: filterPopover; onFilterApplied: function(column, kept) { window.calc.applyFilterValues(column, kept) } }
-    ChartDialog { id: chartDialog; host: window.calc }
+    CalcChartDialogs { host: window.calc; hostItem: window.contentItem } // M105: Insert Chart, Select Data, Change Type, Move
     LinkDialog { id: linkDialog; host: window.calc }
     ProtectDialog { id: protectDialog; host: window.calc }
     UnprotectDialog { id: unprotectDialog; host: window.calc }
-    ChartWindows { host: window.calc; parentWindow: window }
     CalcViewWindows { host: window.calc; parentWindow: window } // M82: View ▸ New Window
     PivotCreateDialog { id: pivotCreate; host: window.calc }
     PivotValueFieldDialog { id: pivotValueField; host: window.calc }

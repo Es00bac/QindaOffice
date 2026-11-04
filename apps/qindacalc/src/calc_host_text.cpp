@@ -8,7 +8,6 @@
 
 #include "calc_print.h"
 
-#include "chart_series.h"
 #include "spreadsheet_item.h"
 #include "standard_actions.h"
 #include "template_loader.h"
@@ -73,15 +72,11 @@ void CalcHost::createTextActions()
                            QStringLiteral("insert-image")),
             &ActionEntry::triggered, this, [this] { emit imageDialogRequested(); });
 
-    // Charts.
+    // Charts: Insert ▸ Chart opens the dialog (CalcCharts, M105).
     ActionEntry *chart = actions()->add(QString::fromLatin1(ActionId::kInsertChart), tr("&Chart…"), {},
                                         QStringLiteral("chart-column"));
-    chart->setEnabled(chartsAvailable());
     connect(chart, &ActionEntry::triggered, this, [this] {
-        const CellAddr at = cursor();
-        emit chartDialogRequested(QStringLiteral("%1%2:%3%4")
-                                      .arg(colName(at.col), QString::number(at.row + 1),
-                                           colName(at.col + 1), QString::number(at.row + 6)));
+        emit chartDialogRequested(m_charts != nullptr ? m_charts->insertState().value(QStringLiteral("range")).toString() : QString());
     });
 }
 
@@ -283,75 +278,6 @@ bool CalcHost::printPrefersLandscape() const
 std::optional<QPageLayout> CalcHost::printPageLayout() const
 {
     return sheetPageLayout(m_document, m_document->activeSheet());
-}
-
-// ---- charts -------------------------------------------------------------------------
-
-bool CalcHost::chartsAvailable() const
-{
-#ifdef QQO_WITH_CHARTS
-    return true;
-#else
-    return false;
-#endif
-}
-
-QVariantList CalcHost::charts() const
-{
-    QVariantList list;
-    int index = -1;
-    const Workbook *wb = m_document->workbook();
-    for (const ChartSpec &spec : wb->charts) {
-        ++index; // the workbook's index, which chartSeriesAt takes
-        if (spec.sheet >= 0 && spec.sheet < wb->sheetCount() && wb->sheetAt(spec.sheet).isChartSheet()) {
-            continue; // a chart sheet shows it in the grid's place (M69)
-        }
-        list.append(QVariantMap{{QStringLiteral("index"), index},
-                                {QStringLiteral("title"), spec.title},
-                                {QStringLiteral("kind"), int(spec.kind)},
-                                {QStringLiteral("rangeText"), spec.rangeText},
-                                {QStringLiteral("anchorRow"), spec.anchorRow},
-                                {QStringLiteral("anchorCol"), spec.anchorCol},
-                                {QStringLiteral("widthPx"), spec.widthPx},
-                                {QStringLiteral("heightPx"), spec.heightPx}});
-    }
-    return list;
-}
-
-void CalcHost::insertChartSpec(const QVariantMap &map)
-{
-    ChartSpec spec;
-    spec.kind = ChartSpec::Kind(qBound(0, map.value(QStringLiteral("kind")).toInt(), int(ChartSpec::Kind::Scatter)));
-    spec.title = map.value(QStringLiteral("title")).toString();
-    spec.rangeText = map.value(QStringLiteral("rangeText")).toString().trimmed().toUpper();
-    spec.headerH = map.value(QStringLiteral("headerH")).toBool();
-    spec.headerV = map.value(QStringLiteral("headerV")).toBool();
-    spec.sheet = m_document->activeSheet();
-    spec.anchorRow = cursor().row;
-    spec.anchorCol = cursor().col;
-    // Route through the document: snapshot + undo command + dirty + notify.
-    m_document->addChart(spec);
-}
-
-QVariantMap CalcHost::chartSeries(const QVariantMap &map) const
-{
-    ChartSpec spec;
-    spec.kind = ChartSpec::Kind(qBound(0, map.value(QStringLiteral("kind")).toInt(), int(ChartSpec::Kind::Scatter)));
-    spec.rangeText = map.value(QStringLiteral("rangeText")).toString().trimmed().toUpper();
-    spec.headerH = map.value(QStringLiteral("headerH")).toBool();
-    spec.headerV = map.value(QStringLiteral("headerV")).toBool();
-    spec.sheet = map.contains(QStringLiteral("sheet")) ? qint32(map.value(QStringLiteral("sheet")).toInt())
-                                                      : m_document->activeSheet();
-    return chartSeriesData(spec, *m_document->workbook());
-}
-
-QVariantMap CalcHost::chartSeriesAt(int index) const
-{
-    const auto &charts = m_document->workbook()->charts;
-    if (index < 0 || index >= charts.size()) {
-        return {};
-    }
-    return chartSeriesData(charts.at(index), *m_document->workbook());
 }
 
 } // namespace QindaOffice::Apps::QindaCalc

@@ -138,6 +138,9 @@ qindawrite → office_docx → office_ooxml   (Word interchange, D-068)
                        → show_model     (public chart/drawing API, D-101; Core/Gui only)
 apps/qindalauncher (qindaoffice)  → office_quick (theme bridge only)
 office_math → office_ooxml (Qt Core/Gui only)
+office_chart → office_ooxml  (the one DrawingML chart model — reader, painter, edit operations,
+                              kinds catalogue; Qt Core/Gui only, D-122)
+calc_engine, show_model → office_chart   (a Calc chart's series are formulas into the workbook)
 qindacalc → calc_io → calc_engine
                     → vba_project → office_cfb   (VBA projects, D-131)
           → calc_vba → calc_engine, vba_runtime   (the Excel object model, D-131)
@@ -150,9 +153,10 @@ qindanote → office_ink, office_speech (live notes, D-057)
 Every app is a static QML module (`QindaOffice.Write`, `.Calc`, `.Show`,
 `.Note`, `.Launcher`) plus a thin `main()` over `runOfficeApp`, so the
 tests instantiate the real window. Libraries never depend on apps.
-`office_core`, `calc_engine`, `calc_io`, `show_model` and `office_ink` are
-Qt Core/Gui only (so are `office_cfb`, `vba_project`, `vba_runtime` and
-`calc_vba`: Qt Core), and `office_speech` is Qt Core/Network/WebSockets — no
+`office_core`, `office_chart`, `calc_engine`, `calc_io`, `show_model` and
+`office_ink` are Qt Core/Gui only (so are `office_cfb`, `vba_project`,
+`vba_runtime` and `calc_vba`: Qt Core), and `office_speech` is Qt
+Core/Network/WebSockets — no
 Quick, no desktop archives, cheap offscreen tests. `office_cloud` (Google
 Drive, D-114) is Qt Core/Network over `office_mail`, with the same rule; only
 `office_quick` links it, and its tests run against a fake Drive server on

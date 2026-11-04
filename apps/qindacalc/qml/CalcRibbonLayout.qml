@@ -146,6 +146,43 @@ QtObject {
             }
         }
     }
+    // M105 (D-122): the Format tab's Current Selection box, and Size's Height
+    // and Width (the chart's pixels at 100 %), over the chart controller.
+    property Component chartElementSlot: Component {
+        Tk.ComboBox {
+            objectName: "chartRibbonElement"
+            implicitWidth: 190
+            small: true
+            model: layout.host !== null ? layout.host.chartTools.elements : []
+            textRole: "label"
+            currentIndex: {
+                const list = layout.host !== null ? layout.host.chartTools.elements : []
+                const at = list.findIndex(function(e) { return e.id === layout.host.chartTools.element })
+                return at < 0 ? 0 : at
+            }
+            onActivated: function(i) { layout.host.chartTools.selectElement(layout.host.chartTools.elements[i].id) }
+        }
+    }
+    property Component chartHeightSlot: Component {
+        Tk.NumberField {
+            objectName: "chartRibbonHeight"
+            label: qsTr("Height")
+            small: true
+            from: 40; to: 4000; decimals: 0; suffix: " px"
+            value: layout.host !== null ? layout.host.chartTools.geometry.heightPx || 0 : 0
+            onValueModified: function(v) { layout.host.chartTools.setSize(layout.host.chartTools.geometry.widthPx, v) }
+        }
+    }
+    property Component chartWidthSlot: Component {
+        Tk.NumberField {
+            objectName: "chartRibbonWidth"
+            label: qsTr("Width")
+            small: true
+            from: 60; to: 4000; decimals: 0; suffix: " px"
+            value: layout.host !== null ? layout.host.chartTools.geometry.widthPx || 0 : 0
+            onValueModified: function(v) { layout.host.chartTools.setSize(v, layout.host.chartTools.geometry.heightPx) }
+        }
+    }
 
     readonly property var tabs: [
         StandardRibbon.fileTab([], ["calcTemplate_Budget", "calcTemplate_Invoice"], []),
@@ -405,6 +442,79 @@ QtObject {
                 "calcSparklineGroupAction", "calcSparklineUngroupAction",
                 { id: "sparklineClear", label: qsTr("Clear"), iconName: "eraser",
                   menu: ["calcSparklineClearAction", "calcSparklineClearGroupAction"] }] }
+        ] },
+        // ---- M105 (D-122): Excel's contextual Chart Design and Format tabs ----
+        // AGENT-NOTE: QindaTK's ribbon dropdowns are flat lists, so Add Chart
+        // Element's cascading menu is a row of dropdowns (Axes … Up/Down Bars) —
+        // the same entries the Chart menu nests; the galleries are dropdowns
+        // of the app-scoped calcChartLayout_*, calcChartColors_* and
+        // calcChartStyle_* ids, like the PivotTable styles.
+        { id: "chartDesign", label: qsTr("Chart Design"), keyTip: "JC", contextId: "chart", groups: [
+            { id: "chartElements", label: qsTr("Add Chart Element"), rows: [
+                [{ id: "chartAxes", label: qsTr("Axes"), iconName: "ruler",
+                   menu: ["calcChartAxisPrimaryHAction", "calcChartAxisPrimaryVAction", "calcChartAxisSecondaryHAction",
+                          "calcChartAxisSecondaryVAction", "|", "calcChartMoreAxesAction"] },
+                 { id: "chartAxisTitles", label: qsTr("Axis Titles"), iconName: "type",
+                   menu: ["calcChartAxisTitlePrimaryHAction", "calcChartAxisTitlePrimaryVAction",
+                          "calcChartAxisTitleSecondaryHAction", "calcChartAxisTitleSecondaryVAction", "|",
+                          "calcChartMoreAxisTitlesAction"] },
+                 { id: "chartTitle", label: qsTr("Chart Title"), iconName: "type",
+                   menu: ["calcChartTitleNoneAction", "calcChartTitleAboveAction", "calcChartTitleOverlayAction", "|",
+                          "calcChartMoreTitleAction"] },
+                 { id: "chartDataLabels", label: qsTr("Data Labels"), iconName: "tag",
+                   menu: ["calcChartLabelsNoneAction", "calcChartLabelsCenterAction", "calcChartLabelsInsideEndAction",
+                          "calcChartLabelsInsideBaseAction", "calcChartLabelsOutsideEndAction", "calcChartLabelsBestFitAction",
+                          "calcChartLabelsLeftAction", "calcChartLabelsRightAction", "calcChartLabelsAboveAction",
+                          "calcChartLabelsBelowAction", "|", "calcChartMoreDataLabelsAction"] },
+                 { id: "chartDataTable", label: qsTr("Data Table"), iconName: "table-2",
+                   menu: ["calcChartTableNoneAction", "calcChartTableKeysAction", "calcChartTableNoKeysAction", "|",
+                          "calcChartMoreDataTableAction"] },
+                 { id: "chartErrorBars", label: qsTr("Error Bars"), iconName: "sigma",
+                   menu: ["calcChartErrorNoneAction", "calcChartErrorStdErrAction", "calcChartErrorPercentageAction",
+                          "calcChartErrorStdDevAction", "|", "calcChartMoreErrorBarsAction"] }],
+                [{ id: "chartGridlines", label: qsTr("Gridlines"), iconName: "grid-3x3",
+                   menu: ["calcChartGridMajorHAction", "calcChartGridMajorVAction", "calcChartGridMinorHAction",
+                          "calcChartGridMinorVAction", "|", "calcChartMoreGridlinesAction"] },
+                 { id: "chartLegend", label: qsTr("Legend"), iconName: "list",
+                   menu: ["calcChartLegendNoneAction", "calcChartLegendRightAction", "calcChartLegendTopAction",
+                          "calcChartLegendLeftAction", "calcChartLegendBottomAction", "|", "calcChartMoreLegendAction"] },
+                 { id: "chartLines", label: qsTr("Lines"), iconName: "minus",
+                   menu: ["calcChartLinesNoneAction", "calcChartDropLinesAction", "calcChartHighLowLinesAction",
+                          "calcChartSeriesLinesAction"] },
+                 { id: "chartTrendline", label: qsTr("Trendline"), iconName: "trending-up",
+                   menu: ["calcChartTrendNoneAction", "calcChartTrendLinearAction", "calcChartTrendExponentialAction",
+                          "calcChartTrendForecastAction", "calcChartTrendMovingAverageAction", "|",
+                          "calcChartMoreTrendlineAction"] },
+                 { id: "chartUpDown", label: qsTr("Up/Down Bars"), iconName: "arrow-up-down",
+                   menu: ["calcChartUpDownNoneAction", "calcChartUpDownBarsAction"] }]] },
+            { id: "chartLayouts", label: qsTr("Chart Layouts"), items: [
+                { id: "chartQuickLayout", label: qsTr("Quick Layout"), iconName: "layout-template", size: "large",
+                  menu: ["calcChartLayout_1", "calcChartLayout_2", "calcChartLayout_3", "calcChartLayout_4", "calcChartLayout_5",
+                         "calcChartLayout_6", "calcChartLayout_7", "calcChartLayout_8", "calcChartLayout_9",
+                         "calcChartLayout_10", "calcChartLayout_11"] }] },
+            { id: "chartStyles", label: qsTr("Chart Styles"), items: [
+                { id: "chartChangeColors", label: qsTr("Change Colors"), iconName: "palette", size: "large",
+                  menu: ["calcChartColors_1", "calcChartColors_2", "calcChartColors_3", "calcChartColors_4", "|",
+                         "calcChartColors_5", "calcChartColors_6", "calcChartColors_7", "calcChartColors_8", "calcChartColors_9",
+                         "calcChartColors_10", "calcChartColors_11"] },
+                { id: "chartStyleGallery", label: qsTr("Styles"), iconName: "paintbrush", size: "large",
+                  menu: ["calcChartStyle_1", "calcChartStyle_2", "calcChartStyle_3", "calcChartStyle_4", "calcChartStyle_5",
+                         "calcChartStyle_6", "calcChartStyle_7", "calcChartStyle_8", "calcChartStyle_9", "calcChartStyle_10",
+                         "calcChartStyle_11", "calcChartStyle_12", "calcChartStyle_13", "calcChartStyle_14"] }] },
+            { id: "chartData", label: qsTr("Data"), items: [
+                { action: "calcChartSwitchRowColumnAction", size: "large" },
+                { action: "calcChartSelectDataAction", size: "large" }] },
+            { id: "chartType", label: qsTr("Type"), items: [{ action: "calcChartChangeTypeAction", size: "large" }] },
+            { id: "chartLocation", label: qsTr("Location"), items: [{ action: "calcChartMoveAction", size: "large" }] }
+        ] },
+        { id: "chartFormat", label: qsTr("Format"), keyTip: "JF", contextId: "chart", groups: [
+            { id: "chartSelection", label: qsTr("Current Selection"), rows: [
+                [{ id: "chartElement", component: chartElementSlot }],
+                ["calcChartFormatSelectionAction", "calcChartResetStyleAction"]] },
+            { id: "chartSize", label: qsTr("Size"), rows: [
+                [{ id: "chartHeight", component: chartHeightSlot }],
+                [{ id: "chartWidth", component: chartWidthSlot }]] },
+            { id: "chartObject", label: qsTr("Chart"), items: [{ action: "calcChartDeleteAction", size: "large" }] }
         ] },
         { id: "tableDesign", label: qsTr("Table Design"), keyTip: "JT", contextId: "table", groups: [
             { id: "tableProperties", label: qsTr("Properties"), rows: [
