@@ -130,8 +130,11 @@ void CalcForecastSheetTest::anExactLineContinuesWithTheFormulasExcelWrites()
     QCOMPARE(f.book.charts.size(), 1);
     QCOMPARE(f.book.charts.first().kind, ChartSpec::Kind::Line);
     QCOMPARE(f.book.charts.first().sheet, 0);
-    QCOMPARE(f.book.charts.first().rangeText, QStringLiteral("A1:E10"));
-    QVERIFY(f.book.charts.first().headerH && f.book.charts.first().headerV);
+    // M105's chart model (makeChart): a chart part over A1:E10 — the headings
+    // naming the series, the timeline the categories: one series per column
+    // after it (Values, Forecast, Lower and Upper Confidence Bound).
+    QVERIFY(f.book.charts.first().part != nullptr);
+    QCOMPARE(f.book.charts.first().series.size(), 4);
 }
 
 void CalcForecastSheetTest::labelsNameTheColumns()
@@ -277,7 +280,8 @@ void CalcForecastSheetTest::withoutTheIntervalAndAColumnChart()
     QVERIFY(isBlank(f.book.cellValue(0, 0, 3)));
     QCOMPARE(f.book.sheetAt(0).cellAt(at(7, 2))->formula, QStringLiteral("FORECAST.ETS(A8,$B$2:$B$7,$A$2:$A$7,1,0,7)"));
     QCOMPARE(f.book.charts.first().kind, ChartSpec::Kind::Bar);
-    QCOMPARE(f.book.charts.first().rangeText, QStringLiteral("A1:C9"));
+    QVERIFY(f.book.charts.first().part != nullptr); // A1:C9: Values and Forecast
+    QCOMPARE(f.book.charts.first().series.size(), 2);
 }
 
 void CalcForecastSheetTest::excelsRefusals()
