@@ -138,11 +138,12 @@ QByteArray tablePartXml(const PatchManifest::TablePart &part, int tableId)
     }
     writer.writeEndElement(); // tableColumns
     writer.writeStartElement(QStringLiteral("tableStyleInfo"));
-    writer.writeAttribute(QStringLiteral("name"),
-                          table.styleName.isEmpty() ? QStringLiteral("TableStyleMedium2")
-                                                    : table.styleName);
-    writer.writeAttribute(QStringLiteral("showFirstColumn"), QStringLiteral("0"));
-    writer.writeAttribute(QStringLiteral("showLastColumn"), QStringLiteral("0"));
+    // An empty style name is "no style" (M107, D-124), written as Excel writes it: no name.
+    if (!table.styleName.isEmpty()) {
+        writer.writeAttribute(QStringLiteral("name"), table.styleName);
+    }
+    writer.writeAttribute(QStringLiteral("showFirstColumn"), QString::number(table.firstColumn ? 1 : 0));
+    writer.writeAttribute(QStringLiteral("showLastColumn"), QString::number(table.lastColumn ? 1 : 0));
     writer.writeAttribute(QStringLiteral("showRowStripes"),
                           QString::number(table.rowStripes ? 1 : 0));
     writer.writeAttribute(QStringLiteral("showColumnStripes"),

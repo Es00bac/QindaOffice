@@ -273,6 +273,7 @@ void SpreadsheetItem::mouseReleaseEvent(QMouseEvent *event)
         emit rowHeightChanged(row, applied);
         return;
     }
+    emit selectionReleased(selectionRange()); // M107: the Format Painter paints here
 }
 
 void SpreadsheetItem::mouseDoubleClickEvent(QMouseEvent *event)
@@ -407,6 +408,9 @@ void SpreadsheetItem::keyPressEvent(QKeyEvent *event)
     const CellRange used = usedRange();
     event->accept();
     switch (event->key()) {
+    case Qt::Key_Escape:
+        emit escapePressed(); // M107: puts the Format Painter down
+        return;
     // Arrows step over hidden rows and columns, as in Excel (M66).
     case Qt::Key_Left:
     case Qt::Key_Backtab:

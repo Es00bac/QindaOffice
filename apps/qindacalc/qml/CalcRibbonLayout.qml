@@ -85,9 +85,14 @@ QtObject {
         StandardRibbon.fileTab([], ["calcTemplate_Budget", "calcTemplate_Invoice"], []),
         { id: "home", label: qsTr("Home"), keyTip: "H", groups: [
             StandardRibbon.historyGroup(),
-            StandardRibbon.clipboardGroup(),
+            // M107 (D-124): the standard Clipboard group with Excel's Format Painter.
+            { id: "clipboard", label: qsTr("Clipboard"), items: [
+                { action: "editPasteAction", size: "large" },
+                "editCutAction", "editCopyAction",
+                { action: "calcFormatPainterAction", iconName: "paintbrush" }] },
             { id: "font", label: qsTr("Font"), rows: [
-                [{ id: "fontFamily", component: fontSlot }, { id: "fontSize", component: sizeSlot }],
+                [{ id: "fontFamily", component: fontSlot }, { id: "fontSize", component: sizeSlot },
+                 { action: "calcIncreaseFontSizeAction", size: "icon" }, { action: "calcDecreaseFontSizeAction", size: "icon" }],
                 [{ action: "formatBoldAction", size: "icon" }, { action: "formatItalicAction", size: "icon" },
                  // M99 (D-115): Underline with Excel's Double Underline beside it.
                  { id: "formatUnderlineAction", action: "formatUnderlineAction", split: true, size: "icon",
@@ -109,7 +114,8 @@ QtObject {
                           "calcBorderColor_red", "calcBorderColor_orange", "calcBorderColor_yellow", "calcBorderColor_lightGreen",
                           "calcBorderColor_green", "calcBorderColor_lightBlue", "calcBorderColor_blue", "calcBorderColor_darkBlue",
                           "calcBorderColor_purple", "calcBorderColorMoreAction"] },
-                 { id: "textColor", component: textColorSlot }, { id: "fillColor", component: fillColorSlot }]] },
+                 { id: "textColor", component: textColorSlot }, { id: "fillColor", component: fillColorSlot },
+                 { action: "calcFormatCellsFontAction", size: "icon" }]] },
             { id: "alignment", label: qsTr("Alignment"), rows: [
                 [{ action: "calcAlignTopAction", size: "icon" }, { action: "calcAlignMiddleAction", size: "icon" },
                  { action: "calcAlignBottomAction", size: "icon" },
@@ -126,16 +132,27 @@ QtObject {
                           "calcAlignDistributedAction", "|", "calcAlignVJustifyAction", "calcAlignVDistributedAction", "|",
                           "calcShrinkToFitAction"] },
                  { action: "calcMergeCellsAction", iconName: "table-cells-merge" },
-                 { action: "calcUnmergeCellsAction", size: "icon", iconName: "table-cells-split" }]] },
+                 { action: "calcUnmergeCellsAction", size: "icon", iconName: "table-cells-split" },
+                 { action: "calcFormatCellsAlignmentAction", size: "icon" }]] },
             { id: "number", label: qsTr("Number"), rows: [
                 [{ id: "numberFormat", component: numberFormatSlot }],
-                [{ action: "calcThousandsFormatAction", label: qsTr("#,##0.00"), iconName: "hash" }]] },
+                // M107 (D-124): Excel's Number group — Accounting (with its currency choices),
+                // Percent, Comma, Increase / Decrease Decimal — and the group launcher.
+                [{ id: "accountingFormat", action: "calcAccountingFormatAction", split: true, size: "icon",
+                   menu: ["calcAccountingSymbol_1", "calcAccountingSymbol_6", "calcAccountingSymbol_4", "calcAccountingSymbol_8",
+                          "calcAccountingSymbol_11", "|", "calcThousandsFormatAction", "calcMoreNumberFormatsAction"] },
+                 { action: "calcPercentStyleAction", size: "icon" }, { action: "calcCommaStyleAction", size: "icon" },
+                 { action: "calcIncreaseDecimalAction", size: "icon" }, { action: "calcDecreaseDecimalAction", size: "icon" },
+                 { action: "calcFormatCellsNumberAction", size: "icon" }]] },
             { id: "styles", label: qsTr("Styles"), items: [
                 { id: "condFormatMenu", label: qsTr("Conditional Formatting"), iconName: "paint-bucket", size: "large",
                   menu: ["calcCondFormatTop10Action", "calcCondFormatAboveAverageAction", "calcCondFormatDuplicatesAction", "|",
                          "calcCondFormatDataBarsAction", "calcCondFormatColorScaleAction", "calcCondFormatIconSetAction", "|",
                          "calcCondFormatNewRuleAction", "calcCondFormatClearSelectionAction", "calcCondFormatClearSheetAction", "|",
-                         "calcCondFormatAction"] }] },
+                         "calcCondFormatAction"] },
+                // M107 (D-124): the Table Styles and Cell Styles galleries.
+                { action: "calcTableStylesAction", size: "large", label: qsTr("Format as Table"), iconName: "grid-3x3" },
+                { action: "calcCellStylesAction", size: "large", label: qsTr("Cell Styles"), iconName: "palette" }] },
             { id: "cells", label: qsTr("Cells"), items: [
                 { action: "calcInsertRowsAction", label: qsTr("Insert rows") },
                 { action: "calcInsertColumnsAction", label: qsTr("Insert columns") },
@@ -144,7 +161,14 @@ QtObject {
                 { id: "cellSize", label: qsTr("Size"), iconName: "move-horizontal",
                   menu: ["calcRowHeightAction", "calcColumnWidthAction", "calcOptimalWidthAction"] },
                 { id: "cellVisibility", label: qsTr("Hide & unhide"), iconName: "eye-off",
-                  menu: ["calcHideRowsAction", "calcUnhideRowsAction", "calcHideColumnsAction", "calcUnhideColumnsAction"] }] },
+                  menu: ["calcHideRowsAction", "calcUnhideRowsAction", "calcHideColumnsAction", "calcUnhideColumnsAction"] },
+                // M107 (D-124): Excel's Format menu (the ribbon's menus are flat lists).
+                { id: "cellFormat", label: qsTr("Format"), iconName: "settings-2", size: "large",
+                  menu: ["calcRowHeightAction", "calcAutoFitRowHeightAction", "calcColumnWidthAction", "calcOptimalWidthAction",
+                         "calcDefaultWidthAction", "|", "calcHideRowsAction", "calcUnhideRowsAction", "calcHideColumnsAction",
+                         "calcUnhideColumnsAction", "calcSheetHideAction", "calcSheetUnhideAction", "|",
+                         "calcSheetRenameAction", "calcSheetMoveCopyAction", "calcTabColorDialogAction", "|",
+                         "calcProtectSheetAction", "calcLockCellAction", "calcFormatCellsAction"] }] },
             { id: "editing", label: qsTr("Editing"), items: [
                 { action: "calcAutoSumAction", size: "large" },
                 { action: "calcFillDownAction", iconName: "arrow-down-to-line" },
@@ -242,7 +266,8 @@ QtObject {
                 { action: "calcSheetDeleteAction", iconName: "trash-2" }] },
             { id: "sheetOrder", label: qsTr("Order"), items: [
                 { action: "calcSheetMoveLeftAction", iconName: "arrow-left" },
-                { action: "calcSheetMoveRightAction", iconName: "arrow-right" }] },
+                { action: "calcSheetMoveRightAction", iconName: "arrow-right" },
+                { action: "calcSheetMoveCopyAction", iconName: "copy-plus" }] },
             { id: "sheetVisibility", label: qsTr("Visibility"), items: [
                 { action: "calcSheetHideAction", iconName: "eye-off" },
                 { action: "calcSheetUnhideAction", iconName: "eye" }] },
@@ -293,8 +318,15 @@ QtObject {
             { id: "tableProperties", label: qsTr("Properties"), rows: [
                 [{ id: "tableName", component: tableNameSlot }],
                 ["calcTableRenameAction", "calcTableResizeAction"]] },
-            { id: "tableStyleOptions", label: qsTr("Table Style Options"), items: [
-                { action: "calcTableTotalRowAction", iconName: "sigma" }] }
+            // M107 (D-124): Excel's Table Style Options and the Table Styles gallery.
+            { id: "tableStyleOptions", label: qsTr("Table Style Options"), rows: [
+                [{ action: "calcTableHeaderRowAction" }, { action: "calcTableFirstColumnAction" },
+                 { action: "calcTableBandedRowsAction" }, { action: "calcTableFilterButtonAction" }],
+                [{ action: "calcTableTotalRowAction" }, { action: "calcTableLastColumnAction" },
+                 { action: "calcTableBandedColumnsAction" }]] },
+            { id: "tableStyles", label: qsTr("Table Styles"), items: [
+                { action: "calcTableStylesAction", size: "large", label: qsTr("Quick Styles"), iconName: "grid-3x3" },
+                { action: "calcNewTableStyleAction" }, { action: "calcClearTableStyleAction" }] }
         ] },
         // ---- PivotTables (M74, D-083): Excel's two contextual tabs ----
         { id: "pivotAnalyze", label: qsTr("PivotTable Analyze"), keyTip: "JT", contextId: "pivot", groups: [

@@ -58,6 +58,7 @@ add_library(calc_io STATIC
     src/xlsx_post_sheet.h
     src/xlsx_post.h
     src/xlsx_read.cpp
+    src/xlsx_noise_filter.h
     src/xlsx_read_book.cpp
     src/xlsx_read_cells.cpp
     src/xlsx_read_cells.h
@@ -78,14 +79,21 @@ add_library(calc_io STATIC
     src/xlsx_strings_write.cpp
     src/xlsx_strings_write.h
     src/xlsx_styles_elements.cpp
+    # M107 (D-124): table styles, cell styles and whole-row and -column formats
+    src/xlsx_table_styles.cpp
+    src/xlsx_table_styles.h
     src/xlsx_styles_elements.h
     src/xlsx_styles_read.cpp
     src/xlsx_styles_read.h
+    src/xlsx_styles_xf.cpp
+    src/xlsx_styles_xf.h
     src/xlsx_styles_write.cpp
     src/xlsx_styles_write.h
     src/xlsx_text.cpp
     src/xlsx_text.h
     src/xlsx_write.cpp
+    src/xlsx_write_floating.cpp
+    src/xlsx_write_floating.h
     src/xlsx_write_book.cpp
     src/xlsx_write_book.h
     src/xlsx_write_charts.cpp

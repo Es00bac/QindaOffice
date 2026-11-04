@@ -20,6 +20,7 @@
 #include "calc_cell_look.h"
 #include "calc_cell_paint.h"
 #include "calc_sparkline_look.h"
+#include "calc_table_look.h"
 #include "calc_text_overflow.h"
 #include "spreadsheet_document.h"
 #include "spreadsheet_item_cells.h"
@@ -41,27 +42,6 @@ const QColor kCommentMarker(0xc0, 0x39, 0x2b);
 // How far beyond a pane's edge a text is looked for whose overflow reaches
 // in (px at 100 %): about 2,700 characters of the default font.
 constexpr qreal kSpillReach = 16384;
-
-// The stock Excel table styles a real workbook names. headerText contrasts
-// with the header fill; bandFill is the stripe colour. The engine stores
-// only styleName (it is QtCore-only), so the palette lives here.
-struct TableStyleColors {
-    QColor headerFill;
-    QColor headerText;
-    QColor bandFill;
-};
-
-TableStyleColors tableStyleColors(const QString &styleName)
-{
-    static const QHash<QString, TableStyleColors> styles = {
-        {QStringLiteral("TableStyleMedium1"), {QColor(0x2F, 0x5B, 0x95), QColor(Qt::white), QColor(0xD3, 0xDE, 0xEE)}},
-        {QStringLiteral("TableStyleMedium2"), {QColor(0x44, 0x72, 0xC4), QColor(Qt::white), QColor(0xD9, 0xE1, 0xF2)}},
-        {QStringLiteral("TableStyleMedium3"), {QColor(0xC6, 0x59, 0x11), QColor(Qt::white), QColor(0xF8, 0xCB, 0xAD)}},
-        {QStringLiteral("TableStyleMedium4"), {QColor(0x7B, 0x7B, 0x7B), QColor(Qt::white), QColor(0xE2, 0xEF, 0xDA)}},
-        {QStringLiteral("TableStyleMedium9"), {QColor(0x1F, 0x8A, 0x70), QColor(Qt::white), QColor(0xD1, 0xE4, 0xDF)}},
-    };
-    return styles.value(styleName, styles.value(QStringLiteral("TableStyleMedium2")));
-}
 
 QColor rgb(const Rgb &c)
 {
@@ -100,6 +80,10 @@ void SpreadsheetItem::paintPaneCells(QPainter &p, const QVector<Band> &rows, con
     const qint32 firstCol = cols.first().index;
     const qint32 lastCol = cols.last().index;
 
+    // A table's style (M107, D-124): resolved once per table and paint, then layered per cell by the
+    // engine (the whole table, stripes, first and last column, header and total rows, corners).
+    const TableLook tables(wb, sheet);
+
     const auto lookOf = [&](const CellAddr &addr, const QRectF &rect, bool merged) {
         CellLook look;
         look.addr = addr;
@@ -116,10 +100,7 @@ void SpreadsheetItem::paintPaneCells(QPainter &p, const QVector<Band> &rows, con
         look.pivot = sheet.pivots().isEmpty() ? std::nullopt : pivotLookAt(sheet, addr);
         look.selected = selection.contains(addr);
         look.cursor = addr == m_cursor;
-        if (const TableSpec *table = sheet.tableCovering(addr);
-            table != nullptr && table->headerRow && addr.row == table->range.topLeft.row) {
-            look.tableHeaderText = tableStyleColors(table->styleName).headerText;
-        }
+        look.table = tables.at(addr);
         return look;
     };
 
@@ -169,20 +150,8 @@ void SpreadsheetItem::paintPaneCells(QPainter &p, const QVector<Band> &rows, con
         }
         // A structured table's style is the LOWEST layer: direct fills and
         // conditional formats paint over it (Excel's precedence).
-        if (const TableSpec *table = sheet.tableCovering(look.addr)) {
-            const TableStyleColors colors = tableStyleColors(table->styleName);
-            const bool header = table->headerRow && look.addr.row == table->range.topLeft.row;
-            const bool totals = table->totalsRow && look.addr.row == table->range.bottomRight.row;
-            const int bodyIndex = look.addr.row - table->range.topLeft.row - (table->headerRow ? 1 : 0);
-            if (header) {
-                p.fillRect(look.rect, colors.headerFill);
-            } else if (totals) {
-                // The totals row under its double rule (M69).
-                p.fillRect(QRectF(look.rect.left(), look.rect.top(), look.rect.width(), 1), colors.headerFill);
-                p.fillRect(QRectF(look.rect.left(), look.rect.top() + 2, look.rect.width(), 1), colors.headerFill);
-            } else if (table->rowStripes && bodyIndex >= 0 && bodyIndex % 2 == 1) {
-                p.fillRect(look.rect, colors.bandFill);
-            }
+        if (look.table && look.table->fill.has_value()) {
+            p.fillRect(look.rect, toQColor(*look.table->fill));
         }
         if (look.conditional.background) {
             p.fillRect(look.rect, rgb(*look.conditional.background));
@@ -306,9 +275,11 @@ void SpreadsheetItem::paintPaneCells(QPainter &p, const QVector<Band> &rows, con
 
     // ---- borders, over the text: every underlying cell's own edges, each
     // shared edge drawn once by the cell that wins it (M99, D-115) ----
+    // A table style's lines (M107) sit under the cell's own: a side the cell leaves without a line
+    // takes the style's.
     const auto styleAt = [&](qint32 row, qint32 col) -> const CellStyle * {
         const qint32 styleId = sheet.styleIdAt({row, col});
-        return styleId != 0 ? wb.style(styleId) : nullptr;
+        return tables.bordered({row, col}, styleId != 0 ? wb.style(styleId) : nullptr);
     };
     const SameBlock sameBlock = [&sheet](qint32 row, qint32 col, qint32 otherRow, qint32 otherCol) {
         const CellRange *first = sheet.mergeCovering({row, col});

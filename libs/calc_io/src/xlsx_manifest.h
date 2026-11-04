@@ -90,6 +90,8 @@ struct PatchManifest {
         QHash<QString, QString> arrayRefs;
         // M99 (D-115): the sheet's <sheetPr><tabColor/>, or empty.
         QByteArray tabColorXml;
+        // M107 (D-124): <sheetFormatPr defaultColWidth> in characters; 0: not stated.
+        double defaultColWidth = 0;
         // Table parts in this sheet's order → the source table part each
         // came from (empty: a new table), for query tables.
         QStringList tableSources;
@@ -166,6 +168,10 @@ struct PatchManifest {
     // richMarker(its index) until the post-pass swaps in the real <si>.
     QList<CellStyle> xfStyles;
     QList<RichString> richStrings;
+    // M107 (D-124): the workbook's cell styles (cellStyleXfs, cellStyles) and
+    // its <tableStyles> element (written with the dxfs the rules have taken).
+    QList<NamedStyle> namedStyles;
+    QByteArray tableStylesXml;
 
     // ---- M82 (D-091) ----
     // workbook.xml's <customWorkbookViews> (xlsx_views.h); empty: none.

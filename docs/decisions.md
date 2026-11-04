@@ -5,6 +5,73 @@ Durable cross-cutting choices, newest first. Each entry: context, decision,
 consequences. For desktop-level architecture see
 `container-wm/docs/wiki/adr/`.
 
+## D-124: QindaCalc formats cells through Excel's dialogs, styles and table styles
+
+**Date:** 2026-11-03 · **Status:** accepted (owner request: "finish adding the
+missing Microsoft Excel features to QindaCalc"; milestone M107) · **Amends:**
+D-115
+
+**Context.** D-115 made the model keep and show what Excel stores about a
+cell, but the only ways to reach it were commands; Excel's Format Cells
+dialog, its Cell Styles, Format Painter, table styles, the Number group and
+the default formats of whole rows and columns were open, and a save still
+dropped `<row s>` and `<col style>`. The number-format parser was a
+subset (no conditions, colours inside sections, fractions, `*x` repeat-fill,
+elapsed time or engineering notation), so the dialog's Custom tab could not
+tell a good code from a bad one.
+
+**Decision.**
+
+1. **One number-format engine.** `number_format*.cpp` reads and renders
+   Excel's grammar — up to four sections with conditions, colours,
+   `[$sym-LCID]`, fractions of every width, scientific and engineering,
+   elapsed time, `_x` spacing, `*x` fill, 15 significant digits —
+   and `problem()` names what is wrong with a code. `number_format_catalog`
+   is the other direction: category and options to the code Excel writes and
+   back (`codeFor`/`choiceFor`), so Format Cells, the combo and the commands
+   cannot disagree.
+2. **Cell styles are model state** (`named_styles.h`, `Workbook::formats`).
+   An entry's index is the `xfId` of the cell formats that follow it; the
+   groups it includes come from the `apply*` flags of `cellStyleXfs`.
+   Applying copies the included groups and links the cell; modifying carries
+   the change, group by group, into every cell still following the style;
+   deleting sends cells to Normal; merging brings styles by name. The 47
+   built-in gallery styles are definitions resolved against the workbook's
+   theme.
+3. **Table styles are definitions** (`table_styles.h`): the 60 built-ins as
+   structure per family (Light, Medium, Dark) and colour, custom ones in
+   `Workbook::formats.tableStyles` with the default table style, resolved
+   per cell by layering Excel's elements. The grid and the printer ask one
+   object (`TableLook`), so paper and screen agree; the style is the lowest
+   layer. Written as `tableStyles` + `dxfs`, built-ins by name only.
+4. **Whole-line formats** are `Sheet::rowStyleId/columnStyleId`; `styleIdAt`
+   is the effective format, so painting, printing, the clipboard and
+   recovery needed no change; `style_edit.h` edits the formats of a range or
+   of whole lines in one function, materializing the crossing cells.
+5. **Format Cells is a draft over the selection** (`CalcFormatCells` state
+   and apply, QML tabs): it opens on the selection's values and mixed
+   fields, and OK applies only the touched fields — formats, lines and merge —
+   as one undo step. The same controller edits a cell style's own format for
+   New / Modify Cell Style.
+6. **Undo, recovery and the clipboard** carry the new state: the snapshots
+   hold the whole-line formats, the default width and the style books.
+7. **The post-pass reader is robust to indented XML.** An offset read after
+   whitespace between tags was one character late, which cut the `<` off
+   every slice of an indented styles part (found by the M107 fixture); node
+   starts are corrected against the text.
+
+**Consequences, and limits said plainly.** The built-in table-style
+definitions are reconstructed from the structure of Excel's families, not
+copied from preset files (none are available in this environment); the 60
+names and the layering are exact, a border or stripe detail may differ from
+Excel's, and files keep whatever definition they carry. Modify on Normal
+changes cells that have a format of their own. Number formatting is
+en-US; a locale tag chooses names and symbols. Move or Copy Sheet works
+within one workbook. The Format Painter does not copy merged cells, data
+validation or comments. The galleries open as dialogs, not inline ribbon
+strips. An xf equal to xf 0 reads as the default format (a cell the file lists
+with such an xf loses its explicit style id, nothing else).
+
 ## D-115: QindaCalc keeps and shows every cell format Excel stores
 
 **Date:** 2026-11-03 · **Status:** accepted (owner request: "finish adding
@@ -73,14 +140,14 @@ in the library QindaCalc went through, not only in the model.
 
 **Consequences.** What the file says survives a round trip and shows on
 screen, in print and in LibreOffice. The Format Cells dialog, Cell Styles
-gallery and Format Painter (M107) sit on this model. Limits, said plainly:
-the in-cell editor is a `Tk.TextField` (plain text), so a character selection
-cannot be formatted while editing — runs come from files, the clipboard and
-undo, and the toolkit's `RichTextEditor` (a paragraph and page document with
-its own undo) is a different editing surface that would need its own
-bridge; the default formats of whole rows and columns (`<row s>`,
-`<col style>`) are still not modelled — as before M99 a save drops them and
-empty cells in them show unformatted; LibreOffice has no cell gradients or
+gallery and Format Painter (M107, D-124) sit on this model. Limits, said
+plainly: the in-cell editor is a `Tk.TextField` (plain text), so a character
+selection cannot be formatted while editing — runs come from files, the
+clipboard and undo, and the toolkit's `RichTextEditor` (a paragraph and page
+document with its own undo) is a different editing surface that would need its
+own bridge; the default formats of whole rows and columns (`<row s>`,
+`<col style>`) were not modelled by M99 and are since M107 (D-124);
+LibreOffice has no cell gradients or
 patterns, so its own rendering shows them as the blend of their colours;
 `slantDashDot` is drawn as the medium dash-dot it is without the slant.
 

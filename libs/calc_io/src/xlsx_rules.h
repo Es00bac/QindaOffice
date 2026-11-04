@@ -76,6 +76,9 @@ public:
     // per distinct format) — the source dxf's parts the model does not hold
     // (a number format, borders) kept in it.
     [[nodiscard]] int idFor(const CondFormatRule &rule);
+    // M107 (D-124): the dxfId of a dxf written outside the rules' model — a table
+    // style element's — an equal source or added dxf reused, else appended.
+    [[nodiscard]] int idForRaw(const QByteArray &xml);
     // "<dxfs count="N">…</dxfs>", or empty when the table is empty.
     [[nodiscard]] QByteArray xml() const;
 

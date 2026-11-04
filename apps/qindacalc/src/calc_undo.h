@@ -24,6 +24,11 @@ struct SheetSnapshot {
     QHash<qint32, qreal> colWidths;
     QHash<qint32, qreal> rowHeights;
     QHash<quint64, qint32> styleIds;
+    // M107 (D-124): the default formats of whole rows and columns, and the
+    // sheet's default column width (px; 0 = the application's).
+    QHash<qint32, qint32> rowStyleIds;
+    QHash<qint32, qint32> colStyleIds;
+    qreal defaultColWidth = 0;
     QList<CalcEng::CellRange> merges;
     // AGENT-GUARD: the sheet's RULES are part of its state. Leaving them out
     // of the snapshot means Ctrl+Z after adding a conditional format does
@@ -76,6 +81,7 @@ struct WorkbookSnapshot {
     CalcEng::WorkbookProtection protection; // M66 (D-075)
     QList<CalcEng::PivotCache> pivotCaches; // M74 (D-083)
     QList<CalcEng::CustomViewSpec> customViews; // M82 (D-091)
+    CalcEng::WorkbookFormats formats;           // M107 (D-124): cell styles, table styles
     qint32 activeSheet = 0;
 };
 

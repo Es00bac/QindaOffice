@@ -204,6 +204,22 @@ int DxfTable::idFor(const CondFormatRule &rule)
     return int(m_source.size() + index);
 }
 
+int DxfTable::idForRaw(const QByteArray &xml)
+{
+    for (qsizetype i = 0; i < m_source.size(); ++i) {
+        if (m_source.at(i).toUtf8() == xml) {
+            return int(i);
+        }
+    }
+    qsizetype index = m_added.indexOf(xml);
+    if (index < 0) {
+        m_added.append(xml);
+        m_addedFormats.append(CondFormat{});
+        index = m_added.size() - 1;
+    }
+    return int(m_source.size() + index);
+}
+
 QByteArray DxfTable::xml() const
 {
     if (m_source.isEmpty() && m_added.isEmpty()) {

@@ -204,6 +204,12 @@ CellScan scanSheetCells(const QByteArray &sheetXml, const QList<SharedString> &s
             if (sized && height > 0 && row >= 1) {
                 out.rowHeights.insert(row - 1, height);
             }
+            // <row s="3" customFormat="1">: the format of the row's other cells.
+            const QStringView custom = rowAttributes.value(QLatin1String("customFormat"));
+            const int xf = rowAttributes.value(QLatin1String("s")).toInt();
+            if (xf > 0 && row >= 1 && (custom == QLatin1String("1") || custom.compare(QLatin1String("true"), Qt::CaseInsensitive) == 0)) {
+                out.rowStyles.insert(row - 1, xf);
+            }
             continue;
         }
         if (reader.name() == QLatin1String("sheetFormatPr")) {
@@ -212,10 +218,14 @@ CellScan scanSheetCells(const QByteArray &sheetXml, const QList<SharedString> &s
             const double width = format.value(QLatin1String("defaultColWidth")).toDouble(&given);
             const int base = format.value(QLatin1String("baseColWidth")).toInt();
             out.defaultColumnWidth = given ? width : (base > 0 ? base : 8);
+            out.defaultColumnWidthGiven = given;
             continue;
         }
         if (reader.name() == QLatin1String("col")) {
             const auto span = reader.attributes();
+            if (const int xf = span.value(QLatin1String("style")).toInt(); xf > 0) {
+                out.columnStyles.append({span.value(QLatin1String("min")).toInt(), span.value(QLatin1String("max")).toInt(), xf});
+            }
             bool given = false;
             const double width = span.value(QLatin1String("width")).toDouble(&given);
             if (given) {

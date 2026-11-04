@@ -21,6 +21,7 @@
 #include "calc_sparkline_look.h"
 #include "calc_text_overflow.h"
 
+#include "calc_table_look.h"
 #include "number_format.h"
 
 #include <QFontMetricsF>
@@ -120,9 +121,14 @@ std::optional<PrintText> textOf(const Canvas &canvas, const PrintContext &ctx, c
     }
     const qreal size = style != nullptr && style->fontSize > 0 ? style->fontSize : ctx.base.pointSizeF();
     font.setPointSizeF(qMax(1.0, size * ctx.scale));
-    font.setBold(conditional.bold.value_or(style != nullptr && style->bold));
-    font.setItalic(conditional.italic.value_or(style != nullptr && style->italic));
-    font.setStrikeOut(conditional.strikeout.value_or(style != nullptr && style->strikeout));
+    // A table style's font (M107): what the cell's own format leaves at its default.
+    const std::optional<ElementFormat> table = ctx.tables != nullptr ? ctx.tables->at(addr) : std::nullopt;
+    const auto tableFlag = [&table](std::optional<bool> ElementFormat::*member, bool own) {
+        return own || (table && (table.value().*member).value_or(false));
+    };
+    font.setBold(conditional.bold.value_or(tableFlag(&ElementFormat::bold, style != nullptr && style->bold)));
+    font.setItalic(conditional.italic.value_or(tableFlag(&ElementFormat::italic, style != nullptr && style->italic)));
+    font.setStrikeOut(conditional.strikeout.value_or(tableFlag(&ElementFormat::strikeout, style != nullptr && style->strikeout)));
     CellText& text = out.text;
     text.style = style;
     text.font = font;
@@ -143,6 +149,8 @@ std::optional<PrintText> textOf(const Canvas &canvas, const PrintContext &ctx, c
         text.ink = toQColor(*formatted.colour);
     } else if (colour && style != nullptr && style->fg) {
         text.ink = toQColor(*style->fg);
+    } else if (colour && table && table->fontColor) {
+        text.ink = toQColor(*table->fontColor);
     }
     text.flatInk = !colour;
     const CellHorizontal layout = horizontalLayout(cell->value, style, merged);
@@ -168,6 +176,9 @@ std::optional<PrintText> textOf(const Canvas &canvas, const PrintContext &ctx, c
     }
     if (layout.fill) {
         shown = filledText(shown, room, measure);
+    } else if (layout.numeric) {
+        // Accounting's "$ … 1,234" (M107): the repeat-fill of the number format.
+        shown = paddedText(formatted.text, shown, formatted.fillAt, formatted.fillChar, room, measure);
     }
     text.text = shown;
     const qreal need = naturalTextWidth(text) / canvas.dpp + 2 * inset + iconRoom;
@@ -229,10 +240,14 @@ QList<Line> printedLines(const Sheet &sheet, qint32 first, qint32 last, bool row
     return out;
 }
 
-void paintPageCells(const Canvas &canvas, const PrintContext &ctx, const QList<Segment> &rows, const QList<Segment> &cols)
+void paintPageCells(const Canvas &canvas, const PrintContext &given, const QList<Segment> &rows, const QList<Segment> &cols)
 {
     QPainter &p = *canvas.p;
-    const Sheet &sheet = ctx.book->sheetAt(ctx.sheet);
+    const Sheet &sheet = given.book->sheetAt(given.sheet);
+    // The table styles of the sheet (M107): the passes below layer them under the cells' own formats.
+    const TableLook tableLook(*given.book, sheet);
+    PrintContext ctx = given;
+    ctx.tables = &tableLook;
     const Sheet::PageSetup &setup = *ctx.setup;
     const bool colour = !setup.blackAndWhite;
     const qreal unit = qMax(1.0, 0.75 * canvas.dpp); // a thin line, in device pixels
@@ -275,6 +290,12 @@ void paintPageCells(const Canvas &canvas, const PrintContext &ctx, const QList<S
         const CellStyle *style = styleId != 0 ? ctx.book->style(styleId) : nullptr;
         const CondFormat conditional = sheet.condFormats().isEmpty() ? CondFormat{} : ctx.book->condFormatFor(ctx.sheet, cell.addr);
         const QRectF device = canvas.rect(cell.rect);
+        // A table style is the lowest layer (M107): the cell's own fill and the conditional formats paint over it.
+        if (colour) {
+            if (const std::optional<ElementFormat> table = ctx.tables->at(cell.addr); table && table->fill) {
+                p.fillRect(device, toQColor(*table->fill));
+            }
+        }
         if (colour && conditional.background) {
             p.fillRect(device, QColor(conditional.background->r, conditional.background->g, conditional.background->b));
         } else if (style != nullptr && style->hasFill()) {
@@ -366,7 +387,7 @@ void paintPageCells(const Canvas &canvas, const PrintContext &ctx, const QList<S
     // drawn once by the cell that wins it (M99, D-115) — and the diagonals.
     const auto styleAt = [&sheet, &ctx](qint32 row, qint32 col) -> const CellStyle * {
         const qint32 styleId = sheet.styleIdAt({row, col});
-        return styleId != 0 ? ctx.book->style(styleId) : nullptr;
+        return ctx.tables->bordered({row, col}, styleId != 0 ? ctx.book->style(styleId) : nullptr);
     };
     const SameBlock sameBlock = [&sheet](qint32 row, qint32 col, qint32 otherRow, qint32 otherCol) {
         const CellRange *first = sheet.mergeCovering({row, col});

@@ -127,9 +127,9 @@ private slots:
         const Calc::CellStyle *style = doc->workbook()->style(doc->workbook()->sheetAt(0).styleIdAt({0, 0}));
         QVERIFY(style != nullptr && style->bold);
         QVERIFY(scene.host.actions()->entry(QString::fromLatin1(ActionId::kFormatBold))->isChecked());
-        scene.host.applyNumberFormat(2); // #,##0.00
+        scene.host.applyNumberFormat(1); // Number (0.00): Excel's combo list since M107
         QCOMPARE(doc->displayTextAt({0, 0}), QStringLiteral("3.14"));
-        QCOMPARE(scene.host.cellNumberFormatIndex(), 2);
+        QCOMPARE(scene.host.cellNumberFormatIndex(), 1);
         scene.host.actions()->trigger(QString::fromLatin1(ActionId::kFormatAlignCenter));
         QCOMPARE(doc->workbook()->style(doc->workbook()->sheetAt(0).styleIdAt({0, 0}))->alignment, 1);
         scene.host.applyFontSize(QStringLiteral("14"));

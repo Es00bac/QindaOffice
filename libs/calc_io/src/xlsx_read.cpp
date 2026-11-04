@@ -10,6 +10,7 @@
 #include "xlsx_bridge.h"
 
 #include "xlsx_formula.h"
+#include "xlsx_noise_filter.h"
 #include "xlsx_package.h"
 #include "xlsx_parts.h"
 #include "xlsx_read_cells.h"
@@ -45,43 +46,6 @@
 namespace QindaOffice::Calc::IO {
 
 namespace {
-
-// AGENT-NOTE: QXlsx's worksheet reader calls qWarning("no count") for every
-// <mergeCells> element that omits the optional `count` attribute — which is
-// normal (Open XML SDK writers omit it) and printed eleven times for one
-// real workbook, so it was the only thing a user saw on the console when
-// opening a file. The vendored library stays pristine: third_party/QXlsx is
-// upstream at a pinned commit, and a local commit there would not survive a
-// fresh `git submodule update`. So the importer silences exactly that one
-// message for the duration of its own read and forwards everything else.
-class QXlsxNoiseFilter {
-public:
-    QXlsxNoiseFilter() { s_previous = qInstallMessageHandler(&handle); }
-    ~QXlsxNoiseFilter() { qInstallMessageHandler(s_previous); }
-    QXlsxNoiseFilter(const QXlsxNoiseFilter &) = delete;
-    QXlsxNoiseFilter &operator=(const QXlsxNoiseFilter &) = delete;
-
-private:
-    static void handle(QtMsgType type, const QMessageLogContext &context, const QString &message)
-    {
-        if (type == QtWarningMsg && message == QLatin1String("no count")) {
-            return;
-        }
-        if (s_previous != nullptr) {
-            s_previous(type, context, message);
-            return;
-        }
-        // AGENT-GUARD: never re-emit through qWarning() here — this handler
-        // IS the installed one, so that would recurse forever. Format the
-        // line the way the default handler does and write it out.
-        const QByteArray line = qFormatLogMessage(type, context, message).toLocal8Bit();
-        fprintf(stderr, "%s\n", line.constData());
-    }
-
-    static QtMessageHandler s_previous;
-};
-
-QtMessageHandler QXlsxNoiseFilter::s_previous = nullptr;
 
 // QXlsx geometry uses character widths and point heights.
 qreal charWidthToPx(qreal chars)
@@ -213,6 +177,8 @@ bool readXlsxImpl(QXlsx::Document &doc, Workbook *out, const ThemePalette &palet
         colors = ColorContext::forPackage(out->source.themeXml, stylesXml);
         styles = readStyleSheet(stylesXml, colors);
         out->source.styles = styles.kept;
+        out->formats.namedStyles = styles.namedStyles; // M107 (D-124)
+        out->formats.tableStyles = styles.tableStyles;
         QString sstPart = QStringLiteral("xl/sharedStrings.xml");
         for (const auto &[type, target] : readRels(*package, QStringLiteral("xl/_rels/workbook.xml.rels"))) {
             if (type.endsWith(QLatin1String("/sharedStrings"))) {
@@ -270,6 +236,42 @@ bool readXlsxImpl(QXlsx::Document &doc, Workbook *out, const ThemePalette &palet
             return QString();
         };
         const QHash<quint64, TypedCell> &typed = scan.literals;
+        // M107 (D-124): the default formats of whole rows and columns. A cell the
+        // file lists then keeps the xf it names, 0 included (below).
+        const bool hasDefaultFormats = !scan.rowStyles.isEmpty() || !scan.columnStyles.isEmpty();
+        // AGENT-NOTE (M107, D-124): in a sheet whose rows or columns have default formats, an xf that
+        // means what xf 0 means is the default format (the writer gives a cell explicitly in the default
+        // format an xf of that kind). Elsewhere an xf equal to xf 0 stays the format it names: a cell
+        // that says "bottom" or "General" outright keeps painting as the file says (M99).
+        const auto isNormalXf = [&styles, hasDefaultFormats](int xf) {
+            return xf <= 0 || xf >= styles.xfs.size()
+                || (hasDefaultFormats && !styles.xfs.isEmpty() && styles.xfs.at(xf) == styles.xfs.at(0));
+        };
+        const auto styleIdOfXf = [&](int xf) -> qint32 {
+            if (isNormalXf(xf)) {
+                return 0;
+            }
+            auto cached = styleIds.constFind(xf);
+            if (cached == styleIds.constEnd()) {
+                cached = styleIds.insert(xf, out->addStyle(styles.xfs.at(xf)));
+            }
+            return cached.value();
+        };
+        for (auto it = scan.rowStyles.cbegin(); it != scan.rowStyles.cend(); ++it) {
+            if (const qint32 id = styleIdOfXf(it.value()); id != 0) {
+                sheet.setRowStyleId(it.key(), id);
+            }
+        }
+        for (const CellScan::ColumnStyle &span : scan.columnStyles) {
+            if (const qint32 id = styleIdOfXf(span.xf); id != 0) {
+                for (int col = qMax(1, span.first); col <= qMin(span.last, int(Sheet::kMaxCols)); ++col) {
+                    sheet.setColumnStyleId(col - 1, id);
+                }
+            }
+        }
+        if (scan.defaultColumnWidthGiven) {
+            sheet.setDefaultColumnWidth(charWidthToPx(scan.defaultColumnWidth));
+        }
         QElapsedTimer sheetTimer;
         sheetTimer.start();
 
@@ -367,13 +369,13 @@ bool readXlsxImpl(QXlsx::Document &doc, Workbook *out, const ThemePalette &palet
             }
             if (const auto xf = scan.cellXfs.constFind(addr.key());
                 xf != scan.cellXfs.constEnd() && xf.value() < styles.xfs.size()) {
-                auto cached = styleIds.constFind(xf.value());
-                if (cached == styleIds.constEnd()) {
-                    cached = styleIds.insert(xf.value(), out->addStyle(styles.xfs.at(xf.value())));
+                const qint32 id = styleIdOfXf(xf.value());
+                if (id != 0 || hasDefaultFormats) {
+                    sheet.setStyleIdAt(addr, id);
                 }
-                if (cached.value() != 0) {
-                    sheet.setStyleIdAt(addr, cached.value());
-                }
+            } else if (hasDefaultFormats) {
+                // A cell the file lists with no format is xf 0, whatever its row or column says.
+                sheet.setStyleIdAt(addr, 0);
             }
         }
         // Sizes from the part itself when it was scanned (M69, found by

@@ -2,6 +2,7 @@
 #include "calc_recovery.h"
 
 #include "calc_recovery_m78.h"
+#include "calc_recovery_formats.h"
 #include "calc_style_json.h"
 
 #include "calc_recovery_features.h"
@@ -214,6 +215,7 @@ QByteArray snapshotToJson(const WorkbookSnapshot &snapshot)
         styles.append(styleToJson(style));
     }
     root.insert(QStringLiteral("styles"), styles);
+    root.insert(QStringLiteral("formats"), formatsToJson(snapshot.formats)); // M107 (D-124)
 
     // Named ranges keep their canonical text form ("Sheet1!$A$1:$A$5"), which
     // the engine's own reference parser reads back.
@@ -260,6 +262,7 @@ QByteArray snapshotToJson(const WorkbookSnapshot &snapshot)
                                        it.value()});
         }
         out.insert(QStringLiteral("styleIds"), styleIds);
+        sheetFormatsToJson(sheet.rowStyleIds, sheet.colStyleIds, sheet.defaultColWidth, &out); // M107
         QJsonArray cols;
         for (auto it = sheet.colWidths.constBegin(); it != sheet.colWidths.constEnd(); ++it) {
             cols.append(QJsonArray{it.key(), it.value()});
@@ -365,6 +368,7 @@ bool snapshotFromJson(const QByteArray &json, WorkbookSnapshot *out, QString *er
     for (const QJsonValue &value : root.value(QStringLiteral("styles")).toArray()) {
         snapshot.styles.append(styleFromJson(value.toObject()));
     }
+    snapshot.formats = formatsFromJson(root.value(QStringLiteral("formats")).toObject()); // absent before M107
     const QJsonObject names = root.value(QStringLiteral("names")).toObject();
     for (auto it = names.constBegin(); it != names.constEnd(); ++it) {
         CalcEng::ParseResult parsed = CalcEng::parseFormula(it.value().toString());
@@ -408,6 +412,7 @@ bool snapshotFromJson(const QByteArray &json, WorkbookSnapshot *out, QString *er
                 | quint64(quint32(triple.at(0).toInt()));
             sheet.styleIds.insert(key, triple.at(2).toInt());
         }
+        sheetFormatsFromJson(object, &sheet.rowStyleIds, &sheet.colStyleIds, &sheet.defaultColWidth); // M107
         for (const QJsonValue &entry : object.value(QStringLiteral("cols")).toArray()) {
             const QJsonArray pair = entry.toArray();
             if (pair.size() == 2) {

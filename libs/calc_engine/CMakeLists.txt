@@ -67,6 +67,14 @@ add_library(calc_engine STATIC
     src/lexer.h
     src/number_format.cpp
     src/number_format.h
+    # M107 (D-124): the whole of Excel's format grammar (tokens, numbers and
+    # fractions, dates), the Format Cells categories over it
+    src/number_format_catalog.cpp
+    src/number_format_catalog.h
+    src/number_format_date.cpp
+    src/number_format_internal.h
+    src/number_format_render.cpp
+    src/number_format_tokens.cpp
     src/outline.cpp
     src/outline.h
     src/parser.cpp
@@ -108,10 +116,24 @@ add_library(calc_engine STATIC
     src/structure_features.cpp
     src/structure_internal.h
     src/structure_sheets.cpp
+    # M107 (D-124): whole-row and whole-column default formats, cell and table styles
+    src/structure_styles.cpp
+    src/style_edit.cpp
+    src/style_edit.h
+    src/cell_style_groups.cpp
+    src/cell_style_groups.h
+    src/named_style_catalog.cpp
+    src/named_styles.cpp
+    src/named_styles.h
+    src/table_style_catalog.cpp
+    src/table_styles.cpp
+    src/table_styles.h
     src/structure_tables.cpp
     src/structured_ref.cpp
     src/structured_ref.h
     src/table_edit.cpp
+    src/table_options.cpp
+    src/table_options.h
     src/table_edit.h
     src/table_refs.cpp
     src/table_refs.h

@@ -6,7 +6,9 @@
 #include "dependencies.h"
 #include "eval.h"
 #include "custom_view.h"
+#include "named_styles.h"
 #include "sheet.h"
+#include "table_styles.h"
 
 #include <QDateTime>
 
@@ -38,23 +40,29 @@ struct DefinedName {
 // M99 (D-115): what the source package's xl/styles.xml holds that no cell
 // format carries but a save must give back: the font, fill and border
 // tables as written (the named cell styles name rows of them by index, and
-// the first font is the Normal style's, which sizes the columns), the named
-// cell styles themselves (cellStyleXfs, cellStyles — an xf's `parentStyle`
-// indexes the first), the table style defaults, a custom colour palette,
-// extensions, and the custom number formats' ids (kept so the dxfs and
-// pivot formats that name them still do). A save starts its tables from
-// these and appends only what edited formats need.
+// the first font is the Normal style's, which sizes the columns), a custom
+// colour palette, extensions, and the custom number formats' ids (kept so
+// the dxfs and pivot formats that name them still do). A save starts its
+// tables from these and appends only what edited formats need. (The named
+// cell styles and the table styles are model state since M107 — see
+// WorkbookFormats.)
 struct StylesKept {
     QStringList fonts;     // each <font>, as written
     QStringList fills;     // each <fill>
     QStringList borders;   // each <border>
-    QString cellStyleXfs;  // <cellStyleXfs> …
-    QString cellStyles;
-    QString tableStyles;
     QString colors;
     QString extLst;
     QMap<int, QString> numFmts; // numFmtId → format code
     bool operator==(const StylesKept &) const = default;
+};
+
+// M107 (D-124): the formats a workbook names — its cell styles (an xf's
+// `parentStyle` indexes them; index 0 is Normal; empty: only the implicit
+// Normal) and its table styles with the defaults new tables take.
+struct WorkbookFormats {
+    QList<NamedStyle> namedStyles;
+    TableStyleBook tableStyles;
+    bool operator==(const WorkbookFormats &) const = default;
 };
 
 struct WorkbookSource {
@@ -307,6 +315,10 @@ public:
 
     // The source package's theme and document properties (D-069).
     WorkbookSource source;
+
+    // M107 (D-124): the cell styles and table styles (named_styles.h,
+    // table_styles.h). Document state: undo and recovery carry it.
+    WorkbookFormats formats;
 
 private:
     static Value parseLiteral(const QString &input, bool *isFormula, NodePtr *ast,

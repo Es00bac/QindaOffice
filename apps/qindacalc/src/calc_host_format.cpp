@@ -8,6 +8,8 @@
 
 #include "calc_host.h"
 
+#include "calc_format_cells.h"
+#include "number_format_catalog.h"
 #include "spreadsheet_item.h"
 #include "standard_actions.h"
 
@@ -25,17 +27,25 @@ namespace {
 
 struct NumberFormatEntry {
     const char *label;
-    const char *code;
+    const char *code; // "" opens Format Cells ▸ Number
 };
 
-// Codes follow Excel syntax (the engine's NumberFormat understands them).
+// Excel's list for the Number group's combo (M107, D-124): General, Number, Currency, Accounting, Short Date,
+// Long Date, Time, Percentage, Fraction, Scientific, Text, More Number Formats…. The codes are the ones Excel
+// applies (built-in ids 7, 44 and 14; the system long date and time).
 const NumberFormatEntry kNumberFormats[] = {
     {QT_TR_NOOP("General"), "General"},
-    {QT_TR_NOOP("Number: 0.00"), "0.00"},
-    {QT_TR_NOOP("Number: #,##0.00"), "#,##0.00"},
-    {QT_TR_NOOP("Percent: 0.00%"), "0.00%"},
-    {QT_TR_NOOP("Currency: $#,##0.00"), "$#,##0.00"},
-    {QT_TR_NOOP("Date: yyyy-mm-dd"), "yyyy-mm-dd"},
+    {QT_TR_NOOP("Number"), "0.00"},
+    {QT_TR_NOOP("Currency"), "\"$\"#,##0.00_);\\(\"$\"#,##0.00\\)"},
+    {QT_TR_NOOP("Accounting"), "_(\"$\"* #,##0.00_);_(\"$\"* \\(#,##0.00\\);_(\"$\"* \"-\"??_);_(@_)"},
+    {QT_TR_NOOP("Short Date"), "m/d/yyyy"},
+    {QT_TR_NOOP("Long Date"), "[$-F800]dddd\\,\\ mmmm\\ dd\\,\\ yyyy"},
+    {QT_TR_NOOP("Time"), "[$-F400]h:mm:ss\\ AM/PM"},
+    {QT_TR_NOOP("Percentage"), "0.00%"},
+    {QT_TR_NOOP("Fraction"), "# ?/?"},
+    {QT_TR_NOOP("Scientific"), "0.00E+00"},
+    {QT_TR_NOOP("Text"), "@"},
+    {QT_TR_NOOP("More Number Formats…"), ""},
 };
 
 const int kFontSizes[] = {6,  7,  8,  9,  10, 11, 12, 14, 16, 18, 20, 22, 24, 26,
@@ -147,22 +157,31 @@ QString CalcHost::cellFontSize() const
 int CalcHost::cellNumberFormatIndex() const
 {
     const CellStyle *style = m_document->workbook()->style(sheet().styleIdAt(cursor()));
-    if (style == nullptr) {
-        return 0;
-    }
+    const QString code = style != nullptr ? style->numberFormat : QStringLiteral("General");
+    // The entry whose code the cell has, else the entry of the category it belongs to.
     int index = 0;
     for (const NumberFormatEntry &entry : kNumberFormats) {
-        if (style->numberFormat == QLatin1String(entry.code)) {
+        if (entry.code[0] != '\0' && code == QLatin1String(entry.code)) {
             return index;
         }
         ++index;
     }
-    return 0;
+    switch (choiceFor(code).category) {
+    case NumberCategory::General: return 0;
+    case NumberCategory::Number: return 1;
+    case NumberCategory::Currency: return 2;
+    case NumberCategory::Accounting: return 3;
+    case NumberCategory::Percentage: return 7;
+    case NumberCategory::Fraction: return 8;
+    case NumberCategory::Scientific: return 9;
+    case NumberCategory::Text: return 10;
+    default: return -1; // Date, Time, Special, Custom: named by CalcFormatCells::numberFormatLabel
+    }
 }
 
 void CalcHost::applyPatch(const StylePatch &patch, const QString &undoText)
 {
-    m_document->restyleRange(selection(), patch, undoText);
+    m_document->restyleRange(selection(), patch, undoText, m_formatCells->lineKind()); // M107: whole rows / columns format their defaults
     refreshGrid();
     syncFormatFromCursor();
     emit cursorChanged();
@@ -193,6 +212,10 @@ void CalcHost::applyFontSize(const QString &text)
 void CalcHost::applyNumberFormat(int index)
 {
     if (index < 0 || index >= int(std::size(kNumberFormats))) {
+        return;
+    }
+    if (kNumberFormats[index].code[0] == '\0') {
+        emit m_formatCells->openRequested(QStringLiteral("number")); // More Number Formats…
         return;
     }
     StylePatch patch;

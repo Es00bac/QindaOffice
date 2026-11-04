@@ -27,6 +27,9 @@ WorkbookSnapshot takeSnapshot(const CalcEng::Workbook &workbook, qint32 activeSh
         // per-cell iteration silently dropped them (undo/redo lost formatting
         // on blank cells).
         ss.styleIds = sheet.styleIds();
+        ss.rowStyleIds = sheet.rowStyleIds(); // M107 (D-124)
+        ss.colStyleIds = sheet.columnStyleIds();
+        ss.defaultColWidth = sheet.defaultColumnWidth();
         ss.merges = sheet.merges();
         ss.condFormats = sheet.condFormats();
         ss.validations = sheet.validations();
@@ -74,6 +77,7 @@ WorkbookSnapshot takeSnapshot(const CalcEng::Workbook &workbook, qint32 activeSh
     snap.protection = workbook.protection;
     snap.pivotCaches = workbook.pivotCaches;
     snap.customViews = workbook.customViews;
+    snap.formats = workbook.formats;
     return snap;
 }
 
@@ -97,6 +101,9 @@ void restoreSnapshot(CalcEng::Workbook *workbook, const WorkbookSnapshot &snapsh
             const quint64 key = it.key();
             sheet.setStyleIdAt({qint32(key & 0xffffffffu), qint32(key >> 32)}, it.value());
         }
+        sheet.setRowStyleIds(ss.rowStyleIds); // M107 (D-124)
+        sheet.setColumnStyleIds(ss.colStyleIds);
+        sheet.setDefaultColumnWidth(ss.defaultColWidth);
         for (const CalcEng::CellRange &merge : ss.merges) {
             sheet.addMerge(merge);
         }
@@ -139,6 +146,7 @@ void restoreSnapshot(CalcEng::Workbook *workbook, const WorkbookSnapshot &snapsh
     fresh.protection = snapshot.protection;
     fresh.pivotCaches = snapshot.pivotCaches;
     fresh.customViews = snapshot.customViews;
+    fresh.formats = snapshot.formats;
 
     // Re-register the dependency index from the restored ASTs and recalc
     // everything once (restores volatile and cycle-detected state).

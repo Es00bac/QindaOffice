@@ -62,6 +62,8 @@ CalcHost::CalcHost()
     createCondFormatActions(); // every conditional-format command (M78)
     createViewActions();       // Split, New Window, Custom Views (M82)
     createM90Actions();        // Solver, sparklines, table design (M90)
+    m_formatCells = new CalcFormatCells(this);
+    m_formatCells->createAll(actions()); // Format Cells, styles, Format Painter, the Format menu (M107)
     createAssistant();
     insertMenus();
     insertLookMenus();         // M99
@@ -72,6 +74,7 @@ CalcHost::CalcHost()
     insertDataToolMenus();
     insertViewMenus();
     insertM90Menus();
+    m_formatCells->insertAllMenus(menuTree()); // M107
     wireEditCommands();
     // Undo of a sheet insert/delete (or a load) changes the sheet list.
     connect(m_document, &SpreadsheetDocument::structureChanged, this, [this] {
@@ -142,6 +145,7 @@ void CalcHost::attachGrid(SpreadsheetItem *grid)
     }
     grid->setDocument(m_document);
     wireGrid();
+    m_formatCells->attachGrid(grid); // M107: the Format Painter paints where a selection ends
     applyPreferences();
     syncFromCursor();
     updateSelectionStatus();
@@ -207,6 +211,7 @@ void CalcHost::syncFromCursor()
     syncDataToolsFromCursor();  // M78
     syncViewsFromCursor();      // M82
     syncM90FromCursor();        // M90
+    m_formatCells->sync(actions()); // M107
 }
 
 void CalcHost::commitInput(const CellAddr &addr, const QString &input)

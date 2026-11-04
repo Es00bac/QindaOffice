@@ -398,9 +398,13 @@ struct TableSpec {
     CellRange range;     // header row first, body rows after
     bool headerRow = true;
     bool totalsRow = false;
-    QString styleName;   // e.g. "TableStyleMedium2"; empty = Medium2
+    QString styleName;   // e.g. "TableStyleMedium2" or a custom style of the workbook; empty = no style (M107)
     bool rowStripes = true;
     bool colStripes = false;
+    // M107 (D-124): Table Style Options' First Column and Last Column
+    // (showFirstColumn / showLastColumn).
+    bool firstColumn = false;
+    bool lastColumn = false;
     // AGENT-CONTRACT: index i names the table's column i. table_edit.h
     // keeps these equal to the header cells (renaming references when a
     // header is retyped); an entry missing or empty falls back to the

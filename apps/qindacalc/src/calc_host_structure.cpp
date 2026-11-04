@@ -68,7 +68,7 @@ void CalcHost::createStructureActions()
             [this] { emit rowHeightRequested(sheet().rowHeight(selection().topLeft.row)); });
     connect(make(ActionId::kCalcColumnWidth, tr("Column &Width…")), &ActionEntry::triggered, this,
             [this] { emit columnWidthRequested(sheet().columnWidth(selection().topLeft.col)); });
-    connect(make(ActionId::kCalcOptimalWidth, tr("&Optimal Column Width")), &ActionEntry::triggered,
+    connect(make(ActionId::kCalcOptimalWidth, tr("AutoFit Column &Width")), &ActionEntry::triggered,
             this, [this] {
                 if (m_grid == nullptr) {
                     return;

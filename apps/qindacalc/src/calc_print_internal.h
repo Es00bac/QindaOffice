@@ -15,6 +15,10 @@
 #include <QPainter>
 #include <QRectF>
 
+namespace QindaOffice::Apps::QindaCalc {
+class TableLook;
+}
+
 namespace QindaOffice::Apps::QindaCalc::PrintDetail {
 
 namespace CalcEng = QindaOffice::Calc;
@@ -45,6 +49,8 @@ struct Line {
 
 struct PrintContext {
     const CalcEng::Workbook *book = nullptr;
+    // The sheet's table styles (M107), set by paintPageCells for the passes below it.
+    const QindaOffice::Apps::QindaCalc::TableLook *tables = nullptr;
     qint32 sheet = 0;
     const CalcEng::Sheet::PageSetup *setup = nullptr;
     QFont base;

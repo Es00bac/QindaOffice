@@ -76,6 +76,18 @@ struct CellScan {
     };
     QList<ColumnSpan> columnWidths;
     double defaultColumnWidth = 8.43;
+    // M107 (D-124): the default formats of whole lines — the rows whose <row>
+    // says s with customFormat (0-based row → xf), the <col> spans with a
+    // style (1-based columns, as in the file) — and whether sheetFormatPr
+    // stated defaultColWidth.
+    QHash<qint32, int> rowStyles;
+    struct ColumnStyle {
+        int first = 0;
+        int last = 0;
+        int xf = 0;
+    };
+    QList<ColumnStyle> columnStyles;
+    bool defaultColumnWidthGiven = false;
 };
 [[nodiscard]] CellScan scanSheetCells(const QByteArray &sheetXml, const QList<SharedString> &sharedStrings,
                                       const ColorContext &colors, const QVector<RunFont> &fonts);

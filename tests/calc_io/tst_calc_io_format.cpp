@@ -13,6 +13,7 @@
 #include "format_test_base.h"
 
 #include <QGuiApplication>
+#include <QRegularExpression>
 
 using namespace QindaOffice::Calc;
 using namespace QindaOffice::Test;
@@ -216,9 +217,14 @@ void CalcIoFormatTest::readsNamedStyleCustomFormatAndProtection()
     QCOMPARE(kept.fonts.size(), 9);
     QCOMPARE(kept.fills.size(), 2 + Format::patternNames().size() + 3);
     QCOMPARE(kept.borders.size(), 1 + Format::borderStyleNames().size() + 3);
-    QVERIFY(kept.cellStyleXfs.contains(QLatin1String("cellStyleXfs")));
-    QVERIFY(kept.cellStyles.contains(QLatin1String("Heading 9")));
-    QVERIFY(kept.tableStyles.contains(QLatin1String("TableStyleMedium2")));
+    // M107 (D-124): the cell styles and the table style defaults are model state now, not kept text.
+    QVERIFY(!wb.formats.namedStyles.isEmpty());
+    bool heading9 = false;
+    for (const NamedStyle &named : wb.formats.namedStyles) {
+        heading9 = heading9 || named.name == QLatin1String("Heading 9");
+    }
+    QVERIFY(heading9);
+    QCOMPARE(wb.formats.tableStyles.defaultTable, QStringLiteral("TableStyleMedium2"));
     QVERIFY(kept.colors.contains(QLatin1String("654321")));
     QCOMPARE(kept.numFmts.value(164), QStringLiteral("#,##0.00\" units\""));
 }
@@ -395,7 +401,14 @@ void CalcIoFormatTest::untouchedStylePartsComeOutEquivalent()
         const Ooxml::XmlElement *a = before->child(sml, name);
         const Ooxml::XmlElement *b = after->child(sml, name);
         QVERIFY2(a != nullptr && b != nullptr, qPrintable(QString::fromUtf16(name)));
-        QCOMPARE(Ooxml::serializeFragment(*b), Ooxml::serializeFragment(*a));
+        // M107 (D-124): the cell styles are model state now (which groups a style includes), not kept
+        // text, so a style xf's apply flag written as "1" and one left out — both "applied" — are the same.
+        static const QRegularExpression applied(QStringLiteral(" apply[A-Za-z]+=\"1\""));
+        QString expected = Ooxml::serializeFragment(*a);
+        QString actual = Ooxml::serializeFragment(*b);
+        expected.remove(applied);
+        actual.remove(applied);
+        QCOMPARE(actual, expected);
     }
     // The font, fill and border rows the source had keep their place (named styles index them).
     for (const char16_t *table : {u"fonts", u"fills", u"borders"}) {

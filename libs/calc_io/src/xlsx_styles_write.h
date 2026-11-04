@@ -12,6 +12,7 @@
 // row (matched by what the record says, not by its text); only what edited
 // formats add is appended. xf 0 is the Normal style's, as written.
 
+#include "named_styles.h"
 #include "workbook.h"
 
 #include <QByteArray>
@@ -22,7 +23,10 @@ namespace QindaOffice::Calc::IO {
 
 class StylesWriter {
 public:
-    explicit StylesWriter(const StylesKept &kept);
+    // M107 (D-124): `named` are the workbook's cell styles — written as
+    // <cellStyleXfs> and <cellStyles> (empty: Excel's single Normal) — and
+    // the parents a cell format's apply* flags are measured against.
+    StylesWriter(const StylesKept &kept, const QList<NamedStyle> &named);
 
     // Appends the xf of a cell format and answers its index (the order of
     // the calls is the xf order: the first call is xf 1; xf 0 is the Normal
@@ -32,15 +36,21 @@ public:
     // fontId>): the Normal font with `font` laid over it.
     int fontId(const RunFont &font);
     // The finished part. `dxfsXml` is the <dxfs> element (DxfTable::xml()),
-    // empty for none.
-    [[nodiscard]] QByteArray xml(const QByteArray &dxfsXml) const;
+    // empty for none; `tableStylesXml` the <tableStyles> element
+    // (tableStylesXml(), xlsx_table_styles.h), empty for Excel's defaults.
+    [[nodiscard]] QByteArray xml(const QByteArray &dxfsXml, const QByteArray &tableStylesXml = {}) const;
 
 private:
     int intern(QStringList *table, QHash<QByteArray, int> *index, const QByteArray &element);
     int numFmtId(const QString &code);
     [[nodiscard]] RunFont completeFont(const CellStyle &style) const;
+    // One <xf>: a cell format (`parent` the style it derives from, which its
+    // apply* flags are measured against) or a cell style's (`includes`).
+    QByteArray xfXml(const CellStyle &style, const CellStyle *parent, bool styleXf, StyleGroups includes);
 
     const StylesKept &m_kept;
+    const QList<NamedStyle> &m_named;
+    QList<QByteArray> m_styleXfs; // the <xf>s of cellStyleXfs, in the order of m_named
     RunFont m_normal; // the Normal style's font, from the first <font>
     QStringList m_fonts;
     QStringList m_fills;

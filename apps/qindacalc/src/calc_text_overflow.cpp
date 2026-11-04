@@ -261,4 +261,18 @@ QString filledText(const QString &text, qreal room, const std::function<qreal(co
     return text.repeated(qMax(1, int(std::floor(room / once))));
 }
 
+QString paddedText(const QString &formatted, const QString &shown, int fillAt, QChar fillChar, qreal room,
+                   const std::function<qreal(const QString &)> &measure)
+{
+    if (fillAt < 0 || fillAt > formatted.size() || shown != formatted) {
+        return shown;
+    }
+    const qreal once = measure(QString(fillChar));
+    const int count = once > 0 ? int(std::floor((room - measure(formatted)) / once)) : 0;
+    if (count <= 0) {
+        return shown;
+    }
+    return formatted.left(fillAt) + QString(count, fillChar) + formatted.mid(fillAt);
+}
+
 } // namespace QindaOffice::Apps::QindaCalc

@@ -14,6 +14,8 @@
 // writer (xlsx_styles_write) sets them the way Excel does.
 
 #include "workbook.h"
+#include "named_styles.h"
+#include "table_styles.h"
 
 #include <QByteArray>
 #include <QVector>
@@ -47,6 +49,10 @@ struct StyleSheet {
     QVector<CellStyle> xfs;  // <cellXfs>, by the xf index a cell's s attribute names
     QVector<RunFont> fonts;  // <fonts>, by fontId (a <phoneticPr> names one)
     StylesKept kept;         // the parts a save gives back as written
+    // M107 (D-124): <cellStyleXfs> (an xf's xfId indexes them) with the
+    // <cellStyle> names, builtinIds and flags on them; and <tableStyles>.
+    QList<NamedStyle> namedStyles;
+    TableStyleBook tableStyles;
 };
 [[nodiscard]] StyleSheet readStyleSheet(const QByteArray &stylesXml, const ColorContext &colors);
 

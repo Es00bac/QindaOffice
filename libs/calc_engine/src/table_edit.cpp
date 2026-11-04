@@ -350,7 +350,8 @@ bool createTable(Workbook &book, qint32 sheetIndex, const CellRange &requested, 
     TableSpec table;
     table.name = nextTableName(book);
     table.range = range;
-    table.styleName = QStringLiteral("TableStyleMedium2");
+    // M107 (D-124): the workbook's default table style (Table Styles ▸ Set as Default).
+    table.styleName = book.formats.tableStyles.defaultTable;
     QList<TableSpec> tables = sheet.tables();
     tables.append(table);
     sheet.setTables(tables);

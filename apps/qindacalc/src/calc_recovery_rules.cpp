@@ -242,6 +242,8 @@ QJsonArray tablesToJson(const QList<CalcEng::TableSpec> &tables)
             {QStringLiteral("style"), table.styleName},
             {QStringLiteral("rowStripes"), table.rowStripes},
             {QStringLiteral("colStripes"), table.colStripes},
+            {QStringLiteral("firstColumn"), table.firstColumn}, // M107 (D-124)
+            {QStringLiteral("lastColumn"), table.lastColumn},
             {QStringLiteral("columns"), QJsonArray::fromStringList(table.columnNames)},
             {QStringLiteral("sourcePart"), table.sourcePart}, // M66: its query table travels
             // M69 (D-078): calculated columns and the filter buttons.
@@ -265,6 +267,8 @@ QList<CalcEng::TableSpec> tablesFromJson(const QJsonArray &array)
         table.styleName = item.value(QStringLiteral("style")).toString();
         table.rowStripes = item.value(QStringLiteral("rowStripes")).toBool(true);
         table.colStripes = item.value(QStringLiteral("colStripes")).toBool(false);
+        table.firstColumn = item.value(QStringLiteral("firstColumn")).toBool(false); // absent before M107
+        table.lastColumn = item.value(QStringLiteral("lastColumn")).toBool(false);
         table.sourcePart = item.value(QStringLiteral("sourcePart")).toString();
         for (const QJsonValue &column : item.value(QStringLiteral("columns")).toArray()) {
             table.columnNames.append(column.toString());
@@ -324,9 +328,6 @@ QJsonObject stylesKeptToJson(const CalcEng::StylesKept &kept)
         {QStringLiteral("fonts"), QJsonArray::fromStringList(kept.fonts)},
         {QStringLiteral("fills"), QJsonArray::fromStringList(kept.fills)},
         {QStringLiteral("borders"), QJsonArray::fromStringList(kept.borders)},
-        {QStringLiteral("cellStyleXfs"), kept.cellStyleXfs},
-        {QStringLiteral("cellStyles"), kept.cellStyles},
-        {QStringLiteral("tableStyles"), kept.tableStyles},
         {QStringLiteral("colors"), kept.colors},
         {QStringLiteral("extLst"), kept.extLst},
         {QStringLiteral("numFmts"), numFmts},
@@ -346,9 +347,6 @@ CalcEng::StylesKept stylesKeptFromJson(const QJsonObject &object)
     kept.fonts = list("fonts");
     kept.fills = list("fills");
     kept.borders = list("borders");
-    kept.cellStyleXfs = object.value(QStringLiteral("cellStyleXfs")).toString();
-    kept.cellStyles = object.value(QStringLiteral("cellStyles")).toString();
-    kept.tableStyles = object.value(QStringLiteral("tableStyles")).toString();
     kept.colors = object.value(QStringLiteral("colors")).toString();
     kept.extLst = object.value(QStringLiteral("extLst")).toString();
     const QJsonObject numFmts = object.value(QStringLiteral("numFmts")).toObject();

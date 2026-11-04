@@ -18,6 +18,7 @@
 // calc_host_tables.cpp (Excel tables and the chart sheet view, M69).
 
 #include "assistant_controller.h"
+#include "calc_format_cells.h"
 #include "calc_solver.h"
 #include "calc_sparklines.h"
 #include "document_host.h"
@@ -75,6 +76,7 @@ class CalcHost : public Quick::DocumentHost {
     // M90 (D-098): Data ▸ Solver (calc_solver.h), sparklines (calc_sparklines.h).
     Q_PROPERTY(QindaOffice::Apps::QindaCalc::CalcSolver *solver READ solver CONSTANT)
     Q_PROPERTY(QindaOffice::Apps::QindaCalc::CalcSparklines *sparklines READ sparklines CONSTANT)
+    Q_PROPERTY(QindaOffice::Apps::QindaCalc::CalcFormatCells *formatCells READ formatCells CONSTANT) // M107 (D-124)
     // M90: Table Design's Table Name for the table under the cursor ("" outside one).
     Q_PROPERTY(QString tableName READ tableName NOTIFY cursorChanged)
     // M99 (D-115): the colour of each tab, in the strip's order ("#rrggbb", "" for none).
@@ -180,6 +182,7 @@ public:
     [[nodiscard]] Ai::AssistantController *assistant() const { return m_assistant; }
     [[nodiscard]] CalcSolver *solver() const { return m_solver; }
     [[nodiscard]] CalcSparklines *sparklines() const { return m_sparklines; }
+    [[nodiscard]] CalcFormatCells *formatCells() const { return m_formatCells; }
     // ---- M90: Table Design (calc_host_m90.cpp): "" or Excel's message ----
     [[nodiscard]] QString tableName() const;
     Q_INVOKABLE QVariantList pivotCalculatedFields() const;
@@ -486,6 +489,7 @@ private:
     // calculated fields — their commands, menus and enabled state.
     friend class CalcSolver;
     friend class CalcSparklines;
+    friend class CalcFormatCells; friend class CalcCellStyles; friend class CalcTableStyles; friend class CalcFormatPainter; // M107
     void createM90Actions();
     void insertM90Menus();
     void syncM90FromCursor();
@@ -511,6 +515,7 @@ private:
     std::optional<CalcEng::StyleColor> m_borderColor;                // none: automatic
     CalcSolver *m_solver = nullptr;         // M90: Data ▸ Solver
     CalcSparklines *m_sparklines = nullptr; // M90: Insert ▸ Sparklines, the Sparkline tab
+    CalcFormatCells *m_formatCells = nullptr; // M107: Format Cells, Cell Styles, table styles, Format Painter
 };
 
 } // namespace QindaOffice::Apps::QindaCalc

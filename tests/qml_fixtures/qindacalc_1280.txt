@@ -151,6 +151,12 @@ QQuickRootItem#CalcWindow
                   QQuickItem#ribbonButtonMenuArea [hidden]
                   QQuickRectangle#ribbonButtonBackground
                   QQuickText#ribbonButtonLabel [hidden]
+              RibbonSlot#ribbonItem_calcFormatCellsAlignmentAction
+                RibbonButton#ribbonAction_calcFormatCellsAlignmentAction
+                  Icon#ribbonButtonIcon [hidden]
+                  QQuickItem#ribbonButtonMenuArea [hidden]
+                  QQuickRectangle#ribbonButtonBackground
+                  QQuickText#ribbonButtonLabel [hidden]
               RibbonSlot#ribbonItem_calcIndentDecreaseAction
                 RibbonButton#ribbonAction_calcIndentDecreaseAction
                   Icon#ribbonButtonIcon [hidden]
@@ -238,6 +244,12 @@ QQuickRootItem#CalcWindow
                   QQuickItem#ribbonButtonMenuArea [hidden]
                   QQuickRectangle#ribbonButtonBackground
                   QQuickText#ribbonButtonLabel [hidden]
+              RibbonSlot#ribbonItem_cellFormat
+                RibbonButton#ribbonAction_cellFormat
+                  Icon#ribbonButtonIcon [hidden]
+                  QQuickItem#ribbonButtonMenuArea [hidden]
+                  QQuickRectangle#ribbonButtonBackground
+                  QQuickText#ribbonButtonLabel [hidden]
               RibbonSlot#ribbonItem_cellSize
                 RibbonButton#ribbonAction_cellSize
                   Icon#ribbonButtonIcon [hidden]
@@ -253,6 +265,12 @@ QQuickRootItem#CalcWindow
             RibbonGroup#ribbonGroup_clipboard
               Overline#ribbonGroupCaption
               QQuickRectangle#ribbonGroupCard
+              RibbonSlot#ribbonItem_calcFormatPainterAction
+                RibbonButton#ribbonAction_calcFormatPainterAction
+                  Icon#ribbonButtonIcon [hidden]
+                  QQuickItem#ribbonButtonMenuArea [hidden]
+                  QQuickRectangle#ribbonButtonBackground
+                  QQuickText#ribbonButtonLabel [hidden]
               RibbonSlot#ribbonItem_editCopyAction
                 RibbonButton#ribbonAction_editCopyAction
                   Icon#ribbonButtonIcon [hidden]
@@ -343,6 +361,24 @@ QQuickRootItem#CalcWindow
                   QQuickItem#ribbonButtonMenuArea [hidden]
                   QQuickRectangle#ribbonButtonBackground
                   QQuickText#ribbonButtonLabel [hidden]
+              RibbonSlot#ribbonItem_calcDecreaseFontSizeAction
+                RibbonButton#ribbonAction_calcDecreaseFontSizeAction
+                  Icon#ribbonButtonIcon [hidden]
+                  QQuickItem#ribbonButtonMenuArea [hidden]
+                  QQuickRectangle#ribbonButtonBackground
+                  QQuickText#ribbonButtonLabel [hidden]
+              RibbonSlot#ribbonItem_calcFormatCellsFontAction
+                RibbonButton#ribbonAction_calcFormatCellsFontAction
+                  Icon#ribbonButtonIcon [hidden]
+                  QQuickItem#ribbonButtonMenuArea [hidden]
+                  QQuickRectangle#ribbonButtonBackground
+                  QQuickText#ribbonButtonLabel [hidden]
+              RibbonSlot#ribbonItem_calcIncreaseFontSizeAction
+                RibbonButton#ribbonAction_calcIncreaseFontSizeAction
+                  Icon#ribbonButtonIcon [hidden]
+                  QQuickItem#ribbonButtonMenuArea [hidden]
+                  QQuickRectangle#ribbonButtonBackground
+                  QQuickText#ribbonButtonLabel [hidden]
               RibbonSlot#ribbonItem_fillColor
                 ColorButton#cellFillColorButton
                   QQuickRectangle#colorButtonSwatch
@@ -399,8 +435,38 @@ QQuickRootItem#CalcWindow
             RibbonGroup#ribbonGroup_number
               Overline#ribbonGroupCaption
               QQuickRectangle#ribbonGroupCard
-              RibbonSlot#ribbonItem_calcThousandsFormatAction
-                RibbonButton#ribbonAction_calcThousandsFormatAction
+              RibbonSlot#ribbonItem_accountingFormat
+                RibbonButton#ribbonAction_accountingFormat
+                  Icon#ribbonButtonIcon [hidden]
+                  QQuickItem#ribbonButtonMenuArea
+                  QQuickRectangle#ribbonButtonBackground
+                  QQuickText#ribbonButtonLabel [hidden]
+              RibbonSlot#ribbonItem_calcCommaStyleAction
+                RibbonButton#ribbonAction_calcCommaStyleAction
+                  Icon#ribbonButtonIcon [hidden]
+                  QQuickItem#ribbonButtonMenuArea [hidden]
+                  QQuickRectangle#ribbonButtonBackground
+                  QQuickText#ribbonButtonLabel [hidden]
+              RibbonSlot#ribbonItem_calcDecreaseDecimalAction
+                RibbonButton#ribbonAction_calcDecreaseDecimalAction
+                  Icon#ribbonButtonIcon [hidden]
+                  QQuickItem#ribbonButtonMenuArea [hidden]
+                  QQuickRectangle#ribbonButtonBackground
+                  QQuickText#ribbonButtonLabel [hidden]
+              RibbonSlot#ribbonItem_calcFormatCellsNumberAction
+                RibbonButton#ribbonAction_calcFormatCellsNumberAction
+                  Icon#ribbonButtonIcon [hidden]
+                  QQuickItem#ribbonButtonMenuArea [hidden]
+                  QQuickRectangle#ribbonButtonBackground
+                  QQuickText#ribbonButtonLabel [hidden]
+              RibbonSlot#ribbonItem_calcIncreaseDecimalAction
+                RibbonButton#ribbonAction_calcIncreaseDecimalAction
+                  Icon#ribbonButtonIcon [hidden]
+                  QQuickItem#ribbonButtonMenuArea [hidden]
+                  QQuickRectangle#ribbonButtonBackground
+                  QQuickText#ribbonButtonLabel [hidden]
+              RibbonSlot#ribbonItem_calcPercentStyleAction
+                RibbonButton#ribbonAction_calcPercentStyleAction
                   Icon#ribbonButtonIcon [hidden]
                   QQuickItem#ribbonButtonMenuArea [hidden]
                   QQuickRectangle#ribbonButtonBackground
@@ -411,6 +477,18 @@ QQuickRootItem#CalcWindow
             RibbonGroup#ribbonGroup_styles
               Overline#ribbonGroupCaption
               QQuickRectangle#ribbonGroupCard
+              RibbonSlot#ribbonItem_calcCellStylesAction
+                RibbonButton#ribbonAction_calcCellStylesAction
+                  Icon#ribbonButtonIcon [hidden]
+                  QQuickItem#ribbonButtonMenuArea [hidden]
+                  QQuickRectangle#ribbonButtonBackground
+                  QQuickText#ribbonButtonLabel [hidden]
+              RibbonSlot#ribbonItem_calcTableStylesAction
+                RibbonButton#ribbonAction_calcTableStylesAction
+                  Icon#ribbonButtonIcon [hidden]
+                  QQuickItem#ribbonButtonMenuArea [hidden]
+                  QQuickRectangle#ribbonButtonBackground
+                  QQuickText#ribbonButtonLabel [hidden]
               RibbonSlot#ribbonItem_condFormatMenu
                 RibbonButton#ribbonAction_condFormatMenu
                   Icon#ribbonButtonIcon [hidden]

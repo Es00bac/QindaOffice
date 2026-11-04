@@ -36,7 +36,9 @@ struct CellLook {
     const CalcEng::CellStyle *style = nullptr;
     CalcEng::CondFormat conditional;
     std::optional<CalcEng::PivotCellLook> pivot;
-    std::optional<QColor> tableHeaderText; // the header row of a table: its style's text colour
+    // The cell's table style layered for this cell (M107, D-124): fill, font and lines. The lowest
+    // layer — the cell's own format and the conditional formats paint over it.
+    std::optional<CalcEng::ElementFormat> table;
     bool selected = false;
     bool cursor = false;
     bool merged = false;

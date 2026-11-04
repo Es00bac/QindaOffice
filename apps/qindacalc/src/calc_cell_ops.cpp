@@ -214,7 +214,7 @@ void SpreadsheetDocument::pasteCells(const CalcEng::CellAddr &at, const QStringL
 }
 
 void SpreadsheetDocument::restyleRange(const CalcEng::CellRange &range,
-                                       const StylePatch &patch, const QString &undoText)
+                                       const StylePatch &patch, const QString &undoText, CalcEng::LineKind kind)
 {
     if (!range.isValid()) {
         return;
@@ -227,99 +227,115 @@ void SpreadsheetDocument::restyleRange(const CalcEng::CellRange &range,
         return;
     }
     const WorkbookSnapshot before = takeSnapshot(m_workbook, m_activeSheet);
-    restyleCells(range, patch);
+    restyleCells(range, patch, kind);
     pushUndo(before, undoText);
     setDirty(true);
     emit contentChanged();
 }
 
-void SpreadsheetDocument::restyleCells(const CalcEng::CellRange &range, const StylePatch &patch)
+void SpreadsheetDocument::restyleCells(const CalcEng::CellRange &range, const StylePatch &patch, CalcEng::LineKind kind)
 {
-    CalcEng::Sheet &sheet = m_workbook.sheetAt(m_activeSheet);
-    for (qint32 row = range.topLeft.row; row <= range.bottomRight.row; ++row) {
-        for (qint32 col = range.topLeft.col; col <= range.bottomRight.col; ++col) {
-            const CalcEng::CellAddr addr{row, col};
-            const qint32 oldId = sheet.styleIdAt(addr);
-            const CalcEng::CellStyle *old = oldId != 0 ? m_workbook.style(oldId) : nullptr;
-            CalcEng::CellStyle style = old != nullptr ? *old : CalcEng::CellStyle{};
-            if (patch.bold) {
-                style.bold = *patch.bold;
-            }
-            if (patch.italic) {
-                style.italic = *patch.italic;
-            }
-            if (patch.underline) {
-                style.underline = *patch.underline;
-            }
-            if (patch.script) {
-                style.script = *patch.script;
-            }
-            if (patch.strikeout) {
-                style.strikeout = *patch.strikeout;
-            }
-            if (patch.alignment) {
-                style.alignment = *patch.alignment;
-            }
-            if (patch.vAlign) {
-                style.vAlign = *patch.vAlign;
-            }
-            if (patch.numberFormat) {
-                style.numberFormat = *patch.numberFormat;
-            }
-            if (patch.fontFamily) {
-                style.fontFamily = *patch.fontFamily;
-            }
-            if (patch.fontSize) {
-                style.fontSize = *patch.fontSize;
-            }
-            if (patch.fg) {
-                style.fg = *patch.fg;
-            }
-            if (patch.bg) {
-                // A solid fill of the colour (or none): the patterns and the
-                // gradient the cell had go with it.
-                style.bg = *patch.bg;
-                style.pattern = CalcEng::FillPattern::Solid;
-                style.patternBg.reset();
-                style.gradient.reset();
-            }
-            if (patch.wrap) {
-                style.wrap = *patch.wrap;
-                if (*patch.wrap) {
-                    style.shrinkToFit = false; // Excel keeps the two apart
-                }
-            }
-            if (patch.indent) {
-                style.indent = qBound(0, *patch.indent, 250);
-            }
-            if (patch.indentStep) {
-                style.indent = qBound(0, style.indent + *patch.indentStep, 250);
-            }
-            if ((patch.indent || patch.indentStep) && style.indent > 0 && style.alignment != CalcEng::kAlignLeft
-                && style.alignment != CalcEng::kAlignRight && style.alignment != CalcEng::kAlignDistributed) {
-                // An indent needs an alignment it applies to: Excel switches a
-                // General (or centred) cell to Left.
-                style.alignment = CalcEng::kAlignLeft;
-            }
-            if (patch.rotation) {
-                style.rotation = *patch.rotation;
-            }
-            if (patch.shrinkToFit) {
-                style.shrinkToFit = *patch.shrinkToFit;
-                if (*patch.shrinkToFit) {
-                    style.wrap = false;
-                }
-            }
-            if (patch.locked) {
-                style.locked = *patch.locked;
-            }
-            if (patch.hiddenFormula) {
-                style.hiddenFormula = *patch.hiddenFormula;
-            }
-            const qint32 id = m_workbook.addStyle(style);
-            sheet.setStyleIdAt(addr, id);
+    // M107 (D-124): every kind of selection goes through the engine's one routine, so a
+    // selection of whole rows or columns formats their default formats (style_edit.h).
+    CalcEng::editStyles(m_workbook, m_activeSheet, range, kind,
+                        [&patch](CalcEng::CellStyle *style, qint32, qint32) { applyStylePatch(style, patch); });
+}
+
+void applyStylePatch(CalcEng::CellStyle *target, const StylePatch &patch)
+{
+    CalcEng::CellStyle &style = *target;
+    if (patch.bold) {
+        style.bold = *patch.bold;
+    }
+    if (patch.italic) {
+        style.italic = *patch.italic;
+    }
+    if (patch.underline) {
+        style.underline = *patch.underline;
+    }
+    if (patch.script) {
+        style.script = *patch.script;
+    }
+    if (patch.strikeout) {
+        style.strikeout = *patch.strikeout;
+    }
+    if (patch.alignment) {
+        style.alignment = *patch.alignment;
+    }
+    if (patch.vAlign) {
+        style.vAlign = *patch.vAlign;
+    }
+    if (patch.numberFormat) {
+        style.numberFormat = *patch.numberFormat;
+    }
+    if (patch.fontFamily) {
+        style.fontFamily = *patch.fontFamily;
+    }
+    if (patch.fontSize) {
+        style.fontSize = *patch.fontSize;
+    }
+    if (patch.fg) {
+        style.fg = *patch.fg;
+    }
+    if (patch.bg) {
+        // A solid fill of the colour (or none): the patterns and the
+        // gradient the cell had go with it.
+        style.bg = *patch.bg;
+        style.pattern = CalcEng::FillPattern::Solid;
+        style.patternBg.reset();
+        style.gradient.reset();
+    }
+    if (patch.wrap) {
+        style.wrap = *patch.wrap;
+        if (*patch.wrap) {
+            style.shrinkToFit = false; // Excel keeps the two apart
         }
     }
+    if (patch.indent) {
+        style.indent = qBound(0, *patch.indent, 250);
+    }
+    if (patch.indentStep) {
+        style.indent = qBound(0, style.indent + *patch.indentStep, 250);
+    }
+    if ((patch.indent || patch.indentStep) && style.indent > 0 && style.alignment != CalcEng::kAlignLeft
+        && style.alignment != CalcEng::kAlignRight && style.alignment != CalcEng::kAlignDistributed) {
+        // An indent needs an alignment it applies to: Excel switches a
+        // General (or centred) cell to Left.
+        style.alignment = CalcEng::kAlignLeft;
+    }
+    if (patch.rotation) {
+        style.rotation = *patch.rotation;
+    }
+    if (patch.shrinkToFit) {
+        style.shrinkToFit = *patch.shrinkToFit;
+        if (*patch.shrinkToFit) {
+            style.wrap = false;
+        }
+    }
+    if (patch.locked) {
+        style.locked = *patch.locked;
+    }
+    if (patch.hiddenFormula) {
+        style.hiddenFormula = *patch.hiddenFormula;
+    }
+}
+
+void SpreadsheetDocument::editFormats(const CalcEng::CellRange &range, CalcEng::LineKind kind,
+                                      const CalcEng::StyleEditFn &edit, const QString &undoText, bool touchesProtection)
+{
+    if (!range.isValid()) {
+        return;
+    }
+    const CalcEng::SheetProtection &protection = m_workbook.sheetAt(m_activeSheet).protection();
+    if (refuseOnProtectedSheet(touchesProtection, tr("lock or unlock cells"))
+        || (protection.enabled && protection.formatCells && refuseLockedCells(range))) {
+        return;
+    }
+    const WorkbookSnapshot before = takeSnapshot(m_workbook, m_activeSheet);
+    CalcEng::editStyles(m_workbook, m_activeSheet, range, kind, edit);
+    pushUndo(before, undoText);
+    setDirty(true);
+    emit contentChanged();
 }
 
 } // namespace QindaOffice::Apps::QindaCalc
