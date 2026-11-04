@@ -326,6 +326,16 @@ bool evalSpecialCall(const NodePtr &node, EvalContext &ctx, Arg *out)
     if (upper == QLatin1String("LET") || functionRegistry().contains(upper)) {
         return false;
     }
+    // AGENT-NOTE: a name the workbook does not define may still be a VBA
+    // user-defined function (M114, D-131): leave it to the registry miss in
+    // evalCallArg / evalNode, which asks the host (evalUserCall). A defined
+    // name — a LAMBDA or a formula — wins over a UDF of the same name.
+    // Without this, merging M102 and M114 made every UDF call #NAME?
+    // (tst_calc_vba eventsAndUdfs).
+    if (ctx.host != nullptr && !ctx.host->nameFormula(text, ctx.sheet) && !ctx.host->namedRange(upper).has_value()
+        && ctx.host->hasUserFunction(text)) {
+        return false;
+    }
     *out = callDefinedName(node, ctx);
     return true;
 }
