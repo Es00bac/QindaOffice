@@ -94,4 +94,28 @@ WorkbookInventory workbookInventory(const Workbook &book)
     }
     return out;
 }
+void hydrateDrawingInfo(Workbook *book, QStringList *warnings)
+{
+    if (!book) return;
+    const auto inventory = workbookInventory(*book);
+    for (int s = 0; s < inventory.sheets.size(); ++s) {
+        for (const auto &item : inventory.sheets.at(s).drawingObjects) {
+            if (item.modelIndex < 0) continue;
+            DrawingInfo *info = item.kind == InventoryObject::Kind::Chart ? &book->charts[item.modelIndex].info
+                : item.kind == InventoryObject::Kind::Image ? &book->images[item.modelIndex].info : nullptr;
+            if (!info || info->initialized) continue;
+            if (!item.metadataKnown) {
+                if (warnings) warnings->append(tr("Some recovered object accessibility metadata could not be matched to its retained source. Review its alt text."));
+                continue;
+            }
+            *info = {item.name, item.title, item.description, item.decorative, true, false};
+            if (item.kind == InventoryObject::Kind::Image && item.sourceObject >= 0) {
+                auto &image = book->images[item.modelIndex];
+                image.sourceSheet = book->sheetAt(s).source().part;
+                image.sourceObject = item.sourceObject;
+            }
+        }
+    }
+    if (warnings) warnings->removeDuplicates();
+}
 } // namespace QindaOffice::Calc::IO

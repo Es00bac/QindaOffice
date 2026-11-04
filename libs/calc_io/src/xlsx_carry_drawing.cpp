@@ -14,6 +14,7 @@
 // reads it with a legacy parser that expects its own prefixes and layout.
 
 #include "xlsx_carry_phases.h"
+#include "xlsx_drawing_info.h"
 
 #include "xlsx_xml.h"
 
@@ -309,6 +310,7 @@ bool carryAnchors(Context &ctx, const DestSheet &dest, const QString &sourceDraw
             continue;
         }
         Ooxml::XmlElementPtr copy = child.element->clone();
+        if (chart && carry->info.edited) applyObjectDrawingInfo(*copy, carry->info);
         if (chart && carry->geometry) {
             setCorners(*copy, *carry);
         } else if (!moveAnchors(*copy, dest.patch->source.steps)) {

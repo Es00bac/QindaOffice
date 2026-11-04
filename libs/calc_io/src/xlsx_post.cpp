@@ -370,7 +370,7 @@ bool applyPatchManifest(QByteArray *package, const PatchManifest &manifest, QStr
         const QByteArray frame = graphicFrameAnchorXml(chartRid, nextShapeId(drawingXml),
                                                        patch.spec.anchorCol, patch.spec.anchorRow,
                                                        patch.toCol, patch.toRow, patch.fromColOff, patch.fromRowOff,
-                                                       patch.toColOff, patch.toRowOff);
+                                                       patch.toColOff, patch.toRowOff, patch.spec.info);
         if (!insertBeforeFirst(&drawingXml, {QStringLiteral("</xdr:wsDr>")}, frame)) {
             if (error != nullptr) {
                 *error = QStringLiteral("post-pass: malformed drawing %1").arg(drawingPart);

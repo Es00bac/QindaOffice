@@ -144,6 +144,7 @@ struct PatchManifest {
         // edited (or its caches went stale): then those bytes replace them.
         struct ChartCarry {
             QByteArray partXml;
+            DrawingInfo info;
             bool geometry = false; // moved or resized here: the corners below are the model's
             int fromCol = 0, fromRow = 0, toCol = 0, toRow = 0;
             int fromColOff = 0, fromRowOff = 0, toColOff = 0, toRowOff = 0; // EMU into the corner cells
@@ -154,6 +155,7 @@ struct PatchManifest {
         // carried from the source as it is), and whether the sheet has no
         // source part at all (a chart sheet made here: Move Chart).
         QByteArray chartSheetPartXml;
+        DrawingInfo chartSheetInfo;
         bool chartSheetNew = false;
     };
     QList<SheetPatch> sheets;

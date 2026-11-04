@@ -1380,6 +1380,13 @@ exclude external workbook links. Macros count the public Subs eligible for the
 Macros dialog, by static parsing without running code. An unreadable part or
 VBA compile error produces Unknown or At least N and an explanation.
 
+Picture and chart alternate titles, descriptions and decorative flags are now
+retained through XLSX saves, chart moves, undo and recovery. Metadata edits to
+carried charts preserve unrelated drawing extensions and chart content. Older
+recovery journals recover this metadata when the source object can be matched
+unambiguously; otherwise the recovery notice asks you to review its alt text.
+The accessibility checker and alt-text editor are still being implemented.
+
 M111 remains in progress. The accessibility checker and
 Allow Edit Ranges remain open. Spelling of unmodelled drawing-object text
 follows M109; AutoCorrect and the remaining advanced proofing options belong

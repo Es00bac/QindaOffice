@@ -8,6 +8,7 @@
 // would inflate the package and lose the author's format).
 
 #include "value.h"
+#include "drawing_info.h"
 
 #include <QByteArray>
 #include <QList>
@@ -29,6 +30,11 @@ struct ImageSpec {
     int anchorCol = 0;
     int widthPx = 0;  // on-sheet size; 0 means "ask the decoded image"
     int heightPx = 0;
+    DrawingInfo info;
+    // Identity in the retained drawing, for recovery and inventory. Copies
+    // keep metadata but callers detach this identity when making a new object.
+    QString sourceSheet;
+    qint32 sourceObject = -1;
 
     [[nodiscard]] bool isValid() const { return bytes && !bytes->isEmpty(); }
     bool operator==(const ImageSpec &) const = default;

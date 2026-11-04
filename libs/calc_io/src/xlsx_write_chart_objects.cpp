@@ -93,7 +93,7 @@ void writeCharts(QXlsx::Document *doc, const Workbook &wb, PatchManifest *manife
 {
     if (manifest != nullptr) {
         for (const ChartSpec &chart : wb.charts) {
-            if (chart.sheet < 0 || chart.sheet >= wb.sheetCount() || !chart.pivotSource.isEmpty() || !chartHasSeries(chart)) {
+            if (chart.sheet < 0 || chart.sheet >= wb.sheetCount() || !chartHasSeries(chart)) {
                 continue;
             }
             const Sheet &sheet = wb.sheetAt(chart.sheet);
@@ -101,18 +101,21 @@ void writeCharts(QXlsx::Document *doc, const Workbook &wb, PatchManifest *manife
                 continue;
             }
             PatchManifest::SheetPatch &sheetPatch = manifest->sheets[chart.sheet];
+            const bool pivot = !chart.pivotSource.isEmpty();
             bool untouched = false;
             if (sheet.isChartSheet()) {
                 // A chart sheet made here has no part to carry from: it gets its own.
                 sheetPatch.chartSheetNew = sheet.source().part.isEmpty();
-                sheetPatch.chartSheetPartXml = chartBytes(chart, wb, sheetPatch.chartSheetNew, sheetPatch.chartSheetNew, &untouched);
+                sheetPatch.chartSheetInfo = chart.info;
+                if (!pivot) sheetPatch.chartSheetPartXml = chartBytes(chart, wb, sheetPatch.chartSheetNew, sheetPatch.chartSheetNew, &untouched);
                 continue;
             }
             const bool onSourceSheet = chart.part && chart.part->sourceObject >= 0 && !chart.part->sourceSheet.isEmpty()
                 && chart.part->sourceSheet == sheet.source().part;
             if (onSourceSheet) {
                 PatchManifest::SheetPatch::ChartCarry carry;
-                carry.partXml = chartBytes(chart, wb, false, false, &untouched);
+                carry.info = chart.info;
+                if (!pivot) carry.partXml = chartBytes(chart, wb, false, false, &untouched);
                 carry.geometry = chart.geometryEdited;
                 if (carry.geometry) {
                     const Corner far = farCorner(sheet, chart);
@@ -130,6 +133,7 @@ void writeCharts(QXlsx::Document *doc, const Workbook &wb, PatchManifest *manife
                 sheetPatch.chartCarries.insert(chart.part->sourceObject, carry);
                 continue;
             }
+            if (pivot) continue; // a PivotChart's content is retained, never regenerated
             // New on this sheet (made here, or moved from another sheet).
             PatchManifest::ChartPatch patch;
             patch.generate = true;

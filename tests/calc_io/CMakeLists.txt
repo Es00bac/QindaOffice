@@ -149,3 +149,4 @@ target_compile_definitions(tst_calc_io_threads PRIVATE QQO_CALC_THREADS_SCHEMA="
 
 # M111: current workbook statistics and retained object inventory.
 qqo_add_calc_io_test(tst_calc_io_inventory Qt6::Gui)
+qqo_add_calc_io_test(tst_calc_io_accessibility Qt6::Gui)

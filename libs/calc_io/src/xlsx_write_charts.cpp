@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "xlsx_write_charts.h"
+#include "xlsx_drawing_info.h"
 
 #include <QXmlStreamWriter>
 
@@ -176,7 +177,7 @@ QByteArray chartPartXml(const ChartSpec &spec)
 
 QByteArray graphicFrameAnchorXml(const QString &rid, int cNvPrId,
                                  int fromCol, int fromRow, int toCol, int toRow,
-                                 int fromColOff, int fromRowOff, int toColOff, int toRowOff)
+                                 int fromColOff, int fromRowOff, int toColOff, int toRowOff, const DrawingInfo &info)
 {
     QByteArray xml;
     QXmlStreamWriter writer(&xml);
@@ -194,9 +195,7 @@ QByteArray graphicFrameAnchorXml(const QString &rid, int cNvPrId,
     writer.writeStartElement(QStringLiteral("xdr:graphicFrame"));
     writer.writeAttribute(QStringLiteral("macro"), QString());
     writer.writeStartElement(QStringLiteral("xdr:nvGraphicFramePr"));
-    writer.writeEmptyElement(QStringLiteral("xdr:cNvPr"));
-    writer.writeAttribute(QStringLiteral("id"), QString::number(cNvPrId));
-    writer.writeAttribute(QStringLiteral("name"), QStringLiteral("Chart %1").arg(cNvPrId));
+    writeDrawingInfo(writer, cNvPrId, QStringLiteral("Chart %1").arg(cNvPrId), info);
     writer.writeEmptyElement(QStringLiteral("xdr:cNvGraphicFramePr"));
     writer.writeEndElement(); // nvGraphicFramePr
     writer.writeStartElement(QStringLiteral("xdr:xfrm"));

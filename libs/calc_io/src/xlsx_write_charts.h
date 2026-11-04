@@ -34,6 +34,7 @@ void writeCharts(QXlsx::Document *doc, const Workbook &wb, PatchManifest *manife
 // The corners' offsets (EMU) into their cells are 0 unless given (M105).
 [[nodiscard]] QByteArray graphicFrameAnchorXml(const QString &rid, int cNvPrId,
                                                int fromCol, int fromRow, int toCol, int toRow,
-                                               int fromColOff = 0, int fromRowOff = 0, int toColOff = 0, int toRowOff = 0);
+                                               int fromColOff = 0, int fromRowOff = 0, int toColOff = 0, int toRowOff = 0,
+                                               const DrawingInfo &info = {});
 
 } // namespace QindaOffice::Calc::IO

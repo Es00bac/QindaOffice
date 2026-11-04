@@ -9,6 +9,7 @@
 // limitation, plan section 7.2).
 
 #include "value.h"
+#include "drawing_info.h"
 
 #include "ooxml_xml.h"
 
@@ -79,6 +80,7 @@ struct ChartSpec {
     std::shared_ptr<const ChartPart> part;
     // Moved or resized here: a save rewrites the anchor's corners.
     bool geometryEdited = false;
+    DrawingInfo info;
 
     bool operator==(const ChartSpec &) const = default;
 };

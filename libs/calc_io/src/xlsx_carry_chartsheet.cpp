@@ -17,6 +17,7 @@
 #include "xlsx_carry_types.h"
 #include "xlsx_carry_xml.h"
 #include "xlsx_xml.h"
+#include "xlsx_drawing_info.h"
 
 #include "lexer.h"
 #include "parser.h"
@@ -143,7 +144,7 @@ constexpr const char *kRelNs = "http://schemas.openxmlformats.org/officeDocument
 // A chart sheet made here (Move Chart ▸ New sheet): the chart part, a drawing
 // with one absolute anchor holding it as Excel's chart sheets do, and the
 // chartsheet part naming the drawing. Returns the chartsheet part, or empty.
-QString makeChartSheet(Context &ctx, const QByteArray &chartXml, QString *error)
+QString makeChartSheet(Context &ctx, const QByteArray &chartXml, const DrawingInfo &info, QString *error)
 {
     Q_UNUSED(error)
     const QString chart = ctx.addNewPart(QStringLiteral("xl/charts/chart"), QStringLiteral(".xml"), chartXml,
@@ -156,8 +157,9 @@ QString makeChartSheet(Context &ctx, const QByteArray &chartXml, QString *error)
                                                     "<xdr:wsDr xmlns:xdr=\"http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing\""
                                                     " xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\">"
                                                     "<xdr:absoluteAnchor><xdr:pos x=\"0\" y=\"0\"/><xdr:ext cx=\"9334500\" cy=\"6076950\"/>"
-                                                    "<xdr:graphicFrame macro=\"\"><xdr:nvGraphicFramePr><xdr:cNvPr id=\"2\" name=\"Chart 1\"/>"
-                                                    "<xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr><xdr:xfrm><a:off x=\"0\" y=\"0\"/>"
+                                                    "<xdr:graphicFrame macro=\"\"><xdr:nvGraphicFramePr>")
+        + drawingInfoXml(2, QStringLiteral("Chart 1"), info)
+        + QByteArrayLiteral("<xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr><xdr:xfrm><a:off x=\"0\" y=\"0\"/>"
                                                     "<a:ext cx=\"0\" cy=\"0\"/></xdr:xfrm><a:graphic>"
                                                     "<a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/chart\">"
                                                     "<c:chart xmlns:c=\"http://schemas.openxmlformats.org/drawingml/2006/chart\""
@@ -190,7 +192,7 @@ void carryChartSheets(Context &ctx, QList<ChartSheetSwap> *swaps)
             // M105 (D-122): a chart sheet made here has its chart's bytes.
             if (dest.patch->chartSheetNew && !dest.patch->chartSheetPartXml.isEmpty()) {
                 QString error;
-                const QString made = makeChartSheet(ctx, dest.patch->chartSheetPartXml, &error);
+                const QString made = makeChartSheet(ctx, dest.patch->chartSheetPartXml, dest.patch->chartSheetInfo, &error);
                 if (!made.isEmpty()) {
                     swaps->append({dest.part, made, dest.relId});
                     continue;
@@ -202,6 +204,13 @@ void carryChartSheets(Context &ctx, QList<ChartSheetSwap> *swaps)
         }
         const QString copied = ctx.copyPart(source);
         for (const QString &drawing : sourceTargets(ctx.source(), source, QStringLiteral("drawing"))) {
+            if (dest.patch->chartSheetInfo.edited) {
+                const auto destDrawing = ctx.copyPart(drawing);
+                if (auto tree = Ooxml::parseXml(ctx.copiedData(destDrawing))) {
+                    applyObjectDrawingInfo(*tree, dest.patch->chartSheetInfo);
+                    ctx.replaceCopied(destDrawing, Ooxml::serializeDocument(*tree));
+                }
+            }
             for (const QString &chart : sourceTargets(ctx.source(), drawing, QStringLiteral("chart"))) {
                 const QString destChart = ctx.copyPart(chart);
                 const QByteArray data = ctx.copiedData(destChart);

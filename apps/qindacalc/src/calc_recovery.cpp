@@ -43,6 +43,9 @@ QJsonObject imageToJson(const CalcEng::ImageSpec &image)
         {QStringLiteral("col"), image.anchorCol},
         {QStringLiteral("w"), image.widthPx},
         {QStringLiteral("h"), image.heightPx},
+        {QStringLiteral("info"), CalcEng::drawingInfoToJson(image.info)},
+        {QStringLiteral("sourceSheet"), image.sourceSheet},
+        {QStringLiteral("sourceObject"), image.sourceObject},
     };
 }
 
@@ -57,6 +60,9 @@ CalcEng::ImageSpec imageFromJson(const QJsonObject &object)
     image.anchorCol = object.value(QStringLiteral("col")).toInt(0);
     image.widthPx = object.value(QStringLiteral("w")).toInt(0);
     image.heightPx = object.value(QStringLiteral("h")).toInt(0);
+    image.info = CalcEng::drawingInfoFromJson(object.value(QStringLiteral("info")).toObject());
+    image.sourceSheet = object.value(QStringLiteral("sourceSheet")).toString();
+    image.sourceObject = object.value(QStringLiteral("sourceObject")).toInt(-1);
     return image;
 }
 

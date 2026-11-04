@@ -7169,3 +7169,33 @@ Statistics is complete as a Review component. The accessibility checker and
 Allow Edit Ranges, along with the other parity milestones and recorded
 follow-ups, remain required work. The retained-object inventory does not yet
 provide alt-text editing or a claim that a workbook is accessible.
+
+## M111 drawing accessibility metadata gates (D-128)
+
+All **ten selected suites passed** on 2026-11-04, offscreen/software, with
+the ECMA package schemas enabled. Builds inherited MAKEOPTS unchanged;
+`portageq envvar MAKEOPTS` returned `-j24 -l24`, and parallel tests used those
+job/load limits. No installation, live desktop app, voice or model worker was
+used. This component changes persistence; it adds no checker/editor screen.
+
+`tst_calc_io_accessibility` checks native picture/chart title, description and
+decorative flags; XML escaping and Unicode; encoded picture bytes; source
+identities; metadata through structural edits; chart-sheet and worksheet
+metadata edits; preservation of unrelated chart anchor extensions and original
+chart-part bytes; metadata on charts moved between sheet kinds; and schema
+validation after every save. It also checks that a malformed group cannot
+borrow its first member's metadata, old records hydrate after source anchor
+mapping, known edits win, and ambiguous image matches stay unknown with a
+warning. Inventory reads live native metadata before save.
+
+`tst_calc_accessibility_ui` exercises the real window/document's metadata
+undo/redo and native recovery, an old journal with the new fields removed,
+source hydration after row insertion without a second anchor shift, and an
+explicit blank/decorative edit winning over stale retained descriptions.
+
+The regression suites are `tst_calc_io_inventory`, `tst_calc_io_images`,
+`tst_calc_io_xlcharts`, `tst_calc_io_chartsheets`, `tst_calc_io_pivot`,
+`tst_calc_review_ui`, `tst_calc_statistics_ui` and `tst_calc_window`. The final
+run is `/tmp/qindacalc-accessibility-model-gates.log` (10/10). No QML layout or
+fixture changes were needed. The checker/editor, worksheet accessibility
+rules, Allow Edit Ranges and the rest of Excel parity remain open.

@@ -2,6 +2,7 @@
 #include "xlsx_post_images.h"
 
 #include "xlsx_xml.h"
+#include "xlsx_drawing_info.h"
 
 #include <QDir>
 #include <QRegularExpression>
@@ -94,9 +95,7 @@ QByteArray pictureAnchorXml(const QString &rid, int shapeId, const ImageSpec &sp
 
     writer.writeStartElement(QStringLiteral("xdr:pic"));
     writer.writeStartElement(QStringLiteral("xdr:nvPicPr"));
-    writer.writeEmptyElement(QStringLiteral("xdr:cNvPr"));
-    writer.writeAttribute(QStringLiteral("id"), QString::number(shapeId));
-    writer.writeAttribute(QStringLiteral("name"), QStringLiteral("Picture %1").arg(shapeId));
+    writeDrawingInfo(writer, shapeId, QStringLiteral("Picture %1").arg(shapeId), spec.info);
     writer.writeStartElement(QStringLiteral("xdr:cNvPicPr"));
     writer.writeEmptyElement(QStringLiteral("a:picLocks"));
     writer.writeAttribute(QStringLiteral("noChangeAspect"), QStringLiteral("1"));

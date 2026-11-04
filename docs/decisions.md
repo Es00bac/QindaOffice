@@ -117,6 +117,28 @@ The [Statistics gates](verification.md#m111-workbook-statistics-component-gates-
 cover inventory, save/reopen preservation, live UI, macro parsing and the
 1280/520 dark/light layouts.
 
+**Accessibility metadata foundation.** `DrawingInfo` value-owns an object's
+name, alternate title/description and decorative flag separately from chart
+content and picture bytes. The fields follow
+[SpreadsheetML nonvisual drawing properties](https://learn.microsoft.com/en-us/dotnet/api/documentformat.openxml.drawing.spreadsheet.nonvisualdrawingproperties?view=openxml-3.0.1)
+and the [Office decorative extension](https://learn.microsoft.com/en-us/dotnet/api/documentformat.openxml.office2019.drawing.decorative?view=openxml-3.0.1).
+Native pictures retain these properties when rewritten. Carried chart anchors
+patch only their accessibility fields after an explicit metadata edit, keeping
+unrelated properties/extensions; chart content stays separate. Generated and
+carried chart sheets use the same metadata contract, as do charts moved
+between worksheets and chart sheets. PivotChart data remains carried.
+
+Undo and new recovery payloads own these fields, including explicit blank
+descriptions and decorative edits. Earlier recovery payloads hydrate missing
+metadata from retained chart identities and unambiguous image byte/anchor
+matches after the structural journal is mapped once. Known recovered edits
+always win. An ambiguous match remains unknown and produces a recovery warning,
+rather than assigning another object's description. This provides persistence
+for the upcoming checker/editor; it does not yet implement their UI or the
+worksheet accessibility rules. Full opaque drawing authoring remains M109.
+See the [metadata gates](verification.md#m111-drawing-accessibility-metadata-gates-d-128)
+for file, schema, undo and recovery evidence.
+
 ## D-137: Filter using the selected cell (M108 follow-up)
 
 **Date:** 2026-11-04 · **Status:** accepted · **Amends:** D-125.

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "xlsx_inventory_internal.h"
+#include "xlsx_drawing_info.h"
 #include "ooxml_namespaces.h"
 #include <QCoreApplication>
-#include <QRegularExpression>
 #include <QSet>
 #include <algorithm>
 
@@ -14,7 +14,6 @@ const QString xdr = QStringLiteral("http://schemas.openxmlformats.org/drawingml/
 const QString mc = QStringLiteral("http://schemas.openxmlformats.org/markup-compatibility/2006");
 const QString vml = QStringLiteral("urn:schemas-microsoft-com:vml");
 const QString excel = QStringLiteral("urn:schemas-microsoft-com:office:excel");
-const QString decorative = QStringLiteral("http://schemas.microsoft.com/office/drawing/2017/decorative");
 QString tr(const char *text) { return QCoreApplication::translate("CalcInventory", text); }
 const XmlElement *child(const XmlElement &node, QStringView name)
 {
@@ -40,15 +39,13 @@ QString pathKey(const QString &part, const QList<int> &path)
     for (const auto n : path) numbers.append(QString::number(n));
     return part + QLatin1Char('#') + numbers.join(QLatin1Char('/'));
 }
-void metadata(const XmlElement &node, InventoryObject *object)
+void metadata(const DrawingInfo &info, InventoryObject *object)
 {
-    if (const auto *nv = node.descendant(xdr, u"cNvPr")) {
-        object->name = nv->attr(u"name");
-        object->title = nv->attr(u"title");
-        object->description = nv->attr(u"descr");
-        if (const auto *flag = nv->descendant(decorative, u"decorative"))
-            object->decorative = flag->attr(u"val") == QLatin1String("1") || flag->attr(u"val") == QLatin1String("true");
-    }
+    object->name = info.name;
+    object->title = info.title;
+    object->description = info.description;
+    object->decorative = info.decorative;
+    object->metadataKnown = info.initialized;
 }
 std::optional<CellAddr> anchor(const XmlElement &node, const SheetSource &source, bool *positioned)
 {
@@ -83,6 +80,8 @@ struct Walker {
     QHash<QString, Control> controls;
     QSet<QString> seenControls;
     QHash<int, int> chartAnchors; // source top-level anchor → native inventory index
+    QHash<int, int> imageAnchors;
+    QSet<int> seenImages;
     QHash<QString, int> absoluteCharts; // a chart sheet's part → native inventory index
     QSet<QString> drawingIds, vmlIds;
     bool incomplete = false;
@@ -163,9 +162,10 @@ struct Walker {
             item.cell = at;
             item.sourcePart = part;
             item.sourcePath = path;
+            item.sourceObject = topIndex;
             item.key = pathKey(part, path);
             item.parentKey = parent;
-            metadata(node, &item);
+            metadata(readDrawingInfo(node), &item);
             const QString control = controlId(node);
             if (controls.contains(control)) {
                 if (seenControls.contains(control)) return;
@@ -180,17 +180,38 @@ struct Walker {
                 item.kind = Kind::Chart;
                 if (const auto rel = package.relationship(part, chart->attribute(Ooxml::Ns::R, u"id"))) chartPart = package.targetPart(part, *rel);
             }
-            const int native = chartAnchors.value(topIndex, absoluteCharts.value(chartPart, -1));
-            if (item.kind == Kind::Chart && native >= 0) {
+            int native = item.kind == Kind::Chart ? chartAnchors.value(topIndex, absoluteCharts.value(chartPart, -1)) : -1;
+            if (item.kind == Kind::Image && parent.isEmpty() && book.sheetAt(sheet).source().modelledObjects.contains(topIndex)) {
+                native = imageAnchors.value(topIndex, -1);
+                if (native < 0) { // older recovery payloads had no picture source identity
+                    const auto *blip = node.descendant(Ooxml::Ns::A, u"blip");
+                    const auto rel = blip ? package.relationship(part, blip->attribute(Ooxml::Ns::R, u"embed")) : std::nullopt;
+                    const auto bytes = rel && !rel->external ? package.data(package.targetPart(part, *rel)) : QByteArray();
+                    QList<int> candidates;
+                    for (int i = 0; i < out.drawingObjects.size(); ++i) {
+                        const auto &candidate = out.drawingObjects.at(i);
+                        if (candidate.kind != Kind::Image || candidate.modelIndex < 0 || candidate.metadataKnown || seenImages.contains(i) || candidate.cell != at) continue;
+                        const auto &image = book.images.at(candidate.modelIndex);
+                        if (image.bytes && !bytes.isEmpty() && *image.bytes == bytes) candidates.append(i);
+                    }
+                    if (candidates.size() == 1) native = candidates.first();
+                }
+                if (native >= 0) seenImages.insert(native);
+            }
+            if (native >= 0) {
                 // Metadata belongs to the carried anchor; geometry belongs to
                 // the live chart. A move/deletion must never count it twice.
                 auto &model = out.drawingObjects[native];
                 model.sourcePart = item.sourcePart;
                 model.sourcePath = item.sourcePath;
-                model.title = item.title;
-                model.description = item.description;
-                model.decorative = item.decorative;
-                if (!item.name.isEmpty()) model.name = item.name;
+                model.sourceObject = topIndex;
+                if (!model.metadataKnown) {
+                    model.title = item.title;
+                    model.description = item.description;
+                    model.decorative = item.decorative;
+                    model.name = item.name;
+                    model.metadataKnown = item.metadataKnown;
+                }
                 return;
             }
             if (book.sheetAt(sheet).source().modelledObjects.contains(topIndex) && parent.isEmpty()) return;
@@ -258,6 +279,7 @@ void inventoryDrawings(const Workbook &book, qint32 sheet, const Ooxml::Package 
 {
     const auto &source = book.sheetAt(sheet).source();
     QHash<int, int> nativeCharts;
+    QHash<int, int> nativeImages;
     QHash<QString, int> absoluteCharts;
     for (int i = 0; i < book.charts.size(); ++i) {
         const auto &chart = book.charts.at(i);
@@ -265,7 +287,8 @@ void inventoryDrawings(const Workbook &book, qint32 sheet, const Ooxml::Package 
         InventoryObject item;
         item.kind = Kind::Chart;
         item.key = QStringLiteral("chart:%1").arg(i);
-        item.name = chart.title;
+        metadata(chart.info, &item);
+        if (item.name.isEmpty()) item.name = chart.title;
         item.cell = {chart.anchorRow, chart.anchorCol};
         item.modelIndex = i;
         if (chart.part && chart.part->sourceSheet == source.part) {
@@ -282,6 +305,8 @@ void inventoryDrawings(const Workbook &book, qint32 sheet, const Ooxml::Package 
         item.key = QStringLiteral("image:%1").arg(i);
         item.cell = {image.anchorRow, image.anchorCol};
         item.modelIndex = i;
+        metadata(image.info, &item);
+        if (image.sourceSheet == source.part && image.sourceObject >= 0) nativeImages.insert(image.sourceObject, out->drawingObjects.size());
         out->drawingObjects.append(item);
     }
     bool incomplete = false;
@@ -291,6 +316,7 @@ void inventoryDrawings(const Workbook &book, qint32 sheet, const Ooxml::Package 
         else {
             Walker walk{book, sheet, *package, *out};
             walk.chartAnchors = nativeCharts;
+            walk.imageAnchors = nativeImages;
             walk.absoluteCharts = absoluteCharts;
             walk.sheetElements(*root);
             // DrawingML metadata takes precedence over a VML fallback.

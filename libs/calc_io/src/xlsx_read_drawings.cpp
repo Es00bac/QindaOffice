@@ -10,6 +10,7 @@
 #include "xlsx_read_xml.h"
 
 #include "xlsx_parts.h"
+#include "xlsx_drawing_info.h"
 
 #include "chart_data.h"
 #include "chart_xml.h"
@@ -279,6 +280,8 @@ void readSheetDrawings(const QString &packagePath, Workbook *wb, qint32 sheetInd
     const QHash<QString, QPair<QString, QString>> drawingRels =
         readRels(zip, relsPathFor(drawingPart));
     const Sheet &sheet = wb->sheetAt(sheetIndex);
+    const auto drawingTree = Ooxml::parseXml(drawingXml);
+    const auto drawingElements = drawingTree ? drawingTree->elements() : QList<const Ooxml::XmlElement *>{};
 
     // AGENT-NOTE (M66, D-075): only TOP-LEVEL anchors become charts and
     // pictures; an mc:AlternateContent (a slicer, a form control, a chart
@@ -317,6 +320,7 @@ void readSheetDrawings(const QString &packagePath, Workbook *wb, qint32 sheetInd
         const Anchor anchor = readAnchor(reader, kind);
         --depth; // readAnchor consumed the anchor's end tag
         if (!anchor.supported) continue; // the carry stage owns the whole group
+        const DrawingInfo info = topIndex >= 0 && topIndex < drawingElements.size() ? readDrawingInfo(*drawingElements.at(topIndex)) : DrawingInfo{};
         QSize size = anchorSize(anchor, sheet);
         if (!anchor.picRid.isEmpty()) {
             const QString mediaPart =
@@ -336,6 +340,9 @@ void readSheetDrawings(const QString &packagePath, Workbook *wb, qint32 sheetInd
             image.anchorCol = anchor.fromCol;
             image.widthPx = size.width();
             image.heightPx = size.height();
+            image.info = info;
+            image.sourceSheet = sheetPart;
+            image.sourceObject = topIndex;
             wb->images.append(image);
             modelled.append(topIndex);
             continue;
@@ -351,6 +358,7 @@ void readSheetDrawings(const QString &packagePath, Workbook *wb, qint32 sheetInd
         spec.anchorCol = anchor.fromCol;
         spec.offsetX = anchor.fromColOff / 9525;
         spec.offsetY = anchor.fromRowOff / 9525;
+        spec.info = info;
         if (size.isValid()) {
             spec.widthPx = size.width();
             spec.heightPx = size.height();
@@ -412,6 +420,7 @@ void readChartSheet(const QString &packagePath, Workbook *wb, qint32 sheetIndex,
     // A chart sheet's drawing holds one absolute anchor with the chart.
     ChartSpec spec;
     spec.sheet = sheetIndex;
+    if (const auto drawing = Ooxml::parseXml(drawingXml)) spec.info = readDrawingInfo(*drawing);
     QString chartRid;
     QXmlStreamReader reader(drawingXml);
     while (!reader.atEnd()) {

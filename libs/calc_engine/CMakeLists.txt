@@ -13,6 +13,7 @@
 # links Qt Widgets or the desktop archives (AGENTS.md rules 8/9); every
 # behavior here is testable offscreen.
 add_library(calc_engine STATIC
+    src/drawing_info.h src/drawing_info.cpp
     src/comment_threads.cpp src/comment_threads.h src/comment_threads_json.cpp
     src/cell.cpp
     src/cell.h

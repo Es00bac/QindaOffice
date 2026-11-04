@@ -34,6 +34,7 @@ QJsonObject chartToJson(const CalcEng::ChartSpec &chart)
         {QStringLiteral("offsetX"), chart.offsetX},         // M105 (D-122): the DrawingML chart and where it sits
         {QStringLiteral("offsetY"), chart.offsetY},
         {QStringLiteral("geometryEdited"), chart.geometryEdited},
+        {QStringLiteral("info"), CalcEng::drawingInfoToJson(chart.info)},
     };
     if (chart.part && chart.part->tree) {
         // The tree is the chart: recovered as written (an edit's undo history
@@ -72,6 +73,7 @@ CalcEng::ChartSpec chartFromJson(const QJsonObject &object)
     chart.offsetX = object.value(QStringLiteral("offsetX")).toInt(0);
     chart.offsetY = object.value(QStringLiteral("offsetY")).toInt(0);
     chart.geometryEdited = object.value(QStringLiteral("geometryEdited")).toBool(false);
+    chart.info = CalcEng::drawingInfoFromJson(object.value(QStringLiteral("info")).toObject());
     if (object.contains(QStringLiteral("part"))) {
         CalcEng::ChartPart part;
         part.tree = Ooxml::parseFragment(object.value(QStringLiteral("part")).toString());

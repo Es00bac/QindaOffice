@@ -19,9 +19,11 @@ struct InventoryObject {
     QString title;
     QString description;
     bool decorative = false;
+    bool metadataKnown = true;
     CellAddr cell; // invalid for absolute/unpositioned objects
     QString sourcePart;
     QList<int> sourcePath;
+    int sourceObject = -1;
     QString parentKey; // grouped children are separate inspection items, not top-level objects
     int modelIndex = -1; // chart/image list index, or -1 for an opaque object
 };
@@ -38,4 +40,7 @@ struct WorkbookInventory {
     QStringList warnings;
 };
 [[nodiscard]] WorkbookInventory workbookInventory(const Workbook &book);
+// Hydrate pre-metadata recovery records using their retained source identities
+// (or an unambiguous image-byte/anchor match). Never overwrite known edits.
+void hydrateDrawingInfo(Workbook *book, QStringList *warnings = nullptr);
 } // namespace QindaOffice::Calc::IO
