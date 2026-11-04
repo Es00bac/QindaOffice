@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Conversations are part of the rich clipboard, independent of cell values.
 // Preflight their replacement and author identities before any cell changes.
-#include "calc_paste.h"
+#include "cell_paste.h"
 #include <QCoreApplication>
 #include <QSet>
 #include <algorithm>
 
-namespace QindaOffice::Apps::QindaCalc {
+namespace QindaOffice::CalcTransfer {
 using namespace CalcEng;
 CommentThreads clipThreads(const CommentThreads &state, const CellRange &range)
 {
@@ -26,7 +26,7 @@ CommentThreads clipThreads(const CommentThreads &state, const CellRange &range)
     return out;
 }
 QString preparePasteThreads(const Sheet &sheet, const ClipBlock &clip, const CellRange &area,
-                             const PasteOptions &options, CommentThreads *result)
+                             const PasteOptions &options, CommentThreads *result, bool interfaceOnly)
 {
     *result = sheet.threadedComments();
     const auto parts = partsOf(options);
@@ -77,11 +77,11 @@ QString preparePasteThreads(const Sheet &sheet, const ClipBlock &clip, const Cel
         }
     }
     if (next == *result && !writesNotes) return {};
-    if (sheet.protection().isProtected() && sheet.protection().objects) return tr("Unprotect the sheet before pasting comments or notes.");
+    if (!interfaceOnly && sheet.protection().isProtected() && sheet.protection().objects) return tr("Unprotect the sheet before pasting comments or notes.");
     if (!next.managed && !next.sourcePart.isEmpty()) return tr("This worksheet's comment metadata is read-only.");
     if (const auto why = validateCommentThreads(next); !why.isEmpty()) return why;
     next.managed = true;
     *result = std::move(next);
     return {};
 }
-} // namespace QindaOffice::Apps::QindaCalc
+} // namespace QindaOffice::CalcTransfer

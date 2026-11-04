@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
+#include "cell_paste.h"
 
 // The QindaCalc document: a calc_engine Workbook behind the suite's Core::
 // Document interface (plan section 6.2). Loading/saving dispatches on the
@@ -44,9 +45,9 @@ namespace QindaOffice::Apps::QindaCalc {
 struct WorkbookSnapshot;
 struct StylePatch;
 struct BorderPlan;
-struct ClipBlock;       // M106 (D-123), calc_clip_block.h
-struct PasteOptions;
-struct PasteOutcome;
+using CalcTransfer::ClipBlock;
+using CalcTransfer::PasteOptions;
+using CalcTransfer::PasteOutcome;
 class CalcEditAccess;
 
 class SpreadsheetDocument final : public Core::Document {

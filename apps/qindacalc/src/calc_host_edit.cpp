@@ -47,7 +47,7 @@ void CalcHost::wireEditCommands()
         return kind == SpreadsheetItem::RowSelection ? ClipShape::Rows
             : kind == SpreadsheetItem::ColumnSelection ? ClipShape::Columns : ClipShape::Cells;
     };
-    // Several areas selected (Ctrl+click): Cut and Copy say no, Excel's refusal (M106, D-123).
+    // Cut needs adjacent cells. Copy accepts areas that collapse to a rectangle.
     const auto severalAreas = [this] {
         if (m_grid != nullptr && m_grid->isMultiSelection()) {
             showStatusMessage(tr("This action won't work on multiple selections."), 8000);
@@ -62,10 +62,10 @@ void CalcHost::wireEditCommands()
         cutRangeToClipboard(m_document, selection(), shapeOfSelection());
         refreshGrid();
     });
-    connect(action(QString::fromLatin1(ActionId::kEditCopy)), &ActionEntry::triggered, this, [this, shapeOfSelection, severalAreas] {
-        if (!severalAreas()) {
-            copyRangeToClipboard(m_document, selection(), shapeOfSelection());
-        }
+    connect(action(QString::fromLatin1(ActionId::kEditCopy)), &ActionEntry::triggered, this, [this, shapeOfSelection] {
+        QString error;
+        const auto areas = m_grid ? m_grid->selectionAreas() : QList<CalcEng::CellRange>{selection()};
+        if (!copyAreasToClipboard(m_document,areas,shapeOfSelection(),&error)) showStatusMessage(error,8000);
     });
     // Paste's enabled state follows the clipboard (CalcEditing::syncPaste).
     ActionEntry *paste = action(QString::fromLatin1(ActionId::kEditPaste));

@@ -73,8 +73,19 @@ void copyRangeToClipboard(SpreadsheetDocument *document, const CalcEng::CellRang
     if (!range.isValid()) {
         return;
     }
-    forgetCut();
-    publish(captureClip(*document, range, shape));
+    copyAreasToClipboard(document,{range},shape);
+}
+
+void copyBlockToClipboard(const ClipBlock &clip)
+{
+    if (clip.isEmpty()) return;
+    forgetCut(); auto copied = clip; copied.cut = false; publish(copied);
+}
+bool copyAreasToClipboard(SpreadsheetDocument *document, const QList<CalcEng::CellRange> &areas, ClipShape shape, QString *error)
+{
+    auto clip = CalcTransfer::captureAreas(*document->workbook(),document->activeSheet(),areas,shape,clipDocumentId(document),error);
+    if (clip.isEmpty()) return false;
+    copyBlockToClipboard(clip); return true;
 }
 
 void cutRangeToClipboard(SpreadsheetDocument *document, const CalcEng::CellRange &range, ClipShape shape)

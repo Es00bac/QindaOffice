@@ -6,6 +6,7 @@
 // leaves, and Excel's run-time error report.
 
 #include "calc_macros.h"
+#include "calc_clipboard.h"
 
 #include "calc_host.h"
 #include "calc_edit_access.h"
@@ -167,6 +168,9 @@ CalcVba::SessionUi CalcMacros::sessionUi()
     };
     ui.isSaved = [this] { return !m_host->spreadsheetDocument()->isDirty(); };
     ui.fullName = [this] { return documentPath(); };
+    ui.clipboardDocumentId = [this] { return clipDocumentId(m_host->spreadsheetDocument()); };
+    ui.clipboardWrite = [](const CalcTransfer::ClipBlock &clip) { copyBlockToClipboard(clip); };
+    ui.clipboardRead = [] { return clipboardBlock(); };
     ui.authorizeCells = [this](qint32 sheet, const QindaOffice::Calc::CellRange &range) {
         return m_host->spreadsheetDocument()->editAccess()->authorize(sheet, range).isEmpty();
     };

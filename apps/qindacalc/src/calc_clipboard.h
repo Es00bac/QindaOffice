@@ -28,6 +28,9 @@ class SpreadsheetDocument;
 // whole rows or columns (their heights / widths go along).
 void copyRangeToClipboard(SpreadsheetDocument *document, const CalcEng::CellRange &range,
                           ClipShape shape = ClipShape::Cells);
+bool copyAreasToClipboard(SpreadsheetDocument *, const QList<CalcEng::CellRange> &, ClipShape = ClipShape::Cells, QString *error = nullptr);
+// Publishes an already detached copy (VBA uses the same rich/HTML/text formats).
+void copyBlockToClipboard(const ClipBlock &);
 // Starts a pending move. The source stays intact until a successful Paste.
 void cutRangeToClipboard(SpreadsheetDocument *document, const CalcEng::CellRange &range,
                          ClipShape shape = ClipShape::Cells);

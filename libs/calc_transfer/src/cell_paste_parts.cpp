@@ -2,11 +2,11 @@
 // What each Paste Special choice brings (calc_paste.h) and the entries of the
 // Paste gallery and the Paste Options button.
 
-#include "calc_paste.h"
+#include "cell_paste.h"
 
 #include <QCoreApplication>
 
-namespace QindaOffice::Apps::QindaCalc {
+namespace QindaOffice::CalcTransfer {
 
 namespace {
 
@@ -95,4 +95,4 @@ QList<PasteChoice> pasteChoices()
     };
 }
 
-} // namespace QindaOffice::Apps::QindaCalc
+} // namespace QindaOffice::CalcTransfer

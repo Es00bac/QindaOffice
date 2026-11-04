@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-#include "calc_paste.h"
+#include "cell_paste.h"
 
 #include "parser.h"
 #include "range_math.h"
@@ -10,7 +10,7 @@
 
 #include <cmath>
 
-namespace QindaOffice::Apps::QindaCalc {
+namespace QindaOffice::CalcTransfer {
 
 using namespace CalcEng;
 
@@ -116,6 +116,14 @@ NodePtr movedRef(const NodePtr &node, qint32 dr, qint32 dc)
 NodePtr movedFormula(const NodePtr &ast, qint32 dr, qint32 dc)
 {
     return dr == 0 && dc == 0 ? ast : movedRef(ast, dr, dc);
+}
+
+void shiftFormulaText(QString &text, NodePtr &ast, qint32 dr, qint32 dc)
+{
+    if (text.isEmpty()) return;
+    const auto parsed = ast ? ast : parseFormula(text).root;
+    if (!parsed) return;
+    ast = movedFormula(parsed,dr,dc); text = nodeText(ast);
 }
 
 // The text a literal is typed as: a text that would read as something else
@@ -255,10 +263,57 @@ CellRange pasteArea(const ClipBlock &clip, const CellRange &target, const PasteO
     return {target.topLeft, {target.topLeft.row + rows * tilesRows - 1, target.topLeft.col + cols * tilesCols - 1}};
 }
 
+QString pasteClipRefusal(const Workbook &book, qint32 sheetIndex, const CellRange &target, const ClipBlock &clip,
+                         const PasteOptions &options, const QString &documentId, bool interfaceOnly)
+{
+    if (clip.isEmpty() || !target.isValid() || sheetIndex < 0 || sheetIndex >= book.sheetCount()) return tr("There is nothing to paste.");
+    if (clip.rows > Sheet::kMaxRows || clip.cols > Sheet::kMaxCols || qint64(clip.rows)*clip.cols > 4'000'000
+        || target.bottomRight.row >= Sheet::kMaxRows || target.bottomRight.col >= Sheet::kMaxCols) return tr("The pasted cells are outside the worksheet.");
+    if (clip.source.isValid() && (clip.source.bottomRight.row >= Sheet::kMaxRows || clip.source.bottomRight.col >= Sheet::kMaxCols))
+        return tr("The copied source addresses are invalid.");
+    if (!clip.sourceRows.isEmpty() || !clip.sourceCols.isEmpty()) {
+        const auto validAxis = [](const QList<qint32> &axis, qint32 count, qint32 limit) {
+            if (axis.size()!=count) return false;
+            qint32 last=-1; for (auto at : axis) { if (at<=last || at>=limit) return false; last=at; } return true;
+        };
+        if (!clip.source.isValid() || !validAxis(clip.sourceRows,clip.rows,Sheet::kMaxRows)
+            || !validAxis(clip.sourceCols,clip.cols,Sheet::kMaxCols)) return tr("The copied source addresses are invalid.");
+    }
+    const CellRange whole{{0,0},{clip.rows-1,clip.cols-1}};
+    for (const auto &r : clip.merges) if (!r.isValid() || !rangeContains(whole,r)) return tr("A copied merge is outside the copied cells.");
+    for (const auto &a : clip.arrays) if (!a.block.isValid() || !rangeContains(whole,a.block)) return tr("A copied array is outside the copied cells.");
+    for (const auto &r : clip.validations) if (!r.moreRanges.isEmpty() || !r.range.isValid() || !rangeContains(whole,r.range)) return tr("A copied validation is outside the copied cells.");
+    for (const auto &r : clip.condFormats) if (!r.moreRanges.isEmpty() || !r.range.isValid() || !rangeContains(whole,r.range)) return tr("A copied format rule is outside the copied cells.");
+    const auto parts = partsOf(options); const auto &sheet = book.sheetAt(sheetIndex);
+    if (sheet.isChartSheet()) return tr("A chart sheet has no cells to paste into.");
+    if (options.link && (clip.documentId != documentId || !clip.source.isValid())) return tr("Paste Link needs cells copied from this workbook.");
+    const auto area = pasteArea(clip,target,options);
+    if (!area.isValid() || area.bottomRight.row >= Sheet::kMaxRows || area.bottomRight.col >= Sheet::kMaxCols)
+        return tr("The pasted cells would run past the end of the sheet.");
+    if (area.cellCount() > 4'000'000) return tr("The paste exceeds the four-million-cell limit.");
+    for (const auto &merge : sheet.merges())
+        if (rangesOverlap(merge,area) && !rangeContains(area,merge) && (parts.contents || parts.merges || parts.otherFormats))
+            return tr("To do this, all the merged cells need to be the same size.");
+    if (parts.contents) {
+        for (const auto &pivot : sheet.pivots()) if (rangesOverlap(pivot.extent,area)) return tr("The pasted cells would change a PivotTable report.");
+        for (const auto &table : sheet.dataTables()) if (rangesOverlap(table.ref,area) && !rangeContains(area,table.ref)) return tr("Cannot change part of a data table.");
+        if (area.cellCount() <= 100000) {
+            for (qint32 r=area.topLeft.row;r<=area.bottomRight.row;++r) for (qint32 c=area.topLeft.col;c<=area.bottomRight.col;++c)
+                if (const auto block=book.arrayBlockAt(sheetIndex,{r,c}); block && !rangeContains(area,*block)) return tr("You can't change part of an array.");
+        } else for (auto it = sheet.cells().cbegin(); it != sheet.cells().cend(); ++it)
+            if (it.value().isArrayAnchor() && rangesOverlap(it.value().arrayRange,area) && !rangeContains(area,it.value().arrayRange))
+                return tr("You can't change part of an array.");
+    }
+    CommentThreads threads;
+    return preparePasteThreads(sheet,clip,area,options,&threads,interfaceOnly);
+}
+
 PasteOutcome pasteClipInto(Workbook &book, qint32 sheetIndex, const CellRange &target, const ClipBlock &clip,
-                           const PasteOptions &options, const QString &documentId)
+                           const PasteOptions &options, const QString &documentId, bool interfaceOnly)
 {
     PasteOutcome outcome;
+    outcome.refusal = pasteClipRefusal(book,sheetIndex,target,clip,options,documentId,interfaceOnly);
+    if (!outcome.refusal.isEmpty()) return outcome;
     if (clip.isEmpty() || !target.isValid()) {
         outcome.refusal = tr("There is nothing to paste.");
         return outcome;
@@ -283,7 +338,7 @@ PasteOutcome pasteClipInto(Workbook &book, qint32 sheetIndex, const CellRange &t
     }
 
     CommentThreads pastedThreads;
-    if (const auto why = preparePasteThreads(sheet, clip, area, options, &pastedThreads); !why.isEmpty()) {
+    if (const auto why = preparePasteThreads(sheet, clip, area, options, &pastedThreads, interfaceOnly); !why.isEmpty()) {
         outcome.refusal = why;
         return outcome;
     }
@@ -323,8 +378,7 @@ PasteOutcome pasteClipInto(Workbook &book, qint32 sheetIndex, const CellRange &t
                         continue;
                     }
                     if (parts.contents) {
-                        const CellAddr from{clip.source.isValid() ? clip.source.topLeft.row + r : 0,
-                                            clip.source.isValid() ? clip.source.topLeft.col + c : 0};
+                        const CellAddr from = clip.source.isValid() ? clip.sourceCell(r,c) : CellAddr{0,0};
                         if (link) {
                             const QString text = QStringLiteral("=%1!%2").arg(quotedSheetName(clip.sheetName), addrText(from, true, true));
                             book.setCellInput(sheetIndex, dest, text);
@@ -398,13 +452,28 @@ PasteOutcome pasteClipInto(Workbook &book, qint32 sheetIndex, const CellRange &t
             }
             if (parts.conditional && known) {
                 for (CondFormatRule rule : clip.condFormats) {
+                    const auto local = rule.range.topLeft;
                     rule.range = place(rule.range);
+                    if (clip.source.isValid() && !clip.cut) {
+                        const auto from = clip.sourceCell(local.row,local.col);
+                        const auto dr = rule.range.topLeft.row-from.row, dc = rule.range.topLeft.col-from.col;
+                        shiftFormulaText(rule.formula,rule.ast,dr,dc); shiftFormulaText(rule.formula2,rule.ast2,dr,dc);
+                        for (auto &threshold : rule.thresholds) if (threshold.type==CfThreshold::Type::Formula) {
+                            NodePtr ast; shiftFormulaText(threshold.value,ast,dr,dc);
+                        }
+                    }
                     addedConditional.append(rule);
                 }
             }
             if (parts.validation && known) {
                 for (ValidationRule rule : clip.validations) {
+                    const auto local = rule.range.topLeft;
                     rule.range = place(rule.range);
+                    if (clip.source.isValid() && !clip.cut) {
+                        const auto from = clip.sourceCell(local.row,local.col);
+                        const auto dr = rule.range.topLeft.row-from.row, dc = rule.range.topLeft.col-from.col;
+                        shiftFormulaText(rule.formula1,rule.ast1,dr,dc); shiftFormulaText(rule.formula2,rule.ast2,dr,dc);
+                    }
                     addedValidations.append(rule);
                 }
             }
@@ -428,7 +497,8 @@ PasteOutcome pasteClipInto(Workbook &book, qint32 sheetIndex, const CellRange &t
                     NodePtr formula = parseFormula(array.formula).root;
                     const CellRange block = translatedRange(array.block, origin.row, origin.col);
                     if (formula && clip.source.isValid() && !clip.cut) {
-                        formula = movedFormula(formula, origin.row - clip.source.topLeft.row, origin.col - clip.source.topLeft.col);
+                        const auto from = clip.sourceCell(array.block.topLeft.row,array.block.topLeft.col);
+                        formula = movedFormula(formula, block.topLeft.row - from.row, block.topLeft.col - from.col);
                     }
                     if (formula) {
                         book.installArrayFormula(sheetIndex, block, formula, nodeText(formula));
@@ -458,4 +528,4 @@ PasteOutcome pasteClipInto(Workbook &book, qint32 sheetIndex, const CellRange &t
     return outcome;
 }
 
-} // namespace QindaOffice::Apps::QindaCalc
+} // namespace QindaOffice::CalcTransfer

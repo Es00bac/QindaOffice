@@ -5,6 +5,61 @@ Durable cross-cutting choices, newest first. Each entry: context, decision,
 consequences. For desktop-level architecture see
 `container-wm/docs/wiki/adr/`.
 
+## D-141: Shared cell transfer and nonadjacent Copy (M106/M114 follow-up)
+
+**Date:** 2026-11-04 · **Status:** implemented component; full parity remains open.
+
+**Context.** The desktop had a rich detached clipboard while VBA reread live
+source cells and copied only values/formulas and style IDs. VBA Paste Special
+omitted modes and operations, and both paths refused separated Copy selections.
+
+**Decision.** `calc_transfer` owns the detached ClipBlock, capture, projection,
+preflight and Paste Special operations over calc_engine. It has no application,
+Quick or desktop dependency. The application owns document identity, system
+clipboard/HTML/JSON, authorization and Undo. VBA owns macro consent, UDF guards,
+worksheet authorization and events. Both use the same transfer engine; UI-only
+protection is passed explicitly from an authorized VBA session.
+
+Copy collapses the selected row and column bands only if their Cartesian
+product is entirely selected, following
+[Microsoft's multiple-selection rule](https://learn.microsoft.com/en-us/troubleshoot/microsoft-365-apps/excel/command-cannot-be-used-on-selections).
+Thus A1,C1,A3,C3 produces a 2-by-2 block, while adding B2 refuses before replacing
+the clipboard. Original row/column maps remain alongside the compacted cells,
+so relative formulas, legacy arrays, conditional-format/validation formulas
+and Paste Link use each actual source address. Styles, rich text, notes,
+conversation identities, links, rules, merges and dimensions travel through the
+existing rich model. JSON version 5 carries validated increasing source maps
+and still reads versions 3/4; text and HTML remain available to other programs.
+
+VBA Copy without Destination stores a detached snapshot and publishes the same
+system clipboard formats as the UI. Paste reads the current system clipboard
+in an application session, or the detached snapshot in a headless session.
+All twelve [Paste types](https://learn.microsoft.com/en-us/office/vba/api/excel.xlpastetype),
+the five [arithmetic choices](https://learn.microsoft.com/en-us/office/vba/api/excel.xlpastespecialoperation),
+SkipBlanks and Transpose are accepted. UDFs cannot mutate the clipboard.
+Array/data-table/PivotTable/merge/comment refusals and caller authorization
+precede the mutation snapshot; formatting-only pastes do not fire cell-change
+events. Valid source and destination geometry are bounded before indexing.
+
+Same-sheet VBA Cut now uses the block-move engine, preserving dependent
+references and annotations and checking source authorization. Cut still
+requires adjacent cells, as specified by
+[Range.Cut](https://learn.microsoft.com/en-us/office/vba/api/excel.range.cut).
+Cross-sheet/workbook Cut and consuming a pending system-clipboard cut from VBA
+remain required integration work. Multi-area destination paste, structural
+edits, name authoring and the other D-139 follow-ups remain open. The detached
+model remains bounded to four million cells; whole-line sparse transfer and
+filtered-copy visibility need further parity work.
+
+The broader comment regression also corrected a stale protection test: object
+protection remains active when only Contents is disabled. A reply-delete
+callback now captures root-owned objects before removing its delegate, avoiding
+invalid QML id lookup after synchronous deletion.
+
+**Verification.** Real VBA, system-clipboard and existing paste/fill/group/
+comment/macro/window tests exercise the shared implementation. See
+[the gates](verification.md#m106m114-shared-transfer-gates-d-141).
+
 ## D-140: VBA selections with an independent active cell (M114 follow-up)
 
 **Date:** 2026-11-04 · **Status:** implemented; the full parity program remains open.

@@ -168,7 +168,7 @@ private slots:
             "r.Copy Range(\"F1\")\nDebug.Print Err.Number\nErr.Clear\n"
             "r.Delete\nDebug.Print Err.Number\nOn Error GoTo 0"))));
         QCOMPARE(f.run(), (QStringList{QStringLiteral("$C$2"), QStringLiteral("TrueFalseTrue"), QStringLiteral(" 6 "),
-            QStringLiteral(" 1004 "), QStringLiteral("General"), QStringLiteral(" 1004 "), QStringLiteral(" 1004 ")}));
+            QStringLiteral(" 1004 "), QStringLiteral("General"), QStringLiteral(" 0 "), QStringLiteral(" 1004 ")}));
         QCOMPARE(f.cell(0,16383), Calc::Value(17179869184.0));
         QCOMPARE(f.wb.sheetAt(0).columnWidth(0), 145.0); QCOMPARE(f.wb.sheetAt(0).columnWidth(2), 145.0);
         QCOMPARE(f.wb.sheetAt(0).rowHeight(0), 25.0 / (72.0/96.0)); QCOMPARE(f.wb.sheetAt(0).rowHeight(1), 25.0 / (72.0/96.0));

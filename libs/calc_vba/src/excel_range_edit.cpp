@@ -140,49 +140,8 @@ void RangeObject::copyTo(const Calc::Sheet *target, const Calc::CellAddr &at, in
 Value RangeObject::invokeEdit(Vba::Interpreter &vm, const QString &name, const Args &args)
 {
     Calc::Sheet &s = sheet();
-    if (name == QLatin1String("COPY") || name == QLatin1String("CUT")) {
-        const bool cut = name == QLatin1String("CUT");
-        const ArgList a(args, {QStringLiteral("DESTINATION")});
-        if (a.has(0)) {
-            const auto [destSheet, destRange] = m_st->rangeArg(a.at(0), sheetPtr());
-            copyTo(destSheet, destRange.topLeft, CopyFormulas | CopyFormats | (cut ? CopyAsCut : 0));
-            if (cut && !(destSheet == sheetPtr() && destRange.topLeft == m_range.topLeft)) {
-                // What the move left behind is empty (cells the paste covered stay).
-                const Calc::CellRange moved{destRange.topLeft, {destRange.topLeft.row + m_range.bottomRight.row - m_range.topLeft.row,
-                                                                destRange.topLeft.col + m_range.bottomRight.col - m_range.topLeft.col}};
-                for (qint32 r = m_range.topLeft.row; r <= m_range.bottomRight.row; ++r) {
-                    for (qint32 c = m_range.topLeft.col; c <= m_range.bottomRight.col; ++c) {
-                        if (destSheet == sheetPtr() && moved.contains({r, c})) continue;
-                        m_st->wb->setCellValue(sheetIndex(), {r, c}, Calc::Value());
-                        s.setStyleIdAt({r, c}, 0);
-                    }
-                }
-            }
-        } else {
-            m_st->clip = {sheetPtr(), m_range, cut};
-        }
-        return Value::boolean(true);
-    }
-    if (name == QLatin1String("PASTESPECIAL")) {
-        const ArgList a(args, {QStringLiteral("PASTE"), QStringLiteral("OPERATION"), QStringLiteral("SKIPBLANKS"), QStringLiteral("TRANSPOSE")});
-        if (!m_st->clip.sheet) raise(1004, QStringLiteral("PasteSpecial method of Range class failed: nothing was copied"));
-        if (a.has(1) && vm.scalar(a.at(1)).toLong() != -4142) raise(1004, QStringLiteral("Paste Special operations are not available in QindaCalc macros"));
-        if ((a.has(2) && vm.scalar(a.at(2)).toBool()) || (a.has(3) && vm.scalar(a.at(3)).toBool()))
-            raise(1004, QStringLiteral("Paste Special's Skip Blanks and Transpose are not available in QindaCalc macros"));
-        const qint64 paste = a.has(0) ? vm.scalar(a.at(0)).toLong() : -4104;
-        int what = 0;
-        switch (paste) {
-        case -4104: what = CopyFormulas | CopyFormats; break;              // xlPasteAll
-        case -4163: what = CopyValues; break;                              // xlPasteValues
-        case -4122: what = CopyFormats; break;                             // xlPasteFormats
-        case -4123: what = CopyFormulas; break;                            // xlPasteFormulas
-        case 12: what = CopyValues | CopyFormats; break;                   // values and number formats
-        default: raise(1004, QStringLiteral("This Paste Special option is not available in QindaCalc macros"));
-        }
-        RangeObject source(m_st, m_st->clip.sheet, m_st->clip.range);
-        source.copyTo(sheetPtr(), m_range.topLeft, what);
-        return {};
-    }
+    if (name == QLatin1String("COPY") || name == QLatin1String("CUT") || name == QLatin1String("PASTESPECIAL"))
+        return transfer(vm,name,args);
     if (name == QLatin1String("MERGE") || name == QLatin1String("UNMERGE")) {
         m_st->beforeChange(sheetPtr(), m_range, false);
         for (const Calc::CellRange &merge : QList<Calc::CellRange>(s.merges())) {

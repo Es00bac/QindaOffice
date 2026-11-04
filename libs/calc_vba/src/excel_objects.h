@@ -52,6 +52,8 @@ public:
     // unchanged like a cut), computed values only, and the formats.
     enum CopyWhat { CopyFormulas = 1, CopyValues = 2, CopyFormats = 4, CopyAsCut = 8 };
     void copyTo(const Calc::Sheet *sheet, const Calc::CellAddr &at, int what);
+    void pasteBlock(const CalcTransfer::ClipBlock &, const CalcTransfer::PasteOptions &);
+    Value transfer(Vba::Interpreter &, const QString &, const Args &);
     Value sort(const Args &args);
     Value autoFilter(const Args &args);
     Value find(const Args &args, bool next, bool previous);

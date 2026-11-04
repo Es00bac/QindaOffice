@@ -111,7 +111,7 @@ FillOutcome SpreadsheetDocument::autoFill(const FillRequest &request)
     const qint32 whole = count / unit;
     const qint32 rest = count % unit;
     const auto paste = [&](const CellAddr &origin, const ClipBlock &piece) {
-        return pasteClipInto(m_workbook, m_activeSheet, {origin, origin}, piece, copy, ClipBlock::idOf(this));
+        return pasteClipInto(m_workbook, m_activeSheet, {origin, origin}, piece, copy, clipDocumentId(this));
     };
     bool ok = true;
     QString why;

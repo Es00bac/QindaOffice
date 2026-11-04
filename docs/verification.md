@@ -7604,3 +7604,58 @@ Main-window structural fixtures and action/menu identities remain unchanged.
 
 Multi-area copy/paste, structural operations, name authoring and the other
 D-139 follow-ups remain required, alongside the full Excel parity program.
+
+## M106/M114 Shared transfer gates (D-141)
+
+Fourteen selected suites passed across the broad and focused 2026-11-04 runs.
+The broad run is `/tmp/qindacalc-transfer-full-gates.log`; its two outdated
+expectations were corrected and both affected suites passed in
+`/tmp/qindacalc-transfer-ui-final-gates.log`. The final six-suite copy/paste/API
+run passed in `/tmp/qindacalc-transfer-final-gates.log`, and the final four-suite
+API run passed in `/tmp/qindacalc-transfer-api-final-gates.log` after adding
+pending-cut sheet identity and worksheet-function clipboard checks.
+
+Builds inherited MAKEOPTS unchanged (`-j24 -l24`); parallel tests used matching
+job/load limits. All windows ran offscreen/software. No installation, live
+session launch, voice or model worker was used. The standalone VBA transfer
+test's link line contains calc_vba, calc_transfer, calc_engine, office_chart,
+office_ooxml and vba_runtime archives; its Qt libraries are Test/Core/Gui and
+Gui's DBus dependency, with no Quick or desktop archive dependency.
+
+- `tst_calc_vba_transfer`: Microsoft's nonadjacent 2-by-2 example, invalid
+  hole-shaped copies, detached values after a source edit, per-cell formula
+  offsets, all twelve named Paste types, Add/Subtract/Multiply/Divide,
+  SkipBlanks, Transpose and overlapping source/destination copies. Comments,
+  formatting, number-format-only modes, column widths and validation use the
+  shared model. Partial arrays refuse before history; trusted UI-only macros
+  can paste comments. Same-sheet Cut moves formulas referencing its source
+  and the source annotation. UDF clipboard writes refuse. A cut cannot retarget
+  a deleted/recreated sheet.
+- `tst_calc_copy_areas_ui`: the real Copy action publishes a compact rich,
+  HTML and display-text block. Formatted 4.00 remains display text, while
+  formulas, note/style metadata, validation/conditional-format formulas and
+  Paste Link use original source coordinates. Paste and Undo preserve the
+  unselected gap. Source-map order/length errors refuse; versions 3/4 still
+  read. VBA Copy publishes to the system clipboard, UI Paste consumes it,
+  and VBA Paste reads replacement clipboard text in one macro Undo step.
+- `tst_calc_paste_ui`, `tst_calc_clip_html_ui`, `tst_calc_fill_ui`,
+  `tst_calc_edit_ui`, `tst_calc_group_ui` and `tst_calc_review_ui`: existing
+  Paste Special, rich/HTML/text, fill, block edits, grouped edits and comment
+  regressions after extracting the shared engine. The old comment test now
+  checks that object-only protection persists until Unprotect. Comment-dialog
+  tests fail on ReferenceError and verify reply deletion after its delegate
+  disappears.
+- `tst_calc_vba`, `tst_calc_vba_areas`, `tst_calc_vba_protection`,
+  `tst_calc_macros_ui`, `tst_calc_ui` and `tst_calc_menu_export`: existing
+  runtime, areas, protection, macro-consent/Stop, structural fixtures, squeeze
+  and desktop menu validation.
+
+Inspected `M106-multi-area-copy-1280.png` and the final narrow/light resolved
+comment capture in `/home/cabewse/scratch/qqo/xl/review`: compacted destination,
+retained source/gap, copied fill/border/number format/note indicator, formula
+recalculation, comment state and reachable controls. Existing comment captures
+and tests cover both themes and widths. No action ID or ribbon layout changed.
+
+Multi-area destination paste, cross-sheet/workbook Cut, pending system-cut
+consumption from VBA, sparse whole-line transfer, filtered-copy visibility,
+structural range tracking and the remaining parity milestones stay open.

@@ -8,6 +8,7 @@ add_subdirectory(vba_runtime)
 # The DrawingML chart stack (M105, D-122): model, reader, painter and editor.
 add_subdirectory(office_chart)
 add_subdirectory(calc_engine)
+add_subdirectory(calc_transfer)
 # M114 (D-131): Excel's object model for VBA over calc_engine.
 add_subdirectory(calc_vba)
 add_subdirectory(calc_io)

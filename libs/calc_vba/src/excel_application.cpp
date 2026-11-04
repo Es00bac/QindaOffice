@@ -137,7 +137,7 @@ Value ApplicationObject::invoke(Vba::Interpreter &vm, const QString &name, const
     if (name == QLatin1String("CURSOR")) return Value::longValue(-4143);    // xlDefault
     if (name == QLatin1String("VERSION")) return Value::string(QStringLiteral("16.0"));
     if (name == QLatin1String("NAME")) return Value::string(QStringLiteral("QindaCalc"));
-    if (name == QLatin1String("CUTCOPYMODE")) return Value::longValue(!st.clip.sheet ? 0 : st.clip.cut ? 2 : 1);
+    if (name == QLatin1String("CUTCOPYMODE")) return Value::longValue(st.clip.cut ? 2 : st.clip.copy ? 1 : 0);
     if (name == QLatin1String("VOLATILE")) return {}; // read from the code when the functions are loaded
     if (name == QLatin1String("CALLER")) {
         if (st.callerSheet < 0) raise(1004, QStringLiteral("Application.Caller is a cell only inside a function used in a cell"));

@@ -19,6 +19,7 @@ add_library(calc_vba STATIC
     src/excel_workbook_protection.cpp
     src/excel_range.cpp
     src/excel_range_areas.cpp
+    src/excel_range_transfer.cpp
     src/excel_range_data.cpp
     src/excel_range_edit.cpp
     src/excel_range_format.cpp
@@ -35,6 +36,6 @@ target_include_directories(calc_vba
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/src>
 )
 
-target_link_libraries(calc_vba PUBLIC calc_engine vba_runtime Qt6::Core)
+target_link_libraries(calc_vba PUBLIC calc_engine calc_transfer vba_runtime Qt6::Core)
 
 qqo_set_strict_warnings(calc_vba)

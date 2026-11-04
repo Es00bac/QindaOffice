@@ -300,13 +300,12 @@ qt_add_qml_module(qindacalc_app
         src/calc_table_look.cpp src/calc_table_look.h
         # M106 (D-123): everyday editing — Paste Special and the clipboard's
         # blocks (JSON, HTML, text).
-        src/calc_clip_threads.cpp src/calc_clip_block.cpp src/calc_clip_block.h
+        src/calc_clip_block.cpp src/calc_clip_block.h
         src/calc_clip_json.cpp
         src/calc_clip_html.cpp
         src/calc_clip_html_parse.cpp
         src/calc_clip_css.cpp src/calc_clip_css.h
-        src/calc_paste.cpp src/calc_paste.h
-        src/calc_paste_parts.cpp
+        src/calc_paste.h
         src/calc_paste_ops.cpp
         src/calc_custom_lists.cpp src/calc_custom_lists.h
         src/calc_fill_ops.cpp src/calc_fill_ops.h
@@ -344,7 +343,7 @@ qt_add_qml_module(qindacalc_app
     QML_FILES ${qindacalc_qml}
 )
 target_include_directories(qindacalc_app PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
-target_link_libraries(qindacalc_app PUBLIC office_quick office_quickplugin office_ai office_aiplugin calc_io calc_vba KF6::SonnetCore)
+target_link_libraries(qindacalc_app PUBLIC office_quick office_quickplugin office_ai office_aiplugin calc_io calc_vba calc_transfer KF6::SonnetCore)
 target_link_libraries(qindacalc_app PRIVATE Qt6::Concurrent)
 target_compile_definitions(qindacalc_app PRIVATE QT_NO_CAST_FROM_ASCII)
 if(QQO_WITH_CHARTS)

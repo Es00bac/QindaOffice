@@ -145,7 +145,7 @@ FillOutcome SpreadsheetDocument::fillAcrossSheets(const CellRange &range, int wh
         if (s == active) {
             continue;
         }
-        const PasteOutcome result = pasteClipInto(m_workbook, s, {range.topLeft, range.topLeft}, clip, options, ClipBlock::idOf(this));
+        const PasteOutcome result = pasteClipInto(m_workbook, s, {range.topLeft, range.topLeft}, clip, options, clipDocumentId(this));
         if (!result.ok) {
             restoreSnapshot(&m_workbook, before);
             out.refusal = result.refusal;

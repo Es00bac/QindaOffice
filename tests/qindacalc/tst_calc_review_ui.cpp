@@ -113,6 +113,9 @@ private slots:
         protection.enabled = false;
         scene.doc->workbook()->sheetAt(0).setProtection(protection);
         scene.doc->clearAreas({{{2, 1}, {2, 1}}}, App::ClearWhat::Notes);
+        QCOMPARE(state(scene).comments.size(), 2); // object-only protection remains in force
+        QVERIFY(scene.doc->unprotectSheet(QString()));
+        scene.doc->clearAreas({{{2, 1}, {2, 1}}}, App::ClearWhat::Notes);
         QVERIFY(state(scene).comments.isEmpty());
         scene.doc->undoStack()->undo();
         QCOMPARE(state(scene).comments.first().id, root);
@@ -314,6 +317,7 @@ private slots:
     }
     void commentsDialog()
     {
+        QTest::failOnWarning(QRegularExpression(QStringLiteral(".*ReferenceError.*")));
         QFETCH(int, width);
         QFETCH(QString, preset);
         Scene scene(QSize(width, 800));

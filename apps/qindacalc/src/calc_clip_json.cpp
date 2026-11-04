@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // A ClipBlock as application/x-qindacalc-cells (calc_clip_block.h): the JSON
-// that carries a copy between QindaCalc windows and processes, version 4 (reads version 3 too).
+// that carries a copy between QindaCalc windows and processes, version 5 (reads versions 3 and 4 too).
 // The clipboard is input from outside the process: every size and index is
 // checked before it is used, and a payload that does not fit is no clip.
 
@@ -22,7 +22,7 @@ using namespace CalcEng;
 
 namespace {
 
-constexpr int kVersion = 4;
+constexpr int kVersion = 5;
 constexpr qint64 kMaxCells = 4'000'000;
 
 QJsonObject valueToJson(const Value &value)
@@ -82,6 +82,12 @@ QByteArray clipToJson(const ClipBlock &clip)
     root.insert(QStringLiteral("sheet"), clip.sheetName);
     if (clip.source.isValid()) {
         root.insert(QStringLiteral("src"), rangeToJson(clip.source));
+    }
+    if (!clip.sourceRows.isEmpty()) {
+        QJsonArray rows, cols;
+        for (qint32 r : clip.sourceRows) rows.append(r);
+        for (qint32 c : clip.sourceCols) cols.append(c);
+        root.insert(QStringLiteral("sourceRows"),rows); root.insert(QStringLiteral("sourceCols"),cols);
     }
     root.insert(QStringLiteral("nr"), clip.rows);
     root.insert(QStringLiteral("nc"), clip.cols);
@@ -177,7 +183,7 @@ ClipBlock clipFromJson(const QByteArray &json)
     }
     const QJsonObject root = document.object();
     const int version = root.value(QStringLiteral("v")).toInt();
-    if (version != kVersion && version != 3) {
+    if (version != kVersion && version != 4 && version != 3) {
         return clip;
     }
     const qint64 rows = root.value(QStringLiteral("nr")).toInt();
@@ -194,6 +200,21 @@ ClipBlock clipFromJson(const QByteArray &json)
     }
     clip.rows = qint32(rows);
     clip.cols = qint32(cols);
+    if (root.contains(QStringLiteral("sourceRows")) || root.contains(QStringLiteral("sourceCols"))) {
+        const auto axis = [](const QJsonValue &value, qint32 count, qint32 limit, QList<qint32> *out) {
+            const auto entries = value.toArray(); if (entries.size()!=count) return false;
+            qint32 previous=-1;
+            for (const auto &entry : entries) {
+                const auto at=entry.toInt(-1);
+                if (!entry.isDouble() || entry.toDouble()!=at || at<=previous || at>=limit) return false;
+                out->append(at); previous=at;
+            }
+            return true;
+        };
+        if (version<5 || !clip.source.isValid() || !axis(root.value(QStringLiteral("sourceRows")),clip.rows,Sheet::kMaxRows,&clip.sourceRows)
+            || !axis(root.value(QStringLiteral("sourceCols")),clip.cols,Sheet::kMaxCols,&clip.sourceCols)
+            || clip.sourceCell(0,0)!=clip.source.topLeft || clip.sourceCell(clip.rows-1,clip.cols-1)!=clip.source.bottomRight) return {};
+    }
     clip.shape = ClipShape(qBound(0, root.value(QStringLiteral("shape")).toInt(), 2));
     clip.formatsKnown = root.value(QStringLiteral("fk")).toBool(true);
     clip.cut = root.value(QStringLiteral("cut")).toBool(false);

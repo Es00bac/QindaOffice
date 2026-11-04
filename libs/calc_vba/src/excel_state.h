@@ -74,10 +74,14 @@ struct SessionState : std::enable_shared_from_this<SessionState> {
     void pruneEditRangeGrants();
 
     struct Clip {
-        const Calc::Sheet *sheet = nullptr;
+        QUuid sheetIdentity; // pending Cut never retargets a deleted/recreated sheet
         Calc::CellRange range;
         bool cut = false;
+        std::shared_ptr<const CalcTransfer::ClipBlock> copy;
     } clip;
+    [[nodiscard]] QString clipboardDocumentId() const {
+        return ui.clipboardDocumentId ? ui.clipboardDocumentId() : QString::number(quintptr(wb));
+    }
     // The last Find, for FindNext / FindPrevious.
     struct Search {
         QString what;

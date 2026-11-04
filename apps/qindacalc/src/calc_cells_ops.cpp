@@ -118,7 +118,7 @@ bool SpreadsheetDocument::insertClipCells(const ClipBlock &clip, const CellAddr 
     }
     const WorkbookSnapshot before = takeSnapshot(m_workbook, m_activeSheet);
     applyCellShift(m_workbook, edit);
-    const PasteOutcome outcome = pasteClipInto(m_workbook, m_activeSheet, {at, at}, clip, options, ClipBlock::idOf(this));
+    const PasteOutcome outcome = pasteClipInto(m_workbook, m_activeSheet, {at, at}, clip, options, clipDocumentId(this));
     if (!outcome.ok) {
         restoreSnapshot(&m_workbook, before);
         emit editRefused(outcome.refusal);

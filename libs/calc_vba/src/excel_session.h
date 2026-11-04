@@ -22,6 +22,7 @@
 
 #include "vba_interpreter.h"
 #include "workbook.h"
+#include "cell_paste.h"
 
 #include <QString>
 
@@ -46,6 +47,9 @@ struct SessionUi {
     std::function<bool()> save;                           // ThisWorkbook.Save
     std::function<bool()> isSaved;                        // the document has no unsaved changes
     std::function<QString()> fullName;                    // the file's path ("" when unsaved)
+    std::function<QString()> clipboardDocumentId;
+    std::function<void(const CalcTransfer::ClipBlock &)> clipboardWrite;
+    std::function<CalcTransfer::ClipBlock()> clipboardRead;
     // Optional document-session range authorization, including password prompts.
     // False refuses before mutation. No callback: passwordless definitions only.
     std::function<bool(qint32 sheet, const Calc::CellRange &)> authorizeCells;

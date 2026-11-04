@@ -102,7 +102,7 @@ endforeach()
 # Paste gallery, the clipboard's HTML and text (tst_calc_paste_ui); AutoFill and
 # the Fill menu, Insert / Delete Cells and drag and drop, multi-area selections,
 # Go To, Find and Replace, the Clear menu and sheet grouping.
-foreach(name IN ITEMS tst_calc_paste_ui tst_calc_clip_html_ui tst_calc_fill_ui tst_calc_edit_ui tst_calc_group_ui tst_calc_edit_grabs)
+foreach(name IN ITEMS tst_calc_paste_ui tst_calc_clip_html_ui tst_calc_fill_ui tst_calc_edit_ui tst_calc_group_ui tst_calc_edit_grabs tst_calc_copy_areas_ui)
     add_executable(${name} ${name}.cpp calc_test_support.h calc_m78_support.h)
     target_link_libraries(${name} PRIVATE qindacalc_app qindacalc_appplugin Qt6::Test)
     target_include_directories(${name} PRIVATE ${PROJECT_SOURCE_DIR}/apps ${PROJECT_SOURCE_DIR}/tests)

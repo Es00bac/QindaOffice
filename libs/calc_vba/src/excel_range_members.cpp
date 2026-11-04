@@ -95,7 +95,7 @@ Value RangeObject::invoke(Vba::Interpreter &vm, const QString &name, const Args 
         return args.isEmpty() ? Value::object(collection) : collection->defaultGet(vm, args);
     }
     if (m_areas.size() > 1) {
-        static const QSet<QString> rectangular{QStringLiteral("INSERT"), QStringLiteral("DELETE"), QStringLiteral("COPY"),
+        static const QSet<QString> rectangular{QStringLiteral("INSERT"), QStringLiteral("DELETE"),
             QStringLiteral("CUT"), QStringLiteral("PASTESPECIAL"), QStringLiteral("SORT"), QStringLiteral("AUTOFILTER"),
             QStringLiteral("MERGE"), QStringLiteral("UNMERGE"), QStringLiteral("MERGECELLS"), QStringLiteral("NAME")};
         if (rectangular.contains(name)) (void)range();

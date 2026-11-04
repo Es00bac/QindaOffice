@@ -1586,3 +1586,37 @@ area topology/order, mixed formatting/Text/geometry getters, whole-line style
 inheritance and held coordinates following structural edits. Operations that
 still require one rectangle refuse before mutation. These remain required
 parity work alongside Record Macro, form controls and the other M114 follow-ups.
+
+
+### Nonadjacent Copy and shared VBA Paste Special (D-141)
+
+Copy accepts separated selections that become one rectangle when unused rows
+and columns are removed. For example, A1,C1,A3,C3 copies as a 2-by-2 block.
+Selections with holes in that layout refuse and leave the clipboard intact.
+Cut requires adjacent cells. The copied block keeps original cell addresses,
+so Paste Link and copied formulas still refer to the correct source positions.
+Rich clipboard version 5 carries those mappings; older versions 3/4 still read.
+
+VBA uses the same capture and Paste Special engine as the desktop:
+
+```vb
+Range("A1,C1,A3,C3").Copy
+Range("F5").PasteSpecial Paste:=xlPasteValues, Transpose:=True
+Range("J5").PasteSpecial Operation:=xlPasteSpecialOperationAdd, SkipBlanks:=True
+```
+
+A copy is a detached snapshot. Changing the original cells afterward does not
+change its copied constants. Copy without Destination also publishes rich data,
+formatted HTML and display text to the system clipboard; VBA Paste reads the
+current clipboard, including data copied by other applications. All twelve
+native Paste types are available, along with Add/Subtract/Multiply/Divide,
+SkipBlanks and Transpose. Notes, conversations, validation, conditional formats,
+rich text, merges, dimensions and style parts use the existing desktop behavior.
+
+Pastes check destination geometry, array/data-table/PivotTable boundaries,
+merges, comments and cell permissions before creating their macro Undo step.
+Same-sheet VBA Cut uses the structural move engine so formulas referencing the
+moved cells and their annotations follow. Multi-area destination paste,
+cross-sheet/workbook Cut and pending system-cut consumption from VBA remain
+required work. Large transfers are bounded to four million cells; sparse
+whole-line transfers and filtered-copy visibility also remain to be completed.

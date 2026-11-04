@@ -52,7 +52,7 @@ PasteOutcome SpreadsheetDocument::pasteClip(const ClipBlock &clip, const CalcEng
         return outcome;
     }
     const WorkbookSnapshot before = takeSnapshot(m_workbook, m_activeSheet);
-    outcome = pasteClipInto(m_workbook, m_activeSheet, target, clip, options, ClipBlock::idOf(this));
+    outcome = pasteClipInto(m_workbook, m_activeSheet, target, clip, options, clipDocumentId(this));
     if (!outcome.ok) {
         emit editRefused(outcome.refusal);
         return outcome;

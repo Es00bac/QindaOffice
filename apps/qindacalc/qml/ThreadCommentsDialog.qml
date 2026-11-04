@@ -124,9 +124,13 @@ Tk.Dialog {
                                     enabled: !dialog.state.done && !(dialog.state.error || "").length
                                     onClicked: {
                                         const id = message.modelData.id
-                                        dialog.error = dialog.host.review.runDeleteReply(id)
-                                        if (!dialog.error.length && dialog.editId === id) { dialog.editId = ""; replyField.text = "" }
-                                        dialog.refresh()
+                                        // Removing a reply destroys this delegate synchronously.
+                                        // Capture root-owned objects before that invalidates id lookup.
+                                        const owner = dialog
+                                        const editor = replyField
+                                        owner.error = owner.host.review.runDeleteReply(id)
+                                        if (!owner.error.length && owner.editId === id) { owner.editId = ""; editor.text = "" }
+                                        owner.refresh()
                                     }
                                 }
                             }

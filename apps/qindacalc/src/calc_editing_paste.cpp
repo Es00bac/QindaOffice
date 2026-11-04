@@ -227,7 +227,7 @@ QVariantMap CalcEditing::pasteSpecialState() const
                                              : source == ClipboardSource::Text ? QStringLiteral("text")
                                                                                 : QString());
     out.insert(QStringLiteral("canLink"), source == ClipboardSource::QindaCalc && clip.source.isValid()
-                                              && clip.documentId == ClipBlock::idOf(m_host->m_document));
+                                              && clip.documentId == clipDocumentId(m_host->m_document));
     out.insert(QStringLiteral("rows"), clip.rows);
     out.insert(QStringLiteral("cols"), clip.cols);
     return out;

@@ -203,9 +203,14 @@ Value SheetObject::invoke(Vba::Interpreter &vm, const QString &name, const Args 
     if (name == QLatin1String("PASTE")) {
         const ArgList a(args, {QStringLiteral("DESTINATION")});
         if (!a.has(0) && m_st->selectionAreas.size() > 1) raise(1004, QStringLiteral("Pasting into multiple selected areas is not implemented yet"));
-        if (!m_st->clip.sheet) raise(1004, QStringLiteral("Paste method of Worksheet class failed: nothing was copied"));
         const auto dest = a.has(0) ? m_st->rangeArg(a.at(0), m_sheet) : qMakePair(m_sheet, m_st->selection);
-        RangeObject source(m_st, m_st->clip.sheet, m_st->clip.range);
+        if (!m_st->clip.cut) {
+            const auto copied = m_st->ui.clipboardRead ? m_st->ui.clipboardRead() : m_st->clip.copy ? *m_st->clip.copy : CalcTransfer::ClipBlock{};
+            if (copied.isEmpty()) raise(1004,QStringLiteral("Paste method of Worksheet class failed: nothing was copied"));
+            RangeObject destination(m_st,dest.first,dest.second); destination.pasteBlock(copied,{}); return {};
+        }
+        if (m_st->clip.sheetIdentity.isNull()) raise(1004, QStringLiteral("Paste method of Worksheet class failed: nothing was cut"));
+        RangeObject source(m_st, m_st->sheetByIdentity(m_st->clip.sheetIdentity), m_st->clip.range);
         source.invoke(vm, m_st->clip.cut ? QStringLiteral("CUT") : QStringLiteral("COPY"),
                       {Vba::CallArg{{}, Value::object(m_st->range(dest.first, dest.second)), false, nullptr}});
         if (m_st->clip.cut) m_st->clip = {};
