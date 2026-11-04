@@ -107,16 +107,24 @@ stock Qt 6, ADR-0117 resize veto, window-containers wiki) live in
   needs (a theme bridge, a secondary `Window`) is a property or a
   non-`Item` object, never a second child.
 - Every control a test or the panel must reach carries an `objectName`.
-- ≤ 500 non-blank lines per QML file; write complete files.
+- Keep QML files cohesive (the file-size guideline under Source discipline
+  applies to them too); write complete files.
 
 ## Source discipline
 
-From `container-wm/AGENTS.md`, applied here unchanged:
+From `container-wm/AGENTS.md`, applied here with the file-size rule softened
+to a guideline (D-134):
 
 - SPDX header `GPL-3.0-or-later` in every file (QindaTK's own files are
   `LGPL-3.0-or-later`).
-- ≤ **500** non-blank lines per hand-written source file; over 600 needs a
-  prior ADR. Vendored/generated code is exempt and marked.
+- Prefer small, cohesive files — one responsibility each. About **500**
+  non-blank lines is the point to ask whether a file has started holding two
+  things and, if so, to split it along a real seam (a controller, a dialog, an
+  engine area) — never by line count alone. It is a guideline, not a gate:
+  files every feature registers into (the host's wiring, the ribbon layout,
+  the action-id list, CMake lists) grow with the product, and the fix there
+  is structural (features owning and registering their own pieces), not a
+  split. Vendored/generated code is exempt and marked.
 - Write comments for a future agent that lost the original task context.
   Searchable markers: `AGENT-NOTE:` (why a surprising design exists, with
   source of truth), `AGENT-GUARD:` (invariant a nearby edit must preserve +
@@ -206,7 +214,7 @@ A screen is not done until it has been looked at:
 ## Milestone workflow
 
 Per milestone: read this file + the relevant `docs/` page → implement in
-small modules (≤500 lines) → tests green offscreen → fixtures and grabs
+small, cohesive modules → tests green offscreen → fixtures and grabs
 reviewed → docs updated in the same commit (`docs/index.md` rows,
 `docs/verification.md` gates, a `docs/decisions.md` entry) → commit with an
 imperative subject and a body naming contracts landed, gates passed, and

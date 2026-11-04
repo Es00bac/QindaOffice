@@ -5,6 +5,32 @@ Durable cross-cutting choices, newest first. Each entry: context, decision,
 consequences. For desktop-level architecture see
 `container-wm/docs/wiki/adr/`.
 
+## D-134: The file-size limit is a guideline, not a gate
+
+**Date:** 2026-11-03 · **Status:** accepted (owner: "500 line limit is stupid"
+… "soften the rule and drop the split") · **Amends:** the source-discipline
+rule taken over from `container-wm/AGENTS.md` (≤ 500 non-blank lines per
+hand-written file, over 600 only with an ADR).
+
+**Context.** Eleven Excel-parity lanes each kept their files under 500 lines,
+but their merged union pushed nine shared files over it — the host's wiring
+(`calc_host.*`), the ribbon layout, the window, the grid's input, the action
+ids. Splitting them by count would have produced fragments without a seam of
+their own; the growth is the product registering features in the places
+built for that.
+
+**Decision.** Small, cohesive files stay the preference — they keep
+agent-written code readable within one context and keep parallel lanes off
+each other's files — but about 500 non-blank lines is a prompt to look for a
+real seam, not a limit. Files every feature registers into are expected to
+grow; the remedy there is structural (features owning and registering their
+own pieces), not a split. The planned split of the nine files is dropped.
+
+**Consequences.** `AGENTS.md` (QML rules, source discipline, milestone
+workflow) and the working rules in `docs/plans/office-parity.md` say so.
+Older plan pages and decision entries keep the rule as it stood when they
+were written. `container-wm/AGENTS.md` keeps its own copy of the rule.
+
 ## D-121: The Formulas tab in QindaCalc (M104)
 
 **Date:** 2026-11-03 · **Status:** accepted (owner request: "finish adding the
