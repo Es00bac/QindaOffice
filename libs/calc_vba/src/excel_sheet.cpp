@@ -210,7 +210,10 @@ Value SheetObject::invoke(Vba::Interpreter &vm, const QString &name, const Args 
             RangeObject destination(m_st,dest.first,dest.second); destination.pasteBlock(copied,{}); return {};
         }
         if (m_st->clip.sheetIdentity.isNull()) raise(1004, QStringLiteral("Paste method of Worksheet class failed: nothing was cut"));
-        RangeObject source(m_st, m_st->sheetByIdentity(m_st->clip.sheetIdentity), m_st->clip.range);
+        const auto *cutSheet = m_st->sheetByIdentity(m_st->clip.sheetIdentity);
+        const auto cutAreas = Calc::resolveRangeRevision(m_st->clip.revision, cutSheet->rangeRevision(), {m_st->clip.range});
+        if (!cutAreas || cutAreas->size() != 1) raise(1004, QStringLiteral("The cut cells no longer exist"));
+        RangeObject source(m_st, cutSheet, cutAreas->first());
         source.invoke(vm, m_st->clip.cut ? QStringLiteral("CUT") : QStringLiteral("COPY"),
                       {Vba::CallArg{{}, Value::object(m_st->range(dest.first, dest.second)), false, nullptr}});
         if (m_st->clip.cut) m_st->clip = {};

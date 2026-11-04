@@ -1580,10 +1580,11 @@ does not fire SelectionChange. The selected areas and active cell survive
 sheet switches within the session. Ctrl+click, Delete/Undo and ordinary cursor
 navigation also work after a macro changes the selection.
 
-Remaining work includes multi-area copy/paste and structural operations,
+Remaining work includes multi-area destination paste and structural operations,
 multi-area name authoring, exact complex-overlap
 area topology/order, mixed formatting/Text/geometry getters, whole-line style
-inheritance and held coordinates following structural edits. Operations that
+assignment. D-142 adds held coordinates following structural edits and Insert
+CopyOrigin inheritance. Operations that
 still require one rectangle refuse before mutation. These remain required
 parity work alongside Record Macro, form controls and the other M114 follow-ups.
 
@@ -1620,3 +1621,31 @@ moved cells and their annotations follow. Multi-area destination paste,
 cross-sheet/workbook Cut and pending system-cut consumption from VBA remain
 required work. Large transfers are bounded to four million cells; sparse
 whole-line transfers and filtered-copy visibility also remain to be completed.
+
+
+### Live Range references and Insert/Delete (D-142)
+
+Held VBA Range, Areas and Font/Interior objects follow whole-row/column edits,
+cell shifts and same-sheet moves made by either the engine or the window. They
+also follow document Undo/Redo, including a new branch of edits. Fully deleted
+references fail with error 1004 instead of writing to replacement cells; Undo
+can restore them. A recovered/newly loaded workbook starts a fresh reference
+lineage. Pending VBA Cut follows its source coordinates until Paste, and
+FindNext/FindPrevious keeps the search scope with its original cells.
+
+Rectangular Insert/Delete supports cell shifts and named arguments:
+
+```vb
+Range("B2:C4").Insert Shift:=xlShiftDown, CopyOrigin:=xlFormatFromRightOrBelow
+Range("B2:C4").Delete Shift:=xlShiftUp
+Rows(2).Insert CopyOrigin:=xlFormatFromRightOrBelow
+```
+
+CopyOrigin defaults to the left/above format and can instead use right/below.
+Whole-line insertion preserves sparse row/column default formats and explicit
+cell overrides. Invalid directions/origins, partial arrays, occupied grid edges
+and protection refusals leave history and cells unchanged. Omitted Shift uses
+a shape heuristic (vertical for squares/wider ranges, horizontal for taller
+ranges); exact equivalence for every native Excel edge case remains open.
+Multi-area structural edits, general whole-line formatting assignment and the
+remaining M114 features are still required work.

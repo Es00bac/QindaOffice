@@ -5,6 +5,60 @@ Durable cross-cutting choices, newest first. Each entry: context, decision,
 consequences. For desktop-level architecture see
 `container-wm/docs/wiki/adr/`.
 
+## D-142: Live VBA range coordinates and native cell shifts (M114 follow-up)
+
+**Date:** 2026-11-04 · **Status:** implemented component; full parity remains open.
+
+**Context.** A held VBA Range kept literal coordinates after structural edits,
+so later writes could silently target different cells. The imported-sheet source
+journal cannot solve this: native sheets have no source part, and Undo replaces
+sheet instances. Native Insert/Delete also refused partial rows and columns.
+
+**Decision.** Each engine Sheet has an opaque in-memory range revision. Whole
+row/column edits, cell shifts and same-sheet moves append immutable typed steps
+before recalculation, using the same reference arithmetic as formula rewriting.
+The revision contains no workbook/sheet pointers. VBA Range objects retain their
+original areas and revision, then cache coordinates resolved for the current
+revision. Areas and Font/Interior handles use this same resolution. A reference
+that loses every cell raises error 1004 instead of addressing replacement cells;
+a deleted worksheet still raises 424. Whole-line references keep fixed grid
+bounds. Pending native VBA Cut and FindNext/FindPrevious search scopes also pin their
+original revisions.
+
+Undo snapshots retain the revision alongside the sheet UUID. Resolution walks
+to the common ancestor and applies inverse/forward edits, allowing deleted
+references to revive on Undo/Redo and references created later to follow a new
+Undo branch. Always resolving from the original anchor preserves information
+lost by deletions. Recovery/file loading creates a fresh lineage; revision
+history is never serialized, and an old handle cannot retarget the same UUID in
+an unrelated lineage. History ownership is shared by sheets, held references and
+snapshots; releasing a long history is iterative to avoid recursive destruction.
+
+Native rectangular [Insert](https://learn.microsoft.com/en-us/office/vba/api/excel.range.insert)
+and [Delete](https://learn.microsoft.com/en-us/office/vba/api/excel.range.delete)
+accept positional/named Shift. Insert also supports both CopyOrigin constants,
+copying adjacent formats and retaining sparse whole-line defaults and explicit
+cell overrides. Invalid arguments, chart sheets, split arrays, occupied grid
+edges, block-engine restrictions and protection are checked before the macro's
+Undo snapshot. Change events use the pre-edit affected coordinates, even when
+the receiver itself was deleted. The implementation's omitted-Shift heuristic
+uses vertical shifts for squares/wider ranges and horizontal shifts for taller
+ranges; Microsoft specifies shape-based inference without documenting its full
+native decision tree. Exact edge-case equivalence remains to be established.
+
+**Remaining scope.** Multi-area structural operations and destination paste,
+cross-sheet/workbook Cut, system-cut consumption from VBA, multi-area name
+authoring, mixed getters, general whole-line style assignment, sparse large
+transfers and the other tracked milestones remain required. Insert CopyOrigin
+materialization is bounded to four million explicit style entries; no claim of
+unbounded sparse formatting or complete Excel parity is made.
+
+**Verification.** Native VBA tests cover engine edits on new sheets, retained
+Areas/Font handles, deletion, moves, pending Cut, UDF recalculation, formatting,
+preflight refusals, Undo branches, grid bounds and long-history release. The
+real window test exercises held references through document Undo/Redo and a
+new branch. See [the gates](verification.md#m114-live-range-and-insertdelete-gates-d-142).
+
 ## D-141: Shared cell transfer and nonadjacent Copy (M106/M114 follow-up)
 
 **Date:** 2026-11-04 · **Status:** implemented component; full parity remains open.

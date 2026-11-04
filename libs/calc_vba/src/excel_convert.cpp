@@ -207,6 +207,7 @@ bool excelConstant(const QString &key, Value *out)
         {QStringLiteral("XLASCENDING"), 1}, {QStringLiteral("XLDESCENDING"), 2}, {QStringLiteral("XLYES"), 1},
         {QStringLiteral("XLNO"), 2}, {QStringLiteral("XLGUESS"), 0}, {QStringLiteral("XLSHIFTDOWN"), -4121},
         {QStringLiteral("XLSHIFTTORIGHT"), -4161}, {QStringLiteral("XLSHIFTUP"), -4162}, {QStringLiteral("XLSHIFTTOLEFT"), -4159},
+        {QStringLiteral("XLFORMATFROMLEFTORABOVE"), 0}, {QStringLiteral("XLFORMATFROMRIGHTORBELOW"), 1},
         {QStringLiteral("XLPASTEALL"), -4104}, {QStringLiteral("XLPASTEVALUES"), -4163}, {QStringLiteral("XLPASTEFORMATS"), -4122},
         {QStringLiteral("XLPASTEFORMULAS"), -4123}, {QStringLiteral("XLPASTEVALUESANDNUMBERFORMATS"), 12},
         {QStringLiteral("XLPASTECOMMENTS"), -4144}, {QStringLiteral("XLPASTEVALIDATION"), 6},

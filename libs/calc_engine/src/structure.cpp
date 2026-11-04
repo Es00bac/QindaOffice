@@ -434,6 +434,30 @@ NodePtr StructureMath::adjustFormulaNode(const NodePtr &node, const StructureEdi
     return adjustNode(node, edit, ownerIsEdited, editedSheetName);
 }
 
+QString structureEditRefusal(const Workbook &book, const StructureEdit &edit)
+{
+    const bool rows = StructureMath::editsRows(edit);
+    const auto band = StructureMath::bandOf(edit);
+    const qint32 limit = rows ? Sheet::kMaxRows : Sheet::kMaxCols;
+    if (edit.sheet < 0 || edit.sheet >= book.sheetCount() || edit.at < 0 || edit.count <= 0
+        || qint64(edit.at) + edit.count > limit) return QStringLiteral("The edit is outside the worksheet.");
+    const auto &sheet = book.sheetAt(edit.sheet);
+    if (sheet.isChartSheet()) return QStringLiteral("A chart sheet has no rows or columns.");
+    for (auto it = sheet.cells().cbegin(); it != sheet.cells().cend(); ++it) {
+        const qint32 pos = rows ? qint32(it.key() & 0xffffffffu) : qint32(it.key() >> 32);
+        const auto &cell = it.value();
+        if (band.insert && pos >= limit - band.count && (cell.hasFormula() || !isBlank(cell.value)))
+            return QStringLiteral("Cannot shift nonblank cells off of the worksheet.");
+        if (!cell.isArrayAnchor()) continue;
+        const qint32 lo = rows ? cell.arrayRange.topLeft.row : cell.arrayRange.topLeft.col;
+        const qint32 hi = rows ? cell.arrayRange.bottomRight.row : cell.arrayRange.bottomRight.col;
+        const bool split = band.insert ? band.at > lo && band.at <= hi
+            : band.at <= hi && band.at + band.count > lo && !(band.at <= lo && band.at + band.count > hi);
+        if (split) return QStringLiteral("You can't change part of an array.");
+    }
+    return {};
+}
+
 void applyStructureEdit(Workbook &book, const StructureEdit &edit)
 {
     if (edit.count <= 0 || edit.at < 0 || edit.sheet < 0 || edit.sheet >= book.sheetCount()) {
@@ -457,6 +481,7 @@ void applyStructureEdit(Workbook &book, const StructureEdit &edit)
     moveKeptRuleFormulas(book, edit);  // formulas inside the rules kept as written (M90)
     moveAuditState(book, edit);        // ignored errors and watched cells (M104)
     moveSheetContents(book.sheetAt(edit.sheet), edit);
+    book.sheetAt(edit.sheet).recordRangeEdit(edit);
     // Inserted table columns are named and inserted table rows filled with
     // the calculated columns (M69); endBulkLoad then reindexes once.
     book.beginBulkLoad();

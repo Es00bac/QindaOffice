@@ -340,7 +340,7 @@ void moveSheetContents(Workbook &book, const Map &map)
     sheet.setAutoFilter(std::move(filter));
 }
 
-void remapWorkbook(Workbook &book, const Map &map)
+void remapWorkbook(Workbook &book, const Map &map, const RangeRevisionEdit &edit)
 {
     // AGENT-GUARD: formulas first, while the cells are still where the references
     // were written (the rewrite reads the pre-edit positions); then the cells move.
@@ -349,6 +349,7 @@ void remapWorkbook(Workbook &book, const Map &map)
     rewriteRules(book, map);
     rewriteCharts(book, map);
     moveSheetContents(book, map);
+    book.sheetAt(map.sheet).recordRangeEdit(edit);
     book.reindexAll();
 }
 
@@ -368,7 +369,7 @@ QString cellShiftRefusal(const Workbook &book, const CellShiftEdit &edit)
 
 void applyCellShift(Workbook &book, const CellShiftEdit &edit)
 {
-    CellRemap::remapWorkbook(book, CellRemap::shiftMap(edit));
+    CellRemap::remapWorkbook(book, CellRemap::shiftMap(edit), edit);
 }
 
 QString cellMoveRefusal(const Workbook &book, const CellMove &move)
@@ -385,7 +386,7 @@ QString cellMoveRefusal(const Workbook &book, const CellMove &move)
 
 void applyCellMove(Workbook &book, const CellMove &move)
 {
-    CellRemap::remapWorkbook(book, CellRemap::moveMap(move));
+    CellRemap::remapWorkbook(book, CellRemap::moveMap(move), move);
 }
 
 } // namespace QindaOffice::Calc

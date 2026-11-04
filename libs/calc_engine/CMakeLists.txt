@@ -130,6 +130,7 @@ add_library(calc_engine STATIC
     src/protection.h
     src/sheet.cpp
     src/sheet.h
+    src/range_revision.h src/range_revision.cpp
     src/sheet_rules.cpp
     src/sheet_rules.h
     src/sheet_rules_eval.cpp

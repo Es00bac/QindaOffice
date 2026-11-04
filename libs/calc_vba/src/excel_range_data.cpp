@@ -12,6 +12,7 @@ namespace QindaOffice::CalcVba {
 
 Value RangeObject::sort(const Args &args)
 {
+    refresh();
     const ArgList a(args, {QStringLiteral("KEY1"), QStringLiteral("ORDER1"), QStringLiteral("KEY2"), QStringLiteral("TYPE"),
                            QStringLiteral("ORDER2"), QStringLiteral("KEY3"), QStringLiteral("ORDER3"), QStringLiteral("HEADER"),
                            QStringLiteral("ORDERCUSTOM"), QStringLiteral("MATCHCASE"), QStringLiteral("ORIENTATION")});
@@ -50,6 +51,7 @@ Value RangeObject::sort(const Args &args)
 
 Value RangeObject::autoFilter(const Args &args)
 {
+    refresh();
     const ArgList a(args, {QStringLiteral("FIELD"), QStringLiteral("CRITERIA1"), QStringLiteral("OPERATOR"),
                            QStringLiteral("CRITERIA2"), QStringLiteral("VISIBLEDROPDOWN")});
     Vba::Interpreter &vm = *m_st->vm;
@@ -106,6 +108,7 @@ Value RangeObject::autoFilter(const Args &args)
 
 Value RangeObject::find(const Args &args, bool next, bool previous)
 {
+    refresh();
     Vba::Interpreter &vm = *m_st->vm;
     SessionState::Search &search = m_st->search;
     Calc::CellAddr after = m_range.topLeft;
@@ -122,6 +125,7 @@ Value RangeObject::find(const Args &args, bool next, bool previous)
         search.matchCase = a.has(6) && vm.scalar(a.at(6)).toBool();
         search.sheetIdentity = sheet().identity();
         search.within = m_areas;
+        search.revision = sheet().rangeRevision();
         // Without After the search starts after the range's last cell, so
         // its first cell is found first.
         after = a.has(1) ? m_st->rangeArg(a.at(1), sheetPtr()).second.topLeft : m_range.bottomRight;
@@ -134,10 +138,12 @@ Value RangeObject::find(const Args &args, bool next, bool previous)
     const qint32 index = m_st->indexOf(searchSheet);
     if (index < 0) return Value::object(nullptr);
     const Calc::Sheet &s = m_st->wb->sheetAt(index);
+    const auto within = Calc::resolveRangeRevision(search.revision, s.rangeRevision(), search.within);
+    if (!within || within->isEmpty()) return Value::object(nullptr);
     // The matching cells, in search order, then the first one after `after`.
     QList<Calc::CellAddr> hits;
     const Qt::CaseSensitivity cs = search.matchCase ? Qt::CaseSensitive : Qt::CaseInsensitive;
-    for (const auto &area : search.within) for (const auto &[addr, value] : m_st->wb->nonBlankCellsIn(index, area)) {
+    for (const auto &area : unionAreas(*within)) for (const auto &[addr, value] : m_st->wb->nonBlankCellsIn(index, area)) {
         QString text = Vba::Value(toVba(value)).toString();
         if (search.formulas) {
             if (const Calc::Cell *cell = s.cellAt(addr); cell && cell->hasFormula()) text = QLatin1Char('=') + cell->formula;

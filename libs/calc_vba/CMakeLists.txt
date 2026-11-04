@@ -22,6 +22,7 @@ add_library(calc_vba STATIC
     src/excel_range_transfer.cpp
     src/excel_range_data.cpp
     src/excel_range_edit.cpp
+    src/excel_range_structure.cpp
     src/excel_range_format.cpp
     src/excel_range_members.cpp
     src/excel_session.cpp

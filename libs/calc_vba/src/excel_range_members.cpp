@@ -19,6 +19,7 @@ bool blank(const Calc::Workbook &wb, qint32 sheet, qint32 row, qint32 col)
 
 Value RangeObject::end(qint64 direction) const
 {
+    refresh();
     const qint32 index = sheetIndex();
     const Calc::Workbook &wb = *m_st->wb;
     qint32 dr = 0;
@@ -62,6 +63,7 @@ Value RangeObject::end(qint64 direction) const
 
 Value RangeObject::currentRegion() const
 {
+    refresh();
     const qint32 index = sheetIndex();
     const Calc::Workbook &wb = *m_st->wb;
     Calc::CellRange r{m_range.topLeft, m_range.topLeft};
@@ -85,6 +87,7 @@ Value RangeObject::currentRegion() const
 
 Value RangeObject::invoke(Vba::Interpreter &vm, const QString &name, const Args &args)
 {
+    refresh();
     const auto arg = [&](int i) { return i < args.size() && !args.at(i).missing ? vm.scalar(args.at(i).value) : Value(); };
     const qint32 rows = m_range.bottomRight.row - m_range.topLeft.row + 1;
     const qint32 cols = m_range.bottomRight.col - m_range.topLeft.col + 1;
@@ -202,7 +205,10 @@ Value RangeObject::invoke(Vba::Interpreter &vm, const QString &name, const Args 
     if (name == QLatin1String("CLEARCONTENTS")) { clear(true, false); return {}; }
     if (name == QLatin1String("CLEARFORMATS")) { clear(false, true); return {}; }
     if (name == QLatin1String("INSERT") || name == QLatin1String("DELETE")) {
-        insertOrDelete(name == QLatin1String("INSERT"), arg(0));
+        const bool insert = name == QLatin1String("INSERT");
+        const ArgList a(args, insert ? QStringList{QStringLiteral("SHIFT"), QStringLiteral("COPYORIGIN")}
+                                     : QStringList{QStringLiteral("SHIFT")});
+        insertOrDelete(insert, a.has(0) ? vm.scalar(a.at(0)) : Value(), a.has(1) ? vm.scalar(a.at(1)) : Value());
         return {};
     }
     if (name == QLatin1String("SORT")) return sort(args);
@@ -230,6 +236,7 @@ Value RangeObject::invoke(Vba::Interpreter &vm, const QString &name, const Args 
 
 void RangeObject::assign(Vba::Interpreter &vm, const QString &name, const Args &args, const Value &value, bool isSet)
 {
+    refresh();
     if (isSet) Object::assign(vm, name, args, value, isSet);
     if (name == QLatin1String("VALUE") || name == QLatin1String("VALUE2")) return setValues(value);
     if (name == QLatin1String("FORMULA") || name == QLatin1String("FORMULALOCAL")) return setFormulas(value, false);

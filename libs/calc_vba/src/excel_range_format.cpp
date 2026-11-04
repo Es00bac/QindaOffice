@@ -31,12 +31,14 @@ qint64 horizontalOf(int alignment)
 
 Calc::CellStyle RangeObject::styleOf() const
 {
+    refresh();
     const Calc::CellStyle *style = m_st->wb->style(sheet().styleIdAt(m_range.topLeft));
     return style ? *style : Calc::CellStyle();
 }
 
 void RangeObject::patchStyle(const std::function<void(Calc::CellStyle &)> &patch)
 {
+    refresh();
     Calc::Sheet &s = sheet();
     m_st->beforeFormatChange(sheetPtr(), m_range, s.protection().formatCells);
     Calc::Workbook &wb = *m_st->wb;
@@ -70,6 +72,7 @@ void RangeObject::patchStyle(const std::function<void(Calc::CellStyle &)> &patch
 
 std::optional<Value> RangeObject::styleProperty(const QString &name) const
 {
+    refresh();
     const Calc::CellStyle style = styleOf();
     if (name == QLatin1String("NUMBERFORMAT")) return Value::string(style.numberFormat);
     if (name == QLatin1String("HORIZONTALALIGNMENT")) return Value::longValue(horizontalOf(style.alignment));
@@ -81,6 +84,7 @@ std::optional<Value> RangeObject::styleProperty(const QString &name) const
 
 bool RangeObject::setStyleProperty(const QString &name, const Value &value)
 {
+    refresh();
     if (name == QLatin1String("NUMBERFORMAT")) {
         const QString code = value.toString();
         patchStyle([&code](Calc::CellStyle &s) { s.numberFormat = code; });
@@ -121,6 +125,7 @@ bool RangeObject::setStyleProperty(const QString &name, const Value &value)
 
 std::optional<Value> RangeObject::geometry(const QString &name) const
 {
+    refresh();
     const Calc::Sheet &s = sheet();
     if (name == QLatin1String("COLUMNWIDTH")) {
         const qreal px = s.columnWidth(m_range.topLeft.col);
@@ -147,6 +152,7 @@ std::optional<Value> RangeObject::geometry(const QString &name) const
 
 bool RangeObject::setGeometry(const QString &name, const Value &value)
 {
+    refresh();
     Calc::Sheet &s = sheet();
     if (name == QLatin1String("COLUMNWIDTH")) {
         const double chars = value.toDouble();
@@ -184,6 +190,7 @@ bool RangeObject::setGeometry(const QString &name, const Value &value)
 
 void RangeObject::autoFit()
 {
+    refresh();
     Calc::Sheet &s = sheet();
     const qint32 index = sheetIndex();
     const bool columns = m_view == View::Columns || (m_range.topLeft.row == 0 && m_range.bottomRight.row == kMaxRow);

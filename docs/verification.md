@@ -7658,4 +7658,32 @@ and tests cover both themes and widths. No action ID or ribbon layout changed.
 
 Multi-area destination paste, cross-sheet/workbook Cut, pending system-cut
 consumption from VBA, sparse whole-line transfer, filtered-copy visibility,
-structural range tracking and the remaining parity milestones stay open.
+D-142 supplies structural range tracking; the remaining parity milestones stay open.
+
+
+## M114 Live Range and Insert/Delete gates (D-142)
+
+- `tst_calc_vba_structure`: held Range, Areas and Font through new-sheet engine
+  row/column edits; shrinking/deleted areas; cell shifts and same-sheet Cut;
+  pending native Cut coordinates and deleted-source refusal; FindNext scope
+  movement; all explicit Shift
+  directions and named CopyOrigin; sparse whole-row format inheritance;
+  invalid arguments, occupied-edge and partial-array refusal before history;
+  unrelated incarnation refusal; UDFs see new coordinates during recalculation;
+  forward/backward branch resolution, whole-line bounds and release of 100,000
+  revision nodes without recursive stack growth.
+- `tst_calc_macros_ui::heldReferencesFollowDocumentUndo`: real document edits,
+  Undo/Redo, references created after the snapshot, deletion/revival and a new
+  Undo branch. Error 1004 is visible and dismissible through the window dialog.
+- Existing `tst_calc_vba`, `_areas`, `_transfer`, `_protection`, plus
+  `tst_calc_macros_ui`, `tst_calc_edit_ui`, `tst_calc_paste_ui` cover the affected
+  runtime, permissions, clipboard, structural editing and Undo paths.
+
+Passed the eight runtime/window suites above; after the FindNext update, all
+five native VBA suites plus `tst_calc_structure` and `tst_calc_cells` passed,
+as did the focused real-window Undo test. Inspected offscreen/software captures
+`M114-deleted-range-1280.png` (visible error and End button) and
+`M114-range-undo-1280.png` (correct D3 selection after branching Undo) in
+`/home/cabewse/scratch/qqo/xl/review`. No chrome,
+action identity or structural fixture changes. Full Excel parity is still open;
+see the [program tracker](plans/excel-parity.md) for the remaining scope.

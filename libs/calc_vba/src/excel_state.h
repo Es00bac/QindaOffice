@@ -78,6 +78,7 @@ struct SessionState : std::enable_shared_from_this<SessionState> {
         Calc::CellRange range;
         bool cut = false;
         std::shared_ptr<const CalcTransfer::ClipBlock> copy;
+        Calc::RangeRevision revision; // source coordinates at Cut, follows structural edits
     } clip;
     [[nodiscard]] QString clipboardDocumentId() const {
         return ui.clipboardDocumentId ? ui.clipboardDocumentId() : QString::number(quintptr(wb));
@@ -91,6 +92,7 @@ struct SessionState : std::enable_shared_from_this<SessionState> {
         bool byColumns = false;
         QUuid sheetIdentity;
         QList<Calc::CellRange> within;
+        Calc::RangeRevision revision;
     } search;
 
     // ---- helpers (excel_state.cpp) ----

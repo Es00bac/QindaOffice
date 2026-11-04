@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Range edits (excel_objects.h): Clear*, Insert/Delete of whole rows and
-// columns, Copy/Cut/PasteSpecial, Merge, comments, Sort, AutoFilter,
-// Find/FindNext, Select/Activate — each through calc_engine's own
-// operations (structure.h, the sheet model), guarded like the window's.
+// Range edits (excel_objects.h): Clear*, legacy cross-sheet copy, Merge,
+// comments and Select/Activate. Structural Insert/Delete and rich transfers
+// live in excel_range_structure.cpp / excel_range_transfer.cpp.
 
 #include "excel_objects.h"
 
@@ -14,6 +13,7 @@ namespace QindaOffice::CalcVba {
 
 void RangeObject::clear(bool contents, bool formats)
 {
+    refresh();
     const qint32 index = sheetIndex();
     if (formats && m_st->macroProtected(sheetPtr()) && sheet().protection().formatCells)
         raise(1004, QStringLiteral("The worksheet protection does not allow this formatting operation"));
@@ -46,40 +46,9 @@ void RangeObject::clear(bool contents, bool formats)
     if (contents) m_st->afterAreaChange(sheetPtr(), m_areas);
 }
 
-void RangeObject::insertOrDelete(bool insert, const Value &shift)
-{
-    Q_UNUSED(shift);
-    const qint32 index = sheetIndex();
-    const bool rows = m_range.topLeft.col == 0 && m_range.bottomRight.col == kMaxCol;
-    const bool cols = m_range.topLeft.row == 0 && m_range.bottomRight.row == kMaxRow;
-    if (!rows && !cols) {
-        raise(1004, QStringLiteral("Inserting or deleting part of a row or column is not available in QindaCalc macros; "
-                                   "use EntireRow.%1 or EntireColumn.%1").arg(insert ? QStringLiteral("Insert") : QStringLiteral("Delete")));
-    }
-    if (m_st->macroProtected(sheetPtr())) {
-        const auto &p = sheet().protection();
-        if (insert ? (rows ? p.insertRows : p.insertColumns) : (rows ? p.deleteRows : p.deleteColumns))
-            raise(1004, QStringLiteral("Worksheet protection does not allow this row or column operation"));
-        m_st->beforeChange(sheetPtr(), m_range, !insert);
-    } else m_st->beforeStructureChange(sheetPtr());
-    if (sheet().isChartSheet()) raise(1004, QStringLiteral("A chart sheet has no rows or columns"));
-    Calc::StructureEdit edit;
-    edit.sheet = index;
-    if (rows) {
-        edit.op = insert ? Calc::StructureOp::InsertRows : Calc::StructureOp::RemoveRows;
-        edit.at = m_range.topLeft.row;
-        edit.count = m_range.bottomRight.row - m_range.topLeft.row + 1;
-    } else {
-        edit.op = insert ? Calc::StructureOp::InsertColumns : Calc::StructureOp::RemoveColumns;
-        edit.at = m_range.topLeft.col;
-        edit.count = m_range.bottomRight.col - m_range.topLeft.col + 1;
-    }
-    Calc::applyStructureEdit(*m_st->wb, edit);
-    m_st->afterChange(sheetPtr(), m_range);
-}
-
 void RangeObject::copyTo(const Calc::Sheet *target, const Calc::CellAddr &at, int what)
 {
+    refresh();
     const qint32 from = sheetIndex();
     const qint32 to = m_st->indexOf(target);
     if (to < 0) raise(424);
@@ -139,6 +108,7 @@ void RangeObject::copyTo(const Calc::Sheet *target, const Calc::CellAddr &at, in
 
 Value RangeObject::invokeEdit(Vba::Interpreter &vm, const QString &name, const Args &args)
 {
+    refresh();
     Calc::Sheet &s = sheet();
     if (name == QLatin1String("COPY") || name == QLatin1String("CUT") || name == QLatin1String("PASTESPECIAL"))
         return transfer(vm,name,args);
@@ -196,6 +166,7 @@ Value RangeObject::invokeEdit(Vba::Interpreter &vm, const QString &name, const A
 
 void RangeObject::select(bool activate)
 {
+    refresh();
     if (m_st->readOnly) raise(1004, QStringLiteral("A function used in a cell cannot change the selection"));
     const qint32 index = sheetIndex();
     if (index != m_st->activeSheet) raise(1004, QStringLiteral("Select method of Range class failed: the range is not on the active sheet"));

@@ -217,7 +217,7 @@ void CalcVbaObjectTest::protectionAndRefusals()
     f.wb.sheetAt(0).setProtection(Calc::SheetProtection());
     QVERIFY(f.run(QStringLiteral("OpenOther")).last().contains(QLatin1String("file access")));
     QVERIFY(f.run(QStringLiteral("Timer2")).last().contains(QLatin1String("OnTime")));
-    QVERIFY(f.run(QStringLiteral("Partial")).last().contains(QLatin1String("EntireRow")));
+    QVERIFY(f.run(QStringLiteral("Partial")).isEmpty());
     QVERIFY(f.run(QStringLiteral("Many")).isEmpty());
     QCOMPARE(f.session->selectionAreas().size(), 2);
 }

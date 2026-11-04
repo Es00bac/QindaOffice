@@ -20,6 +20,7 @@ class SpreadsheetDocument;
 
 struct SheetSnapshot {
     QUuid identity = QUuid::createUuid();
+    CalcEng::RangeRevision rangeRevision; // runtime only; never recovery JSON
     QString name;
     QHash<quint64, CalcEng::Cell> cells;
     QHash<qint32, qreal> colWidths;

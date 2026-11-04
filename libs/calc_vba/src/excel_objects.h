@@ -27,7 +27,7 @@ public:
     // AGENT-GUARD (D-139): single-rectangle consumers must refuse multiple
     // areas, never use their bounding box or silently edit just the first.
     [[nodiscard]] Calc::CellRange range() const;
-    [[nodiscard]] const QList<Calc::CellRange> &areas() const { return m_areas; }
+    [[nodiscard]] const QList<Calc::CellRange> &areas() const { refresh(); return m_areas; }
     [[nodiscard]] qint64 cellCount() const;
     [[nodiscard]] bool contains(const Calc::CellAddr &) const;
     [[nodiscard]] Value areaAt(qsizetype index) const;
@@ -45,9 +45,10 @@ public:
     Value cellAt(qint64 row, qint64 col) const; // Cells(r, c) / Item, relative and 1-based
     Value end(qint64 direction) const;
     Value currentRegion() const;
-    // excel_range_edit.cpp: clearing, structure, copy, sort, filter, find.
+    // Edits: clear/select/merge/comment in excel_range_edit.cpp; native
+    // structure, transfer and data operations have their own files.
     void clear(bool contents, bool formats);
-    void insertOrDelete(bool insert, const Value &shift);
+    void insertOrDelete(bool insert, const Value &shift, const Value &origin);
     // What copyTo writes: formulas and constants (shifted like a copy, or
     // unchanged like a cut), computed values only, and the formats.
     enum CopyWhat { CopyFormulas = 1, CopyValues = 2, CopyFormats = 4, CopyAsCut = 8 };
@@ -71,12 +72,16 @@ public:
     void autoFit();
 
 private:
+    void refresh() const;
     [[nodiscard]] Calc::Sheet &sheet() const { return m_st->sheet(sheetPtr()); }
     [[nodiscard]] qint32 sheetIndex() const;
     std::shared_ptr<SessionState> m_st;
     QUuid m_sheetIdentity;
-    Calc::CellRange m_range;
-    QList<Calc::CellRange> m_areas;
+    mutable Calc::CellRange m_range;
+    mutable QList<Calc::CellRange> m_areas;
+    QList<Calc::CellRange> m_originalAreas;
+    Calc::RangeRevision m_originalRevision;
+    mutable Calc::RangeRevision m_resolvedRevision;
     View m_view = View::Cells;
     [[nodiscard]] Value item(const Args &args) const;
     [[nodiscard]] Value cellValue(qint32 sheet, const Calc::CellAddr &addr, bool value2) const;

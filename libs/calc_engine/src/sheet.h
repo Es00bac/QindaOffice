@@ -10,6 +10,7 @@
 #include "pivot.h"
 #include "protection.h"
 #include "protected_range.h"
+#include "range_revision.h"
 #include "scenario.h"
 #include "sheet_rules.h"
 #include "sheet_source.h"
@@ -35,6 +36,11 @@ public:
     // identity survives snapshots, not duplication. Never written to OOXML.
     [[nodiscard]] const QUuid &identity() const { return m_identity; }
     void restoreIdentity(const QUuid &id) { if (!id.isNull()) m_identity = id; }
+    [[nodiscard]] const RangeRevision &rangeRevision() const { return m_rangeRevision; }
+    // Only in-memory undo restores a revision; imported/recovered sheets keep
+    // their fresh root. Structural engines publish before recalculating UDFs.
+    void restoreRangeRevision(const RangeRevision &revision) { if (revision) m_rangeRevision = revision; }
+    void recordRangeEdit(const RangeRevisionEdit &edit) { m_rangeRevision = nextRangeRevision(m_rangeRevision, edit); }
     void setName(const QString &name) { m_name = name; }
 
     [[nodiscard]] const QHash<quint64, Cell> &cells() const { return m_cells; }
@@ -374,6 +380,7 @@ public:
 
 private:
     QUuid m_identity = QUuid::createUuid();
+    RangeRevision m_rangeRevision = newRangeRevision();
     QString m_name;
     QHash<quint64, Cell> m_cells;
     QHash<qint32, qreal> m_colWidths;

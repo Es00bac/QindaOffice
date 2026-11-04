@@ -65,16 +65,32 @@ RangeObject::RangeObject(std::shared_ptr<SessionState> st, const Calc::Sheet *sh
 {
     if (m_areas.isEmpty()) raise(1004, QStringLiteral("A Range must contain cells"));
     m_range = m_areas.first();
+    m_originalAreas = m_areas;
+    m_originalRevision = m_st->sheet(sheet).rangeRevision();
+    m_resolvedRevision = m_originalRevision;
+}
+
+void RangeObject::refresh() const
+{
+    const auto &current = sheet().rangeRevision();
+    if (current != m_resolvedRevision) {
+        const auto resolved = Calc::resolveRangeRevision(m_originalRevision, current, m_originalAreas);
+        m_areas = resolved ? unionAreas(*resolved) : QList<Calc::CellRange>{};
+        m_resolvedRevision = current;
+        if (!m_areas.isEmpty()) m_range = m_areas.first();
+    }
+    if (m_areas.isEmpty()) raise(1004, QStringLiteral("The cells this Range referred to no longer exist"));
 }
 
 Calc::CellRange RangeObject::range() const
 {
+    refresh();
     if (m_areas.size() != 1) raise(1004, QStringLiteral("This operation requires a single rectangular range"));
     return m_range;
 }
-qint64 RangeObject::cellCount() const { qint64 n = 0; for (const auto &area : m_areas) n += area.cellCount(); return n; }
-bool RangeObject::contains(const Calc::CellAddr &cell) const { for (const auto &area : m_areas) if (area.contains(cell)) return true; return false; }
-Value RangeObject::areaAt(qsizetype index) const { return Value::object(m_st->range(sheetPtr(), m_areas.at(index))); }
+qint64 RangeObject::cellCount() const { refresh(); qint64 n = 0; for (const auto &area : m_areas) n += area.cellCount(); return n; }
+bool RangeObject::contains(const Calc::CellAddr &cell) const { refresh(); for (const auto &area : m_areas) if (area.contains(cell)) return true; return false; }
+Value RangeObject::areaAt(qsizetype index) const { refresh(); return Value::object(m_st->range(sheetPtr(), m_areas.at(index))); }
 
 qint32 RangeObject::sheetIndex() const
 {
@@ -106,6 +122,7 @@ Value RangeObject::cellValue(qint32 sheet, const Calc::CellAddr &addr, bool valu
 
 Value RangeObject::values(bool value2) const
 {
+    refresh();
     const qint32 index = sheetIndex();
     if (m_range.cellCount() == 1) return cellValue(index, m_range.topLeft, value2);
     if (m_range.cellCount() > 5'000'000) raise(7);
@@ -125,6 +142,7 @@ Value RangeObject::values(bool value2) const
 
 void RangeObject::refuseArrayPart() const
 {
+    refresh();
     const qint32 index = sheetIndex();
     QSet<quint64> checked;
     const auto check = [&](const Calc::CellRange &block) {
@@ -185,6 +203,7 @@ void RangeObject::writeCell(qint32 sheet, const Calc::CellAddr &addr, const Valu
 
 void RangeObject::setValues(const Value &value)
 {
+    refresh();
     const qint32 index = sheetIndex();
     if (value.isArray() && m_areas.size() > 1)
         raise(1004, QStringLiteral("Assign arrays to each Area separately"));
@@ -235,6 +254,7 @@ void RangeObject::setValues(const Value &value)
 
 Value RangeObject::formulas(bool r1c1) const
 {
+    refresh();
     const qint32 index = sheetIndex();
     const Calc::Sheet &s = sheet();
     const auto one = [&](const Calc::CellAddr &addr) {
@@ -261,6 +281,7 @@ Value RangeObject::formulas(bool r1c1) const
 
 void RangeObject::setFormulas(const Value &value, bool r1c1)
 {
+    refresh();
     if (!r1c1 || value.isArray()) {
         if (value.isArray() && r1c1) raise(13);
         setValues(value.isArray() ? value : Value::string(value.toString()));
@@ -284,6 +305,7 @@ void RangeObject::setFormulas(const Value &value, bool r1c1)
 
 Value RangeObject::cellAt(qint64 row, qint64 col) const
 {
+    refresh();
     const qint64 r = m_range.topLeft.row + row - 1;
     const qint64 c = m_range.topLeft.col + col - 1;
     if (r < 0 || c < 0 || r > kMaxRow || c > kMaxCol) raise(1004, QStringLiteral("Application-defined or object-defined error"));
@@ -292,6 +314,7 @@ Value RangeObject::cellAt(qint64 row, qint64 col) const
 
 Value RangeObject::item(const Args &args) const
 {
+    refresh();
     const qint32 rows = m_range.bottomRight.row - m_range.topLeft.row + 1;
     const qint32 cols = m_range.bottomRight.col - m_range.topLeft.col + 1;
     const ArgList a(args, {QStringLiteral("ROWINDEX"), QStringLiteral("COLUMNINDEX")});
@@ -336,6 +359,7 @@ Value RangeObject::item(const Args &args) const
 
 QList<Value> RangeObject::enumerate(Vba::Interpreter &vm)
 {
+    refresh();
     Q_UNUSED(vm);
     QList<Value> out;
     if (cellCount() > 5'000'000) raise(7);
@@ -356,6 +380,7 @@ QList<Value> RangeObject::enumerate(Vba::Interpreter &vm)
 
 Value RangeObject::defaultGet(Vba::Interpreter &vm, const Args &args)
 {
+    refresh();
     Q_UNUSED(vm);
     if (!args.isEmpty()) return item(args);
     return values(false);
@@ -363,6 +388,7 @@ Value RangeObject::defaultGet(Vba::Interpreter &vm, const Args &args)
 
 void RangeObject::defaultAssign(Vba::Interpreter &vm, const Args &args, const Value &value)
 {
+    refresh();
     if (!args.isEmpty()) {
         const Value cell = item(args);
         cell.objectRef()->defaultAssign(vm, {}, value);

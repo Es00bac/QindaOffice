@@ -15,6 +15,7 @@ WorkbookSnapshot takeSnapshot(const CalcEng::Workbook &workbook, qint32 activeSh
         const CalcEng::Sheet &sheet = workbook.sheetAt(s);
         SheetSnapshot ss;
         ss.identity = sheet.identity();
+        ss.rangeRevision = sheet.rangeRevision();
         ss.name = sheet.name();
         ss.cells = sheet.cells();
         for (const qint32 col : sheet.sizedColumns()) {
@@ -102,6 +103,7 @@ void restoreSnapshot(CalcEng::Workbook *workbook, const WorkbookSnapshot &snapsh
     for (const SheetSnapshot &ss : snapshot.sheets) {
         CalcEng::Sheet &sheet = fresh.addSheet(ss.name);
         sheet.restoreIdentity(ss.identity);
+        sheet.restoreRangeRevision(ss.rangeRevision);
         for (auto it = ss.cells.constBegin(); it != ss.cells.constEnd(); ++it) {
             const quint64 key = it.key();
             const CalcEng::CellAddr addr{qint32(key & 0xffffffffu), qint32(key >> 32)};

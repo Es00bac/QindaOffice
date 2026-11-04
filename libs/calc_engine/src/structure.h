@@ -32,6 +32,10 @@ struct StructureEdit {
     qint32 count = 1;
 };
 
+// Bounds, chart sheets, split array formulas and occupied cells that would be
+// pushed past the grid. Empty means safe; callers still own protection/undo.
+[[nodiscard]] QString structureEditRefusal(const Workbook &, const StructureEdit &);
+
 // Moves cells, cell styles, merges and explicit row heights / column widths
 // on the edited sheet, rewrites every formula in the workbook (including
 // ones on other sheets that name this one), adjusts named ranges and chart

@@ -7,6 +7,7 @@ namespace QindaOffice::CalcVba {
 namespace T = CalcTransfer;
 void RangeObject::pasteBlock(const T::ClipBlock &clip, const T::PasteOptions &options)
 {
+    refresh();
     (void)range();
     if (clip.cut) raise(1004,QStringLiteral("Use the worksheet's Paste command to complete this pending cut"));
     const auto area = T::pasteArea(clip,m_range,options);
@@ -29,6 +30,7 @@ void RangeObject::pasteBlock(const T::ClipBlock &clip, const T::PasteOptions &op
 
 Value RangeObject::transfer(Vba::Interpreter &vm, const QString &name, const Args &args)
 {
+    refresh();
     if (m_st->readOnly) raise(1004,QStringLiteral("A worksheet function cannot change the clipboard or paste cells"));
     if (name == QLatin1String("COPY")) {
         const ArgList a(args,{QStringLiteral("DESTINATION")}); QString error;
@@ -58,7 +60,7 @@ Value RangeObject::transfer(Vba::Interpreter &vm, const QString &name, const Arg
                 m_st->checkChange(target,destination);
                 if (const auto why=Calc::cellMoveRefusal(*m_st->wb,move); !why.isEmpty()) raise(1004,why);
                 m_st->beginChange(); Calc::applyCellMove(*m_st->wb,move);
-                m_st->afterAreaChange(sheetPtr(),unionAreas({m_range,destination}));
+                m_st->afterAreaChange(sheetPtr(),unionAreas({move.from,destination}));
                 return Value::boolean(true);
             }
             copyTo(target,rect.topLeft,CopyFormulas|CopyFormats|CopyAsCut);
@@ -69,7 +71,7 @@ Value RangeObject::transfer(Vba::Interpreter &vm, const QString &name, const Arg
                     m_st->wb->setCellValue(sheetIndex(),{r,c},Calc::Value()); sheet().setStyleIdAt({r,c},0);
                 }
             }
-        } else m_st->clip = {sheet().identity(),m_range,true,{}};
+        } else m_st->clip = {sheet().identity(),m_range,true,{},sheet().rangeRevision()};
         return Value::boolean(true);
     }
     const ArgList a(args,{QStringLiteral("PASTE"),QStringLiteral("OPERATION"),QStringLiteral("SKIPBLANKS"),QStringLiteral("TRANSPOSE")});

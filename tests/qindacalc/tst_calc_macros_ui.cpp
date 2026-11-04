@@ -107,7 +107,49 @@ private slots:
     void messageBoxAndStop();
     void grabs();
     void editableRangeObjectModelUsesDocumentSessionAccess();
+    void heldReferencesFollowDocumentUndo();
 };
+
+void CalcMacrosUiTest::heldReferencesFollowDocumentUndo()
+{
+    QTemporaryDir dir;
+    Scene scene(QSize(1280,800)); QVERIFY2(scene.ready(),qPrintable(scene.error));
+    const auto extra=QStringLiteral(
+        "Dim held As Range, later As Range\n"
+        "Sub Hold()\nSet held=Range(\"C3\")\nEnd Sub\n"
+        "Sub HoldLater()\nSet later=Range(\"D2\")\nEnd Sub\n"
+        "Sub CheckHeld()\nDebug.Print held.Address\nheld.Select\nEnd Sub\n"
+        "Sub CheckLater()\nDebug.Print later.Address\nEnd Sub\n");
+    QVERIFY(open(scene,writeMacroBook(dir.path(),extra)));
+    auto *macros=scene.host.macros(); macros->enableContent(false);
+    QSignalSpy failures(macros,&CalcMacros::runFailed);
+    QVERIFY(macros->runMacro(QStringLiteral("Hold")).isEmpty());
+    scene.doc->insertRows(1,2);
+    QVERIFY(macros->runMacro(QStringLiteral("CheckHeld")).isEmpty());
+    QVERIFY(macros->immediateText().endsWith(QLatin1String("$C$5")));
+    QVERIFY(macros->runMacro(QStringLiteral("HoldLater")).isEmpty());
+    scene.doc->undoStack()->undo();
+    QVERIFY(macros->runMacro(QStringLiteral("CheckHeld")).isEmpty());
+    QVERIFY(macros->immediateText().endsWith(QLatin1String("$C$3")));
+    QVERIFY(macros->runMacro(QStringLiteral("CheckLater")).isEmpty()); QCOMPARE(failures.count(),1);
+    QVERIFY(dialogOpened(scene,"macroErrorDialog"));
+    grab(scene,QStringLiteral("M114-deleted-range-1280"));
+    QVERIFY(answer(scene,"macroErrorDialog",true));
+    scene.doc->undoStack()->redo();
+    QVERIFY(macros->runMacro(QStringLiteral("CheckLater")).isEmpty()); QCOMPARE(failures.count(),1);
+    QVERIFY(macros->immediateText().endsWith(QLatin1String("$D$2")));
+    scene.doc->removeRows(4,1);
+    QVERIFY(macros->runMacro(QStringLiteral("CheckHeld")).isEmpty()); QCOMPARE(failures.count(),2);
+    QVERIFY(dialogOpened(scene,"macroErrorDialog")); QVERIFY(answer(scene,"macroErrorDialog",true));
+    scene.doc->undoStack()->undo();
+    QVERIFY(macros->runMacro(QStringLiteral("CheckHeld")).isEmpty()); QCOMPARE(failures.count(),2);
+    QVERIFY(macros->immediateText().endsWith(QLatin1String("$C$5")));
+    scene.doc->undoStack()->undo();
+    scene.doc->insertColumns(0,1); // a new Undo branch, old references still live
+    QVERIFY(macros->runMacro(QStringLiteral("CheckHeld")).isEmpty()); QCOMPARE(failures.count(),2);
+    QVERIFY(macros->immediateText().endsWith(QLatin1String("$D$3")));
+    grab(scene,QStringLiteral("M114-range-undo-1280"));
+}
 
 void CalcMacrosUiTest::editableRangeObjectModelUsesDocumentSessionAccess()
 {
