@@ -373,6 +373,11 @@ void SpreadsheetDocument::duplicateSheet(qint32 index, const QString &name)
     copy.setKeptRules(source.keptRules());
     // M82 (D-091): and its part of each Custom View, as Excel copies it.
     copy.setCustomViews(source.customViews());
+    // M107 (D-124): the default formats of whole rows and columns, the default width and the tab's colour.
+    copy.setRowStyleIds(source.rowStyleIds());
+    copy.setColumnStyleIds(source.columnStyleIds());
+    copy.setDefaultColumnWidth(source.defaultColumnWidth());
+    copy.setTabColor(source.tabColor());
     // The copied formulas' unqualified references now mean the NEW sheet,
     // which is what a duplicate should do; the index still has to be rebuilt
     // because a sheet was inserted in the middle of the list.

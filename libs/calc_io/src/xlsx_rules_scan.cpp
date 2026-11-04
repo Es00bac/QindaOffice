@@ -24,6 +24,34 @@ using Scope = QHash<QString, QString>;
 
 // Reads the element whose StartElement the reader is on (it began at
 // `start`) to its end; `scope` holds what its ancestors declared.
+// AGENT-NOTE (M107, D-124): the text the scans below index into, set by the scan that owns it.
+// QXmlStreamReader::characterOffset() read right after a text node — whitespace between two tags
+// in a file that was indented, as Office-adjacent tools write them — points one past the '<' of
+// the next tag (the reader has looked ahead), which cut the first character off every slice of a
+// styles part with newlines in it. A node's start is corrected against the text itself.
+thread_local const QString *g_scanText = nullptr;
+
+struct ScanText {
+    const QString *previous;
+    explicit ScanText(const QString &text)
+        : previous(g_scanText)
+    {
+        g_scanText = &text;
+    }
+    ~ScanText() { g_scanText = previous; }
+    ScanText(const ScanText &) = delete;
+    ScanText &operator=(const ScanText &) = delete;
+};
+
+qsizetype tagStart(qsizetype before)
+{
+    const QString *text = g_scanText;
+    if (text != nullptr && before > 0 && before < text->size() && text->at(before) != u'<' && text->at(before - 1) == u'<') {
+        return before - 1;
+    }
+    return before;
+}
+
 RawNode readNode(QXmlStreamReader &reader, qsizetype start, const Scope &scope)
 {
     RawNode node;
@@ -31,7 +59,7 @@ RawNode readNode(QXmlStreamReader &reader, qsizetype start, const Scope &scope)
     node.name = reader.name().toString();
     node.qname = reader.qualifiedName().toString();
     node.attributes = reader.attributes();
-    node.start = start;
+    node.start = tagStart(start);
     node.inScope = scope;
     Scope inside = scope;
     for (const QXmlStreamNamespaceDeclaration &declaration : reader.namespaceDeclarations()) {
@@ -219,6 +247,7 @@ RuleXml scanRuleXml(const QByteArray &sheetXml)
 {
     RuleXml out;
     out.text = decoded(sheetXml);
+    const ScanText scanning(out.text);
     QXmlStreamReader reader(out.text);
     Scope rootScope;
     int depth = 0;
@@ -261,6 +290,7 @@ QList<RawNode> scanDxfs(const QByteArray &stylesXml, QString *text)
 {
     QList<RawNode> out;
     *text = decoded(stylesXml);
+    const ScanText scanning(*text);
     QXmlStreamReader reader(*text);
     Scope rootScope;
     int depth = 0;
@@ -305,6 +335,7 @@ QHash<QString, RawNode> scanStyleParts(const QByteArray &stylesXml, QString *tex
 {
     QHash<QString, RawNode> out;
     *text = decoded(stylesXml);
+    const ScanText scanning(*text);
     QXmlStreamReader reader(*text);
     Scope rootScope;
     int depth = 0;

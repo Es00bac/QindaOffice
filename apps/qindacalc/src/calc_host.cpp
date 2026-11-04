@@ -77,6 +77,8 @@ CalcHost::CalcHost()
         if (ok) m_macros->saved();
     });
     createChartActions();      // Chart Design and Format (M105)
+    m_formatCells = new CalcFormatCells(this);
+    m_formatCells->createAll(actions()); // Format Cells, styles, Format Painter, the Format menu (M107)
     createAssistant();
     insertMenus();
     insertLookMenus();         // M99
@@ -91,6 +93,7 @@ CalcHost::CalcHost()
     m_formulas->insertMenus(menuTree());
     m_macros->insertMenus(menuTree());
     insertChartMenus();
+    m_formatCells->insertAllMenus(menuTree()); // M107
     wireEditCommands();
     // Undo of a sheet insert/delete (or a load) changes the sheet list.
     connect(m_document, &SpreadsheetDocument::structureChanged, this, [this] {
@@ -171,6 +174,7 @@ void CalcHost::attachGrid(SpreadsheetItem *grid)
     }
     grid->setDocument(m_document);
     wireGrid();
+    m_formatCells->attachGrid(grid); // M107: the Format Painter paints where a selection ends
     applyPreferences();
     syncFromCursor();
     updateSelectionStatus();
@@ -246,6 +250,7 @@ void CalcHost::syncFromCursor()
     m_formulas->sync(actions()); // M104
     m_syncing = false;
     syncChartsFromCursor();     // M105
+    m_formatCells->sync(actions()); // M107
 }
 
 void CalcHost::commitInput(const CellAddr &addr, const QString &input)

@@ -692,11 +692,12 @@ Limits, stated plainly. The in-cell editor is a `Tk.TextField` (plain text),
 so character formatting inside a cell being edited is not offered: runs come
 from files, the clipboard and undo, and the toolkit's `RichTextEditor` is a
 different editing surface that would need its own bridge (D-115). The
-default formats of whole rows and columns (`<row s>`, `<col style>`) are still
-not modelled. `slantDashDot` is drawn as the medium dash-dot without the
-slant. LibreOffice draws a pattern or gradient fill as the blend of its
-colours, so its rendering confirms the fill was read, not the pattern. The
-Format Cells dialog, Cell Styles gallery and Format Painter are M107.
+default formats of whole rows and columns (`<row s>`, `<col style>`) were not
+modelled by M99; M107 models them. `slantDashDot` is drawn as the medium
+dash-dot without the slant. LibreOffice draws a pattern or gradient fill as
+the blend of its colours, so its rendering confirms the fill was read, not
+the pattern. The Format Cells dialog, Cell Styles gallery and Format Painter
+are M107 ([gates](#m107-format-cells-and-styles-gates-d-124)).
 
 Desktop checks for the owner: activate Borders, Orientation, Tab Color and
 the alignment commands from the panel and the sheet-tab context menu; look at
@@ -803,6 +804,128 @@ Not covered here: Microsoft Excel itself (not available; the interchange
 gates above are the stand-in), sources other than `.xlsx`/`.xlsm`, DDE and
 OLE links beyond keeping them, and external references in conditional
 formats, validations and charts; see [QindaCalc](qindacalc.md#limits).
+
+## M107 Format Cells and styles gates (D-124)
+
+Qualified on qinda on 2026-11-03 with Portage QindaTK 0.1.0-r19 and Qt 6.11.1.
+All builds used the existing `dev` preset (`-O0`) with the configured
+`MAKEOPTS` (`-j24 -l24`) unchanged; all tests ran headless
+(`QT_QPA_PLATFORM=offscreen`, `QT_QUICK_BACKEND=software`). No software was
+installed and no live desktop app was launched.
+
+- **Engine** (`tst_calc_numfmt_m107`, 72 cases): Excel's number-format
+  grammar — sections with conditions and colours, `[$sym-LCID]`, fractions of
+  every width, scientific and engineering notation, elapsed time, `_x`
+  spacing, `*x` fill, 15 significant digits, AM/PM, locale names — and the
+  catalog both ways: every category and option writes the code Excel writes
+  and reads it back (Number, Currency, Accounting, Date, Time, Percentage,
+  Fraction, Scientific, Text, Special, Custom), Special's Zip, Zip + 4,
+  Phone and SSN, the samples, and a code the parser refuses.
+  `tst_calc_styles_m107` (7): the 47 built-in cell styles with Excel's
+  definitions and builtinIds (the exact colours, tints and groups), the
+  gallery order, applying copies only the included groups, modifying carries
+  into the cells that follow a style group by group, deleting falls back to
+  Normal, names are checked, duplicates, merge re-resolves theme colours.
+  `tst_calc_table_styles_m107` (7): the 60 table styles, the layering of
+  Excel's elements (whole table, stripes of any size, first and last column,
+  header and total rows, corners), Medium 2's familiar look, the formats of
+  whole rows and columns showing where nothing else is, moving with
+  structural edits (insert, delete, move) and the default width.
+- **calc_io, schema-validated:** `tst_calc_io_styles_m107` (3 functions): a
+  hand-built Excel-shaped `styles.xml` — five cell styles (built-in and
+  custom, each with the groups it includes, a hidden alias, an xf no style
+  names, a `cellStyle` extension), a custom table style whose elements name
+  dxfs, cells that name their style and override a group, `<row s
+  customFormat>`, `<col style>` and `defaultColWidth` — is read, saved,
+  validated against the ECMA-376 schemas and read back equal; the part comes
+  out equivalent where nothing was touched; a style modified, one added, a
+  table style made, a row and a column formatted and the default width set
+  are appended without disturbing what the source said.
+  `tst_calc_io_styles_made_m107` (2): a workbook made in the model alone
+  writes its named styles, schema-valid and read back equal, and LibreOffice
+  renders a saved workbook — the Good and Bad fills, a formatted column and a
+  formatted row are on the page. The M99 gates `tst_calc_io_format` and
+  `tst_calc_io_format_made` pass (the cell styles and table styles are model
+  state now, so the "parts nobody touched" check compares a style xf's apply
+  flag written as "1" and one left out as the same).
+- **The real window:** `tst_calc_format_dialog_ui` (8): Ctrl+1 and the
+  group launchers open Format Cells on the right tab, a mixed selection shows
+  its mixed states and an untouched field stays, OK applies formats, lines
+  and merge as one undo step, and the Alignment, Font, Border, Fill and
+  Protection tabs are driven through their own controls (every control of a
+  tab changes the draft, OK writes it); the Border diagram's lines, the Fill
+  Effects shadings and variants, No Color. `tst_calc_format_number_ui` (3):
+  each of the twelve categories writes its code with the live Sample, a bad
+  Custom code is refused by the engine's parser and the dialog comes back with
+  the reason, Delete takes a code away, the Number and Font groups'
+  commands, the combo's Excel list and its label for a format outside it.
+  `tst_calc_styles_ui` (8): the 47 gallery styles with live previews, Apply,
+  New / Modify / Duplicate / Delete a style (Modify restyles the cells that
+  follow it in one undo step), Merge Styles from a saved workbook, the Format
+  Painter (a click paints once, a double click until Esc, one undo step per
+  paint, whole rows with their heights, conditional formats), Move or Copy
+  Sheet (one undo step), Default Width and AutoFit Row Height.
+  `tst_calc_table_styles_ui` (4): Format as Table over a range and over the
+  table under the cursor (the header fill painted), Table Style Options, New
+  Table Style and the default of the document, formats of whole rows and
+  columns painted and carried through an insert, Accounting's repeat-fill at
+  the cell's edges. `tst_calc_format_data_ui` (+1): a table style and an
+  Accounting cell on the exported PDF page (Poppler).
+- **Whole calc suite:** `ctest --preset dev -R 'tst_calc' -j24` passed 90/90
+  (about 106 s), plus `calc_agent_process` 1/1. The other consumers of the
+  calc libraries passed 14/14: books reports, export and orders, plan output
+  (2), base interchange and service, PPTX charts (2), DOCX graphics, mail-merge
+  sources, QindaWrite mailings and lists, and the diagram data link. The
+  fixtures `qindacalc_{1280,520}.txt` were regenerated deliberately (the Format
+  Painter in Clipboard, Increase / Decrease Font Size and the Font, Alignment
+  and Number launchers, the Number group's Accounting split, Percent, Comma and
+  Decimal buttons in place of the old `#,##0.00` button, Format as Table and
+  Cell Styles in Styles, the Format menu in Cells) and the diff reviewed; the
+  ribbon squeeze (every command reachable and inside the ribbon at 1280 and
+  520 px, icons real) and the panel-export test stay green. The menu tree grew
+  by eight entries, one per dialog (Format Cells, Cell Styles, Format as
+  Table, AutoFit Row Height, Default Width, Move or Copy Sheet, Tab Color,
+  Format Painter); the per-option commands (the Number and Font groups, the
+  Table Style Options) are ribbon-only.
+- **Public QXlsx corpus:** 482/482 workbooks read, written and re-read with
+  the schema gate active — 0 failed, 0 re-reads failed, 0 save warnings,
+  **0 schema-invalid**, 0 changed cells or formula texts, 271 charts and 48
+  pictures kept, 47 sheets' print settings kept, 6 data validations modelled;
+  the one known carried-parts difference (an empty relationships part) is
+  unchanged. 196 s of wall clock on a machine shared with other builds
+  (`QTEST_FUNCTION_TIMEOUT` raised for the single test function). The reader
+  and writer of `xl/styles.xml` changed in M107 (cell styles and table styles
+  are model state, the whole-row and whole-column formats are read and
+  written), so this is the gate that says an Excel-written file still makes
+  the round trip. An earlier run of the same list in the middle of a build
+  reported every workbook after the 123rd as unreadable; the same workbooks
+  read alone, 260 of them in one process without the schema checks, and the
+  full list with them, all pass, so it is not counted.
+- **Pixels.** The grabs were opened and checked: `M107-format-cells-{number,
+  alignment,font,border,fill,protection}-{1280,520}` and the same in the light
+  chrome (`-light-`), `M107-cell-styles-{1280,520}` and `-light-`,
+  `M107-table-styles-{1280,520}` and `-light-`, and
+  `M107-formatted-sheet-{1280,520}` (a title style, a table in Medium 9 with
+  Accounting figures, Good / Bad / Neutral cells and a formatted column). They
+  are in the validation gallery's inbox. Two things the first grabs showed
+  were fixed: the Font and Fill previews drew the cell's lines (Excel's show
+  the text and the fill only) and a font with no size of its own drew at 1 pt.
+
+Limits, stated plainly. The 60 built-in table-style definitions are
+reconstructed from the structure of Excel's families (no preset file is
+available here), so a border or stripe detail may differ from Excel's. Modify
+on Normal changes the cells that have a format of their own. Number formatting
+is en-US: a locale tag chooses names and symbols only. Move or Copy Sheet works
+within one workbook (a QindaCalc window owns one workbook and the windows do
+not exchange sheets). The Format Painter does not copy merged cells, data
+validation or comments. The galleries open as dialogs, not as inline ribbon
+strips.
+
+Desktop checks for the owner: Ctrl+1 on a mixed selection, the Cell Styles and
+Table Styles galleries and their New Style dialogs, the Format Painter
+(single and double click, Esc), Move or Copy Sheet, activating the eight new
+menu entries from the panel, on the dark and light themes at comfortable
+density; open a saved workbook with custom cell and table styles in Excel.
 
 ## M90 Calc gates (D-098)
 

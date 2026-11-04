@@ -108,4 +108,11 @@ using SpillJoin = std::function<bool(const CalcEng::CellAddr &)>;
 [[nodiscard]] QString filledText(const QString &text, qreal room,
                                  const std::function<qreal(const QString &)> &measure);
 
+// A number format's "*x" repeat-fill (M107, D-124): `formatted` with `fillChar` repeated at `fillAt` so
+// the whole fills `room` — Accounting's "$" at the left edge and the number at the right. `shown` is
+// what fittedNumber left of the number: when it is no longer the formatted text (digits given up, or
+// ####) it is returned as it is.
+[[nodiscard]] QString paddedText(const QString &formatted, const QString &shown, int fillAt, QChar fillChar, qreal room,
+                                 const std::function<qreal(const QString &)> &measure);
+
 } // namespace QindaOffice::Apps::QindaCalc

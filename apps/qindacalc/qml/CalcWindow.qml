@@ -109,6 +109,8 @@ OfficeWindow {
             implicitWidth: 150
             model: window.calc.numberFormats.map(function(e) { return e.label })
             currentIndex: window.calc.cellNumberFormatIndex
+            // M107 (D-124): a format that is not in Excel's list shows its category (Date, Custom…).
+            displayText: currentIndex < 0 ? window.calc.formatCells.numberFormatLabel : currentText
             onActivated: function(index) { window.calc.applyNumberFormat(index) }
         }
     }
@@ -330,7 +332,9 @@ OfficeWindow {
             { kind: "action", id: "calcGroupAction" }, { kind: "action", id: "calcUngroupAction" },
             { kind: "action", id: "calcHideRowsAction" }, { kind: "action", id: "calcUnhideRowsAction" },
             { kind: "separator" },
-            { kind: "action", id: "calcCondFormatAction" }, { kind: "action", id: "calcValidationAction" }
+            { kind: "action", id: "calcCondFormatAction" }, { kind: "action", id: "calcValidationAction" },
+            { kind: "separator" },
+            { kind: "action", id: "calcFormatCellsAction" }
         ]
     })
     // On a chart (M105): the Chart Design commands that act on it.
@@ -481,6 +485,7 @@ OfficeWindow {
     // M104 (D-121): the Formulas tab's dialogs, the pick bar and the Watch Window.
     CalcFormulaDialogs { host: window.calc; hostItem: window.contentItem; formulaField: formulaField; parentWindow: window }
     CalcMacroDialogs { host: window.calc; hostItem: window.contentItem; parentWindow: window } // M114: Developer
+    CalcFormatDialogs { host: window.calc; hostItem: window.contentItem } // M107: Format Cells, Cell and Table Styles
     ValidationDialog { id: validation; host: window.calc }
     CommentDialog { id: commentDialog; onCommentApplied: function(text) { window.calc.setCommentText(text) } }
     FilterPopover { id: filterPopover; onFilterApplied: function(column, kept) { window.calc.applyFilterValues(column, kept) } }

@@ -39,7 +39,7 @@ bool Sheet::clearCell(const CellAddr &addr)
 
 qreal Sheet::columnWidth(qint32 col) const
 {
-    return m_colWidths.value(col, kDefaultColWidth);
+    return m_colWidths.value(col, m_defaultColWidth > 0 ? m_defaultColWidth : kDefaultColWidth);
 }
 
 qreal Sheet::rowHeight(qint32 row) const
@@ -59,7 +59,35 @@ void Sheet::setRowHeight(qint32 row, qreal px)
 
 qint32 Sheet::styleIdAt(const CellAddr &addr) const
 {
-    return m_styleIds.value(addr.key(), 0);
+    const auto own = m_styleIds.constFind(addr.key());
+    if (own != m_styleIds.constEnd()) {
+        return own.value();
+    }
+    if (!m_rowStyleIds.isEmpty()) {
+        const auto row = m_rowStyleIds.constFind(addr.row);
+        if (row != m_rowStyleIds.constEnd()) {
+            return row.value();
+        }
+    }
+    return m_colStyleIds.isEmpty() ? 0 : m_colStyleIds.value(addr.col, 0);
+}
+
+void Sheet::setRowStyleId(qint32 row, qint32 id)
+{
+    if (id < 0) {
+        m_rowStyleIds.remove(row);
+    } else {
+        m_rowStyleIds.insert(row, id);
+    }
+}
+
+void Sheet::setColumnStyleId(qint32 col, qint32 id)
+{
+    if (id < 0) {
+        m_colStyleIds.remove(col);
+    } else {
+        m_colStyleIds.insert(col, id);
+    }
 }
 
 void Sheet::setStyleIdAt(const CellAddr &addr, qint32 id)

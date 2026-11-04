@@ -6,6 +6,9 @@
 #include "number_format.h"
 #include "theme_colors.h"
 #include "xlsx_rules_internal.h"
+#include "xlsx_rules.h"
+#include "xlsx_styles_xf.h"
+#include "xlsx_table_styles.h"
 
 #include <QXmlStreamReader>
 
@@ -205,70 +208,6 @@ FillRecord readFill(QXmlStreamReader &reader, const ColorContext &colors)
     return fill;
 }
 
-// The raw <xf> attributes and children, before the tables are joined.
-struct XfRecord {
-    int numFmtId = 0;
-    int fontId = 0;
-    int fillId = 0;
-    int borderId = 0;
-    int xfId = 0;
-    bool quotePrefix = false;
-    CellStyle alignment; // alignment and protection fields only
-};
-
-XfRecord readXf(QXmlStreamReader &reader)
-{
-    XfRecord xf;
-    const QXmlStreamAttributes a = reader.attributes();
-    xf.numFmtId = a.value(QLatin1String("numFmtId")).toInt();
-    xf.fontId = a.value(QLatin1String("fontId")).toInt();
-    xf.fillId = a.value(QLatin1String("fillId")).toInt();
-    xf.borderId = a.value(QLatin1String("borderId")).toInt();
-    xf.xfId = a.value(QLatin1String("xfId")).toInt();
-    xf.quotePrefix = flag(a, QLatin1StringView("quotePrefix"), false);
-    xf.alignment.vAlign = kVAlignBottom; // the file's default; the painting default (center) is for styleless cells
-    while (!reader.atEnd()) {
-        const auto token = reader.readNext();
-        if (token == QXmlStreamReader::EndElement) {
-            break;
-        }
-        if (token != QXmlStreamReader::StartElement) {
-            continue;
-        }
-        const QXmlStreamAttributes c = reader.attributes();
-        CellStyle &s = xf.alignment;
-        if (reader.name() == QLatin1String("alignment")) {
-            static const QHash<QString, int> horizontal{
-                {QStringLiteral("general"), kAlignGeneral}, {QStringLiteral("left"), kAlignLeft},
-                {QStringLiteral("center"), kAlignCenter}, {QStringLiteral("right"), kAlignRight},
-                {QStringLiteral("fill"), kAlignFill}, {QStringLiteral("justify"), kAlignJustify},
-                {QStringLiteral("centerContinuous"), kAlignCenterContinuous},
-                {QStringLiteral("distributed"), kAlignDistributed}};
-            static const QHash<QString, int> vertical{
-                {QStringLiteral("top"), kVAlignTop}, {QStringLiteral("center"), kVAlignCenter},
-                {QStringLiteral("bottom"), kVAlignBottom}, {QStringLiteral("justify"), kVAlignJustify},
-                {QStringLiteral("distributed"), kVAlignDistributed}};
-            s.alignment = horizontal.value(c.value(QLatin1String("horizontal")).toString(), kAlignGeneral);
-            s.vAlign = vertical.value(c.value(QLatin1String("vertical")).toString(), kVAlignBottom);
-            s.wrap = flag(c, QLatin1StringView("wrapText"), false);
-            s.indent = qBound(0, c.value(QLatin1String("indent")).toInt(), 250);
-            s.relativeIndent = c.value(QLatin1String("relativeIndent")).toInt();
-            s.rotation = c.value(QLatin1String("textRotation")).toInt();
-            if (s.rotation < 0 || (s.rotation > 180 && s.rotation != kRotationStacked)) {
-                s.rotation = 0;
-            }
-            s.shrinkToFit = flag(c, QLatin1StringView("shrinkToFit"), false);
-            s.readingOrder = qBound(0, c.value(QLatin1String("readingOrder")).toInt(), 2);
-            s.justifyLastLine = flag(c, QLatin1StringView("justifyLastLine"), false);
-        } else if (reader.name() == QLatin1String("protection")) {
-            s.locked = flag(c, QLatin1StringView("locked"), true);
-            s.hiddenFormula = flag(c, QLatin1StringView("hidden"), false);
-        }
-        reader.skipCurrentElement();
-    }
-    return xf;
-}
-
 } // namespace
 
 std::optional<StyleColor> readColor(const QXmlStreamAttributes &a, const ColorContext &colors)
@@ -408,14 +347,20 @@ StyleSheet readStyleSheet(const QByteArray &stylesXml, const ColorContext &color
     QVector<FillRecord> fills;
     QVector<CellBorders> borders;
     QVector<XfRecord> xfs;
+    QVector<XfRecord> styleXfs;
     QXmlStreamReader reader(stylesXml);
-    // Only <cellXfs> holds the formats cells use; <cellStyleXfs> has xf
-    // children too (the named styles), kept as written below.
+    // <cellXfs> holds the formats cells use; <cellStyleXfs> has xf children
+    // too — the named styles' (M107, D-124).
     bool inCellXfs = false;
+    bool inStyleXfs = false;
     while (!reader.atEnd()) {
         const auto token = reader.readNext();
         if (token == QXmlStreamReader::EndElement && reader.name() == QLatin1String("cellXfs")) {
             inCellXfs = false;
+            continue;
+        }
+        if (token == QXmlStreamReader::EndElement && reader.name() == QLatin1String("cellStyleXfs")) {
+            inStyleXfs = false;
             continue;
         }
         if (token != QXmlStreamReader::StartElement) {
@@ -435,16 +380,19 @@ StyleSheet readStyleSheet(const QByteArray &stylesXml, const ColorContext &color
             borders.append(readBorder(reader, colors));
         } else if (name == QLatin1String("cellXfs")) {
             inCellXfs = true;
+        } else if (name == QLatin1String("cellStyleXfs")) {
+            inStyleXfs = true;
         } else if (name == QLatin1String("xf") && inCellXfs) {
             xfs.append(readXf(reader));
-        } else if (name == QLatin1String("cellStyleXfs") || name == QLatin1String("cellStyles")
-                   || name == QLatin1String("dxfs") || name == QLatin1String("tableStyles")
+        } else if (name == QLatin1String("xf") && inStyleXfs) {
+            styleXfs.append(readXf(reader));
+        } else if (name == QLatin1String("cellStyles") || name == QLatin1String("dxfs") || name == QLatin1String("tableStyles")
                    || name == QLatin1String("colors") || name == QLatin1String("extLst")) {
-            reader.skipCurrentElement(); // not cell formats; kept (or read elsewhere)
+            reader.skipCurrentElement(); // not cell formats; kept (or read below)
         }
     }
-    sheet.xfs.reserve(xfs.size());
-    for (const XfRecord &xf : std::as_const(xfs)) {
+    // An xf record joined with the font, fill and border rows it names.
+    const auto build = [&](const XfRecord &xf) {
         CellStyle style = xf.alignment;
         style.numberFormat = numFmts.contains(xf.numFmtId) ? numFmts.value(xf.numFmtId)
                                                            : NumberFormat::builtinCode(xf.numFmtId);
@@ -472,7 +420,11 @@ StyleSheet readStyleSheet(const QByteArray &stylesXml, const ColorContext &color
         }
         style.quotePrefix = xf.quotePrefix;
         style.parentStyle = xf.xfId;
-        sheet.xfs.append(style);
+        return style;
+    };
+    sheet.xfs.reserve(xfs.size());
+    for (const XfRecord &xf : std::as_const(xfs)) {
+        sheet.xfs.append(build(xf));
     }
     // The parts a save gives back as written.
     sheet.kept.numFmts = numFmts;
@@ -495,11 +447,21 @@ StyleSheet readStyleSheet(const QByteArray &stylesXml, const ColorContext &color
     sheet.kept.fonts = sliceChildren(QStringLiteral("fonts"));
     sheet.kept.fills = sliceChildren(QStringLiteral("fills"));
     sheet.kept.borders = sliceChildren(QStringLiteral("borders"));
-    sheet.kept.cellStyleXfs = slice(QStringLiteral("cellStyleXfs"));
-    sheet.kept.cellStyles = slice(QStringLiteral("cellStyles"));
-    sheet.kept.tableStyles = slice(QStringLiteral("tableStyles"));
     sheet.kept.colors = slice(QStringLiteral("colors"));
     sheet.kept.extLst = slice(QStringLiteral("extLst"));
+    // M107 (D-124): the named cell styles — one entry per cellStyleXfs row, named by
+    // the <cellStyle> that points at it (a second name for the same xf is a copy
+    // of it, after the rows) — and the table styles.
+    for (const XfRecord &xf : std::as_const(styleXfs)) {
+        NamedStyle named;
+        named.format = build(xf);
+        named.format.parentStyle = 0;
+        named.format.quotePrefix = false;
+        named.includes = xf.includes;
+        sheet.namedStyles.append(named);
+    }
+    nameCellStyles(sliceChildren(QStringLiteral("cellStyles")), &sheet.namedStyles);
+    sheet.tableStyles = readTableStyles(slice(QStringLiteral("tableStyles")), readSourceDxfs(stylesXml), colors);
     return sheet;
 }
 

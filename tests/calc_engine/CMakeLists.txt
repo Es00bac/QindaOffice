@@ -13,6 +13,11 @@ qqo_add_calc_test(tst_calc_parser)
 qqo_add_calc_test(tst_calc_functions)
 qqo_add_calc_test(tst_calc_recalc)
 qqo_add_calc_test(tst_calc_numfmt)
+# M107 (D-124): the whole of Excel's number format grammar and the Format Cells categories.
+qqo_add_calc_test(tst_calc_numfmt_m107)
+# M107 (D-124): named cell styles, the 60 table styles and their layering, whole-row and -column formats.
+qqo_add_calc_test(tst_calc_styles_m107)
+qqo_add_calc_test(tst_calc_table_styles_m107)
 qqo_add_calc_test(tst_calc_csv)
 qqo_add_calc_test(tst_calc_structure)
 qqo_add_calc_test(tst_calc_rules)

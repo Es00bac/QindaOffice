@@ -319,8 +319,34 @@ public:
     // spilled values from cells the user may have formatted).
     bool dropCellContent(const CellAddr &addr) { return m_cells.remove(addr.key()) > 0; }
 
+    // The format a cell shows. M107 (D-124): the cell's own, when it has an
+    // entry (an explicit id 0 is "the default format", whatever its row or
+    // column says); else its row's default format, then its column's (Excel's
+    // order: a row's wins over a column's); else 0. Everything that reads a
+    // cell's look — the grid, the printer, the clipboard, the file — reads it
+    // here, so a whole row or column formatted once shows in every cell of it.
     [[nodiscard]] qint32 styleIdAt(const CellAddr &addr) const;
     void setStyleIdAt(const CellAddr &addr, qint32 id);
+    // Whether the cell has a format of its own (an entry in styleIds()).
+    [[nodiscard]] bool hasOwnStyle(const CellAddr &addr) const { return m_styleIds.contains(addr.key()); }
+    // ---- M107 (D-124): the default formats of whole rows and columns ----
+    // `<row s customFormat="1">` and `<col style>`: a cell nobody formatted
+    // alone takes the format of its row or column, new cells typed there
+    // take it, and a save writes it back. -1: none. Moved by structural
+    // edits (structure_styles.cpp), carried by undo and recovery.
+    [[nodiscard]] qint32 rowStyleId(qint32 row) const { return m_rowStyleIds.value(row, -1); }
+    [[nodiscard]] qint32 columnStyleId(qint32 col) const { return m_colStyleIds.value(col, -1); }
+    void setRowStyleId(qint32 row, qint32 id);
+    void setColumnStyleId(qint32 col, qint32 id);
+    [[nodiscard]] const QHash<qint32, qint32> &rowStyleIds() const { return m_rowStyleIds; }
+    [[nodiscard]] const QHash<qint32, qint32> &columnStyleIds() const { return m_colStyleIds; }
+    void setRowStyleIds(QHash<qint32, qint32> ids) { m_rowStyleIds = std::move(ids); }
+    void setColumnStyleIds(QHash<qint32, qint32> ids) { m_colStyleIds = std::move(ids); }
+    [[nodiscard]] bool hasDefaultFormats() const { return !m_rowStyleIds.isEmpty() || !m_colStyleIds.isEmpty(); }
+    // M107: the width of a column nobody sized (Format ▸ Default Width,
+    // <sheetFormatPr defaultColWidth>), in px; 0: the application's.
+    [[nodiscard]] qreal defaultColumnWidth() const { return m_defaultColWidth; }
+    void setDefaultColumnWidth(qreal px) { m_defaultColWidth = px; }
     // The full sparse style map (undo snapshots must cover styles set on
     // EMPTY cells — cells() only holds cells with content or formulas).
     [[nodiscard]] const QHash<quint64, qint32> &styleIds() const { return m_styleIds; }
@@ -331,6 +357,9 @@ private:
     QHash<qint32, qreal> m_colWidths;
     QHash<qint32, qreal> m_rowHeights;
     QHash<quint64, qint32> m_styleIds;
+    QHash<qint32, qint32> m_rowStyleIds; // M107: row → the format of its cells nobody formatted
+    QHash<qint32, qint32> m_colStyleIds; // M107: column → the same
+    qreal m_defaultColWidth = 0;         // M107: px; 0 = the application's default
     QList<CellRange> m_merges;
     QList<CondFormatRule> m_condFormats;
     QList<ValidationRule> m_validations;

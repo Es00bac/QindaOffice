@@ -94,6 +94,25 @@ set(qindacalc_qml
     qml/ChartMoveDialog.qml
     qml/ChartSelectDataDialog.qml
     qml/ChartTypeDialog.qml
+    # M107 (D-124): Format Cells, Cell Styles, Table Styles, Move or Copy, Default Width.
+    qml/CalcFormatDialogs.qml
+    qml/CellStyleDialog.qml
+    qml/CellStylesGallery.qml
+    qml/DefaultWidthDialog.qml
+    qml/FillEffectsDialog.qml
+    qml/FormatCellsAlignmentTab.qml
+    qml/FormatCellsBorderTab.qml
+    qml/FormatCellsDialog.qml
+    qml/FormatCellsFillTab.qml
+    qml/FormatCellsFontTab.qml
+    qml/FormatCellsNumberTab.qml
+    qml/FormatCellsProtectionTab.qml
+    qml/FormatColorButton.qml
+    qml/MergeStylesDialog.qml
+    qml/MoveCopyDialog.qml
+    qml/TableElementDialog.qml
+    qml/TableStyleDialog.qml
+    qml/TableStylesGallery.qml
 )
 foreach(qml_file IN LISTS qindacalc_qml)
     get_filename_component(qml_name "${qml_file}" NAME)
@@ -215,6 +234,21 @@ qt_add_qml_module(qindacalc_app
         src/calc_charts_tables.h
         src/calc_host_charts.cpp
         src/spreadsheet_item_charts.cpp
+        # M107 (D-124): cell styles, table styles and default formats in the recovery payload
+        src/calc_recovery_formats.cpp src/calc_recovery_formats.h
+        # M107 (D-124): Format Cells, Cell Styles, table styles, Format Painter
+        src/calc_cell_styles.cpp src/calc_cell_styles.h
+        src/calc_format_cells.h
+        src/calc_format_cells_actions.cpp
+        src/calc_format_cells_apply.cpp
+        src/calc_format_cells_numbers.cpp
+        src/calc_format_cells_state.cpp
+        src/calc_format_colors.cpp src/calc_format_internal.h
+        src/calc_format_painter.cpp src/calc_format_painter.h
+        src/calc_format_preview.cpp src/calc_format_preview.h
+        src/calc_host_m107.cpp
+        src/calc_table_styles.cpp src/calc_table_styles.h
+        src/calc_table_look.cpp src/calc_table_look.h
     QML_FILES ${qindacalc_qml}
 )
 target_include_directories(qindacalc_app PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)

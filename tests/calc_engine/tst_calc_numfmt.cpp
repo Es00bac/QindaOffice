@@ -91,7 +91,7 @@ void CalcNumfmtTest::datesAndTimes()
 
 void CalcNumfmtTest::builtinTable()
 {
-    QCOMPARE(NumberFormat::builtinCode(14), QStringLiteral("mm-dd-yy"));
+    QCOMPARE(NumberFormat::builtinCode(14), QStringLiteral("m/d/yyyy")); // the short date (D-124)
     QCOMPARE(NumberFormat::builtinCode(22), QStringLiteral("m/d/yy h:mm"));
     QCOMPARE(NumberFormat::builtinCode(0), QStringLiteral("General"));
     QCOMPARE(NumberFormat::builtinCode(9999), QStringLiteral("General"));

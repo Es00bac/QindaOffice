@@ -19,6 +19,7 @@
 #include "scenario.h"
 #include "text_to_columns.h"
 #include "sheet_rules.h"
+#include "style_edit.h"
 #include "workbook.h"
 
 #include <QUndoStack>
@@ -83,8 +84,13 @@ public:
     void applyInputs(const QList<QPair<CalcEng::CellAddr, QString>> &edits,
                      const QString &undoText);
     void pasteCells(const CalcEng::CellAddr &at, const QStringList &rows);
+    // M107 (D-124): `kind` says whether the selection is whole rows or columns, which
+    // format their default formats (style_edit.h).
     void restyleRange(const CalcEng::CellRange &range, const StylePatch &patch,
-                      const QString &undoText);
+                      const QString &undoText, CalcEng::LineKind kind = CalcEng::LineKind::Cells);
+    // Any edit of the formats of `range`, one undo step (the guards of protection first).
+    void editFormats(const CalcEng::CellRange &range, CalcEng::LineKind kind, const CalcEng::StyleEditFn &edit,
+                     const QString &undoText, bool touchesProtection = false);
     // M99 (D-115), calc_border_ops.cpp: a Borders command over `range` — the
     // edges the plan names set (or cleared) on the cells that bound them,
     // the same line mirrored on the neighbours across the selection's
@@ -364,7 +370,8 @@ private:
     bool finishPivotEdit(const WorkbookSnapshot &before, bool done, const QString &undoText, const QString &error);
     // restyleRange's work without its undo step (a link's look joins the
     // link's step).
-    void restyleCells(const CalcEng::CellRange &range, const StylePatch &patch);
+    void restyleCells(const CalcEng::CellRange &range, const StylePatch &patch,
+                      CalcEng::LineKind kind = CalcEng::LineKind::Cells);
     // M78: the value typed input would give at `addr` (a formula's result).
     [[nodiscard]] CalcEng::Value inputValueAt(const CalcEng::CellAddr &addr, const QString &input) const;
 
@@ -408,6 +415,9 @@ struct StylePatch {
     std::optional<bool> locked;
     std::optional<bool> hiddenFormula;
 };
+
+// A StylePatch laid over one format (the engine of restyleRange).
+void applyStylePatch(CalcEng::CellStyle *style, const StylePatch &patch);
 
 // What a Borders command does (applyBorders): each edge it names is set to
 // a line — a style None clears it — and the ones it leaves out stay. The

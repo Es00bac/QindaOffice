@@ -415,6 +415,7 @@ void moveSheetContents(Sheet &sheet, const StructureEdit &edit)
     sheet.setComments(std::move(comments));
     moveSheetPrintAndKept(sheet, edit); // print area, titles, breaks, kept rules (M78)
     moveCustomViews(sheet, edit);       // the Custom Views' parts (M82)
+    moveSheetDefaultStyles(sheet, edit); // whole-row and whole-column formats (M107)
 }
 
 } // namespace

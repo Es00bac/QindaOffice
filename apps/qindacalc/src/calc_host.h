@@ -20,6 +20,7 @@
 #include "assistant_controller.h"
 #include "calc_formulas.h"
 #include "calc_charts.h"
+#include "calc_format_cells.h"
 #include "calc_solver.h"
 #include "calc_sparklines.h"
 #include "calc_links.h"
@@ -83,6 +84,7 @@ class CalcHost : public Quick::DocumentHost {
     // M90 (D-098): Data ▸ Solver (calc_solver.h), sparklines (calc_sparklines.h).
     Q_PROPERTY(QindaOffice::Apps::QindaCalc::CalcSolver *solver READ solver CONSTANT)
     Q_PROPERTY(QindaOffice::Apps::QindaCalc::CalcSparklines *sparklines READ sparklines CONSTANT)
+    Q_PROPERTY(QindaOffice::Apps::QindaCalc::CalcFormatCells *formatCells READ formatCells CONSTANT) // M107 (D-124)
     // M90: Table Design's Table Name for the table under the cursor ("" outside one).
     Q_PROPERTY(QString tableName READ tableName NOTIFY cursorChanged)
     // M99 (D-115): the colour of each tab, in the strip's order ("#rrggbb", "" for none).
@@ -193,6 +195,7 @@ public:
     [[nodiscard]] CalcLinks *links() const { return m_links; }
     [[nodiscard]] CalcFormulas *formulas() const { return m_formulas; }
     [[nodiscard]] CalcMacros *macros() const { return m_macros; }
+    [[nodiscard]] CalcFormatCells *formatCells() const { return m_formatCells; }
     // ---- M90: Table Design (calc_host_m90.cpp): "" or Excel's message ----
     [[nodiscard]] QString tableName() const;
     Q_INVOKABLE QVariantList pivotCalculatedFields() const;
@@ -515,6 +518,7 @@ private:
     void insertChartMenus();
     void syncChartsFromCursor();
     void wireChartGrid();
+    friend class CalcFormatCells; friend class CalcCellStyles; friend class CalcTableStyles; friend class CalcFormatPainter; // M107
     void createM90Actions();
     void insertM90Menus();
     void syncM90FromCursor();
@@ -544,6 +548,7 @@ private:
     CalcFormulas *m_formulas = nullptr;     // M104: the Formulas tab
     CalcMacros *m_macros = nullptr;         // M114: macros and the Developer tab
     CalcCharts *m_charts = nullptr;         // M105: Chart Design and Format, Insert ▸ Chart
+    CalcFormatCells *m_formatCells = nullptr; // M107: Format Cells, Cell Styles, table styles, Format Painter
 };
 
 } // namespace QindaOffice::Apps::QindaCalc

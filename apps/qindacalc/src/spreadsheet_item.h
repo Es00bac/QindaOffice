@@ -314,6 +314,10 @@ signals:
     void cursorChanged();
     // Any change to the selected block (cursor move, drag, header click).
     void selectionChanged(const CalcEng::CellRange &range);
+    // M107 (D-124): a mouse gesture that selected cells ended (the Format
+    // Painter paints then), and Escape was pressed with no editor open.
+    void selectionReleased(const CalcEng::CellRange &range);
+    void escapePressed();
     void editCommitted(const CalcEng::CellAddr &addr, const QString &input);
     // Delete/Backspace over the selection; the host owns the undo step.
     void clearRequested(const CalcEng::CellRange &range);

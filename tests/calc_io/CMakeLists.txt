@@ -60,6 +60,12 @@ qqo_add_calc_io_test(tst_calc_io_libre)
 # LibreOffice renders the result (skips without soffice / pdftoppm).
 qqo_add_calc_io_test(tst_calc_io_format Qt6::Gui)
 qqo_add_calc_io_test(tst_calc_io_format_made Qt6::Gui)
+# M107 (D-124): named cell styles, custom table styles and whole-row / whole-column formats from
+# Excel-shaped markup, saved, validated and read back; LibreOffice renders them (skips without soffice).
+qqo_add_calc_io_test(tst_calc_io_styles_m107 Qt6::Gui)
+set_tests_properties(tst_calc_io_styles_m107 PROPERTIES TIMEOUT 600)
+qqo_add_calc_io_test(tst_calc_io_styles_made_m107 Qt6::Gui)
+set_tests_properties(tst_calc_io_styles_made_m107 PROPERTIES TIMEOUT 600)
 set_tests_properties(tst_calc_io_format PROPERTIES TIMEOUT 600)
 set_tests_properties(tst_calc_io_format_made PROPERTIES TIMEOUT 600)
 set_tests_properties(tst_calc_io_libre PROPERTIES TIMEOUT 900)

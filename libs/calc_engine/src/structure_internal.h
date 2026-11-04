@@ -185,6 +185,13 @@ void moveCustomViews(Sheet &sheet, const StructureEdit &edit);
 // Called by applyStructureEdit before the cells move.
 void moveWhatIfForEdit(Workbook &book, const StructureEdit &edit);
 
+// M107 (D-124), structure_styles.cpp: the edited sheet's whole-row and
+// whole-column default formats (<row s>, <col style>) move with their lines;
+// an inserted row (column) takes the default format of the one before it
+// ("Format Same As Above / Left"), a removed one's is gone. Called by
+// moveSheetContents.
+void moveSheetDefaultStyles(Sheet &sheet, const StructureEdit &edit);
+
 // M69 (D-078), structure_tables.cpp: Excel tables through the edit.
 // BEFORE the cells move: structured references to columns or tables the
 // edit removes become #REF! (a column range keeps what remains of it).

@@ -25,10 +25,12 @@
 #include "xlsx_sparklines.h"
 #include "xlsx_style.h"
 #include "xlsx_strings_write.h"
+#include "xlsx_table_styles.h"
 #include "xlsx_text.h"
 #include "xlsx_views.h"
 #include "xlsx_write_book.h"
 #include "xlsx_write_charts.h"
+#include "xlsx_write_floating.h"
 #include "xlsx_write_features.h"
 #include "xlsx_write_rules.h"
 #include "xlsx_whatif.h"
@@ -88,6 +90,9 @@ std::optional<PatchManifest::CellType> realType(const Value &value)
 
 using FormatFor = std::function<QXlsx::Format(qint32)>;
 
+// M107 (D-124): the "style id" of a cell explicitly in the default format.
+constexpr qint32 kExplicitDefaultFormat = -1;
+
 // The texts of cells with runs or phonetic guides, collected as the cells are
 // written (M99, D-115; xlsx_strings_write.h).
 using RichSink = QList<RichString>;
@@ -106,11 +111,21 @@ void writeSheetCells(QXlsx::Worksheet *worksheet, const Workbook &wb, qint32 she
                      const QHash<quint64, QString> &headerText, PatchManifest::SheetPatch *patch, RichSink *rich)
 {
     const Sheet &sheet = wb.sheetAt(sheetIndex);
+    // M107 (D-124): a cell the file lists has its own xf — what its row or column
+    // says unless it has none, and the default format when it was set back to it
+    // inside a formatted row or column (QXlsx would give an unformatted cell the
+    // row's or column's, so that case is a format of its own).
+    const auto styleAt = [&sheet](const CellAddr &addr) {
+        const qint32 id = sheet.styleIdAt(addr);
+        return id == 0 && sheet.hasDefaultFormats() && (sheet.rowStyleId(addr.row) >= 0 || sheet.columnStyleId(addr.col) >= 0)
+            ? kExplicitDefaultFormat
+            : id;
+    };
     for (auto it = sheet.cells().constBegin(); it != sheet.cells().constEnd(); ++it) {
         const quint64 key = it.key();
         const CellAddr addr{qint32(key & 0xffffffffu), qint32(key >> 32)};
         const Cell &cell = it.value();
-        const QXlsx::Format format = formatFor(sheet.styleIdAt(addr));
+        const QXlsx::Format format = formatFor(styleAt(addr));
         const int row = addr.row + 1;
         const int col = addr.col + 1;
         if (const auto header = headerText.constFind(key); header != headerText.constEnd()) {
@@ -184,17 +199,21 @@ void writeSheetCells(QXlsx::Worksheet *worksheet, const Workbook &wb, qint32 she
         const CellAddr addr{qint32(it.key() & 0xffffffffu), qint32(it.key() >> 32)};
         if (sheet.cellAt(addr) == nullptr) {
             worksheet->writeString(addr.row + 1, addr.col + 1, encodeXString(it.value()),
-                                   formatFor(sheet.styleIdAt(addr)));
+                                   formatFor(styleAt(addr)));
         }
     }
     // Styles live on EMPTY cells too (a painted fill, a border on a
     // blank): writeBlank carries the format with no content.
     for (auto it = sheet.styleIds().constBegin(); it != sheet.styleIds().constEnd(); ++it) {
         const CellAddr addr{qint32(it.key() & 0xffffffffu), qint32(it.key() >> 32)};
-        if (sheet.cellAt(addr) != nullptr || it.value() == 0 || headerText.contains(it.key())) {
+        if (sheet.cellAt(addr) != nullptr || headerText.contains(it.key())) {
             continue;
         }
-        worksheet->writeBlank(addr.row + 1, addr.col + 1, formatFor(it.value()));
+        const qint32 id = styleAt(addr);
+        if (id == 0) {
+            continue; // the default format on a cell nothing formats alone
+        }
+        worksheet->writeBlank(addr.row + 1, addr.col + 1, formatFor(id));
     }
 }
 
@@ -249,12 +268,12 @@ std::unique_ptr<QXlsx::Document> buildXlsx(const Workbook &wb, PatchManifest *ma
     // xf order read back below from the indices QXlsx assigned.
     QHash<qint32, QXlsx::Format> formats;
     const FormatFor formatFor = [&wb, &formats](qint32 styleId) -> QXlsx::Format {
-        if (styleId == 0 || wb.style(styleId) == nullptr) {
+        if (styleId == 0 || (styleId != kExplicitDefaultFormat && wb.style(styleId) == nullptr)) {
             return {};
         }
         if (!formats.contains(styleId)) {
             QXlsx::Format format;
-            format.setFontSize(styleId);
+            format.setFontSize(styleId == kExplicitDefaultFormat ? 1000000 : styleId);
             formats.insert(styleId, format);
         }
         return formats.value(styleId);
@@ -314,6 +333,24 @@ std::unique_ptr<QXlsx::Document> buildXlsx(const Workbook &wb, PatchManifest *ma
         for (const qint32 row : sheet.sizedRows()) {
             worksheet->setRowHeight(row + 1, row + 1, pxToPt(sheet.rowHeight(row)));
         }
+        // M107 (D-124): the default formats of whole columns (runs of one format
+        // are one <col>) and rows.
+        QList<qint32> styledColumns = sheet.columnStyleIds().keys();
+        std::sort(styledColumns.begin(), styledColumns.end());
+        for (qsizetype i = 0; i < styledColumns.size();) {
+            const qint32 id = sheet.columnStyleId(styledColumns.at(i));
+            qsizetype last = i;
+            while (last + 1 < styledColumns.size() && styledColumns.at(last + 1) == styledColumns.at(last) + 1
+                   && sheet.columnStyleId(styledColumns.at(last + 1)) == id) {
+                ++last;
+            }
+            worksheet->setColumnFormat(styledColumns.at(i) + 1, styledColumns.at(last) + 1, formatFor(id));
+            i = last + 1;
+        }
+        for (const qint32 row : sheet.rowStyleIds().keys()) {
+            worksheet->setRowFormat(row + 1, row + 1, formatFor(sheet.rowStyleId(row)));
+        }
+        patch.defaultColWidth = sheet.defaultColumnWidth() > 0 ? pxToCharWidth(sheet.defaultColumnWidth()) : 0.0;
         if (manifest == nullptr) {
             // No post-pass: QXlsx's own model is all there is.
             writeValidations(worksheet, wb, sheet, &lists);
@@ -363,7 +400,7 @@ std::unique_ptr<QXlsx::Document> buildXlsx(const Workbook &wb, PatchManifest *ma
         manifest->xfStyles.resize(xfCount);
         for (auto it = formats.constBegin(); it != formats.constEnd(); ++it) {
             if (it.value().xfIndexValid() && it.value().xfIndex() > 0) {
-                manifest->xfStyles[it.value().xfIndex() - 1] = *wb.style(it.key());
+                manifest->xfStyles[it.value().xfIndex() - 1] = it.key() == kExplicitDefaultFormat ? CellStyle{} : *wb.style(it.key());
             }
         }
         manifest->richStrings = richStrings;
@@ -383,6 +420,11 @@ std::unique_ptr<QXlsx::Document> buildXlsx(const Workbook &wb, PatchManifest *ma
         manifest->definedNames = definedNamesForFile(wb);
         manifest->definedNames += customViewNames(wb); // M82 (D-091): the views' names
         manifest->customWorkbookViewsXml = customWorkbookViewsXml(wb);
+        // M107 (D-124): the cell styles, and the table styles over the dxfs the
+        // rules have taken (so theirs keep their ids).
+        manifest->namedStyles = wb.formats.namedStyles;
+        manifest->tableStylesXml = tableStylesXml(
+            wb.formats.tableStyles, wb.source.dxfs, ColorContext::forPackage(wb.source.themeXml, wb.source.styles.colors.toUtf8()), &dxfs);
         manifest->dxfsXml = dxfs.xml(); // M78 (D-087)
         planPivotParts(wb, manifest); // M74 (D-083)
         manifest->source = wb.source;

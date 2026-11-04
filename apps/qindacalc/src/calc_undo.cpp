@@ -27,6 +27,9 @@ WorkbookSnapshot takeSnapshot(const CalcEng::Workbook &workbook, qint32 activeSh
         // per-cell iteration silently dropped them (undo/redo lost formatting
         // on blank cells).
         ss.styleIds = sheet.styleIds();
+        ss.rowStyleIds = sheet.rowStyleIds(); // M107 (D-124)
+        ss.colStyleIds = sheet.columnStyleIds();
+        ss.defaultColWidth = sheet.defaultColumnWidth();
         ss.merges = sheet.merges();
         ss.condFormats = sheet.condFormats();
         ss.validations = sheet.validations();
@@ -80,6 +83,7 @@ WorkbookSnapshot takeSnapshot(const CalcEng::Workbook &workbook, qint32 activeSh
     snap.externalLinks = workbook.externalLinks; // M103
     snap.calc = workbook.calcSettings();
     snap.vba = workbook.vba; // M114 (D-131)
+    snap.formats = workbook.formats;
     return snap;
 }
 
@@ -106,6 +110,9 @@ void restoreSnapshot(CalcEng::Workbook *workbook, const WorkbookSnapshot &snapsh
             const quint64 key = it.key();
             sheet.setStyleIdAt({qint32(key & 0xffffffffu), qint32(key >> 32)}, it.value());
         }
+        sheet.setRowStyleIds(ss.rowStyleIds); // M107 (D-124)
+        sheet.setColumnStyleIds(ss.colStyleIds);
+        sheet.setDefaultColumnWidth(ss.defaultColWidth);
         for (const CalcEng::CellRange &merge : ss.merges) {
             sheet.addMerge(merge);
         }
@@ -155,6 +162,7 @@ void restoreSnapshot(CalcEng::Workbook *workbook, const WorkbookSnapshot &snapsh
     // The settings before the recalculation below: iteration decides what a cycle becomes (M104).
     fresh.setCalcSettings(snapshot.calc);
     fresh.vba = snapshot.vba; // M114 (D-131)
+    fresh.formats = snapshot.formats;
 
     // Re-register the dependency index from the restored ASTs and recalc
     // everything once (restores volatile and cycle-detected state).

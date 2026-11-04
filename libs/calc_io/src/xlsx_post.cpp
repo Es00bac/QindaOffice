@@ -125,6 +125,13 @@ bool applyPatchManifest(QByteArray *package, const PatchManifest &manifest, QStr
             return false;
         }
         openSheetData(&parts[patch.sheetPart]);
+        if (patch.defaultColWidth > 0) {
+            // M107 (D-124): Format ▸ Default Width.
+            QByteArray &xml = parts[patch.sheetPart];
+            if (const qsizetype at = xml.indexOf("<sheetFormatPr "); at >= 0) {
+                xml.insert(at + 15, QByteArrayLiteral("defaultColWidth=\"") + QByteArray::number(patch.defaultColWidth, 'g', 10) + QByteArrayLiteral("\" "));
+            }
+        }
         if (!patch.autoFilterXml.isEmpty()) {
             // Schema order: autoFilter follows sheetData (the optional
             // sheetProtection/scenarios between them are things QXlsx never
@@ -225,7 +232,7 @@ bool applyPatchManifest(QByteArray *package, const PatchManifest &manifest, QStr
     // dxf table the conditional formats name (M78, D-087) and the rich
     // strings (their phonetic fonts join the font table first).
     {
-        StylesWriter styles(manifest.source.styles);
+        StylesWriter styles(manifest.source.styles, manifest.namedStyles);
         for (const CellStyle &style : manifest.xfStyles) {
             styles.addXf(style);
         }
@@ -236,7 +243,7 @@ bool applyPatchManifest(QByteArray *package, const PatchManifest &manifest, QStr
             }
             return false;
         }
-        parts.insert(QStringLiteral("xl/styles.xml"), styles.xml(manifest.dxfsXml));
+        parts.insert(QStringLiteral("xl/styles.xml"), styles.xml(manifest.dxfsXml, manifest.tableStylesXml));
     }
 
     // Workbook-level parts: defined names, calcPr, properties, theme.

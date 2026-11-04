@@ -30,17 +30,11 @@ StyleSheet readRow(const QString &table, const QString &row, const QString &xf)
 const char *kDefaultFont = "<font><sz val=\"11\"/><color theme=\"1\"/><name val=\"Calibri\"/><family val=\"2\"/>"
                            "<scheme val=\"minor\"/></font>";
 
-int countOf(const QString &element)
-{
-    static const QRegularExpression count(QStringLiteral("^<[\\w:]+[^>]*?\\scount=\"(\\d+)\""));
-    const QRegularExpressionMatch match = count.match(element);
-    return match.hasMatch() ? match.captured(1).toInt() : 1;
-}
-
 } // namespace
 
-StylesWriter::StylesWriter(const StylesKept &kept)
+StylesWriter::StylesWriter(const StylesKept &kept, const QList<NamedStyle> &named)
     : m_kept(kept)
+    , m_named(named)
 {
     m_fonts = kept.fonts;
     m_fills = kept.fills;
@@ -84,7 +78,12 @@ StylesWriter::StylesWriter(const StylesKept &kept)
         m_numFmtByCode.insert(it.value(), it.key());
         m_nextNumFmt = qMax(m_nextNumFmt, it.key() + 1);
     }
-    m_parentCount = kept.cellStyleXfs.isEmpty() ? 1 : countOf(kept.cellStyleXfs);
+    m_parentCount = m_named.isEmpty() ? 1 : int(m_named.size());
+    // The cell styles first, so a font, fill or border they use keeps the row the
+    // source gave it (the cell formats then find it again).
+    for (const NamedStyle &style : m_named) {
+        m_styleXfs.append(xfXml(style.format, nullptr, true, style.includes));
+    }
 }
 
 int StylesWriter::numFmtId(const QString &code)
@@ -159,7 +158,7 @@ int StylesWriter::fontId(const RunFont &font)
     return int(m_fonts.size()) - 1;
 }
 
-int StylesWriter::addXf(const CellStyle &style)
+QByteArray StylesWriter::xfXml(const CellStyle &style, const CellStyle *parent, bool styleXf, StyleGroups includes)
 {
     // Font: the format's own record if the table has it, else the complete one.
     int font = -1;
@@ -184,37 +183,52 @@ int StylesWriter::addXf(const CellStyle &style)
     const QByteArray protection = protectionXml(style);
     QByteArray xf = QByteArrayLiteral("<xf numFmtId=\"") + QByteArray::number(numFmt) + QByteArrayLiteral("\" fontId=\"")
         + QByteArray::number(font) + QByteArrayLiteral("\" fillId=\"") + QByteArray::number(fillIndex)
-        + QByteArrayLiteral("\" borderId=\"") + QByteArray::number(borderIndex) + QByteArrayLiteral("\" xfId=\"")
-        + QByteArray::number(qBound(0, style.parentStyle, m_parentCount - 1)) + '"';
-    if (style.quotePrefix) {
-        xf += QByteArrayLiteral(" quotePrefix=\"1\"");
+        + QByteArrayLiteral("\" borderId=\"") + QByteArray::number(borderIndex) + '"';
+    if (!styleXf) {
+        xf += QByteArrayLiteral(" xfId=\"") + QByteArray::number(qBound(0, style.parentStyle, m_parentCount - 1)) + '"';
+        if (style.quotePrefix) {
+            xf += QByteArrayLiteral(" quotePrefix=\"1\"");
+        }
     }
-    if (numFmt != 0) {
-        xf += QByteArrayLiteral(" applyNumberFormat=\"1\"");
-    }
-    if (font != 0) {
-        xf += QByteArrayLiteral(" applyFont=\"1\"");
-    }
-    if (fillIndex != 0) {
-        xf += QByteArrayLiteral(" applyFill=\"1\"");
-    }
-    if (borderIndex != 0) {
-        xf += QByteArrayLiteral(" applyBorder=\"1\"");
-    }
-    if (!alignment.isEmpty()) {
-        xf += QByteArrayLiteral(" applyAlignment=\"1\"");
-    }
-    if (!protection.isEmpty()) {
-        xf += QByteArrayLiteral(" applyProtection=\"1\"");
+    const struct {
+        StyleGroup group;
+        const char *attribute;
+    } applies[] = {{StyleGroup::Number, "applyNumberFormat"}, {StyleGroup::Font, "applyFont"}, {StyleGroup::Fill, "applyFill"},
+                   {StyleGroup::Border, "applyBorder"},       {StyleGroup::Alignment, "applyAlignment"},
+                   {StyleGroup::Protection, "applyProtection"}};
+    const CellStyle plain;
+    for (const auto &apply : applies) {
+        if (styleXf) {
+            // A cell style says which groups it includes; the rest are marked off.
+            if (!hasGroup(includes, apply.group)) {
+                xf += QByteArrayLiteral(" ") + apply.attribute + QByteArrayLiteral("=\"0\"");
+            }
+        } else if (!groupsEqual(style, parent != nullptr ? *parent : plain, apply.group)) {
+            xf += QByteArrayLiteral(" ") + apply.attribute + QByteArrayLiteral("=\"1\""); // the cell's own, not the style's
+        }
     }
     xf += alignment.isEmpty() && protection.isEmpty()
         ? QByteArrayLiteral("/>")
         : '>' + alignment + protection + QByteArrayLiteral("</xf>");
-    m_xfs.append(xf);
+    return xf;
+}
+
+int StylesWriter::addXf(const CellStyle &style)
+{
+    // AGENT-NOTE (M107, D-124): a cell explicitly in the default format (inside a row or column that
+    // has one of its own) is written as an xf that IS xf 0, and the reader reads an xf equal to
+    // xf 0 as the default format again (xlsx_read.cpp), so the pair survives a save and a load.
+    if (style == CellStyle()) {
+        m_xfs.append(QByteArrayLiteral("<xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\"/>"));
+        return int(m_xfs.size());
+    }
+    const int parentIndex = qBound(0, style.parentStyle, m_parentCount - 1);
+    const CellStyle *parent = parentIndex < m_named.size() ? &m_named.at(parentIndex).format : nullptr;
+    m_xfs.append(xfXml(style, parent, false, kAllStyleGroups));
     return int(m_xfs.size()); // xf 0 is the Normal style's
 }
 
-QByteArray StylesWriter::xml(const QByteArray &dxfsXml) const
+QByteArray StylesWriter::xml(const QByteArray &dxfsXml, const QByteArray &tableStylesXml) const
 {
     QByteArray out = QByteArrayLiteral("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<styleSheet xmlns=\"")
         + kMainNs + QByteArrayLiteral("\">");
@@ -236,22 +250,51 @@ QByteArray StylesWriter::xml(const QByteArray &dxfsXml) const
     table("fonts", m_fonts);
     table("fills", m_fills);
     table("borders", m_borders);
-    out += m_kept.cellStyleXfs.isEmpty()
-        ? QByteArrayLiteral("<cellStyleXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\"/></cellStyleXfs>")
-        : m_kept.cellStyleXfs.toUtf8();
+    if (m_named.isEmpty()) {
+        out += QByteArrayLiteral("<cellStyleXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\"/></cellStyleXfs>");
+    } else {
+        out += QByteArrayLiteral("<cellStyleXfs count=\"") + QByteArray::number(m_styleXfs.size()) + QByteArrayLiteral("\">");
+        for (const QByteArray &xf : m_styleXfs) {
+            out += xf;
+        }
+        out += QByteArrayLiteral("</cellStyleXfs>");
+    }
     out += QByteArrayLiteral("<cellXfs count=\"") + QByteArray::number(m_xfs.size() + 1)
         + QByteArrayLiteral("\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\"/>");
     for (const QByteArray &xf : m_xfs) {
         out += xf;
     }
     out += QByteArrayLiteral("</cellXfs>");
-    out += m_kept.cellStyles.isEmpty()
+    QByteArray styles;
+    int styleCount = 0;
+    for (qsizetype i = 0; i < m_named.size(); ++i) {
+        const NamedStyle &style = m_named.at(i);
+        if (style.name.isEmpty()) {
+            continue; // an xf no style names keeps its row only
+        }
+        ++styleCount;
+        styles += QByteArrayLiteral("<cellStyle name=\"") + xmlAttribute(style.name) + QByteArrayLiteral("\" xfId=\"") + QByteArray::number(i) + '"';
+        if (style.builtinId >= 0) {
+            styles += QByteArrayLiteral(" builtinId=\"") + QByteArray::number(style.builtinId) + '"';
+        }
+        if (style.iLevel >= 0) {
+            styles += QByteArrayLiteral(" iLevel=\"") + QByteArray::number(style.iLevel) + '"';
+        }
+        if (style.hidden) {
+            styles += QByteArrayLiteral(" hidden=\"1\"");
+        }
+        if (style.customBuiltin) {
+            styles += QByteArrayLiteral(" customBuiltin=\"1\"");
+        }
+        styles += style.extLst.isEmpty() ? QByteArrayLiteral("/>") : '>' + style.extLst.toUtf8() + QByteArrayLiteral("</cellStyle>");
+    }
+    out += styleCount == 0
         ? QByteArrayLiteral("<cellStyles count=\"1\"><cellStyle name=\"Normal\" xfId=\"0\" builtinId=\"0\"/></cellStyles>")
-        : m_kept.cellStyles.toUtf8();
+        : QByteArrayLiteral("<cellStyles count=\"") + QByteArray::number(styleCount) + QByteArrayLiteral("\">") + styles + QByteArrayLiteral("</cellStyles>");
     out += dxfsXml.isEmpty() ? QByteArrayLiteral("<dxfs count=\"0\"/>") : dxfsXml;
-    out += m_kept.tableStyles.isEmpty()
+    out += tableStylesXml.isEmpty()
         ? QByteArrayLiteral("<tableStyles count=\"0\" defaultTableStyle=\"TableStyleMedium2\" defaultPivotStyle=\"PivotStyleLight16\"/>")
-        : m_kept.tableStyles.toUtf8();
+        : tableStylesXml;
     out += m_kept.colors.toUtf8();
     out += m_kept.extLst.toUtf8();
     return out + QByteArrayLiteral("</styleSheet>");

@@ -66,6 +66,18 @@ std::optional<TextPiece> buildTextPiece(const PieceContext &context, const CellL
     if (own.pivot && own.pivot->bold && (style == nullptr || !style->bold)) {
         font.setBold(true);
     }
+    // A table style's font (M107): what the cell's own format leaves at its default.
+    if (own.table) {
+        if (own.table->bold.value_or(false) && (style == nullptr || !style->bold)) {
+            font.setBold(true);
+        }
+        if (own.table->italic.value_or(false) && (style == nullptr || !style->italic)) {
+            font.setItalic(true);
+        }
+        if (own.table->strikeout.value_or(false) && (style == nullptr || !style->strikeout)) {
+            font.setStrikeOut(true);
+        }
+    }
     font.setBold(conditional.bold.value_or(font.bold()));
     font.setItalic(conditional.italic.value_or(font.italic()));
     font.setStrikeOut(conditional.strikeout.value_or(font.strikeOut()));
@@ -89,8 +101,8 @@ std::optional<TextPiece> buildTextPiece(const PieceContext &context, const CellL
         text.ink = toQColor(*own.pivot->text);
     } else if (link) {
         text.ink = kLinkInk;
-    } else if (own.tableHeaderText.has_value()) {
-        text.ink = *own.tableHeaderText;
+    } else if (own.table && own.table->fontColor.has_value()) {
+        text.ink = toQColor(*own.table->fontColor);
     } else {
         text.ink = kInk;
     }
@@ -115,6 +127,8 @@ std::optional<TextPiece> buildTextPiece(const PieceContext &context, const CellL
     }
     if (layout.fill) {
         shown = filledText(shown, room, measure);
+    } else if (formatted.fillAt >= 0) {
+        shown = paddedText(formatted.text, shown, formatted.fillAt, formatted.fillChar, room, measure); // Accounting (M107)
     }
     text.text = shown;
     const qreal need = naturalTextWidth(text) + 2 * kInset + extra;

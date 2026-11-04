@@ -11,6 +11,9 @@
 #include "qindacalc/src/calc_recovery.h"
 #include "qindacalc/src/calc_undo.h"
 
+#include "table_options.h"
+#include "table_styles.h"
+
 #include <QClipboard>
 #include <QGuiApplication>
 
@@ -28,6 +31,7 @@ private slots:
     void paperPaintsTheSameLines();
     void formatsAndRunsSurviveClipboardUndoAndRecovery();
     void retypingAReplacesRunsButAnUnchangedCommitKeepsThem();
+    void tableStylesAndAccountingFillPrintOnPaper();
 };
 
 void CalcFormatDataUiTest::paperPaintsTheSameLines()
@@ -257,6 +261,63 @@ void CalcFormatDataUiTest::retypingAReplacesRunsButAnUnchangedCommitKeepsThem()
     QVERIFY(scene.doc->workbook()->sheetAt(0).cellAt({0, 0})->rich == nullptr);
     scene.doc->undoStack()->undo();
     QVERIFY(scene.doc->workbook()->sheetAt(0).cellAt({0, 0})->rich != nullptr);
+}
+
+// M107 (D-124): a table style is the lowest layer on paper too, and Accounting's repeat-fill puts the
+// symbol at the cell's left edge and the number at its right.
+void CalcFormatDataUiTest::tableStylesAndAccountingFillPrintOnPaper()
+{
+    Scene scene(QSize(1280, 800));
+    QVERIFY2(scene.ready(), qPrintable(scene.error));
+    for (int col = 0; col < 3; ++col) {
+        type(scene, 0, col, QStringLiteral("H%1").arg(col));
+        for (int row = 1; row <= 4; ++row) {
+            type(scene, row, col, QString::number(row + col));
+        }
+    }
+    select(scene, 0, 0, 4, 2);
+    QVERIFY(scene.host.formatCells()->tableStyles()->apply(QStringLiteral("TableStyleMedium9")).isEmpty());
+    // An Accounting cell in a wide column of its own.
+    scene.doc->setColumnWidths({4}, 192);
+    type(scene, 8, 4, QStringLiteral("1234.5"));
+    select(scene, 8, 4, 8, 4);
+    scene.host.formatCells()->accountingFormat(1);
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString pdfPath = dir.path() + QStringLiteral("/M107-table.pdf");
+    QVERIFY(scene.host.exportPdf(pdfPath));
+    std::unique_ptr<Poppler::Document> pdf(Poppler::Document::load(pdfPath));
+    QVERIFY(pdf != nullptr && pdf->numPages() >= 1);
+    std::unique_ptr<Poppler::Page> page(pdf->page(0));
+    const qreal dpi = 144;
+    const QImage image = page->renderToImage(dpi, dpi);
+    const qreal s = dpi / 72;
+    const qreal left = 0.7 * 72;
+    const qreal top = 0.75 * 72;
+    const auto style = Calc::findTableStyle(*scene.doc->workbook(), QStringLiteral("TableStyleMedium9"));
+    QVERIFY(style.has_value());
+    const Calc::TableSpec table = scene.doc->workbook()->sheetAt(0).tables().at(0);
+    const Calc::ElementFormat headerLook = Calc::resolveTableCell(*style, table, 0, 0);
+    QVERIFY(headerLook.fill.has_value());
+    const QColor headerFill(headerLook.fill->r, headerLook.fill->g, headerLook.fill->b);
+    // The header row of the table: its fill, over the first three columns of the first row.
+    const QRect header(int(left * s), int(top * s), int(3 * 72 * s), int(14 * s));
+    const int filled = countPixels(image, header, [&](const QColor &c) { return near(c, headerFill, 14); });
+    QVERIFY2(filled > header.width() * header.height() / 3, qPrintable(QStringLiteral("header fill %1 of %2").arg(filled).arg(header.width() * header.height())));
+    // Accounting: the ink of the cell spans its width.
+    qreal cellLeft = left;
+    for (int col = 0; col < 4; ++col) {
+        cellLeft += scene.doc->workbook()->sheetAt(0).columnWidth(col) * 0.75;
+    }
+    const qreal cellWidth = scene.doc->workbook()->sheetAt(0).columnWidth(4) * 0.75;
+    qreal cellTop = top;
+    for (int row = 0; row < 8; ++row) {
+        cellTop += scene.doc->workbook()->sheetAt(0).rowHeight(row) * 0.75;
+    }
+    const QRect cell(int((cellLeft + 1) * s), int((cellTop + 1) * s), int((cellWidth - 2) * s), int(13 * s));
+    const QRect ink = inkBox(image, cell);
+    QVERIFY(!ink.isNull());
+    QVERIFY2(ink.width() > cell.width() * 0.8, qPrintable(QStringLiteral("ink %1 of %2").arg(ink.width()).arg(cell.width())));
 }
 
 CALC_TEST_MAIN(CalcFormatDataUiTest)

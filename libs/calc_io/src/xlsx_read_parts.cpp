@@ -162,6 +162,8 @@ TableSpec readTablePart(const QByteArray &xml)
             table.styleName = attributes.value(QLatin1String("name")).toString();
             table.rowStripes = attributes.value(QLatin1String("showRowStripes")) != QLatin1String("0");
             table.colStripes = attributes.value(QLatin1String("showColumnStripes")) == QLatin1String("1");
+            table.firstColumn = attributes.value(QLatin1String("showFirstColumn")) == QLatin1String("1"); // M107 (D-124)
+            table.lastColumn = attributes.value(QLatin1String("showLastColumn")) == QLatin1String("1");
         }
     }
     return table;
