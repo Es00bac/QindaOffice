@@ -277,7 +277,7 @@ private slots:
         QCOMPARE(dashboardCharts, 2);
         QCOMPARE(forecastCharts, 2);
         QCOMPARE(seriesTotal, 6);
-        // And the host exposes them for the chart windows.
+        // And the host lists them (the Chart tools act on them by this index).
         CalcHost host;
         host.spreadsheetDocument()->load(path, &error);
         QCOMPARE(host.charts().size(), 4);

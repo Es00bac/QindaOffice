@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "structure.h"
 
+#include "chart_data.h"
 #include "chart_spec.h"
 #include "pivot_edit.h"
 #include "sparkline.h"
@@ -192,7 +193,28 @@ void rewriteCharts(Workbook &book, const StructureEdit &edit)
                 }
             }
         }
+        // M105 (D-122): a DrawingML chart's formulas — series, names, error
+        // bar ranges, linked titles — move with the edit; they are the data.
+        if (spec.part && spec.part->tree) {
+            spec.part = mappedPart(*spec.part, [&](const QString &text) -> QString {
+                const ParseResult parsed = parseFormula(text);
+                if (!parsed.root || parsed.root->kind != Node::Kind::Ref || parsed.root->ref.sheet.isEmpty()) {
+                    return {};
+                }
+                RangeRef ref = parsed.root->ref;
+                const QString sheetText = ref.sheet;
+                ref.sheet = unquotedSheetName(ref.sheet);
+                if (!adjustRef(ref, edit, false, editedSheetName)) {
+                    return sheetText + QStringLiteral("!#REF!");
+                }
+                return rangeRefText(ref);
+            });
+            syncChartFields(spec);
+        }
         for (ChartSeriesSpec &series : spec.series) {
+            if (spec.part) {
+                break; // the mirror of the tree: syncChartFields above made it
+            }
             for (QString *refText : {&series.catRange, &series.valRange, &series.name}) {
                 const ParseResult parsed = parseFormula(*refText);
                 // A name is moved only when it is a sheet-qualified cell
@@ -212,15 +234,17 @@ void rewriteCharts(Workbook &book, const StructureEdit &edit)
                 }
             }
         }
-        spec.series.erase(std::remove_if(spec.series.begin(), spec.series.end(),
-                                         [](const ChartSeriesSpec &series) {
-                                             return series.valRange.isEmpty();
-                                         }),
-                          spec.series.end());
+        if (!spec.part) {
+            spec.series.erase(std::remove_if(spec.series.begin(), spec.series.end(),
+                                             [](const ChartSeriesSpec &series) {
+                                                 return series.valRange.isEmpty();
+                                             }),
+                              spec.series.end());
+        }
         const bool chartSheet = spec.sheet >= 0 && spec.sheet < book.sheetCount()
             && book.sheetAt(spec.sheet).isChartSheet();
         const bool hasRange = parseChartRange(spec.rangeText).isValid();
-        if (!hasRange && spec.series.isEmpty() && !chartSheet) {
+        if (spec.part ? (!chartHasSeries(spec) && !chartSheet) : (!hasRange && spec.series.isEmpty() && !chartSheet)) {
             continue; // no data source left
         }
         if (onEdited) {

@@ -60,6 +60,7 @@ CalcHost::CalcHost()
     createCondFormatActions(); // every conditional-format command (M78)
     createViewActions();       // Split, New Window, Custom Views (M82)
     createM90Actions();        // Solver, sparklines, table design (M90)
+    createChartActions();      // Chart Design and Format (M105)
     createAssistant();
     insertMenus();
     insertFeatureMenus();
@@ -69,6 +70,7 @@ CalcHost::CalcHost()
     insertDataToolMenus();
     insertViewMenus();
     insertM90Menus();
+    insertChartMenus();
     wireEditCommands();
     // Undo of a sheet insert/delete (or a load) changes the sheet list.
     connect(m_document, &SpreadsheetDocument::structureChanged, this, [this] {
@@ -186,6 +188,7 @@ void CalcHost::wireGrid()
     });
     connect(m_grid, &SpreadsheetItem::outlineLevelClicked, this, &CalcHost::showOutlineLevel);
     wirePivotGrid(); // M74: a double click on a PivotTable value drills down
+    wireChartGrid(); // M105: a chart selected, moved, resized, deleted on the sheet
     connect(m_grid, &SpreadsheetItem::outlineToggled, this, &CalcHost::toggleOutlineGroup);
 }
 
@@ -204,6 +207,7 @@ void CalcHost::syncFromCursor()
     syncDataToolsFromCursor();  // M78
     syncViewsFromCursor();      // M82
     syncM90FromCursor();        // M90
+    syncChartsFromCursor();     // M105
 }
 
 void CalcHost::commitInput(const CellAddr &addr, const QString &input)

@@ -5,6 +5,59 @@ Durable cross-cutting choices, newest first. Each entry: context, decision,
 consequences. For desktop-level architecture see
 `container-wm/docs/wiki/adr/`.
 
+## D-122: Charts are one DrawingML model shared by Calc, Show and Write
+
+**Date:** 2026-11-03 · **Status:** accepted · **Milestone:** M105
+([qindacalc.md](qindacalc.md#m105-charts)).
+
+**Context.** QindaCalc drew and wrote charts from a six-kind model (every
+other kind an imported file held became a bar chart on save), while QindaShow
+and QindaWrite each carried a chart reader and painter in `show_model`.
+Excel's chart tools — twenty-odd types, combo charts with a secondary axis,
+the Chart Design and Format tabs — need a model that holds everything a
+chart part can say, and `calc_io` must not depend on `show_model`.
+
+**Decision.** `libs/office_chart` (Qt Core/Gui over `office_ooxml`) is the one
+DrawingML chart library. The `c:chartSpace` tree is the chart; `Chart::Model`
+is a view read from it (`readModel`), `Chart::paint` draws a model, and
+`Chart::Doc` edits a copy of the tree — each operation inserts only what it
+names, through the dml-chart.xsd sequence tables, so extensions and
+formatting it did not touch survive and the part stays schema-valid. A
+catalogue (`chartKinds()`) names the 49 kinds of Excel's dialogs and a
+generator writes a new part the way Excel writes one. Series are formulas:
+`refreshCaches` and `applyData` take a `Resolver` the host supplies, so the
+library never reads cells. QindaShow and QindaWrite keep `ChartData` as their
+editing projection and read and paint through the library; `chart_workbook`
+and Show's data patcher stay in `show_model`. In Calc, `ChartSpec` holds a
+shared immutable `ChartPart` (the tree, its source part and anchor) beside the
+older fields it mirrors; `SpreadsheetDocument::editChart` clones, edits and
+stores a new part, so undo snapshots share parts; structural edits rewrite the
+tree's formulas (`#REF!` prunes a series). On save, an untouched chart part,
+its style and colour parts, its anchor and relationships are written byte for
+byte, an edited one is a patched copy, a new one is generated; caches are
+refreshed only where they exist, so an untouched chart stays identical. The
+window draws charts on the grid (no floating windows), selection and
+geometry go through the document, the contextual tabs and the Insert ▸ Chart Tools
+menu are views of persistent `ActionEntry`s, and the Format pane is driven by an
+element id (`CalcCharts::formatState` / `applyFormat`). The exported menu tree
+is capped at 1,024 items with each id once (`menu_limits.h`) and QindaCalc's
+is close to it, so the Chart Tools menu has one entry per dialog or pane (plus the
+nine "More … Options" in one submenu) and the per-option commands and the
+Quick Layout / Change Colors / Chart Styles galleries are ribbon-only.
+
+**Consequences.** One reader, painter and edit vocabulary for three apps (a
+fix to a painter is a fix everywhere; the Show and Write chart suites stay
+the guard). New stable action ids: `calcChart…Action` plus the families
+`calcChartLayout_*`, `calcChartColors_*`, `calcChartStyle_*`; `insertChartAction`
+keeps its id and now opens the all-kinds dialog. Honest limits: 3-D kinds
+read, round-trip and draw flat; a surface draws as its contour; picture fills
+draw as a colour; Pie of Pie / Bar of Pie auto-split is approximate; styles,
+palettes and layouts are the suite's own presets; elements are picked by
+Current Selection rather than by clicking inside the chart; the ribbon-only
+commands are not in the command palette (it lists the menu tree); ChartEx (M110)
+and PivotChart creation (M112) are out of this lane — their parts are
+carried byte for byte.
+
 ## D-120: Office interchange is verified without Microsoft Office
 
 **Date:** 2026-11-03 · **Status:** accepted (owner: "Verifying against Excel

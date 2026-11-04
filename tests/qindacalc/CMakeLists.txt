@@ -58,3 +58,17 @@ foreach(name IN ITEMS tst_calc_window tst_calc_print_ui tst_calc_overflow_ui tst
 endforeach()
 
 target_link_libraries(tst_calc_m90_ui PRIVATE office_ooxml KF6::Archive)
+
+# M105 (D-122): charts through the window — the same fixture as every Calc UI
+# test; the schema check reuses the office_chart tests' xmllint helper.
+foreach(name IN ITEMS tst_calc_charts_ui tst_calc_charts_sheet)
+    add_executable(${name} ${name}.cpp calc_test_support.h calc_m78_support.h)
+    target_link_libraries(${name} PRIVATE qindacalc_app qindacalc_appplugin Qt6::Test office_ooxml)
+    target_include_directories(${name} PRIVATE ${PROJECT_SOURCE_DIR}/apps ${PROJECT_SOURCE_DIR}/tests)
+    target_compile_definitions(${name} PRIVATE QQO_FIXTURE_DIR="${PROJECT_SOURCE_DIR}/tests/qml_fixtures")
+    qqo_set_strict_warnings(${name})
+    qqo_desktop_runtime(${name})
+    add_test(NAME ${name} COMMAND ${name})
+    set_tests_properties(${name} PROPERTIES
+        ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
+endforeach()

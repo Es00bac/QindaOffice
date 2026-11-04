@@ -22,6 +22,10 @@ lists what exists today.
   Excel, milestones M99–M116 and what stays outside the suite.
 - [QindaCalc](qindacalc.md) — M90/D-098: Solver, sparklines, table design,
   visibility-sensitive totals, calculated pivot fields, date filters and print assets.
+- [QindaCalc charts](qindacalc.md#m105-charts) — M105/D-122: every classic Excel
+  chart type and element on the sheet over one DrawingML model shared with
+  QindaShow and QindaWrite (`libs/office_chart`), the Chart Design and Format
+  tabs, Select Data, Change Chart Type, Move Chart and the Format pane.
 - [Word interchange](word-interchange.md) — M60/D-068: QindaWrite's native
   .docx open/save, what maps, what is preserved, layout adjustments, limits;
   M70 formatting, M73 lists, numbering and styles, M77 mail merge,

@@ -80,6 +80,7 @@ add_library(calc_io STATIC
     src/xlsx_write_book.cpp
     src/xlsx_write_book.h
     src/xlsx_write_charts.cpp
+    src/xlsx_write_chart_objects.cpp
     src/xlsx_write_charts.h
     src/xlsx_write_features.cpp
     src/xlsx_write_features.h

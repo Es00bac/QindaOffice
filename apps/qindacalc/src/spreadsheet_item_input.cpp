@@ -169,6 +169,14 @@ void SpreadsheetItem::mousePressEvent(QMouseEvent *event)
             return;
         }
     }
+    // M105 (D-122): a chart on the sheet takes the click before the cells
+    // under it; a click anywhere else lets go of the chart.
+    if (!m_readOnly && chartPress(gridPos, event->button())) {
+        if (event->button() == Qt::RightButton) {
+            emit contextMenuRequested(pos.x(), pos.y());
+        }
+        return;
+    }
     const CellAddr hit = cellAtPos(gridPos);
     // Ctrl+click follows a link (M66); a plain click selects, as always.
     if (event->button() == Qt::LeftButton && (event->modifiers() & Qt::ControlModifier) != 0 && hasLink(hit)) {
@@ -210,6 +218,10 @@ void SpreadsheetItem::mouseMoveEvent(QMouseEvent *event)
         }
         return;
     }
+    if (m_chartDrag.index >= 0) {
+        chartMove(pos - QPointF(headerWidth(), headerHeight()));
+        return;
+    }
     if (m_resizeColumn >= 0) {
         const qreal width = qBound(kMinCellSize, m_resizeOriginal + (pos.x() - m_resizeOrigin) / m_zoom,
                                    kMaxCellSize);
@@ -246,6 +258,9 @@ void SpreadsheetItem::mouseReleaseEvent(QMouseEvent *event)
         if ((bars & 2) && (gridPos.y() < 20 || gridPos.y() > viewportHeight() - 20)) {
             setSplitY(0);
         }
+        return;
+    }
+    if (chartRelease()) {
         return;
     }
     Sheet *sheet = m_document != nullptr && m_document->workbook()->sheetCount() > 0
@@ -297,6 +312,11 @@ void SpreadsheetItem::mouseDoubleClickEvent(QMouseEvent *event)
             }
             return;
         }
+        // M105: a double click on a chart opens its Format pane (Excel).
+        if (!m_readOnly && m_selectedChart >= 0 && chartAt(pos.x(), pos.y()) == m_selectedChart) {
+            emit chartActivated(m_selectedChart);
+            return;
+        }
         const CellAddr at = cellAtPos(pos - QPointF(headerWidth(), headerHeight()));
         setCursorCell(at);
         if (m_document != nullptr
@@ -316,6 +336,11 @@ void SpreadsheetItem::hoverMoveEvent(QHoverEvent *event)
         setCursor(QCursor(columnBoundaryAt(pos.x() - headerWidth()) >= 0 ? Qt::SplitHCursor : Qt::ArrowCursor));
     } else if (pos.x() < headerWidth() && pos.y() >= headerHeight()) {
         setCursor(QCursor(rowBoundaryAt(pos.y() - headerHeight()) >= 0 ? Qt::SplitVCursor : Qt::ArrowCursor));
+    } else if (int handle = -1; chartHit(pos - QPointF(headerWidth(), headerHeight()), &handle) >= 0) {
+        // M105: a chart moves by its body and resizes by its handles.
+        static const Qt::CursorShape shapes[] = {Qt::SizeFDiagCursor, Qt::SizeVerCursor, Qt::SizeBDiagCursor, Qt::SizeHorCursor,
+                                                 Qt::SizeFDiagCursor, Qt::SizeVerCursor, Qt::SizeBDiagCursor, Qt::SizeHorCursor};
+        setCursor(QCursor(handle >= 0 ? shapes[handle] : Qt::SizeAllCursor));
     } else {
         const int bars = splitBarAt(pos - QPointF(headerWidth(), headerHeight()));
         setCursor(QCursor(bars == 3 ? Qt::SizeAllCursor : bars == 1 ? Qt::SplitHCursor
@@ -406,6 +431,17 @@ void SpreadsheetItem::keyPressEvent(QKeyEvent *event)
     const bool control = (event->modifiers() & Qt::ControlModifier) != 0;
     const CellRange used = usedRange();
     event->accept();
+    // M105: a selected chart takes Delete and Escape (the cells keep the rest).
+    if (m_selectedChart >= 0 && !m_readOnly) {
+        if (event->key() == Qt::Key_Delete || event->key() == Qt::Key_Backspace) {
+            emit chartDeleteRequested(m_selectedChart);
+            return;
+        }
+        if (event->key() == Qt::Key_Escape) {
+            selectChart(-1);
+            return;
+        }
+    }
     switch (event->key()) {
     // Arrows step over hidden rows and columns, as in Excel (M66).
     case Qt::Key_Left:

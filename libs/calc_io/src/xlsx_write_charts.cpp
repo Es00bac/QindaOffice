@@ -175,21 +175,22 @@ QByteArray chartPartXml(const ChartSpec &spec)
 }
 
 QByteArray graphicFrameAnchorXml(const QString &rid, int cNvPrId,
-                                 int fromCol, int fromRow, int toCol, int toRow)
+                                 int fromCol, int fromRow, int toCol, int toRow,
+                                 int fromColOff, int fromRowOff, int toColOff, int toRowOff)
 {
     QByteArray xml;
     QXmlStreamWriter writer(&xml);
     writer.writeStartElement(QStringLiteral("xdr:twoCellAnchor"));
-    const auto cell = [&writer](const QString &tag, int col, int row) {
+    const auto cell = [&writer](const QString &tag, int col, int row, int colOff, int rowOff) {
         writer.writeStartElement(tag);
         writer.writeTextElement(QStringLiteral("xdr:col"), QString::number(col));
-        writer.writeTextElement(QStringLiteral("xdr:colOff"), QStringLiteral("0"));
+        writer.writeTextElement(QStringLiteral("xdr:colOff"), QString::number(colOff));
         writer.writeTextElement(QStringLiteral("xdr:row"), QString::number(row));
-        writer.writeTextElement(QStringLiteral("xdr:rowOff"), QStringLiteral("0"));
+        writer.writeTextElement(QStringLiteral("xdr:rowOff"), QString::number(rowOff));
         writer.writeEndElement();
     };
-    cell(QStringLiteral("xdr:from"), fromCol, fromRow);
-    cell(QStringLiteral("xdr:to"), toCol, toRow);
+    cell(QStringLiteral("xdr:from"), fromCol, fromRow, fromColOff, fromRowOff);
+    cell(QStringLiteral("xdr:to"), toCol, toRow, toColOff, toRowOff);
     writer.writeStartElement(QStringLiteral("xdr:graphicFrame"));
     writer.writeAttribute(QStringLiteral("macro"), QString());
     writer.writeStartElement(QStringLiteral("xdr:nvGraphicFramePr"));

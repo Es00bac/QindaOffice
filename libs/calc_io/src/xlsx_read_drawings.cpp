@@ -11,6 +11,8 @@
 
 #include "xlsx_parts.h"
 
+#include "chart_data.h"
+#include "chart_xml.h"
 #include "workbook.h"
 
 #include <QSharedPointer>
@@ -33,8 +35,12 @@ QString relsPathFor(const QString &part)
 struct Anchor {
     int fromCol = 0;
     int fromRow = 0;
+    int fromColOff = 0; // EMU into the cell (M105: kept so a chart sits where it was)
+    int fromRowOff = 0;
     int toCol = -1; // -1 with ext: oneCellAnchor (size from ext)
     int toRow = -1;
+    int toColOff = 0;
+    int toRowOff = 0;
     int widthPx = 0;
     int heightPx = 0;
     QString chartRid;
@@ -64,20 +70,15 @@ Anchor readAnchor(QXmlStreamReader &reader, const QLatin1String &kind)
                 // oneCellAnchor's size, EMU (9525 per px).
                 anchor.widthPx = reader.attributes().value(QLatin1String("cx")).toInt() / 9525;
                 anchor.heightPx = reader.attributes().value(QLatin1String("cy")).toInt() / 9525;
-            } else if (name == QLatin1String("col") || name == QLatin1String("row")) {
+            } else if (name == QLatin1String("col") || name == QLatin1String("row") || name == QLatin1String("colOff")
+                       || name == QLatin1String("rowOff")) {
+                const bool colAxis = name.startsWith(QLatin1String("col"));
+                const bool offset = name.endsWith(QLatin1String("Off"));
                 const int value = reader.readElementText().toInt();
                 if (section == Section::From) {
-                    if (name == QLatin1String("col")) {
-                        anchor.fromCol = value;
-                    } else {
-                        anchor.fromRow = value;
-                    }
+                    (offset ? (colAxis ? anchor.fromColOff : anchor.fromRowOff) : (colAxis ? anchor.fromCol : anchor.fromRow)) = value;
                 } else if (section == Section::To) {
-                    if (name == QLatin1String("col")) {
-                        anchor.toCol = value;
-                    } else {
-                        anchor.toRow = value;
-                    }
+                    (offset ? (colAxis ? anchor.toColOff : anchor.toRowOff) : (colAxis ? anchor.toCol : anchor.toRow)) = value;
                 }
             }
             continue;
@@ -107,6 +108,9 @@ QSize anchorSize(const Anchor &anchor, const Sheet &sheet)
         for (int row = anchor.fromRow; row < anchor.toRow; ++row) {
             height += int(sheet.rowHeight(row));
         }
+        // The corners' offsets into their cells (EMU, 9525 per px).
+        width += (anchor.toColOff - anchor.fromColOff) / 9525;
+        height += (anchor.toRowOff - anchor.fromRowOff) / 9525;
         return {qMax(width, 1), qMax(height, 1)};
     }
     if (anchor.widthPx > 0 && anchor.heightPx > 0) {
@@ -341,11 +345,27 @@ void readSheetDrawings(const QString &packagePath, Workbook *wb, qint32 sheetInd
         spec.sheet = sheetIndex;
         spec.anchorRow = anchor.fromRow;
         spec.anchorCol = anchor.fromCol;
+        spec.offsetX = anchor.fromColOff / 9525;
+        spec.offsetY = anchor.fromRowOff / 9525;
         if (size.isValid()) {
             spec.widthPx = size.width();
             spec.heightPx = size.height();
         }
         readChartPart(chartXml, &spec);
+        // M105 (D-122): the chart as DrawingML. The tree is what is drawn and
+        // edited; the part, its anchor and the parts it names are carried
+        // from the source while the chart is not changed.
+        if (const Ooxml::XmlElementPtr tree = Ooxml::parseXml(chartXml); tree && Chart::Xml::plotAreaOf(*tree) != nullptr) {
+            ChartPart part;
+            part.tree = tree;
+            part.sourcePart = chartPart;
+            part.sourceSheet = sheetPart;
+            part.sourceObject = topIndex;
+            const QString pivot = spec.pivotSource;
+            spec.part = std::make_shared<const ChartPart>(part);
+            syncChartFields(spec);
+            spec.pivotSource = pivot;
+        }
         if (!spec.series.isEmpty()) {
             wb->charts.append(spec);
             // AGENT-GUARD (M74, D-083): a PivotChart is shown but stays out
@@ -412,6 +432,16 @@ void readChartSheet(const QString &packagePath, Workbook *wb, qint32 sheetIndex,
         return;
     }
     readChartPart(chartXml, &spec);
+    if (const Ooxml::XmlElementPtr tree = Ooxml::parseXml(chartXml); tree && Chart::Xml::plotAreaOf(*tree) != nullptr) {
+        ChartPart part;
+        part.tree = tree;
+        part.sourcePart = chartPart;
+        part.sourceSheet = sheetPart;
+        spec.part = std::make_shared<const ChartPart>(part);
+        const QString pivot = spec.pivotSource;
+        syncChartFields(spec);
+        spec.pivotSource = pivot;
+    }
     wb->charts.append(spec);
 }
 

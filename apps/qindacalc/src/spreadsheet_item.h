@@ -27,6 +27,7 @@
 // spreadsheet_item_panes.cpp (panes, Split), spreadsheet_item_paint.cpp,
 // spreadsheet_item_cells.cpp (the cells of a pane), spreadsheet_item_input.cpp.
 
+#include "chart_model.h"
 #include "pivot_style.h"
 #include "value.h"
 #include "workbook.h"
@@ -96,6 +97,9 @@ class SpreadsheetItem : public QQuickPaintedItem {
     Q_PROPERTY(QColor headerLineColor READ headerLineColor WRITE setHeaderLineColor NOTIFY chromeChanged)
     Q_PROPERTY(QColor selectionColor READ selectionColor WRITE setSelectionColor NOTIFY chromeChanged)
     Q_PROPERTY(QColor cursorColor READ cursorColor WRITE setCursorColor NOTIFY chromeChanged)
+    // M105 (D-122): the chart selected on the sheet (its index in the
+    // workbook's charts), -1 when none.
+    Q_PROPERTY(int selectedChart READ selectedChart NOTIFY selectedChartChanged)
 public:
     // What the selection was made of (M66): Data ▸ Group groups the
     // columns of a selection made from the column headers, else rows.
@@ -127,6 +131,18 @@ public:
     // literal million-row selection would hang every range command).
     Q_INVOKABLE void selectColumn(int col, bool extendSelection);
     Q_INVOKABLE void selectRow(int row, bool extendSelection);
+
+    // ---- M105 (D-122): charts on the sheet (spreadsheet_item_charts.cpp) ----
+    [[nodiscard]] int selectedChart() const { return m_selectedChart; }
+    Q_INVOKABLE void selectChart(int index);
+    // The chart under an item-coordinate point (the topmost), -1 when none.
+    Q_INVOKABLE int chartAt(qreal x, qreal y) const;
+    // A chart's frame in item coordinates (headers included); empty when it
+    // is not on the sheet shown.
+    Q_INVOKABLE QRectF chartItemRect(int index) const;
+    // Test seam: the grab handle (0..7, clockwise from the top left) of the
+    // selected chart, in item coordinates.
+    Q_INVOKABLE QPointF chartHandle(int handle) const;
 
     // ---- view ----
     [[nodiscard]] qreal zoom() const { return m_zoom; }
@@ -307,6 +323,13 @@ signals:
     void pivotCellActivated(int row, int col);
     void outlineLevelClicked(bool rows, int level);
     void outlineToggled(bool rows, int line, int level);
+    // M105: a chart was selected or deselected on the sheet; a drag moved or
+    // resized one (the host makes it one undo step); Delete over a selected
+    // chart.
+    void selectedChartChanged();
+    void chartGeometryRequested(int index, int row, int col, int offsetX, int offsetY, int widthPx, int heightPx);
+    void chartDeleteRequested(int index);
+    void chartActivated(int index); // a double click on the chart
     void zoomChanged();
     void scrollChanged();
     void splitChanged();
@@ -328,6 +351,7 @@ protected:
     void hoverLeaveEvent(QHoverEvent *event) override;
     void wheelEvent(QWheelEvent *event) override;
     void keyPressEvent(QKeyEvent *event) override;
+    bool event(QEvent *event) override; // spreadsheet_item_charts.cpp: Delete over a selected chart
 
 private:
     // One visible row or column: index, GRID position and size. Painting,
@@ -390,6 +414,24 @@ private:
     void emitSelectionChanged();
     void paintHeaderBands(QPainter &p);
     void paintImages(QPainter &p);
+    // M105 (D-122): spreadsheet_item_charts.cpp.
+    void paintCharts(QPainter &p);
+    [[nodiscard]] QRectF chartGridRect(const CalcEng::ChartSpec &chart) const;
+    [[nodiscard]] int chartHit(const QPointF &gridPos, int *handle) const;
+    bool chartPress(const QPointF &gridPos, Qt::MouseButton button);
+    bool chartMove(const QPointF &gridPos);
+    bool chartRelease();
+    void invalidateCharts();
+    struct ChartDrag {
+        int index = -1;
+        int handle = -1;     // -1: a move; 0..7: the grab handle resizing
+        QPointF origin;      // the press, grid coordinates
+        QRectF original;     // the frame then
+        QRectF live;         // the frame now
+    };
+    ChartDrag m_chartDrag;
+    int m_selectedChart = -1;
+    mutable QHash<int, QindaOffice::Chart::Model> m_chartModels;
     // spreadsheet_item_outline.cpp (M66): the gutter, the link look and
     // the spill border, and stepping over hidden rows and columns.
     void paintOutline(QPainter &p);

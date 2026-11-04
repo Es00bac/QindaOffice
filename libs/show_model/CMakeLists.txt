@@ -164,7 +164,10 @@ target_include_directories(show_model
 # through the suite's own xlsx writer (chart_workbook.h) — a library-to-
 # library link like books_io's and plan_output's; still no Quick, no
 # desktop archives.
-target_link_libraries(show_model PUBLIC Qt6::Core Qt6::Gui KF6::Archive office_ooxml office_math PRIVATE calc_io)
+# office_chart (M105, D-122): the one DrawingML chart reader and painter of the
+# suite — the slide's chart is read and drawn through it, ChartData being the
+# series-by-categories table Show and Write edit.
+target_link_libraries(show_model PUBLIC Qt6::Core Qt6::Gui KF6::Archive office_ooxml office_math office_chart PRIVATE calc_io)
 
 qqo_set_strict_warnings(show_model)
 

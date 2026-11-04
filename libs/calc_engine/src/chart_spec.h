@@ -10,8 +10,12 @@
 
 #include "value.h"
 
+#include "ooxml_xml.h"
+
 #include <QList>
 #include <QString>
+
+#include <memory>
 
 namespace QindaOffice::Calc {
 
@@ -27,6 +31,26 @@ struct ChartSeriesSpec {
     bool operator==(const ChartSeriesSpec &) const = default;
 };
 
+// M105 (D-122): a chart as DrawingML — the c:chartSpace of a chart read from
+// a file or made here. The tree IS the chart: the model a painter reads
+// (office_chart/chart_read.h) and the edit operations (chart_doc.h) are
+// derived from it, and a save writes the source part byte for byte unless a
+// chart command changed it.
+//
+// AGENT-CONTRACT: published parts are shared and never mutated; an edit
+// clones the tree (Chart::Doc), and the document stores a new part.
+// structure.cpp rewrites the tree's formulas through row and column edits
+// (they do not set `edited`); calc_io's writer carries the source part from
+// WorkbookSource::carried while it can.
+struct ChartPart {
+    Ooxml::XmlElementPtr tree;       // the c:chartSpace
+    QString sourcePart;              // the part it was read from; empty: made here
+    QString sourceSheet;             // the worksheet part whose drawing held it (a chart sheet: its part)
+    qint32 sourceObject = -1;        // its anchor's position among the source drawing's children
+    bool edited = false;             // changed by a chart command since it was read
+    bool operator==(const ChartPart &) const = default;
+};
+
 struct ChartSpec {
     enum class Kind { Bar, StackedBar, Line, Area, Pie, Scatter };
     Kind kind = Kind::Bar;
@@ -40,6 +64,8 @@ struct ChartSpec {
     qint32 sheet = 0;
     int anchorRow = 0; // floating-object anchor cell
     int anchorCol = 0;
+    int offsetX = 0;   // M105: pixels into the anchor cell (Excel's colOff / rowOff)
+    int offsetY = 0;
     int widthPx = 480;
     int heightPx = 320;
     // A PivotChart's PivotTable as Excel names it ("[Book1.xlsx]Pivot!
@@ -47,6 +73,12 @@ struct ChartSpec {
     // never written from the model: the save carries its anchor and chart
     // part as read, so Excel still finds a PivotChart (xlsx_read_drawings).
     QString pivotSource;
+    // M105 (D-122): the chart as DrawingML. Set for every chart read from a
+    // file and every chart made by the Insert Chart dialog; the fields above
+    // are then a mirror of it (kept for the older code paths and tests).
+    std::shared_ptr<const ChartPart> part;
+    // Moved or resized here: a save rewrites the anchor's corners.
+    bool geometryEdited = false;
 
     bool operator==(const ChartSpec &) const = default;
 };

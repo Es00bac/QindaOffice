@@ -101,7 +101,7 @@ QString movedReference(const Context &ctx, const QString &formula)
 
 // Every <c:f> (and c15:f) of a chart part through movedReference; the
 // bytes are untouched when nothing moved.
-QByteArray movedChart(const Context &ctx, const QByteArray &xml)
+QByteArray movedChartBytes(const Context &ctx, const QByteArray &xml)
 {
     static const QRegularExpression kFormula(QStringLiteral("<((?:[\\w.-]+:)?f)>([^<]*)</\\1>"));
     const QString text = QString::fromUtf8(xml);
@@ -130,6 +130,55 @@ QByteArray movedChart(const Context &ctx, const QByteArray &xml)
 
 } // namespace
 
+QByteArray movedChart(const Context &ctx, const QByteArray &xml)
+{
+    return movedChartBytes(ctx, xml);
+}
+
+namespace {
+
+constexpr const char *kMainNs = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+constexpr const char *kRelNs = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+
+// A chart sheet made here (Move Chart ▸ New sheet): the chart part, a drawing
+// with one absolute anchor holding it as Excel's chart sheets do, and the
+// chartsheet part naming the drawing. Returns the chartsheet part, or empty.
+QString makeChartSheet(Context &ctx, const QByteArray &chartXml, QString *error)
+{
+    Q_UNUSED(error)
+    const QString chart = ctx.addNewPart(QStringLiteral("xl/charts/chart"), QStringLiteral(".xml"), chartXml,
+                                         QStringLiteral("application/vnd.openxmlformats-officedocument.drawingml.chart+xml"));
+    const QString drawing = ctx.addNewPart(QStringLiteral("xl/drawings/drawing"), QStringLiteral(".xml"), QByteArray(),
+                                           QStringLiteral("application/vnd.openxmlformats-officedocument.drawing+xml"));
+    const QString chartRid = ctx.addRelationship(drawing, QStringLiteral("http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart"), chart);
+    // 9334500 × 6076950 EMU: the size Excel gives a chart sheet's frame.
+    const QByteArray drawingXml = QByteArrayLiteral("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n"
+                                                    "<xdr:wsDr xmlns:xdr=\"http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing\""
+                                                    " xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\">"
+                                                    "<xdr:absoluteAnchor><xdr:pos x=\"0\" y=\"0\"/><xdr:ext cx=\"9334500\" cy=\"6076950\"/>"
+                                                    "<xdr:graphicFrame macro=\"\"><xdr:nvGraphicFramePr><xdr:cNvPr id=\"2\" name=\"Chart 1\"/>"
+                                                    "<xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr><xdr:xfrm><a:off x=\"0\" y=\"0\"/>"
+                                                    "<a:ext cx=\"0\" cy=\"0\"/></xdr:xfrm><a:graphic>"
+                                                    "<a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/chart\">"
+                                                    "<c:chart xmlns:c=\"http://schemas.openxmlformats.org/drawingml/2006/chart\""
+                                                    " xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" r:id=\"")
+        + chartRid.toUtf8()
+        + QByteArrayLiteral("\"/></a:graphicData></a:graphic></xdr:graphicFrame><xdr:clientData/></xdr:absoluteAnchor></xdr:wsDr>");
+    ctx.replaceCopied(drawing, drawingXml);
+    const QString sheet = ctx.addNewPart(QStringLiteral("xl/chartsheets/sheet"), QStringLiteral(".xml"), QByteArray(),
+                                         QStringLiteral("application/vnd.openxmlformats-officedocument.spreadsheetml.chartsheet+xml"));
+    const QString drawingRid = ctx.addRelationship(sheet, QStringLiteral("http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing"), drawing);
+    ctx.replaceCopied(sheet, QByteArrayLiteral("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<chartsheet xmlns=\"")
+                                 + kMainNs + QByteArrayLiteral("\" xmlns:r=\"") + kRelNs
+                                 + QByteArrayLiteral("\"><sheetViews><sheetView workbookViewId=\"0\" zoomToFit=\"1\"/></sheetViews>"
+                                                     "<pageMargins left=\"0.7\" right=\"0.7\" top=\"0.75\" bottom=\"0.75\" header=\"0.3\" footer=\"0.3\"/>"
+                                                     "<drawing r:id=\"")
+                                 + drawingRid.toUtf8() + QByteArrayLiteral("\"/></chartsheet>"));
+    return sheet;
+}
+
+} // namespace
+
 void carryChartSheets(Context &ctx, QList<ChartSheetSwap> *swaps)
 {
     for (const DestSheet &dest : ctx.destSheets()) {
@@ -138,6 +187,15 @@ void carryChartSheets(Context &ctx, QList<ChartSheetSwap> *swaps)
         }
         const QString source = dest.patch->source.part;
         if (source.isEmpty() || !ctx.source().contains(source)) {
+            // M105 (D-122): a chart sheet made here has its chart's bytes.
+            if (dest.patch->chartSheetNew && !dest.patch->chartSheetPartXml.isEmpty()) {
+                QString error;
+                const QString made = makeChartSheet(ctx, dest.patch->chartSheetPartXml, &error);
+                if (!made.isEmpty()) {
+                    swaps->append({dest.part, made, dest.relId});
+                    continue;
+                }
+            }
             ctx.warn(QObject::tr("The chart sheet “%1” could not be kept: it was saved as an empty sheet.")
                          .arg(dest.name));
             continue;
@@ -147,7 +205,9 @@ void carryChartSheets(Context &ctx, QList<ChartSheetSwap> *swaps)
             for (const QString &chart : sourceTargets(ctx.source(), drawing, QStringLiteral("chart"))) {
                 const QString destChart = ctx.copyPart(chart);
                 const QByteArray data = ctx.copiedData(destChart);
-                const QByteArray moved = movedChart(ctx, data);
+                // An edited chart is its tree (formulas already follow the
+                // edits); an untouched one keeps every byte but its references.
+                const QByteArray moved = dest.patch->chartSheetPartXml.isEmpty() ? movedChart(ctx, data) : dest.patch->chartSheetPartXml;
                 if (moved != data) {
                     ctx.replaceCopied(destChart, moved);
                 }

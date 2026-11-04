@@ -295,6 +295,78 @@ inline const char kCalcTableRename[] = "calcTableRenameAction";
 inline const char kCalcTableResize[] = "calcTableResizeAction";
 inline const char kCalcPivotCalculatedField[] = "calcPivotCalculatedFieldAction";
 
+// M105 (D-122): Excel's charts — the contextual Chart Design and Format tabs.
+// Add Chart Element (Axes, Axis Titles, Chart Title, Data Labels, Data Table,
+// Error Bars, Gridlines, Legend, Lines, Trendline, Up/Down Bars, each with its
+// "More … Options"), Switch Row/Column, Select Data, Change Chart Type, Move
+// Chart, Format Selection, Reset to Match Style, Delete. The galleries are
+// app-scoped literal families: calcChartLayout_1..11 (Quick Layout),
+// calcChartColors_1..11 (Change Colors) and calcChartStyle_1..14 (Chart Styles).
+inline const char kCalcChartAxisPrimaryH[] = "calcChartAxisPrimaryHAction";
+inline const char kCalcChartAxisPrimaryV[] = "calcChartAxisPrimaryVAction";
+inline const char kCalcChartAxisSecondaryH[] = "calcChartAxisSecondaryHAction";
+inline const char kCalcChartAxisSecondaryV[] = "calcChartAxisSecondaryVAction";
+inline const char kCalcChartAxisTitlePrimaryH[] = "calcChartAxisTitlePrimaryHAction";
+inline const char kCalcChartAxisTitlePrimaryV[] = "calcChartAxisTitlePrimaryVAction";
+inline const char kCalcChartAxisTitleSecondaryH[] = "calcChartAxisTitleSecondaryHAction";
+inline const char kCalcChartAxisTitleSecondaryV[] = "calcChartAxisTitleSecondaryVAction";
+inline const char kCalcChartTitleNone[] = "calcChartTitleNoneAction";
+inline const char kCalcChartTitleAbove[] = "calcChartTitleAboveAction";
+inline const char kCalcChartTitleOverlay[] = "calcChartTitleOverlayAction";
+inline const char kCalcChartLabelsNone[] = "calcChartLabelsNoneAction";
+inline const char kCalcChartLabelsCenter[] = "calcChartLabelsCenterAction";
+inline const char kCalcChartLabelsInsideEnd[] = "calcChartLabelsInsideEndAction";
+inline const char kCalcChartLabelsInsideBase[] = "calcChartLabelsInsideBaseAction";
+inline const char kCalcChartLabelsOutsideEnd[] = "calcChartLabelsOutsideEndAction";
+inline const char kCalcChartLabelsBestFit[] = "calcChartLabelsBestFitAction";
+inline const char kCalcChartLabelsLeft[] = "calcChartLabelsLeftAction";
+inline const char kCalcChartLabelsRight[] = "calcChartLabelsRightAction";
+inline const char kCalcChartLabelsAbove[] = "calcChartLabelsAboveAction";
+inline const char kCalcChartLabelsBelow[] = "calcChartLabelsBelowAction";
+inline const char kCalcChartTableNone[] = "calcChartTableNoneAction";
+inline const char kCalcChartTableKeys[] = "calcChartTableKeysAction";
+inline const char kCalcChartTableNoKeys[] = "calcChartTableNoKeysAction";
+inline const char kCalcChartErrorNone[] = "calcChartErrorNoneAction";
+inline const char kCalcChartErrorStdErr[] = "calcChartErrorStdErrAction";
+inline const char kCalcChartErrorPercentage[] = "calcChartErrorPercentageAction";
+inline const char kCalcChartErrorStdDev[] = "calcChartErrorStdDevAction";
+inline const char kCalcChartGridMajorH[] = "calcChartGridMajorHAction";
+inline const char kCalcChartGridMajorV[] = "calcChartGridMajorVAction";
+inline const char kCalcChartGridMinorH[] = "calcChartGridMinorHAction";
+inline const char kCalcChartGridMinorV[] = "calcChartGridMinorVAction";
+inline const char kCalcChartLegendNone[] = "calcChartLegendNoneAction";
+inline const char kCalcChartLegendRight[] = "calcChartLegendRightAction";
+inline const char kCalcChartLegendTop[] = "calcChartLegendTopAction";
+inline const char kCalcChartLegendLeft[] = "calcChartLegendLeftAction";
+inline const char kCalcChartLegendBottom[] = "calcChartLegendBottomAction";
+inline const char kCalcChartLinesNone[] = "calcChartLinesNoneAction";
+inline const char kCalcChartDropLines[] = "calcChartDropLinesAction";
+inline const char kCalcChartHighLowLines[] = "calcChartHighLowLinesAction";
+inline const char kCalcChartSeriesLines[] = "calcChartSeriesLinesAction";
+inline const char kCalcChartTrendNone[] = "calcChartTrendNoneAction";
+inline const char kCalcChartTrendLinear[] = "calcChartTrendLinearAction";
+inline const char kCalcChartTrendExponential[] = "calcChartTrendExponentialAction";
+inline const char kCalcChartTrendForecast[] = "calcChartTrendForecastAction";
+inline const char kCalcChartTrendMovingAverage[] = "calcChartTrendMovingAverageAction";
+inline const char kCalcChartUpDownNone[] = "calcChartUpDownNoneAction";
+inline const char kCalcChartUpDownBars[] = "calcChartUpDownBarsAction";
+inline const char kCalcChartMoreAxes[] = "calcChartMoreAxesAction";
+inline const char kCalcChartMoreAxisTitles[] = "calcChartMoreAxisTitlesAction";
+inline const char kCalcChartMoreTitle[] = "calcChartMoreTitleAction";
+inline const char kCalcChartMoreDataLabels[] = "calcChartMoreDataLabelsAction";
+inline const char kCalcChartMoreDataTable[] = "calcChartMoreDataTableAction";
+inline const char kCalcChartMoreErrorBars[] = "calcChartMoreErrorBarsAction";
+inline const char kCalcChartMoreGridlines[] = "calcChartMoreGridlinesAction";
+inline const char kCalcChartMoreLegend[] = "calcChartMoreLegendAction";
+inline const char kCalcChartMoreTrendline[] = "calcChartMoreTrendlineAction";
+inline const char kCalcChartSwitchRowColumn[] = "calcChartSwitchRowColumnAction";
+inline const char kCalcChartSelectData[] = "calcChartSelectDataAction";
+inline const char kCalcChartChangeType[] = "calcChartChangeTypeAction";
+inline const char kCalcChartMove[] = "calcChartMoveAction";
+inline const char kCalcChartFormatSelection[] = "calcChartFormatSelectionAction";
+inline const char kCalcChartResetStyle[] = "calcChartResetStyleAction";
+inline const char kCalcChartDelete[] = "calcChartDeleteAction";
+
 // QindaShow commands.
 inline const char kShowFillColor[] = "showFillColorAction";
 inline const char kShowStrokeColor[] = "showStrokeColorAction";

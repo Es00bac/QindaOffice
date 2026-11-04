@@ -83,6 +83,16 @@ constexpr std::array kPrefixes{
     PrefixRow{u"http://schemas.microsoft.com/office/powerpoint/2013/main/command", "pc"},
     PrefixRow{u"http://schemas.microsoft.com/office/drawing/2013/main/command", "ac"},
     PrefixRow{u"http://schemas.microsoft.com/office/thememl/2012/main", "thm15"},
+    // Excel's prefixes for the chart extension vocabularies QindaCalc keeps
+    // when it edits a chart part (M105, D-122): the styles, per-series
+    // extensions, the 2015 round-trip marker, chart styles and chartex.
+    PrefixRow{u"http://schemas.microsoft.com/office/drawing/2007/8/2/chart", "c14"},
+    PrefixRow{u"http://schemas.microsoft.com/office/drawing/2012/chart", "c15"},
+    PrefixRow{u"http://schemas.microsoft.com/office/drawing/2014/chart", "c16"},
+    PrefixRow{u"http://schemas.microsoft.com/office/drawing/2015/06/chart", "c16r2"},
+    PrefixRow{u"http://schemas.microsoft.com/office/drawing/2012/chartStyle", "cs"},
+    PrefixRow{u"http://schemas.microsoft.com/office/drawing/2014/chartex", "cx"},
+    PrefixRow{u"http://schemas.microsoft.com/office/drawing/2014/main", "a16"},
 };
 
 // Strict → Transitional (ISO/IEC 29500-1 Annex; ECMA-376 Part 1 §A).

@@ -110,6 +110,7 @@ void SpreadsheetItem::paintGrid(QPainter &p)
             paintPaneCells(p, paneBands(rowPane, true), paneBands(colPane, false), colPane);
             paintPivotPlaceholders(p); // an empty PivotTable (M74)
             paintImages(p);
+            paintCharts(p); // M105 (D-122)
             paintPageBreaks(p);     // Page Break Preview (M78)
             paintInvalidCircles(p); // Circle Invalid Data (M78)
             paintSpillBorder(p);

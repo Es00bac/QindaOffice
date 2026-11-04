@@ -6,6 +6,7 @@
 #include "structure.h"
 #include "sparkline.h"
 
+#include "chart_data.h"
 #include "chart_spec.h"
 #include "pivot_edit.h"
 #include "sheet.h"
@@ -137,6 +138,22 @@ void requalifyWorkbook(Workbook &book, const QString &from, const QString &to)
     // Chart series name their sheet too (M69): they follow a rename, and a
     // series whose sheet is removed goes (a chart sheet keeps its chart).
     for (ChartSpec &chart : book.charts) {
+        if (chart.part && chart.part->tree) {
+            // M105 (D-122): a DrawingML chart's formulas follow the rename too.
+            chart.part = mappedPart(*chart.part, [&](const QString &text) -> QString {
+                const ParseResult parsed = parseFormula(text);
+                if (!parsed.root || parsed.root->kind != Node::Kind::Ref || parsed.root->ref.sheet.isEmpty()) {
+                    return {};
+                }
+                const NodePtr adjusted = requalify(parsed.root, from, to);
+                if (adjusted == parsed.root) {
+                    return {};
+                }
+                return adjusted->kind == Node::Kind::Ref ? rangeRefText(adjusted->ref) : parsed.root->ref.sheet + QStringLiteral("!#REF!");
+            });
+            syncChartFields(chart);
+            continue;
+        }
         for (ChartSeriesSpec &series : chart.series) {
             for (QString *refText : {&series.catRange, &series.valRange, &series.name}) {
                 const ParseResult parsed = parseFormula(*refText);

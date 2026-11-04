@@ -9,7 +9,6 @@ set(qindacalc_qml
     qml/CalcWindow.qml
     qml/CalcRibbonLayout.qml
     qml/ChartDialog.qml
-    qml/ChartWindows.qml
     qml/CommentDialog.qml
     qml/CondFormatDialog.qml
     qml/FilterPopover.qml
@@ -60,6 +59,18 @@ set(qindacalc_qml
     qml/SparklineColorsDialog.qml
     qml/SparklineCreateDialog.qml
     qml/SparklineHiddenDialog.qml
+    # M105 (D-122): charts — Insert Chart, Select Data, Change Chart Type, Move
+    # Chart and the Format pane.
+    qml/CalcChartDialogs.qml
+    qml/ChartFillEditor.qml
+    qml/ChartFormatArea.qml
+    qml/ChartFormatAxis.qml
+    qml/ChartFormatLines.qml
+    qml/ChartFormatPane.qml
+    qml/ChartFormatSeries.qml
+    qml/ChartMoveDialog.qml
+    qml/ChartSelectDataDialog.qml
+    qml/ChartTypeDialog.qml
 )
 foreach(qml_file IN LISTS qindacalc_qml)
     get_filename_component(qml_name "${qml_file}" NAME)
@@ -98,10 +109,10 @@ qt_add_qml_module(qindacalc_app
         src/calc_table_ops.cpp
         src/calc_pivot_ops.cpp
         src/calc_recovery_pivots.cpp src/calc_recovery_pivots.h
+        src/calc_recovery_charts.cpp src/calc_recovery_charts.h
     src/calc_structure_ops.cpp
         src/calc_undo.cpp src/calc_undo.h
         src/chart_item.cpp src/chart_item.h
-        src/chart_series.cpp src/chart_series.h
         src/spreadsheet_document.cpp src/spreadsheet_document.h
         src/spreadsheet_item.cpp src/spreadsheet_item.h
         src/spreadsheet_item_input.cpp
@@ -140,6 +151,16 @@ qt_add_qml_module(qindacalc_app
         src/calc_sparkline_look.cpp src/calc_sparkline_look.h
         src/calc_sparklines.cpp src/calc_sparklines.h
         src/calc_sparklines_edit.cpp
+        # M105 (D-122): charts
+        src/calc_chart_ops.cpp
+        src/calc_charts.cpp src/calc_charts.h
+        src/calc_charts_actions.cpp
+        src/calc_charts_dialogs.cpp
+        src/calc_charts_edit.cpp
+        src/calc_charts_format.cpp
+        src/calc_charts_tables.h
+        src/calc_host_charts.cpp
+        src/spreadsheet_item_charts.cpp
     QML_FILES ${qindacalc_qml}
 )
 target_include_directories(qindacalc_app PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)

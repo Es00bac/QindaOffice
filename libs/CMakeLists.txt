@@ -1,4 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
+# The DrawingML chart stack (M105, D-122): model, reader, painter and editor.
+add_subdirectory(office_chart)
 add_subdirectory(calc_engine)
 add_subdirectory(calc_io)
 add_subdirectory(office_core)

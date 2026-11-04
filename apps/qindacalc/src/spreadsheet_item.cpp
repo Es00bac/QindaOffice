@@ -49,7 +49,7 @@ void SpreadsheetItem::refreshAll()
 {
     syncSplitSheet(); // M82: the sheet on show may have changed
     updateScrollRanges();
-    update();
+    invalidateCharts(); // M105: the charts re-read their cells, then update()
     emit cursorChanged(); // the formula text may have changed under the cursor
 }
 
@@ -89,6 +89,11 @@ void SpreadsheetItem::setCursorCell(const CellAddr &addr, bool extendSelection)
     const CellAddr next{qBound(qint32(0), addr.row, Sheet::kMaxRows - 1),
                         qBound(qint32(0), addr.col, Sheet::kMaxCols - 1)};
     syncSplitSheet();
+    // M105 (D-122): moving the cell cursor lets go of a selected chart, so a
+    // Delete that follows clears cells and never a chart the user left behind.
+    if (m_selectedChart >= 0) {
+        selectChart(-1);
+    }
     m_cursor = next;
     if (!extendSelection) {
         m_anchor = next;
