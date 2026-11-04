@@ -162,7 +162,7 @@ QString CalcEditing::pasteWith(const PasteOptions &options)
     QString refused;
     const QMetaObject::Connection connection =
         connect(doc, &SpreadsheetDocument::editRefused, this, [&refused](const QString &why) { refused = why; });
-    const PasteOutcome outcome = doc->pasteClip(clip, target, options);
+    const PasteOutcome outcome = pasteClipboardInto(doc, target, options);
     disconnect(connection);
     if (!outcome.ok) {
         return outcome.refusal.isEmpty() ? refused : outcome.refusal;
@@ -174,7 +174,11 @@ QString CalcEditing::pasteWith(const PasteOptions &options)
     }
     m_host->refreshGrid();
     const QString choice = choiceIdOf(options);
-    m_lastPaste = LastPaste{clip, target, outcome.area, choice, doc->undoStack()->index()};
+    if (clip.cut) {
+        m_lastPaste.reset(); // a move cannot be replayed as a Paste Special copy
+    } else {
+        m_lastPaste = LastPaste{clip, target, outcome.area, choice, doc->undoStack()->index()};
+    }
     emit floatingChanged();
     m_host->syncFromCursor();
     return {};

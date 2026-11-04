@@ -9,6 +9,7 @@
 // is refused, in Excel's words, with nothing changed.
 
 #include "chart_spec.h"
+#include "chart_data.h"
 #include "sheet.h"
 #include "structure_cells.h"
 #include "workbook.h"
@@ -296,6 +297,29 @@ private slots:
         QCOMPARE(book.charts.first().anchorRow, 5); // E6 is outside the stripe
         applyCellShift(book, shift(CellShiftKind::InsertRight, 5, 4, 5, 4)); // E6, shift right: the anchor cell moves
         QCOMPARE(book.charts.first().anchorCol, 5);
+    }
+
+    void drawingMlChartsFollowMovedCells()
+    {
+        book.setCellInput(0, {0, 0}, QStringLiteral("Region"));
+        book.setCellInput(0, {0, 1}, QStringLiteral("Sales"));
+        book.setCellInput(0, {1, 0}, QStringLiteral("East"));
+        book.setCellInput(0, {1, 1}, QStringLiteral("10"));
+        book.setCellInput(0, {2, 0}, QStringLiteral("West"));
+        book.setCellInput(0, {2, 1}, QStringLiteral("20"));
+        book.charts = {makeChart(book, QStringLiteral("column.clustered"), 0, {{0, 0}, {2, 1}},
+                                  {true, true, true}, QStringLiteral("Sales"), 10, 0)};
+        QVERIFY(book.charts.first().part != nullptr);
+        QVERIFY(cellMoveRefusal(book, {0, {{0, 0}, {2, 1}}, {4, 3}}).isEmpty());
+        applyCellMove(book, {0, {{0, 0}, {2, 1}}, {4, 3}});
+        auto model = chartModel(book.charts.first(), book);
+        QCOMPARE(model.series.first().valueFormula, QStringLiteral("Sheet1!$E$6:$E$7"));
+        QCOMPARE(model.series.first().categoryFormula, QStringLiteral("Sheet1!$D$6:$D$7"));
+        QCOMPARE(model.series.first().values, (QList<double>{10, 20}));
+        book.setCellInput(0, {5, 4}, QStringLiteral("99"));
+        book.recalcAll();
+        model = chartModel(book.charts.first(), book);
+        QCOMPARE(model.series.first().values.first(), 99.0);
     }
 
     void aMoveCarriesTheBlockAndItsReferences()

@@ -6,6 +6,7 @@
 #include "structure_cells_internal.h"
 
 #include "chart_spec.h"
+#include "chart_data.h"
 #include "image_spec.h"
 #include "sheet.h"
 #include "structure_internal.h"
@@ -361,6 +362,17 @@ void rewriteCharts(Workbook &book, const Map &map)
         spec.series.erase(std::remove_if(spec.series.begin(), spec.series.end(),
                                          [](const ChartSeriesSpec &series) { return series.valRange.isEmpty(); }),
                           spec.series.end());
+        if (spec.part) {
+            spec.part = mappedPart(*spec.part, [&](const QString &formula) {
+                const auto parsed = parseFormula(formula);
+                if (!parsed.root || !parsed.error.isEmpty()) {
+                    return formula;
+                }
+                const auto mapped = mapNode(parsed.root, map, onEdited, editedName);
+                return mapped == parsed.root ? formula : nodeText(mapped);
+            });
+            syncChartFields(spec);
+        }
         const bool chartSheet = spec.sheet >= 0 && spec.sheet < book.sheetCount() && book.sheetAt(spec.sheet).isChartSheet();
         if (!parseChartRange(spec.rangeText).isValid() && spec.series.isEmpty() && !chartSheet) {
             continue; // no data source left

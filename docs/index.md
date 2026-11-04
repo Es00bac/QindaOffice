@@ -20,6 +20,7 @@ lists what exists today.
 - [Excel parity program](plans/excel-parity.md) — D-120: the 2026-11-03
   survey of what QindaCalc lacks next to Excel, how it is verified without
   Excel, milestones M99–M116 and what stays outside the suite.
+- [QindaCalc pending Cut/Paste](qindacalc.md#pending-cut-and-paste-m106-follow-up-d-135) — D-135: source-preserving Cut, reference-tracking Paste and Insert Cut Cells, cancellation, and one-step undo.
 - [QindaCalc](qindacalc.md) — M114/D-131: macros, the Visual Basic editor and the
   Developer tab; M108/D-125 ([data tools](qindacalc.md#m108-data-tools)): Sort
   dialog, AutoFilter menus, Advanced Filter, Subtotal and outlines, Forecast

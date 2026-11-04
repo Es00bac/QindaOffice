@@ -6987,3 +6987,26 @@ active (`QQO_OOXML_SCHEMA_DIR=/home/cabewse/scratch/qqo/ecma-xsd`).
   gate on: 104 of 104 passed (111 s). The three engine suites and `tst_calc_io_view`
   were also run alone; `tst_calc_edit_grabs` is the four-row data test whose
   assertions are that each screen is on screen.
+
+## M106 pending Cut follow-up gates (D-135)
+
+Headless on qinda, 2026-11-03, installed QindaTK and the unchanged system build
+configuration. No live desktop window was launched.
+
+- `tst_calc_paste_ui`: Cut preserves its source without an undo entry; Paste
+  moves a formula and makes formulas on this and another worksheet follow;
+  the clipboard move is single-use; Undo/Redo restores the whole move.
+- A merge-splitting paste and Paste Special refuse without consuming Cut;
+  Escape, a later source edit and replacement by an external clipboard cancel
+  it. A cancelled snapshot cannot remove later source edits. Insert Cut Cells
+  uses the chosen shift direction and rewrites dependent references in one step.
+- `tst_calc_cells`: moving live DrawingML chart data rewrites the chart's source
+  formulas and keeps its values live after subsequent edits.
+- Grabs inspected: `cut-pending-sloom-{dark,light}-{1280,520}.png` under
+  `/home/cabewse/scratch/qqo/xl/codex-followup`. The source outline stays visible
+  after the cursor moves to the destination; the ribbon wraps at 520 pixels.
+- Existing `tst_calc_ui`, `tst_calc_edit_ui`, `tst_calc_menu_export` and the
+  clipboard suite pass. Structural fixtures are unchanged.
+
+Cross-worksheet/workbook moves and grouped-sheet Cut remain open; refusals
+preserve the source and the capability. No hardware or Microsoft Excel gate.

@@ -9,6 +9,7 @@
 // spreadsheet_item.h): it previews with a dashed outline and reports.
 
 #include "spreadsheet_item.h"
+#include "calc_clipboard.h"
 
 #include "range_math.h"
 #include "sheet.h"
@@ -145,6 +146,19 @@ void SpreadsheetItem::paintSelectionFrame(QPainter &p)
 {
     if (m_document == nullptr || m_pageBreaks.has_value()) {
         return;
+    }
+    const CellRange cut = pendingCutRange(m_document, sheetIndex());
+    if (cut.isValid()) {
+        const QRectF frame = QRectF(cellRect(cut.topLeft).topLeft(), cellRect(cut.bottomRight).bottomRight()).adjusted(1, 1, -1, -1);
+        p.save();
+        p.setBrush(Qt::NoBrush);
+        p.setPen(QPen(Qt::white, 2));
+        p.drawRect(frame);
+        QPen ants(Qt::black, 2, Qt::DashLine);
+        ants.setDashOffset(m_cutDashOffset);
+        p.setPen(ants);
+        p.drawRect(frame);
+        p.restore();
     }
     const CellRange sel = selectionRange();
     // The frame of a multi-cell selection (a single cell already wears its cursor outline).

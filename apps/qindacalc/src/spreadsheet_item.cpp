@@ -2,6 +2,9 @@
 #include "spreadsheet_item.h"
 
 #include "spreadsheet_document.h"
+#include "calc_clipboard.h"
+#include <QClipboard>
+#include <QGuiApplication>
 
 #include "sheet.h"
 
@@ -20,6 +23,22 @@ SpreadsheetItem::SpreadsheetItem(QQuickItem *parent)
     setActiveFocusOnTab(true);
     setOpaquePainting(true);
     m_font.setPointSizeF(10.0);
+    m_cutAnimation.setInterval(100);
+    connect(&m_cutAnimation, &QTimer::timeout, this, [this] {
+        if (!clipboardIsCut()) {
+            m_cutAnimation.stop();
+        }
+        m_cutDashOffset += 1;
+        update();
+    });
+    connect(QGuiApplication::clipboard(), &QClipboard::dataChanged, this, [this] {
+        if (clipboardIsCut()) {
+            m_cutAnimation.start();
+        } else {
+            m_cutAnimation.stop();
+        }
+        update();
+    });
 }
 
 void SpreadsheetItem::setDocument(SpreadsheetDocument *document)

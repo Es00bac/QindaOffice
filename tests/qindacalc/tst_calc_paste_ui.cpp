@@ -60,10 +60,136 @@ private slots:
         type(scene, 0, 0, QStringLiteral("1"));
         type(scene, 1, 0, QStringLiteral("=A1+1"));
         App::cutRangeToClipboard(scene.doc, {{1, 0}, {1, 0}});
-        QVERIFY(Calc::isBlank(scene.doc->workbook()->cellValue(0, 1, 0)));
+        QCOMPARE(shown(scene, 1, 0), QStringLiteral("2")); // pending, no edit yet
+        QVERIFY(App::clipboardIsCut());
         QVERIFY(pasteAt(scene, 4, 2));
+        QVERIFY(Calc::isBlank(scene.doc->workbook()->cellValue(0, 1, 0)));
+        QVERIFY(!App::clipboardIsCut());
         QCOMPARE(input(scene, 4, 2), QStringLiteral("=A1+1")); // a move keeps its references
         QCOMPARE(shown(scene, 4, 2), QStringLiteral("2"));
+    }
+
+    void cutMovesReferencesAndIsOneUndoStep()
+    {
+        Scene scene;
+        QVERIFY2(scene.ready(), qPrintable(scene.error));
+        type(scene, 0, 0, QStringLiteral("5"));
+        type(scene, 1, 0, QStringLiteral("=A1*2"));
+        type(scene, 0, 3, QStringLiteral("=$A$1+A2"));
+        scene.doc->insertSheet(QStringLiteral("Other"));
+        scene.host.setActiveSheet(1);
+        type(scene, 0, 0, QStringLiteral("=Sheet1!A1"));
+        scene.host.setActiveSheet(0);
+        const int before = scene.doc->undoStack()->index();
+        App::cutRangeToClipboard(scene.doc, {{0, 0}, {1, 0}});
+        QCOMPARE(scene.doc->undoStack()->index(), before);
+        QVERIFY(pasteAt(scene, 4, 1));
+        QCOMPARE(shown(scene, 4, 1), QStringLiteral("5"));
+        QCOMPARE(input(scene, 5, 1), QStringLiteral("=B5*2"));
+        QCOMPARE(input(scene, 0, 3), QStringLiteral("=$B$5+B6"));
+        QCOMPARE(QStringLiteral("=") + scene.doc->workbook()->sheetAt(1).cellAt({0, 0})->formula, QStringLiteral("=Sheet1!B5"));
+        QCOMPARE(scene.doc->undoStack()->index(), before + 1);
+        QVERIFY(!pasteAt(scene, 8, 1)); // consumed once
+        scene.doc->undoStack()->undo();
+        QCOMPARE(input(scene, 1, 0), QStringLiteral("=A1*2"));
+        QCOMPARE(input(scene, 0, 3), QStringLiteral("=$A$1+A2"));
+        QCOMPARE(QStringLiteral("=") + scene.doc->workbook()->sheetAt(1).cellAt({0, 0})->formula, QStringLiteral("=Sheet1!A1"));
+        scene.doc->undoStack()->redo();
+        QCOMPARE(shown(scene, 5, 1), QStringLiteral("10"));
+    }
+
+    void cutRefusalCancellationAndSourceInvalidation()
+    {
+        Scene scene(QSize(1280, 760));
+        QVERIFY2(scene.ready(), qPrintable(scene.error));
+        QVERIFY(QTest::qWaitForWindowExposed(scene.window));
+        type(scene, 0, 0, QStringLiteral("5"));
+        scene.doc->mergeCells({{4, 2}, {5, 2}});
+        const int before = scene.doc->undoStack()->index();
+        App::cutRangeToClipboard(scene.doc, {{0, 0}, {0, 0}});
+        QString refused;
+        QVERIFY(!pasteAt(scene, 5, 2, {}, &refused)); // splits a merge
+        QVERIFY(refused.contains(QStringLiteral("merged cells")));
+        QVERIFY(App::clipboardIsCut());
+        QCOMPARE(shown(scene, 0, 0), QStringLiteral("5"));
+        QCOMPARE(scene.doc->undoStack()->index(), before);
+        App::PasteOptions values;
+        values.what = App::PasteWhat::Values;
+        QString why;
+        QVERIFY(!pasteAt(scene, 3, 1, values, &why));
+        QVERIFY(why.contains(QStringLiteral("Paste Special")));
+        QVERIFY(App::clipboardIsCut());
+        grab(scene, QStringLiteral("cut-pending-1280"));
+        scene.grid->forceActiveFocus();
+        QTest::keyClick(scene.window, Qt::Key_Escape);
+        QVERIFY(!App::clipboardIsCut());
+        QCOMPARE(shown(scene, 0, 0), QStringLiteral("5"));
+        App::cutRangeToClipboard(scene.doc, {{0, 0}, {0, 0}});
+        type(scene, 0, 0, QStringLiteral("9")); // source coordinates cannot survive another edit
+        QVERIFY(!App::clipboardIsCut());
+        QVERIFY(pasteAt(scene, 4, 1)); // cancelled cut is only a detached copy
+        QCOMPARE(shown(scene, 0, 0), QStringLiteral("9"));
+        QCOMPARE(shown(scene, 4, 1), QStringLiteral("5"));
+        App::cutRangeToClipboard(scene.doc, {{0, 0}, {0, 0}});
+        QGuiApplication::clipboard()->setText(QStringLiteral("external"));
+        QVERIFY(!App::clipboardIsCut());
+        QCOMPARE(shown(scene, 0, 0), QStringLiteral("9"));
+    }
+
+    void pendingCutOutline_data()
+    {
+        QTest::addColumn<int>("width");
+        QTest::addColumn<QString>("preset");
+        QTest::newRow("dark-wide") << 1280 << QStringLiteral("sloom-dark");
+        QTest::newRow("dark-narrow") << 520 << QStringLiteral("sloom-dark");
+        QTest::newRow("light-wide") << 1280 << QStringLiteral("sloom-light");
+        QTest::newRow("light-narrow") << 520 << QStringLiteral("sloom-light");
+    }
+
+    void pendingCutOutline()
+    {
+        QFETCH(int, width);
+        QFETCH(QString, preset);
+        Scene scene(QSize(width, 800));
+        QVERIFY2(scene.ready(), qPrintable(scene.error));
+        QVERIFY(QTest::qWaitForWindowExposed(scene.window));
+        QObject *theme = scene.engine.singletonInstance<QObject *>(QStringLiteral("QindaTK"), QStringLiteral("Theme"));
+        bool applied = false;
+        QVERIFY(theme != nullptr);
+        QVERIFY(QMetaObject::invokeMethod(theme, "applyPreset", Q_RETURN_ARG(bool, applied), Q_ARG(QString, preset)));
+        QVERIFY(applied);
+        type(scene, 0, 0, QStringLiteral("North"));
+        type(scene, 0, 1, QStringLiteral("42"));
+        type(scene, 1, 0, QStringLiteral("South"));
+        type(scene, 1, 1, QStringLiteral("=B1*2"));
+        App::cutRangeToClipboard(scene.doc, {{0, 0}, {1, 1}});
+        scene.grid->setCursorCell(4, 2); // the source outline stays while choosing a destination
+        QCOMPARE(App::pendingCutRange(scene.doc, 0), (Calc::CellRange{{0, 0}, {1, 1}}));
+        grab(scene, QStringLiteral("cut-pending-%1-%2").arg(preset).arg(width));
+        App::cancelPendingCut();
+    }
+
+    void insertCutCellsMovesTheSourceAndReferences()
+    {
+        Scene scene;
+        QVERIFY2(scene.ready(), qPrintable(scene.error));
+        type(scene, 0, 0, QStringLiteral("1"));
+        type(scene, 1, 0, QStringLiteral("2"));
+        type(scene, 2, 0, QStringLiteral("3"));
+        type(scene, 3, 0, QStringLiteral("4"));
+        type(scene, 0, 2, QStringLiteral("=A3*10"));
+        App::cutRangeToClipboard(scene.doc, {{2, 0}, {2, 0}});
+        const int before = scene.doc->undoStack()->index();
+        const auto outcome = App::pasteClipboardInto(scene.doc, {{0, 0}, {0, 0}}, {}, Calc::CellShiftKind::InsertDown);
+        QVERIFY(outcome.ok);
+        QCOMPARE(shown(scene, 0, 0), QStringLiteral("3"));
+        QCOMPARE(shown(scene, 1, 0), QStringLiteral("1"));
+        QCOMPARE(shown(scene, 2, 0), QStringLiteral("2"));
+        QCOMPARE(input(scene, 0, 2), QStringLiteral("=A1*10"));
+        QCOMPARE(scene.doc->undoStack()->index(), before + 1);
+        scene.doc->undoStack()->undo();
+        QCOMPARE(shown(scene, 2, 0), QStringLiteral("3"));
+        QCOMPARE(input(scene, 0, 2), QStringLiteral("=A3*10"));
     }
 
     void pasteSpecialContentsAndFormats()

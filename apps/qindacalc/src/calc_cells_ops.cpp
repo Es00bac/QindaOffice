@@ -130,7 +130,7 @@ bool SpreadsheetDocument::insertClipCells(const ClipBlock &clip, const CellAddr 
     return true;
 }
 
-bool SpreadsheetDocument::moveCells(const CellRange &from, const CellAddr &to, bool copy, bool insert)
+bool SpreadsheetDocument::moveCells(const CellRange &from, const CellAddr &to, bool copy, bool insert, std::optional<CellShiftKind> insertKind)
 {
     if (!from.isValid() || !to.isValid() || to == from.topLeft) {
         return false;
@@ -138,7 +138,7 @@ bool SpreadsheetDocument::moveCells(const CellRange &from, const CellAddr &to, b
     bool first = false;
     bool got = false;
     if (replayOnGroup([&] {
-            const bool here = moveCells(from, to, copy, insert);
+            const bool here = moveCells(from, to, copy, insert, insertKind);
             if (!got) {
                 first = here;
                 got = true;
@@ -169,7 +169,7 @@ bool SpreadsheetDocument::moveCells(const CellRange &from, const CellAddr &to, b
     CellRange source = from;
     if (insert) {
         // Shift shifts the target aside first: the cells there, and beyond, move right or down.
-        const bool horizontal = qAbs(dc) > qAbs(dr);
+        const bool horizontal = insertKind.has_value() ? *insertKind == CellShiftKind::InsertRight : qAbs(dc) > qAbs(dr);
         const CellShiftKind kind = horizontal ? CellShiftKind::InsertRight : CellShiftKind::InsertDown;
         const CellShiftEdit edit{m_activeSheet, dest, kind};
         const QString why = cellShiftRefusal(m_workbook, edit);

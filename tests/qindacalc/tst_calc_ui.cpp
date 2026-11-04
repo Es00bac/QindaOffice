@@ -109,12 +109,14 @@ private slots:
         QVERIFY(pasteClipboardAt(doc, {2, 1}));
         QCOMPARE(Calc::toText(doc->workbook()->cellValue(0, 2, 3)), QStringLiteral("hello"));
         QCOMPARE(Calc::toText(doc->workbook()->cellValue(0, 3, 1)), QStringLiteral("3"));
-        // Cut clears the source in one step.
+        // Cut stays pending until Paste; starting it does not edit the document.
         scene.grid->setCursorCell(0, 0);
         const int before = doc->undoStack()->count();
         scene.host.actions()->trigger(QString::fromLatin1(ActionId::kEditCut));
-        QVERIFY(Calc::isBlank(doc->workbook()->cellValue(0, 0, 0)));
-        QCOMPARE(doc->undoStack()->count(), before + 1);
+        QCOMPARE(Calc::toText(doc->workbook()->cellValue(0, 0, 0)), QStringLiteral("7"));
+        QCOMPARE(doc->undoStack()->count(), before);
+        QVERIFY(clipboardIsCut());
+        cancelPendingCut();
     }
 
     void formattingPatchesStylesUndoably()

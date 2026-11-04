@@ -40,6 +40,7 @@
 #include <QImage>
 #include <QQuickPaintedItem>
 #include <QSharedPointer>
+#include <QTimer>
 #include <QtQml/qqmlregistration.h>
 
 #include <optional>
@@ -50,6 +51,8 @@ namespace QindaOffice::Apps::QindaCalc {
 class SpreadsheetDocument;
 
 class SpreadsheetItem : public QQuickPaintedItem {
+    QTimer m_cutAnimation;
+    qreal m_cutDashOffset = 0;
     Q_OBJECT
     QML_ELEMENT
     Q_PROPERTY(int cursorRow READ cursorRow NOTIFY cursorChanged)

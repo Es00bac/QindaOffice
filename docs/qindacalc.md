@@ -1124,9 +1124,9 @@ on every grouped sheet as one undo step; Fill ▸ Across Worksheets copies the
 selected cells to the same cells of the others (All, Contents or Formats). The
 group is saved as `sheetView@tabSelected` and kept by undo and recovery.
 
-Limits, stated so they are not mistaken for gaps: Cut is an immediate clear, so
-Insert Cut Cells and a cut-then-paste do not make other formulas follow the
-cells (a drag-move does); a cell shift refuses sparklines and scenarios; the
+Limits: D-135 adds pending Cut/Paste with reference tracking within one worksheet;
+Cut across worksheets/workbooks and grouped-sheet moves remain open. A cell
+shift refuses sparklines and scenarios; the
 menus export only the dialogs (Go To…, Fill ▸ Series…, Insert Cells… and the
 like) — the options of the ribbon dropdowns are ribbon-only to keep the
 exported menu tree inside its budget. Gates are in
@@ -1277,3 +1277,17 @@ calc_io and qindacalc ctests headlessly with
 ECMA schema gate. See [verification.md](verification.md) for exact results,
 reviewed grabs and manual checks. No live desktop application is launched
 by these tests.
+
+## Pending Cut and Paste (M106 follow-up, D-135)
+
+Cut leaves the selected cells in place under an animated dashed outline. Plain
+Paste moves them and makes formulas referring to those cells follow, including
+references from other sheets and live DrawingML chart series. Insert Cut Cells
+uses the same move after inserting room in the chosen direction. Each completed
+move is one undo step. A failed paste changes nothing and leaves Cut pending.
+Escape cancels the pending move. A later edit to the source or replacement of
+the clipboard cancels it too, so stale coordinates cannot remove newer data.
+
+Cut/Paste currently moves within one worksheet. Transfers to another worksheet
+or workbook, grouped worksheets and Paste Special of cut cells are refused;
+Copy remains available for those transfers. A completed cut is consumed once.

@@ -359,7 +359,8 @@ public:
     // aside); a plain move carries references along.
     bool insertCells(const CalcEng::CellRange &block, CalcEng::CellShiftKind kind);
     bool deleteCells(const CalcEng::CellRange &block, CalcEng::CellShiftKind kind);
-    bool moveCells(const CalcEng::CellRange &from, const CalcEng::CellAddr &to, bool copy, bool insert);
+    bool moveCells(const CalcEng::CellRange &from, const CalcEng::CellAddr &to, bool copy, bool insert,
+                   std::optional<CalcEng::CellShiftKind> insertKind = std::nullopt);
     bool insertClipCells(const ClipBlock &clip, const CalcEng::CellAddr &at, CalcEng::CellShiftKind kind);
     // The Clear menu over every area of a selection (calc_clear_ops.cpp); Contents keeps the
     // formats (the Delete key), All also takes notes, links, formats and rules. One undo step.

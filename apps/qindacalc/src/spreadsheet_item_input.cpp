@@ -7,6 +7,7 @@
 #include "spreadsheet_item.h"
 
 #include "spreadsheet_document.h"
+#include "calc_clipboard.h"
 
 #include "filter_apply.h"
 #include "sheet.h"
@@ -498,6 +499,7 @@ void SpreadsheetItem::keyPressEvent(QKeyEvent *event)
     }
     switch (event->key()) {
     case Qt::Key_Escape:
+        cancelPendingCut();
         emit escapePressed(); // M107: puts the Format Painter down
         return;
     // Arrows step over hidden rows and columns, as in Excel (M66).

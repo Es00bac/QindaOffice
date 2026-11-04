@@ -5,6 +5,32 @@ Durable cross-cutting choices, newest first. Each entry: context, decision,
 consequences. For desktop-level architecture see
 `container-wm/docs/wiki/adr/`.
 
+## D-135: Cut is a pending, single-use move (M106 follow-up)
+
+**Date:** 2026-11-03 · **Status:** accepted · **Amends:** D-123.
+
+**Context.** Cut previously cleared its source immediately and pasted a detached
+copy. Cancelling Cut lost the cells until Undo, and dependent formulas did not
+follow a later paste. Microsoft's [move/copy contract](https://support.microsoft.com/en-gb/excel/move-or-copy-cells-rows-and-columns)
+keeps the move distinct from a copy.
+
+**Decision.** Cut publishes a detached clipboard representation beside a random,
+process-local capability referencing a live document and source range. Cut itself
+creates no undo step. Plain Paste and Insert Cut Cells consume that capability
+only after a successful structural move, through the same engine as a border
+drag. References, names, formats, notes, links and rules follow; the DrawingML
+chart source now follows too. One Undo restores both source and destination.
+The source has an animated dashed outline independent of the current selection.
+Escape, clipboard replacement, source destruction, or another source-document
+edit invalidates the capability. Cancelling preserves a detached copy for other
+applications and cannot subsequently delete the live source.
+
+**Limits.** Moves currently stay in one worksheet. Cross-worksheet/workbook
+Cut, grouped-sheet Cut/Paste and Paste Special of cut cells are refused before
+mutation; use Copy for those transfers. This is recorded as open parity work,
+not silently implemented as a copy. A detached/foreign cut marker cannot grant
+permission to remove cells. Refused pastes retain the pending cut for retry.
+
 ## D-134: The file-size limit is a guideline, not a gate
 
 **Date:** 2026-11-03 · **Status:** accepted (owner: "500 line limit is stupid"

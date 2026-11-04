@@ -146,8 +146,11 @@ QString CalcEditing::applyCells(const QString &mode, int choice)
             done = true;
         }
     } else {
-        const ClipBlock clip = clipboardBlock();
-        done = doc->insertClipCells(clip, range.topLeft, choice == 0 ? CellShiftKind::InsertRight : CellShiftKind::InsertDown);
+        const PasteOutcome outcome = pasteClipboardInto(doc, range, {}, choice == 0 ? CellShiftKind::InsertRight : CellShiftKind::InsertDown);
+        done = outcome.ok;
+        if (!outcome.refusal.isEmpty()) {
+            refused = outcome.refusal;
+        }
     }
     disconnect(connection);
     m_host->refreshGrid();

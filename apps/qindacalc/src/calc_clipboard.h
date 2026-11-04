@@ -17,6 +17,7 @@
 
 #include "calc_clip_block.h"
 #include "calc_paste.h"
+#include "structure_cells.h"
 
 namespace CalcEng = QindaOffice::Calc;
 namespace QindaOffice::Apps::QindaCalc {
@@ -27,7 +28,7 @@ class SpreadsheetDocument;
 // whole rows or columns (their heights / widths go along).
 void copyRangeToClipboard(SpreadsheetDocument *document, const CalcEng::CellRange &range,
                           ClipShape shape = ClipShape::Cells);
-// Copy + clear in one undo step.
+// Starts a pending move. The source stays intact until a successful Paste.
 void cutRangeToClipboard(SpreadsheetDocument *document, const CalcEng::CellRange &range,
                          ClipShape shape = ClipShape::Cells);
 
@@ -43,6 +44,15 @@ bool pasteClipboardAt(SpreadsheetDocument *document, const CalcEng::CellAddr &at
 // `refusal` is Excel's message (the document has also said it).
 bool pasteClipboard(SpreadsheetDocument *document, const CalcEng::CellRange &target, const PasteOptions &options,
                     QString *refusal = nullptr);
+
+// The shared clipboard entry point for plain Paste and Insert Copied/Cut Cells.
+// Pending cuts move within their source worksheet, consume the capability on success,
+// and preserve it on refusal. A source edit cancels the capability.
+[[nodiscard]] PasteOutcome pasteClipboardInto(SpreadsheetDocument *document, const CalcEng::CellRange &target,
+                                              const PasteOptions &options,
+                                              std::optional<CalcEng::CellShiftKind> insert = std::nullopt);
+[[nodiscard]] CalcEng::CellRange pendingCutRange(const SpreadsheetDocument *document, qint32 sheet);
+void cancelPendingCut();
 
 // MIME type of the rich representation (exposed for tests).
 [[nodiscard]] const char *richCellsMimeType();
