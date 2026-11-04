@@ -357,6 +357,7 @@ PERCENTRANK.INC|Statistical|Returns the rank of a value in a data set as a perce
 PERMUT|Statistical|Returns the number of permutations for a given number of objects.
 PERMUTATIONA|Statistical|Returns the number of permutations for a given number of objects (with repetitions) that can be selected from the total objects.
 PHI|Statistical|Returns the value of the density function for a standard normal distribution.
+PHONETIC|Text|Extracts the phonetic (furigana) characters from a text string.
 PI|Math & Trig|Returns the value of Pi, 3.14159265358979, accurate to 15 digits.
 PIVOTBY|Lookup & Reference|Groups, aggregates, sorts and filters data by rows and columns into a summary table.
 PMT|Financial|Calculates the payment for a loan based on constant payments and a constant interest rate.
