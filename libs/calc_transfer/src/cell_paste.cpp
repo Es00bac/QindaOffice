@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "cell_paste.h"
 #include "cell_paste_plan_p.h"
+#include "copy_formula.h"
 
 #include "parser.h"
 #include "range_math.h"
@@ -80,52 +81,6 @@ void literalColors(CellStyle *style)
                              &style->borders.diagonal}) {
         literalColor(&edge->color);
     }
-}
-
-// A formula with every relative reference moved, a reference that leaves the
-// sheet becoming #REF!.
-NodePtr movedFormula(const NodePtr &ast, qint32 dr, qint32 dc);
-
-NodePtr movedRef(const NodePtr &node, qint32 dr, qint32 dc)
-{
-    if (!node) {
-        return node;
-    }
-    switch (node->kind) {
-    case Node::Kind::Ref: {
-        const NodePtr shifted = shiftNode(node, dr, dc);
-        const CellRange &r = shifted->ref.range;
-        const bool gone = (!shifted->ref.wholeCols && (r.topLeft.row < 0 || r.bottomRight.row >= Sheet::kMaxRows))
-            || (!shifted->ref.wholeRows && (r.topLeft.col < 0 || r.bottomRight.col >= Sheet::kMaxCols));
-        return gone ? Node::makeError(Err::Ref) : shifted;
-    }
-    case Node::Kind::Unary:
-        return Node::makeUnary(node->op, movedRef(node->left, dr, dc));
-    case Node::Kind::Binary:
-        return Node::makeBinary(node->op, movedRef(node->left, dr, dc), movedRef(node->right, dr, dc));
-    case Node::Kind::Call: {
-        QVector<NodePtr> args;
-        for (const NodePtr &arg : node->args) {
-            args.append(movedRef(arg, dr, dc));
-        }
-        return Node::makeCall(node->text, std::move(args));
-    }
-    default:
-        return node;
-    }
-}
-
-NodePtr movedFormula(const NodePtr &ast, qint32 dr, qint32 dc)
-{
-    return dr == 0 && dc == 0 ? ast : movedRef(ast, dr, dc);
-}
-
-void shiftFormulaText(QString &text, NodePtr &ast, qint32 dr, qint32 dc)
-{
-    if (text.isEmpty()) return;
-    const auto parsed = ast ? ast : parseFormula(text).root;
-    if (!parsed) return;
-    ast = movedFormula(parsed,dr,dc); text = nodeText(ast);
 }
 
 // The text a literal is typed as: a text that would read as something else
@@ -382,7 +337,7 @@ void applyPreparedPaste(Workbook &book, const PreparedPaste &prepared)
                             if (!src.formula.isEmpty() && !parts.asValues) {
                                 formula = parseFormula(src.formula).root;
                                 if (formula && clip.source.isValid() && !clip.cut) {
-                                    formula = movedFormula(formula, dest.row - from.row, dest.col - from.col);
+                                    formula = shiftCopiedAst(formula, dest.row - from.row, dest.col - from.col);
                                 }
                             }
                             w.put(dest, src, parts, formula);
@@ -448,9 +403,9 @@ void applyPreparedPaste(Workbook &book, const PreparedPaste &prepared)
                     if (clip.source.isValid() && !clip.cut) {
                         const auto from = clip.sourceCell(local.row,local.col);
                         const auto dr = rule.range.topLeft.row-from.row, dc = rule.range.topLeft.col-from.col;
-                        shiftFormulaText(rule.formula,rule.ast,dr,dc); shiftFormulaText(rule.formula2,rule.ast2,dr,dc);
+                        shiftCopiedFormula(rule.formula,rule.ast,dr,dc); shiftCopiedFormula(rule.formula2,rule.ast2,dr,dc);
                         for (auto &threshold : rule.thresholds) if (threshold.type==CfThreshold::Type::Formula) {
-                            NodePtr ast; shiftFormulaText(threshold.value,ast,dr,dc);
+                            NodePtr ast; shiftCopiedFormula(threshold.value,ast,dr,dc);
                         }
                     }
                     addedConditional.append(rule);
@@ -463,7 +418,7 @@ void applyPreparedPaste(Workbook &book, const PreparedPaste &prepared)
                     if (clip.source.isValid() && !clip.cut) {
                         const auto from = clip.sourceCell(local.row,local.col);
                         const auto dr = rule.range.topLeft.row-from.row, dc = rule.range.topLeft.col-from.col;
-                        shiftFormulaText(rule.formula1,rule.ast1,dr,dc); shiftFormulaText(rule.formula2,rule.ast2,dr,dc);
+                        shiftCopiedFormula(rule.formula1,rule.ast1,dr,dc); shiftCopiedFormula(rule.formula2,rule.ast2,dr,dc);
                     }
                     addedValidations.append(rule);
                 }
@@ -489,7 +444,7 @@ void applyPreparedPaste(Workbook &book, const PreparedPaste &prepared)
                     const CellRange block = translatedRange(array.block, origin.row, origin.col);
                     if (formula && clip.source.isValid() && !clip.cut) {
                         const auto from = clip.sourceCell(array.block.topLeft.row,array.block.topLeft.col);
-                        formula = movedFormula(formula, block.topLeft.row - from.row, block.topLeft.col - from.col);
+                        formula = shiftCopiedAst(formula, block.topLeft.row - from.row, block.topLeft.col - from.col);
                     }
                     if (formula) {
                         book.installArrayFormula(sheetIndex, block, formula, nodeText(formula));

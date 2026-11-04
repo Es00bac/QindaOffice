@@ -498,14 +498,22 @@ styles are model state (`cellStyleXfs`, `cellStyles` with `builtinId`,
 a style restyles, group by group, every cell that still follows it; deleting
 one sends its cells back to Normal; each is one undo step.
 
-**Format Painter.** One click picks up the selection's formatting (number
-format, font, alignment, borders, fill, protection and the conditional
-formats on it) and the next selection made with the mouse receives it, once;
-a double click keeps the brush until Esc or another click on the button.
-Whole rows or columns also carry their heights or widths. A larger selection
-is painted tile by tile; every paint is one undo step. Not copied: merged
-cells, data validation, comments, contents; a conditional-format rule whose
-formula points outside the copied block is skipped.
+**Format Painter.** One click picks up the selection's formatting; a double
+click keeps the brush until Esc or another click on the button. It carries
+number/font/alignment/border/fill/protection formats, merges and modeled
+conditional formatting. Whole-row and whole-column sources include distant
+formats and their heights/widths. Larger destinations repeat the source,
+including partial unmerged tiles. Conditional formulas and thresholds follow
+the copied coordinates; copies of one rule retain a shared statistical scope.
+
+Every non-overlapping selected destination area is painted on every grouped
+sheet as one Undo step. A later permission, merge or size refusal leaves all
+targets unchanged. Explicit Normal and source default geometry replace old
+overrides. A held brush keeps its captured formats even after source edits or
+Undo, including named-style definitions whose original indices were reused.
+Contents, validations and comments remain at their destinations. Nonadjacent
+sources, overlapping destinations and opaque conditional rules currently refuse;
+rich-run font behavior and exact native edge comparisons remain open (D-149).
 
 **Format as Table and Table Styles.** Home ▸ Format as Table and Table
 Design ▸ Quick Styles list Excel's 60 table styles (Light 1–21, Medium 1–28,
@@ -1795,8 +1803,8 @@ structure protection prevents tab-colour changes.
 This covers the formatting transaction gaps identified in D-147. Exact native
 comparisons for mixed-value decimal adjustments and protected named-style
 combinations, large sparse borders, complex mixed-line selections, merge
-conflict/overwrite behavior, Default Width grouping and the remaining Format
-Painter features (including grouped application) stay open.
+conflict/overwrite behavior and exact native comparisons stay open. D-149 below
+closes Default Width grouping and the modeled Format Painter paths.
 
 The whole-sheet formatting stress test also closed the sparse XLSX export
 bottleneck recorded in D-078: the writer visits stored cells, comments and
@@ -1804,3 +1812,23 @@ formatted rows instead of every coordinate in their bounding rectangle. A1 and
 XFD1048576 can share a sparse worksheet without a multi-billion-cell save scan.
 The upstream submodule stays pristine; the build applies the tracked patch to a
 local generated source (see `patches/README.md`).
+
+### Grouped Format Painter and Default Width (D-149)
+
+Format Painter now uses a detached sparse snapshot and an all-target preparation
+step before writing. Whole lines keep formats outside the viewport, including
+row/column default precedence and explicit Normal. Merges follow complete tiles;
+conditional rules retain their formula anchors and shared scope. A refusal on
+any grouped sheet leaves the workbook and Undo history unchanged. Protected
+formatting cannot change the effective Locked or Hidden flags, even through
+whole-line defaults.
+
+Default Width applies to the selected sheet group, checks column-formatting
+permissions, and leaves explicit widths intact. Its dialog reads the actual
+sheet default even when a separately sized column happens to occupy the old
+sample position. Invalid non-finite input is rejected.
+
+Both commands retain one Undo/Redo step and file persistence. D-149 closes the
+active-only paths identified in D-148; complex painter selections, opaque rules,
+rich-run fonts, native comparison of validation/comment behavior and the broader
+Excel parity plan remain open.

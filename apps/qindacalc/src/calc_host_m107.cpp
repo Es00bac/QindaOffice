@@ -204,19 +204,18 @@ QString CalcFormatCells::moveOrCopySheet(int beforeIndex, bool copy, const QStri
 double CalcFormatCells::defaultWidthCharacters() const
 {
     const Sheet &current = m_host->sheet();
-    const qreal px = current.defaultColumnWidth() > 0 ? current.defaultColumnWidth() : current.columnWidth(1'000'000 % Sheet::kMaxCols);
+    const qreal px = current.standardColumnWidth();
     return qRound((px - 5.0) / 7.0 * 100.0) / 100.0;
 }
 
 QString CalcFormatCells::applyDefaultWidth(double characters)
 {
-    if (characters < 0 || characters > 255) {
+    if (!qIsFinite(characters) || characters < 0 || characters > 255) {
         return tr("Type a width between 0 and 255 characters.");
     }
     SpreadsheetDocument *doc = m_host->m_document;
-    const auto before = doc->snapshotNow();
-    doc->workbook()->sheetAt(doc->activeSheet()).setDefaultColumnWidth(qMax(8.0, characters * 7.0 + 5.0));
-    doc->commitSnapshotStep(*before, tr("Default width"));
+    QString error;
+    if (!doc->setDefaultColumnWidth(qMax(8.0, characters * 7.0 + 5.0), &error)) return error;
     m_host->refreshGrid();
     return {};
 }

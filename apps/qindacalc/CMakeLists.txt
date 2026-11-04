@@ -322,7 +322,7 @@ qt_add_qml_module(qindacalc_app
         src/calc_find_ops.cpp
         src/calc_group_ops.cpp
         src/calc_edit_plan.h src/calc_edit_plan.cpp
-        src/calc_format_plan.h src/calc_format_plan.cpp src/calc_named_style_ops.cpp
+        src/calc_format_plan.h src/calc_format_plan.cpp src/calc_named_style_ops.cpp src/calc_painter_ops.cpp
         src/calc_cells_ops.cpp
         src/calc_block_plan.h src/calc_block_plan.cpp
         src/spreadsheet_item_drag.cpp

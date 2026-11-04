@@ -367,6 +367,8 @@ public:
     // M107: the width of a column nobody sized (Format ▸ Default Width,
     // <sheetFormatPr defaultColWidth>), in px; 0: the application's.
     [[nodiscard]] qreal defaultColumnWidth() const { return m_defaultColWidth; }
+    // Effective default, without sampling a possibly explicitly-sized column.
+    [[nodiscard]] qreal standardColumnWidth() const;
     void setDefaultColumnWidth(qreal px) { m_defaultColWidth = px; }
     // The full sparse style map (undo snapshots must cover styles set on
     // EMPTY cells — cells() only holds cells with content or formulas).

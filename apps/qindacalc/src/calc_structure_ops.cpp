@@ -143,6 +143,26 @@ void SpreadsheetDocument::setColumnWidths(const QList<qint32> &columns, qreal px
     commitEditPlan(plan, tr("Column width"));
 }
 
+bool SpreadsheetDocument::setDefaultColumnWidth(qreal px, QString *error)
+{
+    WorkbookEditPlan plan;
+    for (const auto index : editingSheets()) {
+        plan.checks.append([index, px](const CalcEng::Workbook &book) {
+            if (!qIsFinite(px) || px <= 0) return QObject::tr("Type a valid default column width.");
+            if (book.sheetAt(index).isChartSheet()) return QObject::tr("A chart sheet has no columns to resize.");
+            return protectedActionRefusal(book, index, book.sheetAt(index).protection().formatColumns,
+                                           QObject::tr("change the default column width"));
+        });
+        plan.writes.append([index, px](CalcEng::Workbook &book) {
+            auto &sheet = book.sheetAt(index);
+            if (sheet.defaultColumnWidth() == px) return false;
+            sheet.setDefaultColumnWidth(px);
+            return true;
+        });
+    }
+    return commitEditPlan(plan, tr("Default width"), error);
+}
+
 void SpreadsheetDocument::setRowHeights(const QList<qint32> &rows, qreal px)
 {
     if (rows.isEmpty() || !qIsFinite(px) || px <= 0) return;

@@ -7977,3 +7977,64 @@ Format Painter and Default Width still have active-only application paths.
 Large sparse borders, mixed row/column selection details, merge overwrite/
 conflict behavior and exact native mixed-value/protected-style comparisons
 remain open along with the other Excel parity milestones.
+
+
+## M106/M107 Sparse painter and default-width gates (D-149)
+
+Validated on qinda, 2026-11-04, on `feat/xl-review`. The configured `MAKEOPTS`
+was read as `-j24 -l24` and inherited unchanged; direct builds used plain
+`cmake --build --preset dev --target ...`. CTest used `-j24 --test-load 24`,
+with offscreen Qt and software Quick rendering. No model workers, installations
+or live-session application launches ran.
+
+`/tmp/qindacalc-painter-gates.log`: **9/9 suites passed**:
+
+- `tst_calc_format_brush`: detached source formats; distant row/column own
+  formats; source/target default precedence; preserved formulas, values, notes
+  and validation without UDF calls; clipped expression/threshold formulas;
+  re-anchored outside target rules; one whole-sheet statistical rule and sparse
+  defaults; complete merge tiles and bounds refusals; exact protected
+  Locked/Hidden comparisons including an explicit override hiding a differing
+  default. Two additional edge cases were then added and passed in
+  `/tmp/qindacalc-brush-edge-gates.log`: explicit Normal masks other-axis
+  defaults, source default geometry replaces old overrides, and a full-sheet
+  brush copies sparse layers while preserving data and geometry.
+- `tst_calc_painter_transactions`: eight later-target refusals (cell/row/column
+  formatting permission, Default Width permission, protection-flag change,
+  partial merge, opaque rule and crossing expansion) leave all sheets, recovery
+  snapshot, dirty state and Undo history unchanged. Real-window strokes paint
+  two areas on both grouped sheets with one Undo/Redo step; note/validation
+  content remains, the locked brush survives Undo, and Esc clears it. Default
+  Width reads the real default, handles the group and explicit widths, rejects
+  non-finite input and round-trips. A held named-style brush survives definition
+  Undo and index reuse, then saves/reopens with the correct parent style.
+- `tst_calc_prepared_paste`, `tst_calc_vba_transfer`: shared copy-formula
+  translation and prepared-transfer regression gates.
+- `tst_calc_styles_ui`, `tst_calc_group_formats`, `tst_calc_group_transfers`,
+  `tst_calc_group_transactions`, `tst_calc_menu_export`: existing controls,
+  grouped edits, formatting, transfer and panel-export regressions.
+
+After correcting the checkable painter button's state on source-capture
+refusal, `/tmp/qindacalc-painter-final-gates.log` passed **2/2**
+(`tst_calc_painter_transactions`, `tst_calc_styles_ui`). The new control case
+confirms a rejected multi-area source leaves the button unchecked, the brush
+unarmed and the workbook unchanged. No other behavior changed after the
+nine-suite run. The expanded native brush suite passed in **0.19 seconds**.
+
+Package tests used `QQO_OOXML_SCHEMA_DIR=/home/cabewse/scratch/qqo/ecma-xsd`.
+Both new UI save paths validated their XLSX packages and reopened them with
+correct grouped default widths or named-style parent references.
+
+Inspected `M107-group-painter-{1280,520}.png` under
+`/home/cabewse/scratch/qqo/xl/review`: the yellow merged source says “Brush”;
+the two painted selections are A4:B5 and C7:D8, their merged anchors retain
+7 and 9, and the note marker remains. Both group tabs are marked and the third
+sheet is separate. The 520 px toolbar wraps with commands visible. Existing
+QML object names, action IDs and structural fixtures did not change.
+
+These gates prove QindaCalc's implemented contracts, not every native Excel
+edge case. Nonadjacent source patterns, overlapping/cross-window painting,
+opaque conditional rules, rich-run font propagation, exact mixed-kind/grouped
+source behavior, width rounding/zero-width behavior and native comparison of
+validation/comment treatment remain in the parity tracker. Other milestone
+follow-ups remain required work.

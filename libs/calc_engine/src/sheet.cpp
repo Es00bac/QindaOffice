@@ -39,7 +39,12 @@ bool Sheet::clearCell(const CellAddr &addr)
 
 qreal Sheet::columnWidth(qint32 col) const
 {
-    return m_colWidths.value(col, m_defaultColWidth > 0 ? m_defaultColWidth : kDefaultColWidth);
+    return m_colWidths.value(col, standardColumnWidth());
+}
+
+qreal Sheet::standardColumnWidth() const
+{
+    return m_defaultColWidth > 0 ? m_defaultColWidth : kDefaultColWidth;
 }
 
 qreal Sheet::rowHeight(qint32 row) const

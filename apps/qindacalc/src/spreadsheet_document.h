@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 #include "cell_paste.h"
+#include "format_brush.h"
 
 // The QindaCalc document: a calc_engine Workbook behind the suite's Core::
 // Document interface (plan section 6.2). Loading/saving dispatches on the
@@ -140,6 +141,10 @@ public:
     void mergeAreas(const QList<CalcEng::CellRange> &, bool merge);
     void unmergeCells(const CalcEng::CellAddr &anchor);
     void setColumnWidths(const QList<qint32> &columns, qreal px);
+    // Grouped defaults leave explicitly sized columns intact; one Undo step.
+    bool setDefaultColumnWidth(qreal px, QString *error = nullptr);
+    bool paintFormats(const QindaOffice::CalcTransfer::FormatBrush &, const QList<CalcEng::CellRange> &,
+                      CalcEng::LineKind, QString *error = nullptr);
     void setRowHeights(const QList<qint32> &rows, qreal px);
     // Copies the range's first row (right) or first column (down) over the
     // rest of it, shifting relative references like a real fill does.

@@ -10,12 +10,10 @@
 // source is painted tile by tile, a smaller one takes the whole block from
 // its top-left cell; every paint is one undo step.
 //
-// Not copied (and said so): merged cells, data validation, comments, the
-// cell's contents.
+// Cell contents, data validation and comments stay at the destination.
+// Merges, conditional rules and complete sparse line formats follow the brush.
 
-#include "cell_style.h"
-#include "sheet_rules.h"
-#include "style_edit.h"
+#include "format_brush.h"
 
 #include <QElapsedTimer>
 #include <QObject>
@@ -49,19 +47,11 @@ public:
     void putDown();
     // Paints `selection` (what the user selected); false when nothing is held.
     bool paint(const CalcEng::CellRange &selection, CalcEng::LineKind kind);
+    bool paintAreas(const QList<CalcEng::CellRange> &, CalcEng::LineKind);
 
 private:
-    struct Source {
-        CalcEng::CellRange range;
-        CalcEng::LineKind kind = CalcEng::LineKind::Cells;
-        QList<QList<CalcEng::CellStyle>> cells;        // [row][column] as shown
-        QList<std::optional<CalcEng::CellStyle>> lines; // whole rows / columns: their default formats
-        QList<std::optional<qreal>> sizes;             // … and their heights / widths (px)
-        QList<CalcEng::CondFormatRule> rules;          // the rules that touch the range
-    };
-
     CalcHost *m_host;
-    std::optional<Source> m_source;
+    std::optional<QindaOffice::CalcTransfer::FormatBrush> m_source;
     bool m_locked = false;
     QElapsedTimer m_lastClick;
 };

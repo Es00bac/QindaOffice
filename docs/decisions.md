@@ -5,6 +5,75 @@ Durable cross-cutting choices, newest first. Each entry: context, decision,
 consequences. For desktop-level architecture see
 `container-wm/docs/wiki/adr/`.
 
+## D-149: Prepare sparse Format Painter strokes and grouped default widths
+
+**Date:** 2026-11-04 · **Status:** implemented painter/default-width component; full parity remains open.
+
+**Context.** Format Painter and Default Width still bypassed grouped edits.
+The painter captured only the used-cell rectangle, lost distant own formats
+when painting whole lines, treated explicit Normal as no default, left old line
+sizes when the source used defaults, and skipped clipped formula rules. Default
+Width sampled an arbitrary column when no explicit sheet default existed, so a
+width override on that column changed the dialog's reported default.
+
+**Decision.** `calc_transfer::FormatBrush` captures detached sparse cell, row and
+column formats, line geometry, named-style parent definitions, merges and modeled
+conditional rules. It keeps no contents, validation or annotations. Capture no
+longer expands whole rows/columns into a dense block bounded by used cells or
+uses the old 200,000-cell capture cutoff. `PreparedFormatPaint` computes each target's
+style maps and metadata without changing the workbook or evaluating formulas.
+The document checks every grouped target before committing one workbook edit.
+Bounds, partial merges, overlapping destinations, unsupported conditional rules
+and excessive explicit-format expansion refuse before any writes.
+
+Whole-row/column application removes superseded own formats, preserves explicit
+Normal, restores source defaults for row heights/column widths, and materializes
+only necessary crossings and sparse exceptions. A source column must override
+target row defaults at their crossings; a row default masks target columns.
+Uniform whole-sheet painting and whole-sheet sparse captures have sparse paths.
+Cost is checked before allocating an excessive crossing expansion. Named-style
+parents are resolved from captured definitions rather than stale numeric indices,
+so a locked brush survives Undo and index reuse. Colours resolve against the
+current workbook theme when applied.
+
+Conditional rules are clipped/re-anchored at capture, copy-translated at paint,
+and remain grouped as one rule per source rule. Data bars and colour scales then
+measure the complete painted selection, not individual repeated cells. Target
+rules retain their outside pieces with corrected anchors. Relative references,
+absolute references and formula thresholds use the same pure copy translation as
+Paste Special (`copy_formula`). Complete merge tiles follow the brush; a partial
+last merge refuses. The existing destination contents, validations and comments
+remain unchanged.
+
+Formatting and applicable line-size permissions are checked on every sheet.
+Locked/Hidden changes on a protected sheet are refused by comparing sparse
+old/new defaults and explicit overrides: 25 paired classes per axis replace a
+full-grid scan. An explicit override covering an entire class intersection can
+make the operation valid; it must not be rejected because a hidden default
+would differ. Range value grants do not authorize changes to those flags.
+
+Default Width uses the same group transaction discipline and column-formatting
+permission. It rejects non-finite input, preserves explicitly-sized columns,
+avoids an Undo step when every stored default already matches, and reads the effective default
+through `Sheet::standardColumnWidth` rather than sampling a column.
+
+Sources: Microsoft's [Format Painter](https://support.microsoft.com/en-us/word/use-the-format-painter),
+[conditional formatting](https://support.microsoft.com/en-us/excel/use-conditional-formatting-to-highlight-information-in-excel),
+[grouped worksheets](https://support.microsoft.com/en-us/excel/group-worksheets) and
+[default-width instructions](https://support.microsoft.com/en-us/excel/change-the-column-width-and-row-height).
+These support the broad command contracts; the tests establish QindaCalc's
+specific transaction, sparse-copy and file behavior. They are not a native Excel
+oracle for every mixed source/selection or protection combination.
+
+**Consequences.** Grouped Format Painter and Default Width, distant line formats,
+clipped formula rules and merge copying are implemented. Nonadjacent source
+patterns, overlapping destinations, cross-window brush transfer, opaque conditional
+rules, rich-run font propagation, exact mixed-kind/grouped-source behavior, default-
+width rounding/zero-width comparisons and native comparisons of
+validation/comment treatment remain follow-ups. Large dense format expansions
+still have the explicit four-million-cell bound. The other Excel parity
+milestones remain required work.
+
 ## D-148: Commit grouped formatting and style creation as one edit
 
 **Date:** 2026-11-04 · **Status:** implemented formatting component; full parity remains open.
