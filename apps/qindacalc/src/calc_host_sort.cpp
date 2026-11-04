@@ -3,6 +3,7 @@
 // the choices each level's key offers, and the answer applied as one undo
 // step. The sorting itself is calc_engine's (sort_range.h).
 
+#include "calc_custom_lists.h"
 #include "calc_host.h"
 
 #include "calc_data_support.h"
@@ -124,8 +125,10 @@ QVariantMap CalcHost::sortDialogState() const
     for (const SortLevel &level : std::as_const(request.levels)) {
         levels.append(levelMap(level));
     }
+    // The Order box's Custom List…: Excel's built-in lists, then the owner's
+    // own (M106's store, the same lists AutoFill continues; D-123, D-125).
     QVariantList lists;
-    for (const QStringList &list : sortOrderLists()) {
+    for (const QStringList &list : CalcCustomLists::instance().lists().all()) {
         lists.append(list);
     }
     QVariantMap state{{QStringLiteral("range"), rangeText(range)},

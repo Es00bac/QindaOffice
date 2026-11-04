@@ -93,10 +93,12 @@ struct SortKeyInfo {
 // filter or table it is in, else its current region.
 [[nodiscard]] CellRange sortRangeAround(const Workbook &book, qint32 sheet, const CellAddr &at);
 
-// The ordered lists "Custom List…" offers, each a list of items in order.
-// AGENT-CONTRACT: this is the one door to them. Today it answers Excel's four
-// built-in lists (Sun, Mon … / Sunday, Monday … / Jan, Feb … / January …);
-// M106's store of the owner's own lists (custom_lists.*) joins its answer here.
+// Excel's four built-in ordered lists (Sun, Mon … / Sunday, Monday … / Jan,
+// Feb … / January …) — CustomLists::builtinLists(), one copy for AutoFill and
+// sorting. AGENT-CONTRACT: the Sort dialog's "Custom List…" offers these and
+// the owner's own lists through the app's store (calc_custom_lists.h:
+// CalcCustomLists::instance().lists().all(), calc_host_sort.cpp); the engine
+// keeps no storage of its own (custom_lists.h).
 [[nodiscard]] QList<QStringList> sortOrderLists();
 
 } // namespace QindaOffice::Calc
