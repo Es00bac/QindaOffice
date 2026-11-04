@@ -60,6 +60,7 @@ struct PatchManifest {
         qint32 freezeRows = 0;
         qint32 freezeCols = 0;
         QString activeCell;      // A1 text; empty = none
+        bool tabSelected = false; // M106 (D-123): the tab is selected (several selected tabs are grouped sheets)
 
         // ---- M66 (D-075): xlsx_post_sheet.cpp writes these ----
         QString name;            // the sheet's name (the carry stage maps sources by it)

@@ -8,6 +8,7 @@
 #include "calc_test_support.h"
 
 #include "qindacalc/src/calc_clipboard.h"
+#include "qindacalc/src/calc_editing.h"
 #include "support/quick_dump.h"
 #include "support/ribbon_gate.h"
 
@@ -144,7 +145,10 @@ private slots:
         QVERIFY(!scene.host.actions()->entry(QString::fromLatin1(ActionId::kFormatBold))->isChecked());
     }
 
-    void findBarSelectsMatchesWithWrapAndReplaces()
+    // M106 (D-123): Ctrl+F and Ctrl+H open Excel's Find and Replace dialog beside the grid (the
+    // shell's find bar is gone from QindaCalc); Find Next wraps, F3 repeats the last search, and
+    // one Replace All sweep is one undo step. The options are tst_calc_group_ui's.
+    void findDialogStepsWithWrapAndReplacesInOneStep()
     {
         Scene scene;
         QVERIFY2(scene.ready(), qPrintable(scene.error));
@@ -154,31 +158,36 @@ private slots:
         doc->applyInput({4, 1}, QStringLiteral("beta alpha"));
         doc->applyInput({9, 2}, QStringLiteral("ALPHA"));
         scene.grid->setCursorCell(0, 0);
-        QQuickItem *bar = scene.item(QStringLiteral("findBar"));
-        QVERIFY(bar != nullptr && !bar->isVisible());
+        QVERIFY(scene.item(QStringLiteral("findBar")) == nullptr);
         scene.host.actions()->trigger(QString::fromLatin1(ActionId::kEditFind));
-        QTRY_VERIFY(bar->isVisible());
-        QVERIFY(scene.host.findNext(QStringLiteral("alpha"), false));
+        QObject *dialog = scene.window->findChild<QObject *>(QStringLiteral("findReplaceDialog"));
+        QVERIFY(dialog != nullptr);
+        QTRY_VERIFY(dialog->property("opened").toBool());
+        QVERIFY(!scene.item(QStringLiteral("findReplaceWith"))->isVisible());
+        const QVariantMap options{{QStringLiteral("what"), QStringLiteral("alpha")}};
+        QVERIFY(scene.host.editing()->findNextWith(options, true));
         QCOMPARE(scene.grid->cursorRow(), 4);
         QCOMPARE(scene.grid->cursorCol(), 1);
-        scene.host.findNext(QStringLiteral("alpha"), false); // case-insensitive → row 9
+        scene.host.editing()->findNextWith(options, true); // case-insensitive → row 9
         QCOMPARE(scene.grid->cursorRow(), 9);
-        scene.host.findNext(QStringLiteral("alpha"), false); // wraps to the start
+        scene.host.editing()->findNextWith(options, true); // wraps to the start
         QCOMPARE(scene.grid->cursorRow(), 0);
-        scene.host.findPrevious(QStringLiteral("alpha"), false); // backwards wraps to the end
+        scene.host.editing()->findNextWith(options, false); // backwards wraps to the end
         QCOMPARE(scene.grid->cursorRow(), 9);
-        // Ctrl+H reveals the replace row; one sweep is one undo step.
+        scene.host.actions()->trigger(QString::fromLatin1(ActionId::kEditFindNext)); // F3
+        QCOMPARE(scene.grid->cursorRow(), 0);
+        // Ctrl+H shows the Replace row.
         scene.host.actions()->trigger(QString::fromLatin1(ActionId::kEditReplace));
-        QTRY_VERIFY(scene.item(QStringLiteral("replaceRow"))->isVisible());
+        QTRY_VERIFY(scene.item(QStringLiteral("findReplaceWith"))->isVisible());
         const int stepsBefore = doc->undoStack()->count();
-        QCOMPARE(scene.host.replaceAll(QStringLiteral("alpha"), QStringLiteral("beta"), false), 3);
+        QCOMPARE(scene.host.editing()->replaceAllWith(options, QStringLiteral("beta")), 3);
         QCOMPARE(doc->inputTextAt({0, 0}), QStringLiteral("beta"));
         QCOMPARE(doc->inputTextAt({4, 1}), QStringLiteral("beta beta"));
         QCOMPARE(doc->undoStack()->count(), stepsBefore + 1);
         doc->undoStack()->undo();
         QCOMPARE(doc->inputTextAt({0, 0}), QStringLiteral("alpha"));
         scene.host.actions()->trigger(QString::fromLatin1(ActionId::kEditFind));
-        QTRY_VERIFY(!scene.item(QStringLiteral("replaceRow"))->isVisible());
+        QTRY_VERIFY(!scene.item(QStringLiteral("findReplaceWith"))->isVisible());
     }
 
     // The grid is painted inside p.translate(kHeaderWidth, kHeaderHeight):

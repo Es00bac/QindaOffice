@@ -94,3 +94,11 @@ qqo_add_calc_test(tst_calc_info_m102)
 qqo_add_calc_test(tst_calc_groupby)
 # M99 (D-115): the cell format model, rich text, PHONETIC, tab colours.
 qqo_add_calc_test(tst_calc_style_model)
+
+# M106 (D-123): AutoFill's series kinds, the Series dialog's maths and the
+# custom lists.
+qqo_add_calc_test(tst_calc_fill)
+# M106 (D-123): Insert / Delete Cells and moves — Excel's reference rules and what follows.
+qqo_add_calc_test(tst_calc_cells)
+# M106 (D-123): Go To Special's predicates, Find and Replace's options.
+qqo_add_calc_test(tst_calc_find_select)

@@ -22,6 +22,7 @@ class CalcIoViewTest : public QObject {
 private slots:
     void viewStateRoundTrips();
     void printNamesAreLocalDefinedNames();
+    void groupedTabsRoundTrip();
 };
 
 static QString readPart(const QString &path, const QString &part)
@@ -110,6 +111,52 @@ void CalcIoViewTest::printNamesAreLocalDefinedNames()
     QVERIFY(!back.sheetAt(0).printTitleCols().has_value());
     // Built-ins are NOT user names: the formula name table stays clean.
     QVERIFY(!back.namedRange(QStringLiteral("_xlnm.Print_Area")).has_value());
+}
+
+// M106 (D-123): a group of sheets is the worksheets' sheetView@tabSelected — written on exactly
+// the selected sheets, schema-valid, read back equal.
+void CalcIoViewTest::groupedTabsRoundTrip()
+{
+    Workbook wb;
+    wb.addSheet(QStringLiteral("A"));
+    wb.addSheet(QStringLiteral("B"));
+    wb.addSheet(QStringLiteral("C"));
+    wb.setCellInput(0, {0, 0}, QStringLiteral("1"));
+    wb.setCellInput(1, {0, 0}, QStringLiteral("2"));
+    wb.setCellInput(2, {0, 0}, QStringLiteral("3"));
+    wb.sheetAt(0).setTabSelected(true);
+    wb.sheetAt(2).setTabSelected(true);
+    wb.setActiveTab(0);
+
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString path = dir.path() + QStringLiteral("/group.xlsx");
+    QString error;
+    QVERIFY2(IO::writeXlsxFile(wb, path, &error), qPrintable(error));
+    QQO_VERIFY_XLSX_SCHEMA(path);
+    QVERIFY(readPart(path, QStringLiteral("xl/worksheets/sheet1.xml")).contains(QStringLiteral("tabSelected=\"1\"")));
+    QVERIFY(!readPart(path, QStringLiteral("xl/worksheets/sheet2.xml")).contains(QStringLiteral("tabSelected")));
+    QVERIFY(readPart(path, QStringLiteral("xl/worksheets/sheet3.xml")).contains(QStringLiteral("tabSelected=\"1\"")));
+    Workbook back;
+    QVERIFY2(IO::readXlsxFile(path, &back, &error), qPrintable(error));
+    QVERIFY(back.sheetAt(0).isTabSelected());
+    QVERIFY(!back.sheetAt(1).isTabSelected());
+    QVERIFY(back.sheetAt(2).isTabSelected());
+
+    // One selected tab is the ordinary state of any Excel workbook: written as it is, read back the same
+    // (the document drops a lone selection when it loads — tst_calc_group_ui).
+    Workbook lone;
+    lone.addSheet(QStringLiteral("A"));
+    lone.addSheet(QStringLiteral("B"));
+    lone.sheetAt(1).setTabSelected(true);
+    const QString lonePath = dir.path() + QStringLiteral("/lone.xlsx");
+    QVERIFY2(IO::writeXlsxFile(lone, lonePath, &error), qPrintable(error));
+    QQO_VERIFY_XLSX_SCHEMA(lonePath);
+    QVERIFY(!readPart(lonePath, QStringLiteral("xl/worksheets/sheet1.xml")).contains(QStringLiteral("tabSelected")));
+    QVERIFY(readPart(lonePath, QStringLiteral("xl/worksheets/sheet2.xml")).contains(QStringLiteral("tabSelected=\"1\"")));
+    Workbook loneBack;
+    QVERIFY2(IO::readXlsxFile(lonePath, &loneBack, &error), qPrintable(error));
+    QVERIFY(!loneBack.sheetAt(0).isTabSelected() && loneBack.sheetAt(1).isTabSelected());
 }
 
 int main(int argc, char *argv[])

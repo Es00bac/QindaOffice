@@ -62,3 +62,19 @@ foreach(name IN ITEMS tst_calc_window tst_calc_print_ui tst_calc_overflow_ui tst
 endforeach()
 
 target_link_libraries(tst_calc_m90_ui PRIVATE office_ooxml KF6::Archive)
+
+# M106 (D-123): everyday editing through the real window — Paste Special and the
+# Paste gallery, the clipboard's HTML and text (tst_calc_paste_ui); AutoFill and
+# the Fill menu, Insert / Delete Cells and drag and drop, multi-area selections,
+# Go To, Find and Replace, the Clear menu and sheet grouping.
+foreach(name IN ITEMS tst_calc_paste_ui tst_calc_clip_html_ui tst_calc_fill_ui tst_calc_edit_ui tst_calc_group_ui tst_calc_edit_grabs)
+    add_executable(${name} ${name}.cpp calc_test_support.h calc_m78_support.h)
+    target_link_libraries(${name} PRIVATE qindacalc_app qindacalc_appplugin Qt6::Test)
+    target_include_directories(${name} PRIVATE ${PROJECT_SOURCE_DIR}/apps ${PROJECT_SOURCE_DIR}/tests)
+    target_compile_definitions(${name} PRIVATE QQO_FIXTURE_DIR="${PROJECT_SOURCE_DIR}/tests/qml_fixtures")
+    qqo_set_strict_warnings(${name})
+    qqo_desktop_runtime(${name})
+    add_test(NAME ${name} COMMAND ${name})
+    set_tests_properties(${name} PROPERTIES
+        ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
+endforeach()

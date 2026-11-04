@@ -117,6 +117,12 @@ public:
     }
     [[nodiscard]] bool isHidden() const { return m_hidden; }
     void setHidden(bool hidden) { m_hidden = hidden; }
+    // M106 (D-123): the sheet's tab is selected — with another, a group (Excel's
+    // [Group]): what is typed, formatted or cleared on one is done on all. View
+    // state like freezing: it round-trips as <sheetView tabSelected> and rides
+    // undo and recovery. A single selected tab is no group.
+    [[nodiscard]] bool isTabSelected() const { return m_tabSelected; }
+    void setTabSelected(bool selected) { m_tabSelected = selected; }
     // M99 (D-115): the colour of the sheet's tab (<sheetPr><tabColor>), with
     // the theme slot and tint a file named; none: Excel's plain tab.
     [[nodiscard]] const std::optional<StyleColor> &tabColor() const { return m_tabColor; }
@@ -315,6 +321,7 @@ private:
     qint32 m_freezeRows = 0;
     qint32 m_freezeCols = 0;
     bool m_hidden = false;
+    bool m_tabSelected = false; // M106
     std::optional<StyleColor> m_tabColor; // M99
     CellAddr m_cursor{0, 0};
     std::optional<CellRange> m_printArea;

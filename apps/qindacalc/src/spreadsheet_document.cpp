@@ -87,6 +87,7 @@ void SpreadsheetDocument::adoptStagedLoad(const QString &path)
     // The file's active tab wins (default 0); clamp against a workbook
     // whose sheet list differs from what the tab index assumed.
     m_activeSheet = qBound(qint32(0), m_workbook.activeTab(), m_workbook.sheetCount() - 1);
+    normalizeSheetGroup(); // M106: a lone selected tab is no group
     // A loaded document starts with empty history (like every editor).
     m_undoStack.clear();
     setCanonicalPath(path);
@@ -344,8 +345,16 @@ void SpreadsheetDocument::noteSnapshotApplied(const WorkbookSnapshot &snapshot)
 
 void SpreadsheetDocument::pushUndo(const WorkbookSnapshot &before, const QString &text)
 {
-    m_undoStack.push(new WorkbookUndoCommand(this, before,
-                                             takeSnapshot(m_workbook, m_activeSheet), text));
+    // AGENT-GUARD (M106): while a grouped edit visits the other sheets (calc_group_ops.cpp) every
+    // step's "after" names the sheet that is on show, so a redo leaves the window there and not on
+    // the last sheet visited; the first step's "before" names it already (it runs first). The
+    // steps are children of one command that replayOnGroup pushes when the visits are done.
+    const WorkbookSnapshot after = takeSnapshot(m_workbook, m_groupReplay ? m_groupHome : m_activeSheet);
+    if (m_groupMacro != nullptr) {
+        new WorkbookUndoCommand(this, before, after, text, m_groupMacro); // owned by its parent
+        return;
+    }
+    m_undoStack.push(new WorkbookUndoCommand(this, before, after, text));
 }
 
 QString SpreadsheetDocument::inputTextAt(const CalcEng::CellAddr &addr) const

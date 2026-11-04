@@ -93,6 +93,9 @@ void SpreadsheetItem::setCursorCell(const CellAddr &addr, bool extendSelection)
     if (!extendSelection) {
         m_anchor = next;
         m_selectionKind = CellSelection;
+        if (!m_keepAreas) {
+            m_extraAreas.clear(); // a plain click or key leaves the several areas (M106)
+        }
     }
     // Scroll into view in the pane the cursor is measured in (M82): the
     // frozen lines never scroll; under a split, the active pane does.
@@ -132,6 +135,9 @@ void SpreadsheetItem::emitSelectionChanged()
 
 void SpreadsheetItem::selectColumn(int col, bool extendSelection)
 {
+    if (!extendSelection && !m_keepAreas) {
+        m_extraAreas.clear();
+    }
     const CellRange used = usedRange();
     const qint32 lastRow = used.isValid() ? used.bottomRight.row : 0;
     m_anchor = extendSelection ? CellAddr{0, m_anchor.col} : CellAddr{0, qint32(col)};
@@ -141,6 +147,9 @@ void SpreadsheetItem::selectColumn(int col, bool extendSelection)
 
 void SpreadsheetItem::selectRow(int row, bool extendSelection)
 {
+    if (!extendSelection && !m_keepAreas) {
+        m_extraAreas.clear();
+    }
     const CellRange used = usedRange();
     const qint32 lastCol = used.isValid() ? used.bottomRight.col : 0;
     m_anchor = extendSelection ? CellAddr{m_anchor.row, 0} : CellAddr{qint32(row), 0};
@@ -150,6 +159,7 @@ void SpreadsheetItem::selectRow(int row, bool extendSelection)
 
 void SpreadsheetItem::selectUsedRange()
 {
+    m_extraAreas.clear();
     const CellRange used = usedRange();
     if (!used.isValid()) {
         setCursorCell(CellAddr{0, 0});

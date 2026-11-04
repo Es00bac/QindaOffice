@@ -6350,3 +6350,78 @@ Limits that stay: the trim operators on whole rows and function results,
 WEBSERVICE, XPath variables / `id()` / namespace axes, and the stored spelling
 of the trim operators (`_xlfn._TRO_*`), which is the engine's own convention
 and round-trips with itself.
+
+## M106 everyday editing gates (D-123)
+
+Headless on qinda, in the `feat/xl-editing` worktree, offscreen with software
+Quick; every build used the configured `-j24 -l24`. No software was installed
+and no app was launched into a live session. The ECMA-376 schema gate was
+active (`QQO_OOXML_SCHEMA_DIR=/home/cabewse/scratch/qqo/ecma-xsd`).
+
+- **Engine:** `tst_calc_fill` (21 cases: every fill kind — numbers with a
+  step and the least-squares line of two or more, Growth, dates by day /
+  weekday / month / year and the unit read from the format, times, text with
+  numbers, leading zeros, ordinals, day and month names with their case, custom
+  lists, wrap-around, backwards fills —, Series maths for Linear / Growth /
+  Date / AutoFill with Trend, Step and Stop, and the custom-list store),
+  `tst_calc_cells` (11: partial-range shifts with Excel's reference rule —
+  a range follows only when wholly inside the stripe, otherwise it is cut into
+  pieces —, names, conditional formats, validation, merges, notes, links and
+  tables carried, and every refusal in Excel's words before anything changes:
+  merges of unequal size, part of a table or an array, nonblank cells off the
+  sheet), `tst_calc_find_select` (11: all fifteen Go To Special kinds with
+  their type and level options, rectangles for the multi-area selection, find
+  options, `?` `*` `~` wildcards, Match case and entire cell, Look in
+  Formulas / Values / Notes, find and replace by format, Replace All edits).
+- **Clipboard:** `tst_calc_paste_ui` (10) and `tst_calc_clip_html_ui` (5):
+  every Paste Special mode and operation, Skip blanks, Transpose and Paste
+  Link; what a copy carries (notes, validation, conditional formats, widths,
+  heights, merges, links); the HTML a copy puts on the clipboard, read back,
+  and HTML hand-written in LibreOffice's and Excel's shapes (`<style>` rules,
+  classes, conditional comments, `display:none` rows) and a browser's table;
+  quoted tab-separated text.
+- **Real window:** `tst_calc_fill_ui` (10: the fill handle dragged with
+  synthetic mouse events in every direction, Ctrl at the drop, double-click to
+  the end of the data, AutoFill Options, the Fill menu, Series, custom lists
+  that outlive the window, and the Options buttons staying gone after an undo
+  and another edit), `tst_calc_edit_ui` (9: Insert / Delete Cells,
+  Insert Copied Cells, the selection dragged by its border to move, copy
+  (Ctrl) and insert (Shift), Ctrl+click and Ctrl+drag areas, the name box and
+  status bar over several areas, formatting and clearing every area in one
+  step, Copy and Cut refusing, Add to Selection, Go To, Go To Special),
+  `tst_calc_group_ui` (7: the Find and Replace dialog with Find All and
+  Replace All, the six Clear commands, Ctrl and Shift clicks on the sheet tabs,
+  typing / formatting / clearing / rows / fills across the group as one undo
+  step each and a redo that stays on the sheet on show, the group saved and
+  reloaded, a lone selected tab loading as no group, crash recovery) — each
+  with undo. `tst_calc_ui` (14) keeps its find test (now the dialog, F3 and
+  Replace All's single step), the ribbon gate at 1280 and 520 px (every menu
+  command reachable, every item inside the strip) and the fixtures;
+  `tst_calc_menu_export` (1) asserts the dialogs reach the panel, that the options
+  of the ribbon dropdowns do not (the exported tree's item budget), that no id
+  is exported twice and that the tree stays under 1024 items.
+- **calc_io:** `tst_calc_io_view` (3) gained the group: `sheetView@tabSelected`
+  written on exactly the selected sheets, schema-valid, read back equal; a lone
+  selected tab written and read as it is.
+- **Pixels:** `tst_calc_edit_grabs` takes the Paste gallery, Paste Special,
+  AutoFill Options (button and menu), Series, Go To Special (dialog and result),
+  Find All and grouped sheets at 1280 and 520 px in the dark and the light
+  chrome. They were read with the image viewer (the gallery's labels with their
+  `&`, the radio lists and checkboxes in both themes, the Find All columns,
+  nothing clipped at 520 px, the Home tab on one row at 1280 px, the group marks
+  on the tabs) and are in the validation gallery as
+  `M106-<screen>-{dark,light}-{1280,520}.png`.
+- **Fixtures:** `tests/qml_fixtures/qindacalc_{1280,520}.txt` were regenerated
+  deliberately — the ribbon's Insert cells / Delete cells, Fill, Clear and
+  Find & Select entries (replacing the Editing group's five direct buttons), the
+  Paste split button's chevron, the floating Paste Options and AutoFill Options
+  buttons, the sheet tabs' group marks and the shell's empty find-bar slot.
+- **Deliberate changes to existing behaviour:** Delete now clears contents only
+  (Excel's); Insert Rows / Delete Rows give up Ctrl+Shift+= and Ctrl+-, Zoom
+  Out in QindaCalc is Ctrl+Shift+- and Find Next is F3 (see D-123); the find
+  bar is gone from QindaCalc (the dialog replaced it, and the host's plain
+  search with it).
+- **The whole calc suite:** `ctest --preset dev -R tst_calc -j24` with the schema
+  gate on: 104 of 104 passed (111 s). The three engine suites and `tst_calc_io_view`
+  were also run alone; `tst_calc_edit_grabs` is the four-row data test whose
+  assertions are that each screen is on screen.

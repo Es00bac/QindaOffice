@@ -25,12 +25,15 @@ QQuickRootItem#CalcWindow
               IconButton#sheetNudgeRight [hidden]
               QQuickFlickable#sheetTabFlick
                 TabStrip#sheetStrip
+                  QQuickRectangle#sheetGroupMark_0 [hidden]
                   QQuickRectangle#sheetTabColor_0 [hidden]
                   QQuickTabButton#tab_0
                     IconButton#tabClose_0 [hidden]
                     QQuickRectangle#tabFocus_0 [hidden]
               QQuickRectangle#boxFocusRing [hidden]
             Flex#dockZone_overlay [hidden]
+            IconButton#autoFillOptionsButton [hidden]
+            IconButton#pasteOptionsButton [hidden]
             ScrollBar#gridHScroll
             ScrollBar#gridSplitHScroll [hidden]
             ScrollBar#gridSplitVScroll [hidden]
@@ -89,20 +92,7 @@ QQuickRootItem#CalcWindow
               SearchField#pivotFieldSearch [hidden]
                 IconButton#fieldClear [hidden]
   QQuickItem#appFooter
-    Flex#appFindBar
-      FindBar#findBar [hidden]
-        CheckBox#findCase [hidden]
-        Flex#replaceRow [hidden]
-          Button#replaceAll [hidden]
-          Button#replaceOne [hidden]
-          TextField#replaceField [hidden]
-            IconButton#fieldClear [hidden]
-        IconButton#findClose [hidden]
-        IconButton#findNext [hidden]
-        IconButton#findPrevious [hidden]
-        QQuickRectangle#boxFocusRing [hidden]
-        TextField#findField [hidden]
-          IconButton#fieldClear [hidden]
+    Flex#appFindBar [hidden]
     Flex#appStatusBar
       OfficeStatusBar#officeStatusBar
         QQuickRectangle#boxFocusRing [hidden]
@@ -214,6 +204,12 @@ QQuickRootItem#CalcWindow
             RibbonGroup#ribbonGroup_cells
               Overline#ribbonGroupCaption
               QQuickRectangle#ribbonGroupCard
+              RibbonSlot#ribbonItem_calcDeleteCellsAction
+                RibbonButton#ribbonAction_calcDeleteCellsAction
+                  Icon#ribbonButtonIcon [hidden]
+                  QQuickItem#ribbonButtonMenuArea [hidden]
+                  QQuickRectangle#ribbonButtonBackground
+                  QQuickText#ribbonButtonLabel [hidden]
               RibbonSlot#ribbonItem_calcDeleteColumnsAction
                 RibbonButton#ribbonAction_calcDeleteColumnsAction
                   Icon#ribbonButtonIcon [hidden]
@@ -250,6 +246,12 @@ QQuickRootItem#CalcWindow
                   QQuickItem#ribbonButtonMenuArea [hidden]
                   QQuickRectangle#ribbonButtonBackground
                   QQuickText#ribbonButtonLabel [hidden]
+              RibbonSlot#ribbonItem_insertCellsMenu
+                RibbonButton#ribbonAction_insertCellsMenu
+                  Icon#ribbonButtonIcon [hidden]
+                  QQuickItem#ribbonButtonMenuArea [hidden]
+                  QQuickRectangle#ribbonButtonBackground
+                  QQuickText#ribbonButtonLabel [hidden]
             RibbonGroup#ribbonGroup_clipboard
               Overline#ribbonGroupCaption
               QQuickRectangle#ribbonGroupCard
@@ -268,7 +270,7 @@ QQuickRootItem#CalcWindow
               RibbonSlot#ribbonItem_editPasteAction
                 RibbonButton#ribbonAction_editPasteAction
                   Icon#ribbonButtonIcon [hidden]
-                  QQuickItem#ribbonButtonMenuArea [hidden]
+                  QQuickItem#ribbonButtonMenuArea
                   QQuickRectangle#ribbonButtonBackground
                   QQuickText#ribbonButtonLabel [hidden]
             RibbonGroup#ribbonGroup_editing
@@ -276,18 +278,6 @@ QQuickRootItem#CalcWindow
               QQuickRectangle#ribbonGroupCard
               RibbonSlot#ribbonItem_calcAutoSumAction
                 RibbonButton#ribbonAction_calcAutoSumAction
-                  Icon#ribbonButtonIcon [hidden]
-                  QQuickItem#ribbonButtonMenuArea [hidden]
-                  QQuickRectangle#ribbonButtonBackground
-                  QQuickText#ribbonButtonLabel [hidden]
-              RibbonSlot#ribbonItem_calcFillDownAction
-                RibbonButton#ribbonAction_calcFillDownAction
-                  Icon#ribbonButtonIcon [hidden]
-                  QQuickItem#ribbonButtonMenuArea [hidden]
-                  QQuickRectangle#ribbonButtonBackground
-                  QQuickText#ribbonButtonLabel [hidden]
-              RibbonSlot#ribbonItem_calcFillRightAction
-                RibbonButton#ribbonAction_calcFillRightAction
                   Icon#ribbonButtonIcon [hidden]
                   QQuickItem#ribbonButtonMenuArea [hidden]
                   QQuickRectangle#ribbonButtonBackground
@@ -304,20 +294,20 @@ QQuickRootItem#CalcWindow
                   QQuickItem#ribbonButtonMenuArea [hidden]
                   QQuickRectangle#ribbonButtonBackground
                   QQuickText#ribbonButtonLabel [hidden]
-              RibbonSlot#ribbonItem_editFindAction
-                RibbonButton#ribbonAction_editFindAction
+              RibbonSlot#ribbonItem_clearMenu
+                RibbonButton#ribbonAction_clearMenu
                   Icon#ribbonButtonIcon [hidden]
                   QQuickItem#ribbonButtonMenuArea [hidden]
                   QQuickRectangle#ribbonButtonBackground
                   QQuickText#ribbonButtonLabel [hidden]
-              RibbonSlot#ribbonItem_editReplaceAction
-                RibbonButton#ribbonAction_editReplaceAction
+              RibbonSlot#ribbonItem_fillMenu
+                RibbonButton#ribbonAction_fillMenu
                   Icon#ribbonButtonIcon [hidden]
                   QQuickItem#ribbonButtonMenuArea [hidden]
                   QQuickRectangle#ribbonButtonBackground
                   QQuickText#ribbonButtonLabel [hidden]
-              RibbonSlot#ribbonItem_editSelectAllAction
-                RibbonButton#ribbonAction_editSelectAllAction
+              RibbonSlot#ribbonItem_findSelectMenu
+                RibbonButton#ribbonAction_findSelectMenu
                   Icon#ribbonButtonIcon [hidden]
                   QQuickItem#ribbonButtonMenuArea [hidden]
                   QQuickRectangle#ribbonButtonBackground

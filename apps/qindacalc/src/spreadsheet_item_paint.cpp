@@ -30,7 +30,7 @@ const QColor kPaper(Qt::white);
 
 void SpreadsheetItem::paintHeaderBands(QPainter &p)
 {
-    const CellRange selection = selectionRange();
+    const QList<CellRange> selections = selectionAreas(); // M106: every selected area
     const QColor selectedHeader = m_selectionColor.lighter(170);
     // The headers sit inside the outline gutter (M66): left of the row
     // headers, above the column headers; both are zero wide when the sheet
@@ -54,8 +54,10 @@ void SpreadsheetItem::paintHeaderBands(QPainter &p)
     p.translate(headerWidth(), top);
     for (const Band &band : visibleColumnBands()) {
         const QRectF r(band.pos, 0, band.size, kHeaderHeight);
-        const bool selected =
-            band.index >= selection.topLeft.col && band.index <= selection.bottomRight.col;
+        bool selected = false;
+        for (const CellRange &area : selections) {
+            selected = selected || (band.index >= area.topLeft.col && band.index <= area.bottomRight.col);
+        }
         p.fillRect(r, selected ? selectedHeader : m_headerColor);
         p.setPen(m_headerTextColor);
         p.drawText(r.adjusted(0, 0, -1, -1), Qt::AlignCenter, colName(band.index));
@@ -69,8 +71,10 @@ void SpreadsheetItem::paintHeaderBands(QPainter &p)
     p.translate(left, headerHeight());
     for (const Band &band : visibleRowBands()) {
         const QRectF r(0, band.pos, kHeaderWidth, band.size);
-        const bool selected =
-            band.index >= selection.topLeft.row && band.index <= selection.bottomRight.row;
+        bool selected = false;
+        for (const CellRange &area : selections) {
+            selected = selected || (band.index >= area.topLeft.row && band.index <= area.bottomRight.row);
+        }
         p.fillRect(r, selected ? selectedHeader : m_headerColor);
         p.setPen(m_headerTextColor);
         p.drawText(r.adjusted(0, 0, -1, -1), Qt::AlignCenter, QString::number(band.index + 1));
@@ -117,6 +121,7 @@ void SpreadsheetItem::paintGrid(QPainter &p)
             p.setPen(QPen(m_cursorColor, 2));
             p.setBrush(Qt::NoBrush);
             p.drawRect(cellRect(m_cursor));
+            paintSelectionFrame(p); // M106: the frame, the fill handle, the drag preview
             p.restore();
         }
     }

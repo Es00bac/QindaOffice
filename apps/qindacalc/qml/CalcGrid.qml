@@ -181,6 +181,63 @@ Item {
         }
     }
 
+    // M106 (D-123): the Paste Options button at the lower-right corner of what
+    // was pasted; it lives until the next edit. Its menu makes the paste again
+    // another way (Keep Source Formatting, Values, Formatting, Paste Link…).
+    Tk.IconButton {
+        id: pasteOptions
+        objectName: "pasteOptionsButton"
+        readonly property var info: root.viewOnly ? ({ visible: false }) : root.host.editing.pasteButton
+        // The pasted range in this item's coordinates; the scroll and zoom are read so it follows them.
+        readonly property rect box: info.visible === true
+            ? (sheet.scrollX + sheet.scrollY + sheet.zoom, sheet.rangeItemRect(info.row0, info.col0, info.row1, info.col1))
+            : Qt.rect(0, 0, 0, 0)
+        visible: info.visible === true && box.width > 0 && box.right > 0 && box.bottom > 0
+                 && box.right < sheet.width && box.bottom < sheet.height - height
+        iconName: "clipboard-paste"
+        iconColor: Tk.Theme.color.accent
+        small: true
+        tooltip: qsTr("Paste Options")
+        x: box.right + 2
+        y: box.bottom + 2
+        z: 5
+        onClicked: pasteMenu.popup(Qt.point(x, y + height))
+    }
+    MenuFromNode {
+        id: pasteMenu
+        objectName: "calcPasteOptionsMenu"
+        node: ({ kind: "menu", id: "calcPasteOptionsMenu", title: "", children: root.host.editing.pasteOptionNodes })
+        actions: root.host.actions
+    }
+
+    // M106 (D-123): the AutoFill Options button at the lower-right corner of what the
+    // fill handle filled; it lives until the next edit. Its menu fills again another
+    // way (Copy Cells, Fill Series, Fill Formatting Only, Fill Months, Linear Trend…).
+    Tk.IconButton {
+        id: fillOptions
+        objectName: "autoFillOptionsButton"
+        readonly property var info: root.viewOnly ? ({ visible: false }) : root.host.editing.fillButton
+        readonly property rect box: info.visible === true
+            ? (sheet.scrollX + sheet.scrollY + sheet.zoom, sheet.rangeItemRect(info.row0, info.col0, info.row1, info.col1))
+            : Qt.rect(0, 0, 0, 0)
+        visible: info.visible === true && box.width > 0 && box.right > 0 && box.bottom > 0
+                 && box.right < sheet.width && box.bottom < sheet.height - height
+        iconName: "list-plus"
+        iconColor: Tk.Theme.color.accent
+        small: true
+        tooltip: qsTr("AutoFill Options")
+        x: box.right + 2
+        y: box.bottom + 2
+        z: 5
+        onClicked: fillMenu.popup(Qt.point(x, y + height))
+    }
+    MenuFromNode {
+        id: fillMenu
+        objectName: "calcAutoFillOptionsMenu"
+        node: ({ kind: "menu", id: "calcAutoFillOptionsMenu", title: "", children: root.host.editing.fillOptionNodes })
+        actions: root.host.actions
+    }
+
     MenuFromNode {
         id: contextMenu
         objectName: "calcGridContextMenu"

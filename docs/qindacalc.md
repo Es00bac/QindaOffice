@@ -426,6 +426,102 @@ did before), `slantDashDot` is drawn as the medium dash-dot without the
 slant, and LibreOffice draws a pattern or gradient as the blend of its
 colours.
 
+## M106 everyday editing (D-123)
+
+The tools a spreadsheet is edited with all day. Everything is one undo step,
+works through the real window and the clipboard, and is implemented in
+`libs/calc_engine` (the maths, Qt Core/Gui only) and `apps/qindacalc`
+(`CalcEditing`, the host side of every dialog in `CalcEditingDialogs.qml`).
+
+**Paste.** Ctrl+V pastes everything the clipboard carries. Home ▸ Clipboard ▸
+Paste is a split button whose gallery is Paste, Formulas, Formulas & Number
+Formatting, Keep Source Formatting, No Borders, Keep Source Column Widths,
+Transpose, Values, Values & Number Formatting, Values & Source Formatting,
+Formatting, Paste Link and Paste Special… (Ctrl+Alt+V). Paste Special has All,
+All using Source theme, Formulas, Values, Formats, Comments and Notes,
+Validation, All except borders, Column widths, Formulas and number formats,
+Values and number formats and All merging conditional formats; the operations
+None, Add, Subtract, Multiply and Divide; Skip blanks; Transpose; and Paste
+Link (only inside the document the cells came from). After a paste the floating
+Paste Options button takes it back and makes it again another way. A copy
+carries notes, validation, conditional formats, merges, hyperlinks, column
+widths and row heights, and puts `text/html` (an Excel-shaped table with inline
+CSS) and tab-separated text on the clipboard next to the private block; a paste
+of an HTML table from LibreOffice, Excel, a browser or QindaWrite is typed in
+cell by cell. Paste Picture and Linked Picture are not offered: the drawing
+layer cannot hold a picture of cells.
+
+**AutoFill.** The fill handle (lower-right corner of the selection) drags in
+any direction: one number copies and Ctrl makes it a series, two or more
+continue their step; dates continue by day, weekday, month or year (read from
+the format and the gap); times; text with a number (`Item 1`, `1st`, `007`);
+day and month names, short and long; and every custom list. A formula fills
+with its relative references adjusted. Double-clicking the handle fills down to
+the end of the data beside the selection. The AutoFill Options button then
+offers Copy Cells, Fill Series, Fill Formatting Only, Fill Without Formatting,
+Fill Days / Weekdays / Months / Years, Linear Trend, Growth Trend and Flash
+Fill. Home ▸ Fill is Down, Right, Up, Left, Across Worksheets, Series… and
+Justify; the Series dialog has Rows/Columns, Linear/Growth/Date/AutoFill, the
+date unit, Trend, Step value and Stop value. Settings ▸ Edit Custom Lists… holds
+the built-in day and month lists and the owner's, stored per user and
+importable from cells.
+
+**Cells.** Ctrl+Shift+= inserts and Ctrl+- deletes cells: shift cells right or
+down (left or up), or the entire row or column; over selected rows or columns
+they insert or delete those with no question. Insert Copied Cells and Insert
+Cut Cells put the clipboard in and shift the rest. Dragging the selection by
+its border moves it (references follow the cells), Ctrl copies it and Shift
+inserts it between the cells at the drop. A shift follows Excel's reference
+rule — a range follows only when it lies wholly inside the shifted stripe — and
+carries conditional formats, validation, merges, hyperlinks, notes, names and
+chart references; where Excel refuses, so does QindaCalc, with its message.
+
+**Selections.** Ctrl+click and Ctrl+drag add areas; Shift+F8 (Home ▸ Find &
+Select ▸ Add to Selection) makes plain clicks add. The name box and the status
+bar list and total every area; formatting, borders and the Clear commands act
+on all of them; Copy and Cut say "This action won't work on multiple
+selections." F5 or Ctrl+G is Go To (a reference, a name, several references
+such as `A1:B2,D4`, or one of the last four); Go To Special selects Notes,
+Constants and Formulas (by numbers, text, logicals, errors), Blanks, Current
+region, Current array, Objects, Row and Column differences, Precedents and
+Dependents (direct or all levels), Last cell, Visible cells only, Conditional
+formats and Data validation (all or the same). Find & Select also has the
+quick selects Formulas, Constants, Notes, Conditional Formatting and Data
+Validation.
+
+**Find and Replace.** Ctrl+F and Ctrl+H open Excel's dialog beside the grid: Within
+Sheet or Workbook, Search By Rows or By Columns, Look in Formulas, Values or
+Notes, Match case, Match entire cell contents and the wildcards `?`, `*` and
+`~`. Format… finds cells by number format, bold, italic, underline,
+strikethrough, font or fill colour, alignment or wrapping (Choose Format From
+Cell takes the cursor cell's look); Replace Format… gives them one. Find All
+lists Book, Sheet, Name, Cell, Value and Formula and a click goes to the cell;
+Select All Results selects them. Replace All is one undo step and says how many
+cells it changed. F3 and Shift+F3 repeat the search.
+
+**Clear.** Home ▸ Editing ▸ Clear: Clear All, Clear Formats, Clear Contents,
+Clear Comments and Notes, Clear Hyperlinks (the link, not its blue look) and
+Remove Hyperlinks (both). The Delete key is Clear Contents: it keeps the cell's
+format.
+
+**Sheet groups.** Ctrl+click on a sheet tab adds the sheet to a group and shows
+it, Shift+click selects the run from the active sheet, Ctrl+click on a grouped
+sheet takes it out, a click on an outside sheet ends the group, and Sheet ▸
+Group ▸ Select All Sheets / Ungroup Sheets (also on the tab's menu) do it
+without the mouse. The title says `[Group]`. Typing, formatting, clearing,
+paste, fills, inserted and deleted rows and columns, widths and heights happen
+on every grouped sheet as one undo step; Fill ▸ Across Worksheets copies the
+selected cells to the same cells of the others (All, Contents or Formats). The
+group is saved as `sheetView@tabSelected` and kept by undo and recovery.
+
+Limits, stated so they are not mistaken for gaps: Cut is an immediate clear, so
+Insert Cut Cells and a cut-then-paste do not make other formulas follow the
+cells (a drag-move does); a cell shift refuses sparklines and scenarios; the
+menus export only the dialogs (Go To…, Fill ▸ Series…, Insert Cells… and the
+like) — the options of the ribbon dropdowns are ribbon-only to keep the
+exported menu tree inside its budget. Gates are in
+[verification.md](verification.md#m106-everyday-editing-gates-d-123).
+
 ## Verification
 
 Synthetic test files contain no owner records. Run the calc_engine,

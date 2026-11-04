@@ -162,7 +162,7 @@ int CalcHost::cellNumberFormatIndex() const
 
 void CalcHost::applyPatch(const StylePatch &patch, const QString &undoText)
 {
-    m_document->restyleRange(selection(), patch, undoText);
+    m_document->restyleAreas(m_editing->areas(), patch, undoText); // every area of the selection (M106)
     refreshGrid();
     syncFormatFromCursor();
     emit cursorChanged();

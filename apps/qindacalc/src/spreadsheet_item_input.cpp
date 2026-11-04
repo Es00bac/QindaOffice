@@ -135,7 +135,14 @@ void SpreadsheetItem::mousePressEvent(QMouseEvent *event)
             m_resizeOrigin = pos.x();
             return;
         }
+        // Ctrl+click on a header (or Add to Selection mode) adds the column as another area (M106).
+        const bool addColumn = (event->modifiers() & Qt::ControlModifier) != 0 || m_addMode;
+        if (addColumn) {
+            m_extraAreas.append(selectionRange());
+            m_keepAreas = true;
+        }
         selectColumn(cellAtPos({pos.x() - headerWidth(), 0}).col, extend);
+        m_keepAreas = false;
         return;
     }
     if (inRowHeader) {
@@ -147,7 +154,13 @@ void SpreadsheetItem::mousePressEvent(QMouseEvent *event)
             m_resizeOrigin = pos.y();
             return;
         }
+        const bool addRow = (event->modifiers() & Qt::ControlModifier) != 0 || m_addMode;
+        if (addRow) {
+            m_extraAreas.append(selectionRange());
+            m_keepAreas = true;
+        }
         selectRow(cellAtPos({0, pos.y() - headerHeight()}).row, extend);
+        m_keepAreas = false;
         return;
     }
     cancelEditor();
@@ -160,6 +173,10 @@ void SpreadsheetItem::mousePressEvent(QMouseEvent *event)
     }
     m_activeRowPane = paneIndexAt(gridPos.y(), true);
     m_activeColPane = paneIndexAt(gridPos.x(), false);
+    // M106 (D-123): the fill handle and the selection's border take the press first.
+    if (!m_readOnly && editDragPress(gridPos, event->button())) {
+        return;
+    }
     // The filter dropdown sits inside a header cell: test it before the
     // cell under it takes the click.
     if (event->button() == Qt::LeftButton && !m_readOnly) {
@@ -176,10 +193,18 @@ void SpreadsheetItem::mousePressEvent(QMouseEvent *event)
         emit linkActivated(int(hit.row), int(hit.col));
         return;
     }
+    // M106: Ctrl+click (or any click while Add to Selection is on) adds an area.
+    if (event->button() == Qt::LeftButton && !extend && ((event->modifiers() & Qt::ControlModifier) != 0 || m_addMode)) {
+        m_extraAreas.append(selectionRange());
+        m_keepAreas = true;
+        setCursorCell(hit, false);
+        m_keepAreas = false;
+        return;
+    }
     if (event->button() == Qt::RightButton && !m_readOnly) {
         // A right-click inside the current selection keeps it: acting on a
         // multi-cell selection is the whole point of the context menu.
-        if (!selectionRange().contains(hit)) {
+        if (!isSelected(hit)) {
             setCursorCell(hit, false);
         }
         emit contextMenuRequested(pos.x(), pos.y());
@@ -196,6 +221,10 @@ void SpreadsheetItem::mouseMoveEvent(QMouseEvent *event)
         : nullptr;
     event->accept();
     if (sheet == nullptr) {
+        return;
+    }
+    if (m_editDrag != EditDrag::None && (event->buttons() & Qt::LeftButton)) {
+        editDragMove(pos - QPointF(headerWidth(), headerHeight())); // M106
         return;
     }
     if (m_splitDrag != 0) {
@@ -236,6 +265,10 @@ void SpreadsheetItem::mouseMoveEvent(QMouseEvent *event)
 void SpreadsheetItem::mouseReleaseEvent(QMouseEvent *event)
 {
     event->accept();
+    if (m_editDrag != EditDrag::None) {
+        editDragRelease(event->modifiers()); // M106: the fill handle or a move, reported
+        return;
+    }
     if (m_splitDrag != 0) {
         const QPointF gridPos = event->position() - QPointF(headerWidth(), headerHeight());
         const int bars = m_splitDrag;
@@ -297,6 +330,11 @@ void SpreadsheetItem::mouseDoubleClickEvent(QMouseEvent *event)
             }
             return;
         }
+        // M106: a double click on the fill handle fills down to the end of the data beside it.
+        if (overFillHandle(pos - QPointF(headerWidth(), headerHeight()))) {
+            emit fillDoubleClicked(selectionRange());
+            return;
+        }
         const CellAddr at = cellAtPos(pos - QPointF(headerWidth(), headerHeight()));
         setCursorCell(at);
         if (m_document != nullptr
@@ -316,6 +354,10 @@ void SpreadsheetItem::hoverMoveEvent(QHoverEvent *event)
         setCursor(QCursor(columnBoundaryAt(pos.x() - headerWidth()) >= 0 ? Qt::SplitHCursor : Qt::ArrowCursor));
     } else if (pos.x() < headerWidth() && pos.y() >= headerHeight()) {
         setCursor(QCursor(rowBoundaryAt(pos.y() - headerHeight()) >= 0 ? Qt::SplitVCursor : Qt::ArrowCursor));
+    } else if (overFillHandle(pos - QPointF(headerWidth(), headerHeight()))) {
+        setCursor(QCursor(Qt::CrossCursor)); // M106: the fill handle
+    } else if (overSelectionBorder(pos - QPointF(headerWidth(), headerHeight()))) {
+        setCursor(QCursor(Qt::SizeAllCursor)); // M106: drag the selection by its border
     } else {
         const int bars = splitBarAt(pos - QPointF(headerWidth(), headerHeight()));
         setCursor(QCursor(bars == 3 ? Qt::SizeAllCursor : bars == 1 ? Qt::SplitHCursor

@@ -86,7 +86,7 @@ BorderEdge CalcHost::borderLine(std::optional<BorderStyle> style) const
 
 void CalcHost::runBorders(const BorderPlan &plan, const QString &undoText)
 {
-    m_document->applyBorders(selection(), plan, undoText);
+    m_document->applyBordersAreas(m_editing->areas(), plan, undoText); // every area (M106)
     refreshGrid();
 }
 

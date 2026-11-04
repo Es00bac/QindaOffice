@@ -41,26 +41,43 @@ void CalcHost::wireEditCommands()
 
     action(QString::fromLatin1(ActionId::kEditCut))->setEnabled(true);
     action(QString::fromLatin1(ActionId::kEditCopy))->setEnabled(true);
-    connect(action(QString::fromLatin1(ActionId::kEditCut)), &ActionEntry::triggered, this, [this] {
-        cutRangeToClipboard(m_document, selection());
+    // A selection of whole rows or columns carries its heights / widths (M106).
+    const auto shapeOfSelection = [this] {
+        const SpreadsheetItem::SelectionKind kind = m_grid != nullptr ? m_grid->selectionKind() : SpreadsheetItem::CellSelection;
+        return kind == SpreadsheetItem::RowSelection ? ClipShape::Rows
+            : kind == SpreadsheetItem::ColumnSelection ? ClipShape::Columns : ClipShape::Cells;
+    };
+    // Several areas selected (Ctrl+click): Cut and Copy say no, Excel's refusal (M106, D-123).
+    const auto severalAreas = [this] {
+        if (m_grid != nullptr && m_grid->isMultiSelection()) {
+            showStatusMessage(tr("This action won't work on multiple selections."), 8000);
+            return true;
+        }
+        return false;
+    };
+    connect(action(QString::fromLatin1(ActionId::kEditCut)), &ActionEntry::triggered, this, [this, shapeOfSelection, severalAreas] {
+        if (severalAreas()) {
+            return;
+        }
+        cutRangeToClipboard(m_document, selection(), shapeOfSelection());
         refreshGrid();
     });
-    connect(action(QString::fromLatin1(ActionId::kEditCopy)), &ActionEntry::triggered, this,
-            [this] { copyRangeToClipboard(m_document, selection()); });
+    connect(action(QString::fromLatin1(ActionId::kEditCopy)), &ActionEntry::triggered, this, [this, shapeOfSelection, severalAreas] {
+        if (!severalAreas()) {
+            copyRangeToClipboard(m_document, selection(), shapeOfSelection());
+        }
+    });
+    // Paste's enabled state follows the clipboard (CalcEditing::syncPaste).
     ActionEntry *paste = action(QString::fromLatin1(ActionId::kEditPaste));
     const auto updatePaste = [paste] {
         const QMimeData *mime = QGuiApplication::clipboard()->mimeData();
         paste->setEnabled(mime != nullptr
-                          && (mime->hasText()
+                          && (mime->hasText() || mime->hasHtml()
                               || mime->hasFormat(QString::fromLatin1(richCellsMimeType()))));
     };
     updatePaste();
     connect(QGuiApplication::clipboard(), &QClipboard::dataChanged, this, updatePaste);
-    connect(paste, &ActionEntry::triggered, this, [this] {
-        if (pasteClipboardAt(m_document, cursor())) {
-            refreshGrid();
-        }
-    });
+    connect(paste, &ActionEntry::triggered, this, [this] { m_editing->paste(); });
     action(QString::fromLatin1(ActionId::kEditSelectAll))->setEnabled(true);
     connect(action(QString::fromLatin1(ActionId::kEditSelectAll)), &ActionEntry::triggered, this,
             [this] {

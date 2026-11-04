@@ -18,6 +18,7 @@
 // calc_host_tables.cpp (Excel tables and the chart sheet view, M69).
 
 #include "assistant_controller.h"
+#include "calc_editing.h"
 #include "calc_solver.h"
 #include "calc_sparklines.h"
 #include "document_host.h"
@@ -75,10 +76,14 @@ class CalcHost : public Quick::DocumentHost {
     // M90 (D-098): Data ▸ Solver (calc_solver.h), sparklines (calc_sparklines.h).
     Q_PROPERTY(QindaOffice::Apps::QindaCalc::CalcSolver *solver READ solver CONSTANT)
     Q_PROPERTY(QindaOffice::Apps::QindaCalc::CalcSparklines *sparklines READ sparklines CONSTANT)
+    // M106 (D-123): Paste Special, AutoFill, cells, Go To, Find, grouping (calc_editing.h).
+    Q_PROPERTY(QindaOffice::Apps::QindaCalc::CalcEditing *editing READ editing CONSTANT)
     // M90: Table Design's Table Name for the table under the cursor ("" outside one).
     Q_PROPERTY(QString tableName READ tableName NOTIFY cursorChanged)
     // M99 (D-115): the colour of each tab, in the strip's order ("#rrggbb", "" for none).
     Q_PROPERTY(QStringList sheetTabColors READ sheetTabColors NOTIFY sheetsChanged)
+    // M106 (D-123): which of the tabs, in the strip's order, are selected as a group.
+    Q_PROPERTY(QVariantList sheetGroupFlags READ sheetGroupFlags NOTIFY sheetsChanged)
 public:
     CalcHost();
     ~CalcHost() override;
@@ -138,6 +143,7 @@ public:
     Q_INVOKABLE void applyTabColor(const QColor &color);
     Q_INVOKABLE void applyBorderColor(const QColor &color);
     [[nodiscard]] QStringList sheetTabColors() const;
+    [[nodiscard]] QVariantList sheetGroupFlags() const;
 
     // ---- structure dialog answers (calc_host_structure.cpp) ----
     Q_INVOKABLE void applyRowHeight(qreal px);
@@ -157,10 +163,6 @@ public:
     Q_INVOKABLE void applyFilterValues(int column, const QStringList &kept);
 
     // ---- text (calc_host_text.cpp) ----
-    Q_INVOKABLE bool findNext(const QString &needle, bool caseSensitive);
-    Q_INVOKABLE bool findPrevious(const QString &needle, bool caseSensitive);
-    Q_INVOKABLE void replaceCurrent(const QString &needle, const QString &replacement, bool caseSensitive);
-    Q_INVOKABLE int replaceAll(const QString &needle, const QString &replacement, bool caseSensitive);
     // The picture picker's answer: anchored at the grid cursor, one undo
     // step. Takes the QML file URL, which is not a path until it is.
     Q_INVOKABLE void insertImageChosen(const QUrl &file);
@@ -180,6 +182,9 @@ public:
     [[nodiscard]] Ai::AssistantController *assistant() const { return m_assistant; }
     [[nodiscard]] CalcSolver *solver() const { return m_solver; }
     [[nodiscard]] CalcSparklines *sparklines() const { return m_sparklines; }
+    [[nodiscard]] CalcEditing *editing() const { return m_editing; }
+    // M106 (D-123): the title says "[Group]" while sheets are grouped.
+    [[nodiscard]] QString title() const override;
     // ---- M90: Table Design (calc_host_m90.cpp): "" or Excel's message ----
     [[nodiscard]] QString tableName() const;
     Q_INVOKABLE QVariantList pivotCalculatedFields() const;
@@ -431,7 +436,6 @@ private:
     void applyPatch(const StylePatch &patch, const QString &undoText);
     // calc_host_text.cpp
     void createTextActions();
-    [[nodiscard]] QList<CalcEng::CellAddr> matches(const QString &needle, bool caseSensitive) const;
     void loadTemplate(const QString &path);
     // calc_host_ai.cpp
     void createAssistant();
@@ -486,6 +490,7 @@ private:
     // calculated fields — their commands, menus and enabled state.
     friend class CalcSolver;
     friend class CalcSparklines;
+    friend class CalcEditing; // M106
     void createM90Actions();
     void insertM90Menus();
     void syncM90FromCursor();
@@ -511,6 +516,7 @@ private:
     std::optional<CalcEng::StyleColor> m_borderColor;                // none: automatic
     CalcSolver *m_solver = nullptr;         // M90: Data ▸ Solver
     CalcSparklines *m_sparklines = nullptr; // M90: Insert ▸ Sparklines, the Sparkline tab
+    CalcEditing *m_editing = nullptr;       // M106: everyday editing (calc_editing.h)
 };
 
 } // namespace QindaOffice::Apps::QindaCalc

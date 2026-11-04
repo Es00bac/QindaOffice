@@ -81,11 +81,21 @@ QtObject {
         }
     }
 
+    // Home ▸ Paste's gallery (M106): a fresh paste each way, then Paste Special….
+    readonly property var pasteGalleryIds: ["calcPasteChoice_paste", "calcPasteChoice_formulas",
+        "calcPasteChoice_formulasNumberFormat", "calcPasteChoice_keepSource", "calcPasteChoice_noBorders",
+        "calcPasteChoice_keepWidths", "calcPasteChoice_transpose", "|", "calcPasteChoice_values",
+        "calcPasteChoice_valuesNumberFormat", "calcPasteChoice_valuesSource", "|", "calcPasteChoice_formatting",
+        "calcPasteChoice_link", "|", "calcPasteSpecialAction"]
+
     readonly property var tabs: [
         StandardRibbon.fileTab([], ["calcTemplate_Budget", "calcTemplate_Invoice"], []),
         { id: "home", label: qsTr("Home"), keyTip: "H", groups: [
             StandardRibbon.historyGroup(),
-            StandardRibbon.clipboardGroup(),
+            // M106 (D-123): Excel's Clipboard — Paste with its gallery and Paste Special.
+            { id: "clipboard", label: qsTr("Clipboard"), items: [
+                { id: "editPasteAction", action: "editPasteAction", split: true, size: "large", menu: layout.pasteGalleryIds },
+                "editCutAction", "editCopyAction"] },
             { id: "font", label: qsTr("Font"), rows: [
                 [{ id: "fontFamily", component: fontSlot }, { id: "fontSize", component: sizeSlot }],
                 [{ action: "formatBoldAction", size: "icon" }, { action: "formatItalicAction", size: "icon" },
@@ -141,19 +151,33 @@ QtObject {
                 { action: "calcInsertColumnsAction", label: qsTr("Insert columns") },
                 { action: "calcDeleteRowsAction", label: qsTr("Delete rows") },
                 { action: "calcDeleteColumnsAction", label: qsTr("Delete columns") },
+                // M106 (D-123): Excel's Insert / Delete Cells (shift right or down, left or up).
+                { id: "insertCellsMenu", label: qsTr("Insert cells"), iconName: "between-horizontal-start",
+                  menu: ["calcInsertCellsAction", "calcInsertCopiedCellsAction", "calcInsertCutCellsAction"] },
+                { action: "calcDeleteCellsAction", label: qsTr("Delete cells"), iconName: "between-horizontal-end" },
                 { id: "cellSize", label: qsTr("Size"), iconName: "move-horizontal",
                   menu: ["calcRowHeightAction", "calcColumnWidthAction", "calcOptimalWidthAction"] },
                 { id: "cellVisibility", label: qsTr("Hide & unhide"), iconName: "eye-off",
                   menu: ["calcHideRowsAction", "calcUnhideRowsAction", "calcHideColumnsAction", "calcUnhideColumnsAction"] }] },
             { id: "editing", label: qsTr("Editing"), items: [
                 { action: "calcAutoSumAction", size: "large" },
-                { action: "calcFillDownAction", iconName: "arrow-down-to-line" },
-                { action: "calcFillRightAction", iconName: "arrow-right" },
+                // M106 (D-123): Excel's Fill (with Series, Justify, Across Worksheets) beside Clear
+                // and Find & Select (Go To, Go To Special).
+                { id: "fillMenu", label: qsTr("Fill"), iconName: "arrow-down-to-line", size: "large",
+                  menu: ["calcFillDownAction", "calcFillRightAction", "calcFillUpAction", "calcFillLeftAction",
+                         "calcFillAcrossSheetsAction", "|", "calcFillSeriesAction", "calcFillJustifyAction", "|",
+                         "calcEditCustomListsAction"] },
                 { action: "calcSortAscendingAction" },
                 { action: "calcSortDescendingAction" },
-                { action: "editFindAction" },
-                "editReplaceAction",
-                { action: "editSelectAllAction", iconName: "text-select" }] }
+                // Clear after the sorts: the two labelled buttons share a column, the icons the next.
+                { id: "clearMenu", label: qsTr("Clear"), iconName: "eraser", size: "large",
+                  menu: ["calcClearAllAction", "calcClearFormatsAction", "calcClearContentsAction", "calcClearNotesAction",
+                         "calcClearHyperlinksAction", "calcRemoveHyperlinksAction"] },
+                { id: "findSelectMenu", label: qsTr("Find & Select"), iconName: "search", size: "large",
+                  menu: ["editFindAction", "editReplaceAction", "|", "calcGoToAction", "calcGoToSpecialAction", "|",
+                         "calcSelectFormulasAction", "calcSelectConstantsAction", "calcSelectNotesAction",
+                         "calcSelectConditionalFormatsAction", "calcSelectValidationAction", "|",
+                         "calcSelectionAddModeAction", "editSelectAllAction"] }] }
         ] },
         { id: "insert", label: qsTr("Insert"), keyTip: "N", groups: [
             { id: "tables", label: qsTr("Tables"), items: [
@@ -246,6 +270,10 @@ QtObject {
             { id: "sheetVisibility", label: qsTr("Visibility"), items: [
                 { action: "calcSheetHideAction", iconName: "eye-off" },
                 { action: "calcSheetUnhideAction", iconName: "eye" }] },
+            // M106 (D-123): Ctrl+click / Shift+click on the tabs groups sheets.
+            { id: "sheetGroup", label: qsTr("Group"), items: [
+                { action: "calcSelectAllSheetsAction", iconName: "layers" },
+                { action: "calcUngroupSheetsAction", iconName: "ungroup" }] },
             // M99 (D-115): Excel's Tab Color.
             { id: "sheetTabColor", label: qsTr("Tab Color"), items: [
                 { id: "tabColor", label: qsTr("Tab Color"), iconName: "palette", size: "large",

@@ -114,7 +114,7 @@ void SpreadsheetItem::paintPaneCells(QPainter &p, const QVector<Band> &rows, con
         look.conditional = sheet.condFormats().isEmpty() ? CondFormat{} : wb.condFormatFor(shownSheet, addr);
         // A PivotTable's style (M74): drawn from its name, like a table's.
         look.pivot = sheet.pivots().isEmpty() ? std::nullopt : pivotLookAt(sheet, addr);
-        look.selected = selection.contains(addr);
+        look.selected = isSelected(addr);
         look.cursor = addr == m_cursor;
         if (const TableSpec *table = sheet.tableCovering(addr);
             table != nullptr && table->headerRow && addr.row == table->range.topLeft.row) {

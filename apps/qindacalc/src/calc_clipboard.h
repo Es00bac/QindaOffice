@@ -1,33 +1,52 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
-// QindaCalc clipboard (M12): copy/cut/paste over the system clipboard.
-// Two representations travel together:
-//  - text/plain: TSV of display text (paste into any app, paste TSV from
-//    any app back into the grid);
-//  - application/x-qindacalc-cells: JSON of the raw cell inputs, so a
-//    copy/paste inside QindaCalc keeps formulas exact ("=A1*2" stays a
-//    formula) and, since M99 (D-115), the cells' formats and runs: borders,
-//    fills, alignment, rich text inside a cell travel with the inputs (v2).
+// QindaCalc clipboard (M12; M99 formats; M106, D-123, Paste Special): copy,
+// cut and paste over the system clipboard. Three representations travel
+// together, so every program gets the richest one it understands:
+//  - application/x-qindacalc-cells: a ClipBlock as JSON (calc_clip_block.h) —
+//    formulas, formats, runs, notes, links, rules, widths — for a paste
+//    inside QindaCalc, in this window, another or another process;
+//  - text/html: the cells as a formatted <table>, the way Excel and
+//    LibreOffice put them (calc_clip_html.cpp), for QindaWrite, LibreOffice,
+//    a browser or a mail composer;
+//  - text/plain: tab-separated DISPLAY text (D-006: pasting into an editor
+//    must not produce "=A1*2").
+// A paste reads them in that order of preference: the rich form, a table in
+// text/html (another program's, its formatting kept), else the text typed in.
 
-#include "value.h"
-#include "workbook.h"
-
-class QClipboard;
+#include "calc_clip_block.h"
+#include "calc_paste.h"
 
 namespace CalcEng = QindaOffice::Calc;
 namespace QindaOffice::Apps::QindaCalc {
 
 class SpreadsheetDocument;
 
-void copyRangeToClipboard(SpreadsheetDocument *document, const CalcEng::CellRange &range);
+// Copies `range` of the active sheet. `shape` says whether it was made from
+// whole rows or columns (their heights / widths go along).
+void copyRangeToClipboard(SpreadsheetDocument *document, const CalcEng::CellRange &range,
+                          ClipShape shape = ClipShape::Cells);
 // Copy + clear in one undo step.
-void cutRangeToClipboard(SpreadsheetDocument *document, const CalcEng::CellRange &range);
-// Pastes the clipboard at `at` (rich format preferred). Returns false when
-// the clipboard holds nothing grid-shaped.
+void cutRangeToClipboard(SpreadsheetDocument *document, const CalcEng::CellRange &range,
+                         ClipShape shape = ClipShape::Cells);
+
+// What is on the clipboard as a block of cells (isEmpty when it holds nothing
+// grid-shaped) and where it came from.
+enum class ClipboardSource { None, QindaCalc, Html, Text };
+[[nodiscard]] ClipBlock clipboardBlock(ClipboardSource *source = nullptr);
+
+// Pastes the clipboard at `at` — everything it carries (Paste). Returns false
+// when the clipboard holds nothing grid-shaped or the paste is refused.
 bool pasteClipboardAt(SpreadsheetDocument *document, const CalcEng::CellAddr &at);
+// Paste Special: into `target` (the selection) with `options`. On a refusal
+// `refusal` is Excel's message (the document has also said it).
+bool pasteClipboard(SpreadsheetDocument *document, const CalcEng::CellRange &target, const PasteOptions &options,
+                    QString *refusal = nullptr);
 
 // MIME type of the rich representation (exposed for tests).
 [[nodiscard]] const char *richCellsMimeType();
+// Whether what is on the clipboard was cut (not copied) here — Insert Cut Cells.
+[[nodiscard]] bool clipboardIsCut();
 
 } // namespace QindaOffice::Apps::QindaCalc
