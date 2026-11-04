@@ -294,7 +294,9 @@ To, Find and Replace's options, Clear and grouped sheets — were missing.
 
 **Shortcuts that moved.** Excel's keys for Insert and Delete are for cells, so
 Insert Rows/Delete Rows give up Ctrl+Shift+= and Ctrl+-, Zoom Out in QindaCalc
-moves to Ctrl+Shift+-, Find Next keeps F3 only (Ctrl+G is Go To), and the F5
+moves to Ctrl+Shift+-, Find Next and Previous take Excel's Shift+F4 and
+Ctrl+Shift+F4 (Ctrl+G is Go To; F3 and Shift+F3 are Paste Names and Insert
+Function, D-121 — settled when M104 and M106 were merged), and the F5
 key is a second entry of Go To. An ambiguous shortcut fires neither, so each is
 held by one command.
 
