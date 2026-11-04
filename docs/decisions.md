@@ -5,6 +5,74 @@ Durable cross-cutting choices, newest first. Each entry: context, decision,
 consequences. For desktop-level architecture see
 `container-wm/docs/wiki/adr/`.
 
+## D-148: Commit grouped formatting and style creation as one edit
+
+**Date:** 2026-11-04 · **Status:** implemented formatting component; full parity remains open.
+
+**Context.** The replay audit found Format Cells, number/font adjustments and
+named-style application still writing only the active sheet. Format Cells used
+separate Undo children for fields, borders and merging, allowing earlier parts
+to commit before a later refusal. Decimal adjustments captured the active sheet
+when reading General-formatted numbers. New Cell Style could add its definition
+before discovering that its destination could not be formatted.
+
+**Decision.** `CellFormatEdit` describes the touched style fields, optional
+borders and optional merge choice. `appendFormatEdit` expands line selections,
+checks every target's formatting/protection permission and materialization cost,
+and contributes only infallible writes to `WorkbookEditPlan`. Dialog application,
+number/font adjustments, ribbon patches, borders and Merge/Unmerge use this
+boundary. One workbook snapshot, one Undo step and one notification cover every
+selected area on every grouped sheet. Unmerge tests rectangle intersection,
+including a selection wholly inside an existing merge. Workbook structure
+protection does not prohibit cell formatting/merging.
+
+Style changes normalize overlaps so relative adjustments happen once per cell.
+Larger areas take precedence to retain sparse whole-line/sheet defaults. Ordinary
+style edits are independent of cell position. Value-dependent edits read each
+target sheet's cached cells without evaluating formulas: their effective formats
+are captured before defaults change, then applied once over the new defaults.
+This makes General decimal adjustment work on populated cells without own
+formats and keeps future blank cells covered. Large explicit-format expansion,
+including borders, refuses before any field or merge changes.
+
+Named-style application resolves its definition without writing. Adding a built-in
+or a new custom style happens only after all target checks, in the same Undo step
+as application. Included Protection fields retain the explicit protection guard;
+Font-only styles can use permitted formatting without cell-value access. Editing,
+duplicating, deleting and merging existing style definitions remain workbook-wide
+operations. Tab colour applies to all selected tabs when the requested index is
+in the group; an unselected explicit index affects only that sheet. A matching
+active-tab colour does not skip differently coloured peers. Workbook structure
+protection refuses tab-colour changes, as shown by Microsoft's protected-menu
+[screenshot](https://support.microsoft.com/en-us/excel/media/protect-workbook-menu-unavailable-windows.png).
+
+The group and style contracts follow Microsoft's
+[grouping](https://support.microsoft.com/en-us/excel/group-worksheets),
+[cell styles](https://support.microsoft.com/en-us/excel/apply-create-or-remove-a-cell-style)
+and [workbook protection](https://support.microsoft.com/en-us/excel/protect-a-workbook)
+documentation. The regression tests prove QindaCalc's transaction and persistence
+behavior; exact native comparison of mixed-value grouped decimal adjustments and
+protected named-style combinations remains open.
+
+**Sparse export found by the stress gate.** A whole-sheet format with a distant
+occupied cell exposed D-078's known QXlsx bounding-rectangle scan in
+`WorksheetPrivate::calculateSpans`. A parent-run debugger located it in the
+existing writer, before package output. The D-148 build applies a tracked
+patch to a build-tree copy of that one MIT-licensed upstream source; the pinned submodule
+remains pristine. Configuration fails if the patch no longer matches. Row spans
+now derive from stored cell/comment coordinates in consistent sixteen-row
+blocks, and sheet data enumerates sorted stored/formatted/commented rows and
+stored columns. This closes the old sparse-edge save bottleneck. The native
+`calc_io` gate saves A1 and XFD1048576 twice, checks span boundaries/order,
+blank-cell and row defaults, validates both packages and reopens them under a
+30-second timeout. See [patch maintenance](../patches/README.md).
+
+**Consequences.** The last identified active-only formatting entry points from
+D-147 now use group transactions. Complex mixed row/column selection semantics,
+large sparse borders, merge overwrite/conflict behavior and Format Painter's
+remaining coverage still require work. These changes do not close the broader
+Excel parity milestones or grouped clipboard Cut.
+
 ## D-147: Retire grouped block replay and plan insert/move operations offline
 
 **Date:** 2026-11-04 · **Status:** implemented transaction component; full parity remains open.

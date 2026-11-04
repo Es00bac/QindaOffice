@@ -6,6 +6,7 @@
 #include "calc_format_cells.h"
 #include "calc_format_internal.h"
 #include "calc_host.h"
+#include "calc_editing.h"
 #include "standard_actions.h"
 
 #include "sheet.h"
@@ -101,19 +102,8 @@ QVariantList CalcCellStyles::gallery() const
 QString CalcCellStyles::apply(const QString &name)
 {
     SpreadsheetDocument *doc = m_host->m_document;
-    Workbook &book = *doc->workbook();
-    const CellRange range = m_host->selection();
-    const SheetProtection &protection = book.sheetAt(doc->activeSheet()).protection();
-    if (!range.isValid() || doc->refuseOnProtectedSheet(protection.formatCells, tr("format cells"))) {
-        return {};
-    }
-    const auto before = doc->snapshotNow();
-    const qint32 index = ensureNamedStyle(book, name);
-    if (index < 0) {
-        return tr("There is no style called “%1”.").arg(name);
-    }
-    applyNamedStyleToRange(book, doc->activeSheet(), range, m_host->formatCells()->lineKind(), index);
-    doc->commitSnapshotStep(*before, tr("Cell style: %1").arg(name));
+    const auto error = doc->applyNamedStyleAreas(m_host->m_editing->areas(), m_host->formatCells()->lineKind(), name);
+    if (!error.isEmpty()) return error;
     m_host->refreshGrid();
     m_host->syncFromCursor();
     emit m_host->cursorChanged();
@@ -210,19 +200,14 @@ QString CalcCellStyles::save(const QString &name, const QVariantList &includes)
             mask |= groupBit(StyleGroup(g));
         }
     }
-    const auto before = doc->snapshotNow();
     NamedStyle style = m_draft;
     style.includes = mask;
     if (m_original.isEmpty()) {
-        if (const QString problem = namedStyleNameProblem(book, trimmed); !problem.isEmpty()) {
-            return problem;
-        }
         style.name = trimmed;
-        const qint32 index = addNamedStyle(book, style);
-        // The new style is applied to the selection, as Excel's New Cell Style does.
-        applyNamedStyleToRange(book, doc->activeSheet(), m_host->selection(), m_host->formatCells()->lineKind(), index);
-        doc->commitSnapshotStep(*before, tr("New cell style"));
+        const auto error = doc->createNamedStyleAreas(m_host->m_editing->areas(), m_host->formatCells()->lineKind(), style);
+        if (!error.isEmpty()) return error;
     } else {
+        const auto before = doc->snapshotNow();
         // A built-in keeps its name; a style of the user's own may be renamed. The checks come
         // before anything changes, so a refusal leaves the workbook as it was.
         const qint32 stored = namedStyleIndex(book, m_original);

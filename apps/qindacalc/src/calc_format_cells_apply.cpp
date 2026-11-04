@@ -7,11 +7,12 @@
 #include "calc_cell_styles.h"
 #include "calc_format_internal.h"
 #include "calc_host.h"
+#include "calc_editing.h"
+#include "calc_format_plan.h"
 #include "number_format.h"
 
 #include "sheet.h"
 
-#include <QUndoStack>
 
 namespace QindaOffice::Apps::QindaCalc {
 
@@ -174,7 +175,7 @@ QString CalcFormatCells::apply(const QVariantMap &changes)
     const bool styleTouched = has("numberFormat") || has("halign") || has("valign") || has("indent") || has("rotation") || has("wrap")
         || has("shrink") || has("direction") || has("fontFamily") || has("fontSize") || has("bold") || has("italic") || has("underline")
         || has("strike") || has("script") || has("fontColor") || fillTouched || has("locked") || has("hidden");
-    const StyleEditFn edit = [&](CellStyle *s, qint32, qint32) { applyFields(s, changes, palette); };
+
 
     // ---- the lines ----
     BorderPlan plan;
@@ -226,45 +227,13 @@ QString CalcFormatCells::apply(const QVariantMap &changes)
         return {};
     }
 
-    // The guards first, so a refusal leaves nothing half done.
-    const SheetProtection &protection = book.sheetAt(doc->activeSheet()).protection();
-    if (doc->refuseOnProtectedSheet(has("locked") || has("hidden"), tr("lock or unlock cells"))
-        || doc->refuseOnProtectedSheet(protection.formatCells, tr("format cells"))
-        || (mergeTouched && doc->refuseStructureChange())) {
-        return {};
-    }
-    const int steps = (styleTouched ? 1 : 0) + (bordersTouched ? 1 : 0) + (mergeTouched ? 1 : 0);
-    if (steps == 0) {
-        return {};
-    }
-    const QString text = tr("Format cells");
-    if (steps > 1) {
-        doc->undoStack()->beginMacro(text);
-    }
-    if (styleTouched) {
-        doc->editFormats(range, lineKind(), edit, text, has("locked") || has("hidden"));
-    }
-    if (bordersTouched) {
-        doc->applyBorders(range, plan, text);
-    }
-    if (mergeTouched) {
-        if (merge) {
-            doc->mergeCells(range);
-        } else {
-            QList<CellAddr> anchors;
-            for (const CellRange &existing : book.sheetAt(doc->activeSheet()).merges()) {
-                if (range.contains(existing.topLeft) || range.contains(existing.bottomRight)) {
-                    anchors.append(existing.topLeft);
-                }
-            }
-            for (const CellAddr &anchor : std::as_const(anchors)) {
-                doc->unmergeCells(anchor);
-            }
-        }
-    }
-    if (steps > 1) {
-        doc->undoStack()->endMacro();
-    }
+    CellFormatEdit edit;
+    if (styleTouched) edit.style = [changes, palette](const Sheet &, CellStyle *s, qint32, qint32) { applyFields(s, changes, palette); };
+    edit.touchesProtection = has("locked") || has("hidden");
+    if (bordersTouched) edit.borders = plan;
+    if (mergeTouched) edit.merge = merge;
+    QString error;
+    if (!doc->editCellFormats(m_host->m_editing->areas(), lineKind(), edit, tr("Format cells"), &error)) return error;
     m_host->refreshGrid();
     m_host->syncFromCursor();
     emit m_host->cursorChanged();

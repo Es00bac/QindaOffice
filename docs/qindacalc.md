@@ -1770,7 +1770,37 @@ A Cut token is checked once immediately before its move and consumed only on
 success. Cross-sheet Cut keeps its single-source contract; grouped clipboard Cut
 and cross-workbook Cut are still open.
 
-Grouped command coverage remains incomplete: Format Cells/number-adjustment,
-named-style and tab-color paths still require propagation and permission work.
+D-148 below closes the active-only Format Cells/number-adjustment, named-style
+and tab-color routes found by the D-147 audit.
 Sparse/filtered/whole-line transfers and the remaining Excel parity milestones
 also remain open.
+
+### Grouped formatting commands (D-148)
+
+Format Cells applies its touched fields, borders and merge choice to every
+selected area of every grouped sheet in one transaction. A permission or size
+refusal leaves all targets unchanged. Increase/Decrease Decimal uses each
+sheet's own cached values and format; font-size and other relative adjustments
+apply once where selections overlap. Whole rows, columns and the entire sheet
+retain sparse defaults for cells entered later.
+
+Applying a named cell style and creating/applying a new style use the same
+all-target checks. The definition is added only when application can succeed,
+and Undo restores both the style list and all selected cells. Merge/Unmerge
+commands cover the full selection and group; Unmerge also recognizes a selection
+inside a merge. Tab colour changes affect the selected tab group, including
+peers whose colours differ from an already-matching active tab. Workbook
+structure protection prevents tab-colour changes.
+
+This covers the formatting transaction gaps identified in D-147. Exact native
+comparisons for mixed-value decimal adjustments and protected named-style
+combinations, large sparse borders, complex mixed-line selections, merge
+conflict/overwrite behavior, Default Width grouping and the remaining Format
+Painter features (including grouped application) stay open.
+
+The whole-sheet formatting stress test also closed the sparse XLSX export
+bottleneck recorded in D-078: the writer visits stored cells, comments and
+formatted rows instead of every coordinate in their bounding rectangle. A1 and
+XFD1048576 can share a sparse worksheet without a multi-billion-cell save scan.
+The upstream submodule stays pristine; the build applies the tracked patch to a
+local generated source (see `patches/README.md`).

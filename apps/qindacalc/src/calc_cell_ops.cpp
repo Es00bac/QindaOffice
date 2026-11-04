@@ -244,22 +244,4 @@ void applyStylePatch(CalcEng::CellStyle *target, const StylePatch &patch)
     }
 }
 
-void SpreadsheetDocument::editFormats(const CalcEng::CellRange &range, CalcEng::LineKind kind,
-                                      const CalcEng::StyleEditFn &edit, const QString &undoText, bool touchesProtection)
-{
-    if (!range.isValid()) {
-        return;
-    }
-    const CalcEng::SheetProtection &protection = m_workbook.sheetAt(m_activeSheet).protection();
-    if (refuseOnProtectedSheet(touchesProtection, tr("lock or unlock cells"))
-        || refuseOnProtectedSheet(protection.formatCells, tr("format cells"))) {
-        return;
-    }
-    const WorkbookSnapshot before = takeSnapshot(m_workbook, m_activeSheet);
-    CalcEng::editStyles(m_workbook, m_activeSheet, range, kind, edit);
-    pushUndo(before, undoText);
-    setDirty(true);
-    emit contentChanged();
-}
-
 } // namespace QindaOffice::Apps::QindaCalc

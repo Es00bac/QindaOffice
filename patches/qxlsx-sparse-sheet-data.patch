@@ -1,0 +1,94 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# QindaOffice D-148: sparse worksheet serialization for pinned QXlsx 1.5.1.
+--- a/source/xlsxworksheet.cpp
++++ b/source/xlsxworksheet.cpp
+@@ -86,44 +86,23 @@
+-    int span_min = XLSX_COLUMN_MAX + 1;
+-    int span_max = -1;
+-
+-    for (int row_num = dimension.firstRow(); row_num <= dimension.lastRow(); row_num++) {
+-        for (int col_num = dimension.firstColumn(); col_num <= dimension.lastColumn(); col_num++) {
+-            if (cellTable.contains(row_num, col_num)) {
+-                if (span_max == -1) {
+-                    span_min = col_num;
+-                    span_max = col_num;
+-                } else {
+-                    if (col_num < span_min)
+-                        span_min = col_num;
+-                    else if (col_num > span_max)
+-                        span_max = col_num;
+-                }
+-            }
+-        }
+-
+-        auto cIt = comments.constFind(row_num);
+-        if (cIt != comments.constEnd()) {
+-            for (int col_num = dimension.firstColumn(); col_num <= dimension.lastColumn();
+-                 col_num++) {
+-                if (cIt->contains(col_num)) {
+-                    if (span_max == -1) {
+-                        span_min = col_num;
+-                        span_max = col_num;
+-                    } else {
+-                        if (col_num < span_min)
+-                            span_min = col_num;
+-                        else if (col_num > span_max)
+-                            span_max = col_num;
+-                    }
+-                }
+-            }
+-        }
+-
+-        if (row_num % 16 == 0 || row_num == dimension.lastRow()) {
+-            if (span_max != -1) {
+-                row_spans[row_num / 16] = QStringLiteral("%1:%2").arg(span_min).arg(span_max);
+-                span_min                = XLSX_COLUMN_MAX + 1;
+-                span_max                = -1;
+-            }
+-        }
+-    }
++    // QindaOffice D-148: enumerate stored coordinates, not the bounding grid.
++    // A sheet containing A1 and XFD1048576 must not visit 17 billion blanks.
++    QHash<int, QPair<int, int>> spans;
++    const auto add = [&](int row, int col) {
++        if (row < dimension.firstRow() || row > dimension.lastRow()
++            || col < dimension.firstColumn() || col > dimension.lastColumn())
++            return;
++        const int block = (row - 1) / 16;
++        auto it = spans.find(block);
++        if (it == spans.end()) spans.insert(block, qMakePair(col, col));
++        else {
++            it->first = qMin(it->first, col);
++            it->second = qMax(it->second, col);
++        }
++    };
++    for (auto row = cellTable.cells.constBegin(); row != cellTable.cells.constEnd(); ++row)
++        for (auto col = row->constBegin(); col != row->constEnd(); ++col)
++            add(row.key(), col.key());
++    for (auto row = comments.constBegin(); row != comments.constEnd(); ++row)
++        for (auto col = row->constBegin(); col != row->constEnd(); ++col)
++            add(row.key(), col.key());
++    for (auto it = spans.constBegin(); it != spans.constEnd(); ++it)
++        row_spans.insert(it.key(), QStringLiteral("%1:%2").arg(it->first).arg(it->second));
+@@ -1494 +1473,8 @@
+-    for (int row_num = dimension.firstRow(); row_num <= dimension.lastRow(); row_num++) {
++    // Include rows with only formatting or comments, in worksheet order.
++    QList<int> rows = cellTable.cells.keys();
++    rows.append(rowsInfo.keys());
++    rows.append(comments.keys());
++    std::sort(rows.begin(), rows.end());
++    rows.erase(std::unique(rows.begin(), rows.end()), rows.end());
++    for (const int row_num : rows) {
++        if (row_num < dimension.firstRow() || row_num > dimension.lastRow()) continue;
+@@ -1543,6 +1529,5 @@
+-            for (int col_num = dimension.firstColumn(); col_num <= dimension.lastColumn();
+-                 col_num++) {
+-                auto cellIt = ctIt->find(col_num);
+-                if (cellIt != ctIt->end()) {
+-                    saveXmlCellData(writer, row_num, col_num, *cellIt);
+-                }
++            QList<int> columns = ctIt->keys();
++            std::sort(columns.begin(), columns.end());
++            for (const int col_num : columns) {
++                if (col_num >= dimension.firstColumn() && col_num <= dimension.lastColumn())
++                    saveXmlCellData(writer, row_num, col_num, ctIt->value(col_num));

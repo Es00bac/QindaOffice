@@ -10,6 +10,7 @@
 
 #include "calc_undo.h"
 #include "calc_edit_plan.h"
+#include "calc_format_plan.h"
 
 #include "eval.h"
 #include "range_math.h"
@@ -266,31 +267,10 @@ void SpreadsheetDocument::clearAreas(const QList<CellRange> &selection, ClearWha
 void SpreadsheetDocument::restyleAreas(const QList<CellRange> &selection, const StylePatch &patch, const QString &undoText,
                                        LineKind kind)
 {
-    auto areas = selection;
-    for (auto &area : areas) {
-        if (kind == LineKind::Rows) { area.topLeft.col = 0; area.bottomRight.col = Sheet::kMaxCols-1; }
-        if (kind == LineKind::Columns) { area.topLeft.row = 0; area.bottomRight.row = Sheet::kMaxRows-1; }
-    }
-    const CellRange whole{{0,0},{Sheet::kMaxRows-1,Sheet::kMaxCols-1}};
-    if (areas.contains(whole)) areas = {whole};
-    if (areas.isEmpty()) return;
-    for (const auto &area : areas) if (!area.isValid() || area.bottomRight.row >= Sheet::kMaxRows || area.bottomRight.col >= Sheet::kMaxCols) return;
-    WorkbookEditPlan plan;
-    for (const auto index : editingSheets()) {
-        plan.checks.append([index, patch, areas](const Workbook &book) {
-            const auto sizeError = formatExpansionRefusal(book, index, areas);
-            if (!sizeError.isEmpty()) return sizeError;
-            const auto &protection = book.sheetAt(index).protection();
-            return protectedActionRefusal(book, index, patch.locked.has_value() || patch.hiddenFormula.has_value() || protection.formatCells,
-                                          QObject::tr("format cells"));
-        });
-        plan.writes.append([index, areas, patch](Workbook &book) {
-            for (const auto &area : areas) editUniformStyles(book, index, area,
-                [&patch](CellStyle &style) { applyStylePatch(&style, patch); });
-            return true;
-        });
-    }
-    commitEditPlan(plan, undoText);
+    CellFormatEdit edit;
+    edit.touchesProtection = patch.locked.has_value() || patch.hiddenFormula.has_value();
+    edit.style = [patch](const Sheet &, CellStyle *style, qint32, qint32) { applyStylePatch(style, patch); };
+    editCellFormats(selection, kind, edit, undoText);
 }
 
 } // namespace QindaOffice::Apps::QindaCalc

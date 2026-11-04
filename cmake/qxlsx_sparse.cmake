@@ -1,0 +1,35 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Keep the pinned upstream submodule pristine. Compile a patched build-tree
+# copy, failing configure if a future upstream revision no longer matches.
+find_program(QQO_PATCH_EXECUTABLE patch REQUIRED)
+get_target_property(_qqo_qxlsx_dir QXlsx SOURCE_DIR)
+set(_qqo_qxlsx_original "${_qqo_qxlsx_dir}/source/xlsxworksheet.cpp")
+set(_qqo_qxlsx_patch "${CMAKE_CURRENT_SOURCE_DIR}/patches/qxlsx-sparse-sheet-data.patch")
+set(_qqo_qxlsx_work "${CMAKE_CURRENT_BINARY_DIR}/qxlsx-patched")
+file(MAKE_DIRECTORY "${_qqo_qxlsx_work}")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${_qqo_qxlsx_original}" "${_qqo_qxlsx_patch}")
+configure_file("${_qqo_qxlsx_original}" "${_qqo_qxlsx_work}/candidate.cpp" COPYONLY)
+execute_process(COMMAND "${QQO_PATCH_EXECUTABLE}" --batch --forward --fuzz=0
+    --input "${_qqo_qxlsx_patch}" "${_qqo_qxlsx_work}/candidate.cpp"
+    RESULT_VARIABLE _qqo_qxlsx_result OUTPUT_VARIABLE _qqo_qxlsx_output ERROR_VARIABLE _qqo_qxlsx_error)
+if(NOT _qqo_qxlsx_result EQUAL 0)
+    message(FATAL_ERROR "Cannot apply the QXlsx sparse-export patch: ${_qqo_qxlsx_output}${_qqo_qxlsx_error}")
+endif()
+# COPYONLY preserves the compile input's timestamp when configure repeats.
+configure_file("${_qqo_qxlsx_work}/candidate.cpp" "${_qqo_qxlsx_work}/xlsxworksheet.cpp" COPYONLY)
+get_target_property(_qqo_qxlsx_sources QXlsx SOURCES)
+set(_qqo_qxlsx_patched_sources)
+set(_qqo_qxlsx_replaced FALSE)
+foreach(_qqo_qxlsx_source IN LISTS _qqo_qxlsx_sources)
+    get_filename_component(_qqo_qxlsx_absolute "${_qqo_qxlsx_source}" ABSOLUTE BASE_DIR "${_qqo_qxlsx_dir}")
+    if(_qqo_qxlsx_absolute STREQUAL _qqo_qxlsx_original)
+        list(APPEND _qqo_qxlsx_patched_sources "${_qqo_qxlsx_work}/xlsxworksheet.cpp")
+        set(_qqo_qxlsx_replaced TRUE)
+    else()
+        list(APPEND _qqo_qxlsx_patched_sources "${_qqo_qxlsx_absolute}")
+    endif()
+endforeach()
+if(NOT _qqo_qxlsx_replaced)
+    message(FATAL_ERROR "QXlsx no longer builds source/xlsxworksheet.cpp; review its sparse-export patch.")
+endif()
+set_property(TARGET QXlsx PROPERTY SOURCES "${_qqo_qxlsx_patched_sources}")

@@ -14,6 +14,10 @@ endfunction()
 
 qqo_add_calc_io_test(tst_calc_io)
 qqo_add_calc_io_test(tst_calc_io_styles)
+qqo_add_calc_io_test(tst_calc_io_sparse)
+# A dense scan over this test's sparse edge cells takes minutes. Keep that
+# regression bounded; this includes two schema-validated saves and reopens.
+set_tests_properties(tst_calc_io_sparse PROPERTIES TIMEOUT 30)
 qqo_add_calc_io_test(tst_calc_io_rules)
 qqo_add_calc_io_test(tst_calc_io_charts)
 qqo_add_calc_io_test(tst_calc_io_tables)

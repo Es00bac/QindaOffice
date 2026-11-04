@@ -13,6 +13,7 @@
 
 #include "calc_undo.h"
 #include "calc_edit_plan.h"
+#include "calc_format_plan.h"
 
 #include "parser.h"
 #include "sheet.h"
@@ -112,51 +113,19 @@ void SpreadsheetDocument::sortRange(const CellRange &range, qint32 keyColumn, bo
 
 void SpreadsheetDocument::mergeCells(const CellRange &range)
 {
-    if (refuseOnProtectedSheet(m_workbook.sheetAt(m_activeSheet).protection().formatCells, tr("merge cells"))) {
-        return;
-    }
-    if (!range.isValid() || range.cellCount() < 2) {
-        return;
-    }
-    const WorkbookSnapshot before = takeSnapshot(m_workbook, m_activeSheet);
-    CalcEng::Sheet &sheet = m_workbook.sheetAt(m_activeSheet);
-    // A cell can only belong to one merge: drop every existing merge the new
-    // one overlaps, or the covering lookup would depend on insertion order.
-    const QList<CellRange> existing = sheet.merges();
-    QList<CellRange> kept;
-    for (const CellRange &merge : existing) {
-        const bool overlaps = merge.topLeft.row <= range.bottomRight.row
-            && merge.bottomRight.row >= range.topLeft.row
-            && merge.topLeft.col <= range.bottomRight.col
-            && merge.bottomRight.col >= range.topLeft.col;
-        if (!overlaps) {
-            kept.append(merge);
-        }
-    }
-    kept.append(range);
-    sheet.replaceContents(sheet.cells(), sheet.styleIds(), sheet.columnWidths(),
-                          sheet.rowHeights(), kept);
-    pushUndo(before, tr("Merge cells"));
-    setDirty(true);
-    emit contentChanged();
+    mergeAreas({range}, true);
+}
+
+void SpreadsheetDocument::mergeAreas(const QList<CellRange> &areas, bool merge)
+{
+    CellFormatEdit edit;
+    edit.merge = merge;
+    editCellFormats(areas, CalcEng::LineKind::Cells, edit, merge ? tr("Merge cells") : tr("Unmerge cells"));
 }
 
 void SpreadsheetDocument::unmergeCells(const CellAddr &anchor)
 {
-    if (refuseOnProtectedSheet(m_workbook.sheetAt(m_activeSheet).protection().formatCells, tr("unmerge cells"))) {
-        return;
-    }
-    CalcEng::Sheet &sheet = m_workbook.sheetAt(m_activeSheet);
-    const CellRange *covering = sheet.mergeCovering(anchor);
-    if (covering == nullptr) {
-        return;
-    }
-    const CellAddr topLeft = covering->topLeft;
-    const WorkbookSnapshot before = takeSnapshot(m_workbook, m_activeSheet);
-    sheet.removeMergeAt(topLeft);
-    pushUndo(before, tr("Unmerge cells"));
-    setDirty(true);
-    emit contentChanged();
+    mergeAreas({{anchor, anchor}}, false);
 }
 
 void SpreadsheetDocument::setColumnWidths(const QList<qint32> &columns, qreal px)

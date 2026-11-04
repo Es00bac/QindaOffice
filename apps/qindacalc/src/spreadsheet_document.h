@@ -45,6 +45,7 @@ namespace QindaOffice::Apps::QindaCalc {
 struct WorkbookSnapshot;
 struct StylePatch;
 struct BorderPlan;
+struct CellFormatEdit;
 using CalcTransfer::ClipBlock;
 using CalcTransfer::PasteOptions;
 using CalcTransfer::PasteOutcome;
@@ -99,15 +100,19 @@ public:
     // format their default formats (style_edit.h).
     void restyleRange(const CalcEng::CellRange &range, const StylePatch &patch,
                       const QString &undoText, CalcEng::LineKind kind = CalcEng::LineKind::Cells);
-    // Any edit of the formats of `range`, one undo step (the guards of protection first).
-    void editFormats(const CalcEng::CellRange &range, CalcEng::LineKind kind, const CalcEng::StyleEditFn &edit,
-                     const QString &undoText, bool touchesProtection = false);
+    // All selected areas and grouped sheets, including a dialog's style,
+    // borders and merge choice, preflighted together and committed once.
+    bool editCellFormats(const QList<CalcEng::CellRange> &, CalcEng::LineKind, const CellFormatEdit &,
+                         const QString &undoText, QString *error = nullptr);
+    QString applyNamedStyleAreas(const QList<CalcEng::CellRange> &, CalcEng::LineKind, const QString &name);
+    QString createNamedStyleAreas(const QList<CalcEng::CellRange> &, CalcEng::LineKind, const CalcEng::NamedStyle &);
     // M99 (D-115), calc_border_ops.cpp: a Borders command over `range` — the
     // edges the plan names set (or cleared) on the cells that bound them,
     // the same line mirrored on the neighbours across the selection's
     // outline, as Excel keeps a shared edge on both cells. One undo step.
     void applyBorders(const CalcEng::CellRange &range, const BorderPlan &plan, const QString &undoText);
-    // The colour of a sheet's tab (nullopt: none); one undo step.
+    // Tab colour (nullopt: none), one Undo. A selected tab applies to the
+    // whole group; an explicit unselected index applies only to that sheet.
     void setSheetTabColor(qint32 index, const std::optional<CalcEng::StyleColor> &color);
     // Paste with formats (the clipboard's rich form): the inputs as pasteCells
     // takes them, then each cell's format and runs, in one undo step. A null
@@ -132,6 +137,7 @@ public:
     void sortRange(const CalcEng::CellRange &range, qint32 keyColumn, bool ascending,
                    bool headerRow);
     void mergeCells(const CalcEng::CellRange &range);
+    void mergeAreas(const QList<CalcEng::CellRange> &, bool merge);
     void unmergeCells(const CalcEng::CellAddr &anchor);
     void setColumnWidths(const QList<qint32> &columns, qreal px);
     void setRowHeights(const QList<qint32> &rows, qreal px);

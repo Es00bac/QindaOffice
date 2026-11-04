@@ -7,6 +7,8 @@
 #include "calc_cell_styles.h"
 #include "calc_format_internal.h"
 #include "calc_host.h"
+#include "calc_editing.h"
+#include "calc_format_plan.h"
 #include "number_format.h"
 #include "number_format_catalog.h"
 #include "style_edit.h"
@@ -340,8 +342,9 @@ void CalcFormatCells::changeDecimals(int step)
     // Each cell moves its own number of decimals one place: a General cell starts from the
     // places its number shows, a code Excel's categories write is rewritten, any other code has
     // the places of its first number pattern changed.
-    const Sheet &sheet = m_host->sheet();
-    const auto edit = [&sheet, step](CellStyle *style, qint32 row, qint32 col) {
+    CellFormatEdit edit;
+    edit.usesCellValues = true;
+    edit.style = [step](const Sheet &sheet, CellStyle *style, qint32 row, qint32 col) {
         const QString code = style->numberFormat;
         if (code.compare(QLatin1String("General"), Qt::CaseInsensitive) == 0 || code.isEmpty()) {
             int places = 0;
@@ -381,7 +384,7 @@ void CalcFormatCells::changeDecimals(int step)
         }
         style->numberFormat = next;
     };
-    m_host->m_document->editFormats(m_host->selection(), lineKind(), edit,
+    m_host->m_document->editCellFormats(m_host->m_editing->areas(), lineKind(), edit,
                                     step > 0 ? tr("Increase decimal") : tr("Decrease decimal"));
     m_host->refreshGrid();
     m_host->syncFromCursor();
@@ -392,7 +395,8 @@ void CalcFormatCells::changeFontSize(int step)
 {
     // Excel steps through its size list; a cell with no size starts from the Normal font's 11.
     static const double sizes[] = {8, 9, 10, 10.5, 11, 12, 14, 16, 18, 20, 22, 24, 26, 28, 36, 48, 72};
-    const auto edit = [step](CellStyle *style, qint32, qint32) {
+    CellFormatEdit edit;
+    edit.style = [step](const Sheet &, CellStyle *style, qint32, qint32) {
         const double current = style->fontSize > 0 ? style->fontSize : 11.0;
         double next = current;
         if (step > 0) {
@@ -415,7 +419,7 @@ void CalcFormatCells::changeFontSize(int step)
         }
         style->fontSize = next;
     };
-    m_host->m_document->editFormats(m_host->selection(), lineKind(), edit,
+    m_host->m_document->editCellFormats(m_host->m_editing->areas(), lineKind(), edit,
                                     step > 0 ? tr("Increase font size") : tr("Decrease font size"));
     m_host->refreshGrid();
     m_host->syncFromCursor();

@@ -7922,3 +7922,58 @@ coverage. Active-only `editFormats`, named-style and tab-color routes still need
 propagation/permission work. Grouped/cross-workbook clipboard Cut, sparse/filtered/
 whole-line transfers, protected insertion edge comparisons, selection fidelity
 and the remaining Excel milestones stay open.
+
+
+## M106/M107 Grouped formatting and sparse export gates (D-148)
+
+Validated on qinda, 2026-11-04, on `feat/xl-review`. The actual configured
+`MAKEOPTS` was read as `-j24 -l24` and left unchanged. Dev builds used plain
+`cmake --build --preset dev --target ...`; tests used `ctest --preset dev -j24
+--test-load 24 --output-on-failure`, offscreen Qt and software Quick rendering.
+No model workers, installations or live-session application launches ran.
+
+**15 targeted suites passed across the final runs:**
+
+- `/tmp/qindacalc-sparse-io-gates.log`: **5/5** — `tst_calc_io_sparse`,
+  `tst_calc_io`, `tst_calc_io_styles`, `tst_calc_io_styles_m107`,
+  `tst_calc_io_format`. The new sparse edge test completed in **3.67 seconds**,
+  including two schema-validated saves/reopens with A1 and XFD1048576. It checks
+  ordered rows/cells, span boundaries at rows 16/17, explicit blank-cell styles,
+  a row carrying only format/height, and retained row defaults.
+- `/tmp/qindacalc-group-format-final-gates.log`: the nine existing UI suites
+  passed — `tst_calc_format_dialog_ui`, `tst_calc_format_number_ui`,
+  `tst_calc_styles_ui`, `tst_calc_format_ui`, `tst_calc_format_data_ui`,
+  `tst_calc_group_transactions`, `tst_calc_group_ui`, `tst_calc_ui`,
+  `tst_calc_menu_export`. The new suite initially expected an empty default
+  number-format label after Undo; the model's canonical label is `General`.
+  Only that test expectation changed after this run.
+- `/tmp/qindacalc-group-format-new-gates.log`: corrected
+  `tst_calc_group_formats` passed in full (**1/1 suite**, 18 QtTest results).
+  It covers later-sheet protection/expansion refusals without changes/history,
+  a combined fields/borders/merge dialog across two areas and two sheets,
+  Unmerge enabled for a merge only on another selected sheet, per-sheet decimal
+  values, overlap adjustments applied once, sparse whole-sheet defaults,
+  two schema-valid saves and a reopen, permitted Font-only styles with retained
+  locks, new/first-use named styles, group tab colours and explicit unselected
+  tab targeting, plus Undo/Redo.
+
+The schema gate used `QQO_OOXML_SCHEMA_DIR=/home/cabewse/scratch/qqo/ecma-xsd`.
+The first stress run exposed QXlsx's known dense row-span scan (D-078). A
+parent-run debugger identified `WorksheetPrivate::calculateSpans` inside the
+writer. That run was stopped; the sparse writer patch then passed the native
+edge gate and the full formatting suite. The build compiles
+`build/dev/qxlsx-patched/xlsxworksheet.cpp`; the upstream submodule is clean.
+A repeated configure completed successfully and preserved the generated compile
+input's timestamp (`/tmp/qindacalc-sparse-reconfigure.log`).
+
+Inspected `M107-group-format-{1280,520}.png` under
+`/home/cabewse/scratch/qqo/xl/review`: the name box lists A1:B1 and C3:D3,
+merged cells show bold 1.25 and 4.00 with top borders, both grouped tabs are
+marked, and the third sheet remains separate. At 520 px the toolbar wraps and
+its commands remain visible; the two selected ranges and formula bar stay
+usable. QML object names, action IDs and structural fixtures did not change.
+
+Format Painter and Default Width still have active-only application paths.
+Large sparse borders, mixed row/column selection details, merge overwrite/
+conflict behavior and exact native mixed-value/protected-style comparisons
+remain open along with the other Excel parity milestones.

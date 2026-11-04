@@ -11,6 +11,7 @@
 #include "standard_actions.h"
 
 #include "filter_apply.h"
+#include "range_math.h"
 #include "sheet.h"
 
 #include <QKeySequence>
@@ -75,12 +76,12 @@ void CalcHost::createStructureActions()
             });
     connect(make(ActionId::kCalcMergeCells, tr("&Merge Cells"), {}, "combine"), &ActionEntry::triggered,
             this, [this] {
-                m_document->mergeCells(selection());
+                m_document->mergeAreas(m_editing->areas(), true);
                 refreshGrid();
             });
     connect(make(ActionId::kCalcUnmergeCells, tr("&Unmerge Cells"), {}, "split"), &ActionEntry::triggered,
             this, [this] {
-                m_document->unmergeCells(cursor());
+                m_document->mergeAreas(m_editing->areas(), false);
                 refreshGrid();
             });
     ActionEntry *wrap = make(ActionId::kCalcWrapText, tr("Wrap &Text"), {}, "wrap-text");
@@ -246,8 +247,18 @@ void CalcHost::syncStructureFromCursor()
     const CellStyle *style = wb->style(current.styleIdAt(at));
     Quick::ActionModel *model = actions();
     model->setChecked(QString::fromLatin1(ActionId::kCalcWrapText), style != nullptr && style->wrap);
-    model->setEnabled(QString::fromLatin1(ActionId::kCalcUnmergeCells), current.mergeCovering(at) != nullptr);
-    model->setEnabled(QString::fromLatin1(ActionId::kCalcMergeCells), selection().cellCount() > 1);
+    const auto areas = m_editing->areas();
+    auto targets = m_document->groupedSheets();
+    if (!targets.contains(active)) targets = {active};
+    bool canMerge = false, canUnmerge = false;
+    for (const auto &area : areas) {
+        canMerge |= area.cellCount() > 1;
+        for (const auto index : targets)
+            for (const auto &merge : wb->sheetAt(index).merges())
+                canUnmerge |= rangesOverlap(merge, area);
+    }
+    model->setEnabled(QString::fromLatin1(ActionId::kCalcUnmergeCells), canUnmerge);
+    model->setEnabled(QString::fromLatin1(ActionId::kCalcMergeCells), canMerge);
     const CellAddr frozen = m_grid != nullptr ? m_grid->frozen() : CellAddr{0, 0};
     model->setChecked(QString::fromLatin1(ActionId::kCalcFreezePanes), frozen.row > 0 || frozen.col > 0);
     model->setEnabled(QString::fromLatin1(ActionId::kCalcSheetDelete), wb->sheetCount() > 1);

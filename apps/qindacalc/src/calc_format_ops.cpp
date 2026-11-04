@@ -8,6 +8,7 @@
 
 #include "calc_undo.h"
 #include "calc_edit_plan.h"
+#include "calc_format_plan.h"
 
 #include "sheet.h"
 #include "table_edit.h"
@@ -37,6 +38,8 @@ void setDiagonal(CellBorders *borders, bool up, const BorderEdge &edge)
         borders->diagonal = BorderEdge();
     }
 }
+
+} // namespace
 
 void bordersOnSheet(Workbook &book, qint32 index, const CellRange &range, const BorderPlan &plan)
 {
@@ -90,8 +93,6 @@ void bordersOnSheet(Workbook &book, qint32 index, const CellRange &range, const 
     }
 }
 
-} // namespace
-
 void SpreadsheetDocument::applyBorders(const CellRange &range, const BorderPlan &plan, const QString &undoText)
 {
     applyBordersAreas({range}, plan, undoText);
@@ -99,30 +100,25 @@ void SpreadsheetDocument::applyBorders(const CellRange &range, const BorderPlan 
 
 void SpreadsheetDocument::applyBordersAreas(const QList<CellRange> &areas, const BorderPlan &borders, const QString &undoText)
 {
-    if (areas.isEmpty()) return;
-    for (const auto &area : areas) if (!area.isValid() || area.bottomRight.row >= Sheet::kMaxRows || area.bottomRight.col >= Sheet::kMaxCols) return;
-    WorkbookEditPlan plan;
-    for (const auto index : editingSheets()) {
-        plan.checks.append([index](const Workbook &book) { return protectedActionRefusal(book, index, book.sheetAt(index).protection().formatCells, QObject::tr("format cells")); });
-        plan.writes.append([index, areas, borders](Workbook &book) {
-            for (const auto &area : areas) bordersOnSheet(book, index, area, borders);
-            return true;
-        });
-    }
-    commitEditPlan(plan, undoText);
+    CellFormatEdit edit;
+    edit.borders = borders;
+    editCellFormats(areas, LineKind::Cells, edit, undoText);
 }
 
 void SpreadsheetDocument::setSheetTabColor(qint32 index, const std::optional<StyleColor> &color)
 {
-    if (index < 0 || index >= m_workbook.sheetCount() || m_workbook.sheetAt(index).tabColor() == color) {
-        return;
-    }
-    const WorkbookSnapshot before = takeSnapshot(m_workbook, m_activeSheet);
-    m_workbook.sheetAt(index).setTabColor(color);
-    pushUndo(before, color.has_value() ? tr("Tab colour") : tr("Clear tab colour"));
-    setDirty(true);
-    emit contentChanged();
-    emit structureChanged(); // the tabs repaint
+    if (index < 0 || index >= m_workbook.sheetCount()) return;
+    const auto targets = groupedSheets().contains(index) ? editingSheets() : QList<qint32>{index};
+    WorkbookEditPlan plan;
+    plan.checks.append([](const Workbook &book) {
+        return book.protection.lockStructure ? QObject::tr("Unprotect the workbook before changing sheet tab colours.") : QString();
+    });
+    for (const auto target : targets) plan.writes.append([target, color](Workbook &book) {
+        if (book.sheetAt(target).tabColor() == color) return false;
+        book.sheetAt(target).setTabColor(color);
+        return true;
+    });
+    commitEditPlan(plan, color ? tr("Tab colour") : tr("Clear tab colour"));
 }
 
 RichTextPtr SpreadsheetDocument::richTextAt(const CellAddr &addr) const

@@ -65,6 +65,7 @@ qt_standard_project_setup(REQUIRES 6.8)
 # no use to anyone once it is a private implementation detail.
 set(BUILD_SHARED_LIBS OFF)
 add_subdirectory(third_party/QXlsx/QXlsx EXCLUDE_FROM_ALL)
+include(cmake/qxlsx_sparse.cmake)
 
 # Strict warnings are opt-in (QQO_STRICT_WARNINGS=ON in the dev preset) and are
 # applied per first-party target via qqo_set_strict_warnings(); vendored
