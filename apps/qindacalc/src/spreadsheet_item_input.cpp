@@ -8,6 +8,7 @@
 
 #include "spreadsheet_document.h"
 
+#include "filter_apply.h"
 #include "sheet.h"
 
 #include <QCursor>
@@ -71,34 +72,44 @@ qint32 SpreadsheetItem::rowBoundaryAt(qreal y) const
 
 qint32 SpreadsheetItem::filterButtonAt(const QPointF &gridPos) const
 {
+    const CellAddr cell = filterButtonCellAt(gridPos);
+    return cell.isValid() ? cell.col : -1;
+}
+
+CellAddr SpreadsheetItem::filterButtonCellAt(const QPointF &gridPos) const
+{
     const Sheet *sheet = activeSheet();
     if (sheet == nullptr) {
-        return -1;
+        return {};
     }
-    const AutoFilter &filter = sheet->autoFilter();
-    if (!filter.active || !filter.range.isValid()) {
-        return -1;
-    }
-    for (const Band &rowBand : visibleRowBands()) {
-        if (rowBand.index != filter.range.topLeft.row) {
-            continue;
-        }
-        if (gridPos.y() < rowBand.pos || gridPos.y() > rowBand.pos + rowBand.size) {
-            return -1;
-        }
-        for (const Band &colBand : visibleColumnBands()) {
-            if (colBand.index < filter.range.topLeft.col
-                || colBand.index > filter.range.bottomRight.col) {
+    // The sheet's filter and each table's: a button sits at the right edge of
+    // a header cell, unless its column hides the button.
+    for (const FilterView &view : filterViews(*sheet)) {
+        const AutoFilter criteria = filterOf(*sheet, view);
+        for (const Band &rowBand : visibleRowBands()) {
+            if (rowBand.index != view.range.topLeft.row) {
                 continue;
             }
-            const qreal right = colBand.pos + colBand.size;
-            if (gridPos.x() >= right - kFilterButtonPx && gridPos.x() <= right) {
-                return colBand.index;
+            if (gridPos.y() < rowBand.pos || gridPos.y() > rowBand.pos + rowBand.size) {
+                break;
             }
+            for (const Band &colBand : visibleColumnBands()) {
+                if (colBand.index < view.range.topLeft.col || colBand.index > view.range.bottomRight.col) {
+                    continue;
+                }
+                const FilterColumn *column = criteria.column(colBand.index);
+                if (column != nullptr && !column->showButton) {
+                    continue;
+                }
+                const qreal right = colBand.pos + colBand.size;
+                if (gridPos.x() >= right - kFilterButtonPx && gridPos.x() <= right) {
+                    return {rowBand.index, colBand.index};
+                }
+            }
+            break;
         }
-        return -1;
     }
-    return -1;
+    return {};
 }
 
 void SpreadsheetItem::mousePressEvent(QMouseEvent *event)
@@ -163,9 +174,9 @@ void SpreadsheetItem::mousePressEvent(QMouseEvent *event)
     // The filter dropdown sits inside a header cell: test it before the
     // cell under it takes the click.
     if (event->button() == Qt::LeftButton && !m_readOnly) {
-        const qint32 filterColumn = filterButtonAt(gridPos);
-        if (filterColumn >= 0) {
-            emit filterButtonClicked(filterColumn, pos.x(), pos.y());
+        const CellAddr filterCell = filterButtonCellAt(gridPos);
+        if (filterCell.isValid()) {
+            emit filterButtonClicked(int(filterCell.row), int(filterCell.col), pos.x(), pos.y());
             return;
         }
     }

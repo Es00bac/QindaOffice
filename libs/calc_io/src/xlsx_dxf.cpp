@@ -204,6 +204,30 @@ int DxfTable::idFor(const CondFormatRule &rule)
     return int(m_source.size() + index);
 }
 
+int DxfTable::idForColor(const std::optional<Rgb> &color, bool fill, int sourceId)
+{
+    if (color.has_value()) {
+        CondFormatRule rule;
+        rule.dxfId = sourceId;
+        (fill ? rule.format.background : rule.format.foreground) = color;
+        return idFor(rule);
+    }
+    // "No Fill" / "Automatic" are dxfs of their own, as Excel writes them.
+    if (sourceId >= 0 && sourceId < m_source.size() && !decodeDxf(m_source.at(sourceId), m_palette).background.has_value()
+        && !decodeDxf(m_source.at(sourceId), m_palette).foreground.has_value()) {
+        return sourceId;
+    }
+    const QByteArray xml = fill ? QByteArrayLiteral("<dxf><fill><patternFill patternType=\"none\"><bgColor auto=\"1\"/></patternFill></fill></dxf>")
+                                : QByteArrayLiteral("<dxf><font><color auto=\"1\"/></font></dxf>");
+    qsizetype index = m_added.indexOf(xml);
+    if (index < 0) {
+        m_added.append(xml);
+        m_addedFormats.append(CondFormat{});
+        index = m_added.size() - 1;
+    }
+    return int(m_source.size() + index);
+}
+
 QByteArray DxfTable::xml() const
 {
     if (m_source.isEmpty() && m_added.isEmpty()) {

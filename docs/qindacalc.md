@@ -522,6 +522,143 @@ workbook without links.
 - External references in conditional formats, validations and charts are
   not evaluated.
 
+## M108 data tools
+
+M108 / D-125 adds the Data-tab tools QindaCalc lacked. The engine is Qt Core
+only (`libs/calc_engine`), interchange is `libs/calc_io`, the dialogs are in
+`apps/qindacalc` (`CalcDataDialogs.qml` seats them; `CalcAnalysis` and
+`CalcQueries` are the host objects of the last two groups).
+
+### Sort
+
+Data ▸ Sort (and Home ▸ Sort & Filter ▸ Custom Sort) opens Excel's dialog:
+levels (Add, Delete, Copy, Move Up and Down, at most 64), each on a Column
+(a Row when sorting left to right), sorted on Cell Values, Cell Color, Font
+Color or Conditional Formatting Icon, in an Order — A to Z / Z to A (smallest
+to largest, oldest to newest for numbers and dates), a custom list, or a
+colour or icon On Top / On Bottom — with My data has headers and Options
+(case sensitive, top to bottom or left to right). `sortWorkbookRange`
+(`sort_range.h`) sorts stably and moves, with each row, its values, formulas
+(relative references follow the row), formats, notes, hyperlinks, merged
+cells, and the conditional-format and validation ranges. One undo step. A
+table's or sheet filter's `sortState` is modelled, read and written
+(`filter_model.h`, `xlsx_read_filter.cpp`).
+
+AGENT-CONTRACT: the built-in custom lists (days, months, full and short) come
+from `sortOrderLists()` (`sort_lists.cpp`); M106's custom-list store
+(`custom_lists.*`) plugs in there. Nothing else keeps a second store.
+
+### AutoFilter and Advanced Filter
+
+The header dropdown is Excel's: Sort A to Z / Z to A / by Color, Clear Filter
+From "<column>", Filter by Color (cell colour, font colour, conditional-format
+icon), Text / Number / Date Filters (Equals … Between, Top 10, Above and Below
+Average, the date periods Tomorrow … Year to Date and All Dates in the Period
+▸ quarters and months), the Custom AutoFilter dialog (two conditions, And / Or,
+`?` and `*`), and the checklist with a Search box (dates grouped Year ▸ Month
+▸ Day). The status bar shows "N of M records found". Data ▸ Clear and Reapply
+are commands; Advanced Filter takes a criteria range (AND across a row, OR
+down rows; operators, wildcards, formula criteria), filters in place or copies
+to another location, unique records only, and defines `_FilterDatabase`,
+`Criteria` and `Extract` as Excel does.
+
+AGENT-NOTE: filtering is MATERIALIZED, as in Excel. Applying a filter marks
+rows (`LineOutline::filtered`), so a typed value does not re-filter a row and
+Reapply is a command. Rows hidden by a filter and rows hidden by hand are
+different marks; clearing a filter shows only the first.
+
+`<autoFilter>` is read and written in full for sheets and tables (filters with
+blank and dateGroupItem, customFilters, top10, dynamicFilter with its val and
+maxVal, colorFilter on a dxf, iconFilter, hiddenButton), with `sortState`,
+surviving structural edits.
+
+### Subtotal and Auto Outline
+
+Data ▸ Subtotal inserts, at each change in a column, a row labelled
+"<value> Total" (Count, Average …) holding `SUBTOTAL(function, range)` under
+each chosen column, and a Grand row; Replace current subtotals, Page break
+between groups, Summary below data, Remove All. Detail rows are outline level
+2, subtotal rows 1, the grand row 0. Data ▸ Group ▸ Auto Outline reads the
+formulas (a row that adds up the rows just above it, or below with summary
+rows above, and likewise for columns), Ungroup ▸ Clear Outline removes them,
+Outline Settings sets the summary rows and columns.
+
+### Forecast Sheet
+
+Data ▸ Forecast Sheet previews the history and the forecast (line or column)
+from the real numbers and creates, before the source sheet, a table of the
+timeline, the values, `FORECAST.ETS`, and the lower and upper
+`FORECAST.ETS.CONFINT` bounds, optionally the seven `FORECAST.ETS.STAT`
+statistics, with a chart appended to the workbook's chart list. Options:
+Forecast Start, Confidence Interval, Seasonality (detected or set), Timeline
+and Values ranges, Fill Missing Points (interpolation or zeros), Aggregate
+Duplicates. The timeline needs a constant step (numbers, days, whole months on
+a day or at the month end, years). Forecast values are the M101 functions',
+which agree with Excel's only where the answer does not depend on the
+optimiser (docs "M101 statistics").
+
+### Analysis ToolPak
+
+Data ▸ Data Analysis lists Excel's nineteen tools; each has its own dialog
+with Excel's labels and writes Excel's tables as STATIC values and labels (the
+ToolPak writes no formulas): Anova (Single Factor, Two-Factor With and Without
+Replication), Correlation, Covariance, Descriptive Statistics, Exponential
+Smoothing, F-Test, Fourier Analysis, Histogram (Pareto, Cumulative
+Percentage), Moving Average, Random Number Generation (Uniform, Normal,
+Bernoulli, Binomial, Poisson, Patterned, Discrete; a seed), Rank and
+Percentile, Regression (residuals, standardized residuals), Sampling
+(periodic, random), the three t-Tests and the z-Test. Output goes to a new
+worksheet or an Output Range; a range that would cover data is refused. The
+distributions and the regression come from the worksheet functions' own
+kernels (`functions/stats_math.h`, `regression_fit.h`), so a tool and the
+function that computes the same quantity agree.
+
+### From Text/CSV, Refresh and Connections
+
+Data ▸ From Text/CSV reads the file the owner chooses, detects File Origin
+(byte-order marks, valid UTF-8, else Windows-1252) and the delimiter, shows
+the first rows typed (numbers, percentages, ISO and M/D/YYYY dates, date-times,
+booleans; a number with a leading zero stays text; a field that starts with
+`=` is text, never a formula) and loads them as a TABLE on a new sheet or at a
+cell. The settings are kept as a legacy text query: `xl/connections.xml`
+holds a `<connection type="6">` with a `<textPr>`, and a `queryTable` part
+hangs from the table part. Refresh and Refresh All (and the Connections
+dialog's Refresh) read the file again and replace the table's rows in one undo
+step; the table grows or shrinks, a renamed column keeps its name, and a
+refresh that would overwrite cells below the table, or meets columns the owner
+added beside it, is refused with the reason and changes nothing.
+Connections ▸ Properties sets the name and description, Refresh data when
+opening the file and Refresh every N minutes; Remove deletes the connection
+and keeps the table and its data.
+
+AGENT-CONTRACT (consent): no file is read except by the owner's action —
+choosing it in the dialog, or Refresh / Refresh All. A workbook opened with
+queries set to refresh on open or every N minutes reads nothing until its
+notice bar is answered Enable; a setting the owner makes in the session counts
+as that answer. `Workbook::textQueries` and `TableSpec::queryId` ride undo
+snapshots and the recovery journal; `WorkbookSource::textConnections` lists the
+connections of the carried package the model took over, so a save drops those
+from the carried `connections.xml` and writes the model's (every other
+connection — Power Query, ODBC, web — stays in the carried copy byte for byte).
+
+### Limits
+
+- Sort: the M106 custom-list store is not wired (see the contract above);
+  "Sort by row of a selection that spans a table and other cells" follows the
+  engine's refusal rules (merged cells of different sizes, arrays).
+- AutoFilter: the right-click Filter ▸ By Selected Cell's Value commands are
+  not added (menu budget, D-125); everything else is on the dropdown.
+- Forecast Sheet: the chart is the existing chart model's line or column chart
+  (M105 replaces that model; the forecast sheet appends a `ChartSpec`).
+- Analysis ToolPak: no chart output (Residual, Line Fit and Normal Probability
+  plots, Histogram, smoothing and moving-average charts) and no New Workbook
+  output; layouts follow Excel's documented tables and could not be compared
+  with Excel itself (D-120). Random numbers repeat for a seed within QindaCalc;
+  Excel's generator is not reproduced.
+- Text/CSV: delimited files only (no fixed width); a text import into a plain
+  range (no table) is carried but not refreshable; there is no background
+  refresh (a refresh runs in the foreground); Power Query is M116.
+
 ## Verification
 
 Synthetic test files contain no owner records. Run the calc_engine,

@@ -296,6 +296,23 @@ inline const char kCalcTableResize[] = "calcTableResizeAction";
 inline const char kCalcPivotCalculatedField[] = "calcPivotCalculatedFieldAction";
 // M103 (D-119): Data ▸ Queries & Connections ▸ Edit Links.
 inline const char kCalcEditLinks[] = "calcEditLinksAction";
+// M108 (D-125): Data ▸ Sort & Filter (Sort…, Clear, Reapply, Advanced), Outline
+// (Subtotal, Auto Outline, Clear Outline, Settings), Forecast, Analysis and
+// Get & Transform Data (From Text/CSV, Refresh, Connections).
+inline const char kCalcSortCustom[] = "calcSortCustomAction";
+inline const char kCalcFilterClear[] = "calcFilterClearAction";
+inline const char kCalcFilterReapply[] = "calcFilterReapplyAction";
+inline const char kCalcAdvancedFilter[] = "calcAdvancedFilterAction";
+inline const char kCalcSubtotal[] = "calcSubtotalAction";
+inline const char kCalcAutoOutline[] = "calcAutoOutlineAction";
+inline const char kCalcClearOutline[] = "calcClearOutlineAction";
+inline const char kCalcOutlineSettings[] = "calcOutlineSettingsAction";
+inline const char kCalcForecastSheet[] = "calcForecastSheetAction";
+inline const char kCalcDataAnalysis[] = "calcDataAnalysisAction";
+inline const char kCalcFromTextCsv[] = "calcFromTextCsvAction";
+inline const char kCalcRefresh[] = "calcRefreshAction";
+inline const char kCalcRefreshAll[] = "calcRefreshAllAction";
+inline const char kCalcConnections[] = "calcConnectionsAction";
 
 // QindaShow commands.
 inline const char kShowFillColor[] = "showFillColorAction";

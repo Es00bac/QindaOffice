@@ -8,6 +8,7 @@
 #include "custom_view.h"
 #include "external_links.h"
 #include "sheet.h"
+#include "text_query.h"
 
 #include <QDateTime>
 
@@ -83,6 +84,12 @@ struct WorkbookSource {
     // (Sheet::pivots). A save carries one of these only while a PivotTable
     // still names it — one deleted in QindaCalc stays deleted.
     QStringList pivotParts;
+    // M108 (D-125): the ids of the text-query connections of `carried`
+    // (connections.xml) the model took over as Workbook::textQueries. A save
+    // drops them, and the query tables that name them, from the carried copy
+    // and writes the model's queries instead — a connection removed here stays
+    // removed.
+    QList<qint32> textConnections;
     // M78 (D-087): the source package's dxf table (xl/styles.xml <dxf>
     // elements, as written). A save writes them first, unchanged, so kept
     // conditional formats, carried PivotTable formats and formats nobody
@@ -320,6 +327,11 @@ public:
     // Excel's externalLink parts, in the order a formula's [n] counts them:
     // document state, so undo and recovery carry it like the sheets.
     QList<ExternalLink> externalLinks;
+    // ---- text queries (M108, D-125; text_query.h) ----
+    // The legacy text-import connections behind tables made by Data ▸ From
+    // Text/CSV (and read from files that have them): document state, so undo
+    // and recovery carry it like the sheets.
+    QList<TextQuery> textQueries;
     // EvalHost: a cached external sheet's number, and a name of the other
     // workbook as a reference into it.
     [[nodiscard]] qint32 externalSheetId(qint32 book, const QString &sheet) const override;

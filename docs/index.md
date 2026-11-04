@@ -21,7 +21,10 @@ lists what exists today.
   survey of what QindaCalc lacks next to Excel, how it is verified without
   Excel, milestones M99–M116 and what stays outside the suite.
 - [QindaCalc](qindacalc.md) — M90/D-098: Solver, sparklines, table design,
-  visibility-sensitive totals, calculated pivot fields, date filters and print assets.
+  visibility-sensitive totals, calculated pivot fields, date filters and print assets;
+  M108/D-125 ([data tools](qindacalc.md#m108-data-tools)): Sort dialog, AutoFilter
+  menus, Advanced Filter, Subtotal and outlines, Forecast Sheet, Analysis ToolPak,
+  From Text/CSV with Refresh and Connections.
 - [Word interchange](word-interchange.md) — M60/D-068: QindaWrite's native
   .docx open/save, what maps, what is preserved, layout adjustments, limits;
   M70 formatting, M73 lists, numbering and styles, M77 mail merge,

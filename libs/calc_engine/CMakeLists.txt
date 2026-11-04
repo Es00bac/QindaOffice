@@ -287,3 +287,48 @@ target_sources(calc_engine PRIVATE
     src/sheet_qualifier.h
     src/structure_spans.cpp
 )
+
+# M108 (D-125): Data-tab tools - AutoFilter (the full criteria model, dates,
+# colours, icons, applying and re-applying), the Sort dialog's engine, and
+# what follows in the lane's later groups.
+target_sources(calc_engine PRIVATE
+    src/advanced_filter.cpp
+    src/advanced_filter.h
+    src/auto_outline.cpp
+    src/forecast_preview.cpp
+    src/forecast_sheet.cpp
+    src/forecast_sheet.h
+    src/subtotal.cpp
+    src/text_query.cpp
+    src/text_query_types.cpp
+    src/text_query.h
+    src/text_query_apply.cpp
+    src/toolpak.h
+    src/toolpak_anova.cpp
+    src/toolpak_common.cpp
+    src/toolpak_internal.h
+    src/toolpak_random.cpp
+    src/toolpak_regression.cpp
+    src/toolpak_series.cpp
+    src/toolpak_summary.cpp
+    src/toolpak_tests.cpp
+    src/subtotal.h
+    src/cell_colors.cpp
+    src/cell_colors.h
+    src/filter_apply.cpp
+    src/filter_apply.h
+    src/filter_dates.cpp
+    src/filter_dates.h
+    src/filter_eval.cpp
+    src/filter_eval.h
+    src/filter_items.cpp
+    src/filter_model.h
+    src/filter_structure.cpp
+    src/filter_text.cpp
+    src/filter_text.h
+    src/sort_internal.h
+    src/sort_lists.cpp
+    src/sort_move.cpp
+    src/sort_range.cpp
+    src/sort_range.h
+)

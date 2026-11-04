@@ -10,6 +10,7 @@
 #include "spreadsheet_item.h"
 #include "standard_actions.h"
 
+#include "filter_apply.h"
 #include "sheet.h"
 
 #include <QKeySequence>
@@ -321,17 +322,20 @@ void CalcHost::sortSelection(bool ascending)
         sortPivot(ascending); // inside a PivotTable, Excel sorts its field (M74)
         return;
     }
-    const CellRange block = blockAroundSelection();
+    // M108 (D-125): inside a filter or a table the list is sorted under its
+    // header row.
+    const Sheet &s = sheet();
+    const std::optional<FilterView> view = filterViewContaining(s, cursor());
+    const CellRange block = view.has_value() && selection().cellCount() <= 1 ? view->range : blockAroundSelection();
     if (block.cellCount() < 2) {
         return;
     }
-    const Sheet &s = sheet();
     // Header heuristic: a text cell on top of a numeric column is a label.
     const qint32 key = cursor().col;
     const Cell *first = s.cellAt({block.topLeft.row, key});
     const Cell *second = s.cellAt({block.topLeft.row + 1, key});
-    const bool headerRow = first != nullptr && isText(first->value) && second != nullptr
-        && !isText(second->value);
+    const bool headerRow = (view.has_value() && selection().cellCount() <= 1)
+        || (first != nullptr && isText(first->value) && second != nullptr && !isText(second->value));
     m_document->sortRange(block, key, ascending, headerRow);
     refreshGrid();
 }

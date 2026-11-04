@@ -12,6 +12,7 @@
 
 #include "calc_undo.h"
 
+#include "filter_apply.h"
 #include "sheet.h"
 
 namespace QindaOffice::Apps::QindaCalc {
@@ -62,7 +63,15 @@ void SpreadsheetDocument::setAutoFilter(const CalcEng::AutoFilter &filter)
         return;
     }
     const WorkbookSnapshot before = takeSnapshot(m_workbook, m_activeSheet);
+    // M108 (D-125): a filter hides rows when it is applied; turning it off
+    // shows the rows it hid (a table's own filter is not this filter's).
+    for (const CalcEng::FilterView &view : CalcEng::filterViews(sheet)) {
+        if (!view.table && !filter.active) {
+            CalcEng::showFilteredRows(sheet, view);
+        }
+    }
     sheet.setAutoFilter(filter);
+    CalcEng::applyFilters(m_workbook, m_activeSheet);
     m_workbook.recalcAll(); // Visibility changes SUBTOTAL and AGGREGATE (D-098).
     pushUndo(before, tr("Filter"));
     setDirty(true);

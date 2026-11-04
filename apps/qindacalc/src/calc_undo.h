@@ -79,6 +79,8 @@ struct WorkbookSnapshot {
     // M103 (D-119): the links to other workbooks, with their caches and
     // statuses — Update Values, Change Source and Break Link undo with it.
     QList<CalcEng::ExternalLink> externalLinks;
+    // M108 (D-125): the text queries behind tables from Data ▸ From Text/CSV.
+    QList<CalcEng::TextQuery> textQueries;
     qint32 activeSheet = 0;
 };
 

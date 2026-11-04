@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "xlsx_write_xml.h"
 
+#include "xlsx_filter.h"
 #include "xlsx_text.h"
 
 #include "value.h"
@@ -56,31 +57,7 @@ QByteArray commentsPartXml(const QHash<quint64, CellComment> &comments)
 
 QByteArray autoFilterXml(const AutoFilter &filter)
 {
-    if (!filter.active || !filter.range.isValid()) {
-        return {};
-    }
-    QByteArray xml;
-    QXmlStreamWriter writer(&xml);
-    writer.writeStartElement(QStringLiteral("autoFilter"));
-    writer.writeAttribute(QStringLiteral("ref"),
-                          QStringLiteral("%1:%2").arg(addrText(filter.range.topLeft),
-                                                      addrText(filter.range.bottomRight)));
-    const QList<qint32> cols = filter.allowed.keys();
-    for (const qint32 col : cols) {
-        // colId is relative to the filter range's first column.
-        writer.writeStartElement(QStringLiteral("filterColumn"));
-        writer.writeAttribute(QStringLiteral("colId"),
-                              QString::number(col - filter.range.topLeft.col));
-        writer.writeStartElement(QStringLiteral("filters"));
-        for (const QString &value : filter.allowed.value(col)) {
-            writer.writeEmptyElement(QStringLiteral("filter"));
-            writer.writeAttribute(QStringLiteral("val"), value);
-        }
-        writer.writeEndElement(); // filters
-        writer.writeEndElement(); // filterColumn
-    }
-    writer.writeEndElement(); // autoFilter
-    return xml;
+    return autoFilterXml(filter, nullptr); // xlsx_write_filter.cpp (M108, D-125)
 }
 
 QByteArray tablePartXml(const PatchManifest::TablePart &part, int tableId)
@@ -104,8 +81,21 @@ QByteArray tablePartXml(const PatchManifest::TablePart &part, int tableId)
                           QString::number(table.totalsRow ? 1 : 0));
     writer.writeAttribute(QStringLiteral("totalsRowShown"),
                           QString::number(table.totalsRow ? 1 : 0));
-    // The header's filter buttons: over the header and data rows (M69).
-    if (table.autoFilter && table.headerRow) {
+    // M108 (D-125): a table filled by a text query (xlsx_queries.h). The
+    // connectionId is the model's id here; the carry stage's last pass
+    // renumbers it to the connection's number in connections.xml.
+    if (table.queryId > 0) {
+        writer.writeAttribute(QStringLiteral("tableType"), QStringLiteral("queryTable"));
+        writer.writeAttribute(QStringLiteral("connectionId"), QString::number(table.queryId));
+    }
+    // The header's filter buttons: over the header and data rows (M69), with
+    // the table's criteria and sort state (M108): the post-pass has the
+    // saved <autoFilter> / <sortState> text, spliced in below.
+    static const QByteArray kFilterMarker = QByteArrayLiteral("<autoFilter ref=\"__QQO_FILTER__\"/>");
+    if (!part.autoFilterXml.isEmpty()) {
+        writer.writeEmptyElement(QStringLiteral("autoFilter"));
+        writer.writeAttribute(QStringLiteral("ref"), QStringLiteral("__QQO_FILTER__"));
+    } else if (table.autoFilter && table.headerRow) {
         CellRange filtered = table.range;
         filtered.bottomRight.row -= table.totalsRow ? 1 : 0;
         writer.writeEmptyElement(QStringLiteral("autoFilter"));
@@ -121,6 +111,9 @@ QByteArray tablePartXml(const PatchManifest::TablePart &part, int tableId)
         writer.writeAttribute(QStringLiteral("id"), QString::number(i + 1));
         writer.writeAttribute(QStringLiteral("name"),
                               table.columnNames.value(i, QStringLiteral("Column%1").arg(i + 1)));
+        if (table.queryId > 0 && i < part.queryFields) {
+            writer.writeAttribute(QStringLiteral("queryTableFieldId"), QString::number(i + 1));
+        }
         if (!column.totalsLabel.isEmpty()) {
             writer.writeAttribute(QStringLiteral("totalsRowLabel"), column.totalsLabel);
         }
@@ -150,6 +143,9 @@ QByteArray tablePartXml(const PatchManifest::TablePart &part, int tableId)
     writer.writeEndElement(); // tableStyleInfo
     writer.writeEndElement(); // table
     writer.writeEndDocument();
+    if (!part.autoFilterXml.isEmpty()) {
+        xml.replace(kFilterMarker, part.autoFilterXml);
+    }
     return xml;
 }
 

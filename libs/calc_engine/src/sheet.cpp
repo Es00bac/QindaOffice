@@ -149,24 +149,13 @@ const ValidationRule *Sheet::validationAt(const CellAddr &addr) const
 
 QSet<qint32> Sheet::filteredOutRows() const
 {
+    // M108 (D-125): the rows a filter hid are the outline's hidden rows it
+    // marked (filter_apply.h); a filter's criteria are evaluated when they
+    // are applied, never here.
     QSet<qint32> hidden;
-    if (!m_filter.active || !m_filter.range.isValid() || m_filter.allowed.isEmpty()) {
-        return hidden;
-    }
-    // The first row is the header and is never hidden — hiding it would
-    // take the filter's own dropdowns off the screen.
-    for (qint32 row = m_filter.range.topLeft.row + 1; row <= m_filter.range.bottomRight.row;
-         ++row) {
-        for (const auto &[column, allowed] : m_filter.allowed.asKeyValueRange()) {
-            if (column < m_filter.range.topLeft.col || column > m_filter.range.bottomRight.col) {
-                continue;
-            }
-            const Cell *cell = cellAt({row, column});
-            const QString text = cell != nullptr ? toText(cell->value) : QString();
-            if (!allowed.contains(text)) {
-                hidden.insert(row);
-                break;
-            }
+    for (auto it = m_outline.rows.constBegin(); it != m_outline.rows.constEnd(); ++it) {
+        if (it.value().filtered && it.value().hidden) {
+            hidden.insert(it.key());
         }
     }
     return hidden;

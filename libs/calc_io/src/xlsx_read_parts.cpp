@@ -18,53 +18,6 @@
 
 namespace QindaOffice::Calc::IO {
 
-AutoFilter readAutoFilter(const QByteArray &xml)
-{
-    AutoFilter out;
-    QXmlStreamReader reader(xml);
-    while (!reader.atEnd()) {
-        if (reader.readNext() != QXmlStreamReader::StartElement
-            || reader.name() != QLatin1String("autoFilter")) {
-            continue;
-        }
-        const std::optional<CellRange> range =
-            rangeFromText(reader.attributes().value(QLatin1String("ref")).toString());
-        if (!range.has_value()) {
-            continue;
-        }
-        out.range = *range;
-        out.active = true;
-        while (!reader.atEnd()) {
-            const auto token = reader.readNext();
-            if (token == QXmlStreamReader::EndElement && reader.name() == QLatin1String("autoFilter")) {
-                break;
-            }
-            if (token != QXmlStreamReader::StartElement
-                || reader.name() != QLatin1String("filterColumn")) {
-                continue;
-            }
-            // colId is relative to the filter range's first column.
-            const qint32 col = out.range.topLeft.col
-                + reader.attributes().value(QLatin1String("colId")).toInt();
-            QStringList values;
-            while (!reader.atEnd()) {
-                const auto inner = reader.readNext();
-                if (inner == QXmlStreamReader::EndElement
-                    && reader.name() == QLatin1String("filterColumn")) {
-                    break;
-                }
-                if (inner == QXmlStreamReader::StartElement && reader.name() == QLatin1String("filter")) {
-                    values.append(reader.attributes().value(QLatin1String("val")).toString());
-                }
-            }
-            if (!values.isEmpty()) {
-                out.allowed.insert(col, values);
-            }
-        }
-    }
-    return out;
-}
-
 QHash<quint64, CellComment> readComments(QXlsx::ZipReader &zip, const QString &sheetPart)
 {
     QHash<quint64, CellComment> out;
@@ -121,12 +74,11 @@ QHash<quint64, CellComment> readComments(QXlsx::ZipReader &zip, const QString &s
     return out;
 }
 
-// One table part: attributes, columns, style info. Table-scoped filter
-// criteria are NOT read (the sheet's AutoFilter stays singular — D-036);
-// since M69 (D-078) the filter buttons and the calculated column formulas
-// are (the totals row is the cells' business: calc_io derives its part
-// attributes from them on save).
-TableSpec readTablePart(const QByteArray &xml)
+// One table part: attributes, columns, style info. Since M69 (D-078) the
+// filter buttons and the calculated column formulas are read (the totals row
+// is the cells' business: calc_io derives its part attributes from them on
+// save); since M108 (D-125) the table's own filter criteria and sort state.
+TableSpec readTablePart(const QByteArray &xml, const FilterReadContext &context)
 {
     TableSpec table;
     table.autoFilter = false; // a part without <autoFilter> shows no buttons
@@ -157,6 +109,16 @@ TableSpec readTablePart(const QByteArray &xml)
             table.calculatedColumns.last() = formulaFromFile(reader.readElementText().trimmed(), table.name);
         } else if (name == QLatin1String("autoFilter")) {
             table.autoFilter = true;
+            // M108 (D-125): the table's criteria and sort state; the ref is
+            // the table's own range, so only the columns and the sort stay.
+            const AutoFilter filter = readAutoFilterElement(reader, context);
+            table.filter.columns = filter.columns;
+            table.filter.sortState = filter.sortState;
+        } else if (name == QLatin1String("sortState") && !table.filter.sortState.has_value()) {
+            const SortState state = readSortStateElement(reader, context);
+            if (state.ref.isValid() && !state.conditions.isEmpty()) {
+                table.filter.sortState = state;
+            }
         } else if (name == QLatin1String("tableStyleInfo")) {
             const auto attributes = reader.attributes();
             table.styleName = attributes.value(QLatin1String("name")).toString();
@@ -168,6 +130,11 @@ TableSpec readTablePart(const QByteArray &xml)
 }
 
 QList<TableSpec> readTables(QXlsx::ZipReader &zip, const QString &sheetPart)
+{
+    return readTables(zip, sheetPart, FilterReadContext{});
+}
+
+QList<TableSpec> readTables(QXlsx::ZipReader &zip, const QString &sheetPart, const FilterReadContext &context)
 {
     QList<TableSpec> out;
     const int slash = sheetPart.lastIndexOf(QLatin1Char('/'));
@@ -184,7 +151,7 @@ QList<TableSpec> readTables(QXlsx::ZipReader &zip, const QString &sheetPart)
         if (xml.isEmpty()) {
             continue;
         }
-        TableSpec table = readTablePart(xml);
+        TableSpec table = readTablePart(xml, context);
         table.sourcePart = part; // query tables travel with it (M66)
         if (!table.name.isEmpty() && table.range.isValid()) {
             out.append(table);

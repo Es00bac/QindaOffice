@@ -297,8 +297,10 @@ signals:
     // A header drag finished: the host applies it as one undo step.
     void columnWidthChanged(int col, qreal px);
     void rowHeightChanged(int row, qreal px);
-    // The autofilter dropdown in a header cell was clicked (item coords).
-    void filterButtonClicked(int column, qreal x, qreal y);
+    // The autofilter dropdown in a header cell was clicked (item coords): the
+    // header cell is (row, column) — a table's filter sits in its own header
+    // row (M108, D-125).
+    void filterButtonClicked(int row, int column, qreal x, qreal y);
     // M66: Ctrl+click on a cell with a link; the outline gutter's level
     // buttons and +/- buttons (the host changes the document).
     void linkActivated(int row, int col);
@@ -377,6 +379,9 @@ private:
     [[nodiscard]] qint32 columnBoundaryAt(qreal x) const;
     [[nodiscard]] qint32 rowBoundaryAt(qreal y) const;
     [[nodiscard]] qint32 filterButtonAt(const QPointF &gridPos) const;
+    // The header cell whose dropdown button is at `gridPos` — of the sheet's
+    // filter or a table's — or an invalid address.
+    [[nodiscard]] CalcEng::CellAddr filterButtonCellAt(const QPointF &gridPos) const;
     [[nodiscard]] const CalcEng::Sheet *activeSheet() const;
     // Decoded pictures, keyed by their shared bytes. The entry keeps the
     // byte array alive, so an address can never be recycled under a stale

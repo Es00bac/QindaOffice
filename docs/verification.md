@@ -622,6 +622,89 @@ the alignment commands from the panel and the sheet-tab context menu; look at
 a bordered, indented and rotated sheet on the dark and light themes at
 comfortable density.
 
+## M108 Calc data tool gates (D-125)
+
+Qualified on 2026-11-03 in worktree `QindaOffice-xl-data` (branch `feat/xl-data`,
+based on `int/excel-parity`) with the `dev` preset (`-O0`, ccache), every build
+`cmake --build --preset dev --target … -- -j24 -l24` (the configured
+`MAKEOPTS`, nothing reduced), `QQO_OOXML_SCHEMA_DIR=/home/cabewse/scratch/qqo/ecma-xsd`
+and LibreOffice headless. No software was installed, no live desktop app was
+launched, and no Excel was involved: every package is built by hand in the
+tests the way Excel writes it (`excel_package.h`).
+
+- **115/115** CTest targets (`ctest --preset dev -R 'tst_calc|calc_agent_process'
+  -j24`), all green. New: engine `tst_calc_sort` (18 cases), `tst_calc_filter` and
+  `tst_calc_filter_state` (9 + 10 cases), `tst_calc_advanced_filter` (9 cases),
+  `tst_calc_subtotal` (11 cases), `tst_calc_forecast_sheet` (9 cases), `tst_calc_toolpak`
+  and `tst_calc_toolpak_tables` (6 + 8 cases), `tst_calc_text_query` (12 cases); calc_io
+  `tst_calc_io_filter` (6 cases) and `tst_calc_io_queries` (6 cases); the real window
+  `tst_calc_data_ui` (8 cases) and `tst_calc_analysis_ui` (7 cases) — QtTest
+  cases, not counting initTestCase and cleanupTestCase (119 new in all). The
+  115 are 50 calc_engine, 36 calc_io, 28 QindaCalc UI and `calc_agent_process`;
+  the calc_io consumers are listed under the corpus.
+- **Hand-worked and published results** the ToolPak tests cite: three groups of
+  six (SSB 84, SSW 68, F 9.2647, F crit 3.6823), a 3x3 table (SSR 14, SSC 38,
+  SSE 10), Anscombe's quartet I (r 0.8164205), Student's sleep data from R
+  (paired t -4.0621 on 9 df, p 0.002833; pooled t -1.8608 on 18 df, p 0.07919;
+  Welch p 0.07939; F 0.79834), the women's height and mass regression
+  (slope 61.272, intercept -39.062, R² 0.98920, standard errors 1.77592 and
+  2.93800 worked from Sxx, Sxy, Syy), the DFT of 1, 2, 3, 4 (10, -2+2i, -2,
+  -2-2i), and the worksheet functions that compute the same quantity (T.TEST,
+  F.TEST, CORREL, COVARIANCE.P, LINEST, KURT, SKEW, CONFIDENCE.T,
+  PERCENTRANK.INC), which M101 checked against LibreOffice. LibreOffice's own
+  Statistics dialogs have no headless entry point, so they cannot be driven
+  the same way.
+- **Package gates** (calc_io, schema-validated with xmllint): every
+  `<filterColumn>` kind and the `<sortState>` of a sheet, a table and the
+  worksheet read, edited, written and read back equal, a hidden-row sheet,
+  dxf ids that stay untouched, LibreOffice filtering the saved file as a
+  database range; a connection with a `textPr` and a `queryTable` part made
+  here and read back, a hand-built Excel package whose text connection is read
+  into the model while its Power Query connection stays byte for byte through a
+  save, a removed query leaving the file (the connections part with it when it
+  was the only one), LibreOffice re-opening the table with its data.
+- **Public corpus** (`tst_calc_io_corpus` over the Excel-written workbooks vendored
+  with QXlsx, `data03.xlsx` left out as in D-078; 480 here): 480 read, 480
+  written and re-read, **0 cells and 0 formula texts changed**, 0 schema-invalid,
+  271 charts and 48 pictures kept, 47 sheets with print settings unchanged — the
+  same line, count for count, as the integration branch's build (its one
+  workbook whose carried-part count differs is the same there). None of those
+  files holds a table query, so this gates the reader and writer changes (the
+  `<autoFilter>` rewrite and the carry stage), not the new features. The
+  calc_io consumers pass: `tst_docx_graphics`, `tst_plan_output`,
+  `tst_plan_output_m83`, `tst_pptx_charts`, `tst_pptx_chart_combo`,
+  `tst_books_io_reports`, `tst_books_io_orders`, `tst_qindabase_interchange`,
+  `tst_diagram_m87_data` (**9/9**).
+- **Real window**: Sort on two levels in one undo step; the AutoFilter
+  dropdown's checklist with Search, Custom AutoFilter, Top 10, Clear and
+  Reapply with the "N of M records found" status; Advanced Filter and its
+  refusal; Subtotal with its outline, the level buttons and Remove All; Auto
+  Outline, Clear Outline and Outline Settings; Forecast Sheet (preview from the
+  real numbers, the new sheet, table, formulas and chart, one undo step); Data
+  Analysis (list, a tool's dialog, new sheet or output range, the refusal over
+  data, a seeded distribution twice); From Text/CSV (detected delimiter and
+  File Origin, typed preview, Load, Refresh All reading the changed file, the
+  missing file said without changing anything); the Connections dialog with
+  Properties and Remove; the consent bar and the every-N-minutes refresh
+  waiting for it; recovery carrying filters, sort state and queries; the Data
+  tab holding every new command at 1280 and 520 px.
+- **Ribbon squeeze, menu export and fixtures**: see the full-suite line above;
+  the desktop validator accepts the Data menu with its 14 new entries, and
+  `qindacalc_{1280,520}.txt` were regenerated deliberately (the diff is the new
+  ribbon groups and the hidden dialogs and notice bar).
+- **41 PNGs** were read with the image viewer and published to the gallery
+  inbox as `M108-*.png`: the Sort, filter menu, Custom AutoFilter, Advanced
+  Filter, Subtotal (and its outline on the sheet), Outline Settings, Forecast
+  Sheet, Data Analysis (list, Regression, Descriptive Statistics and its output
+  sheet), From Text/CSV, Connections and Connection Properties dialogs and the
+  Data tab, at 1280 and 520 px on the dark preset and the light one.
+
+Not covered here: Microsoft Excel itself (not available; the interchange gates
+above are the stand-in), the ToolPak's chart outputs and New Workbook output,
+fixed-width text files, text imports into a plain range (carried, not
+refreshable), the right-click Filter by Selected Cell's Value commands and
+Power Query (M116); see [QindaCalc](qindacalc.md#limits).
+
 ## M103 Calc 3-D and external reference gates (D-119)
 
 Qualified on 2026-11-03 in worktree `QindaOffice-xl-3d` (branch `feat/xl-3d`)

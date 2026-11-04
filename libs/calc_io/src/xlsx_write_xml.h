@@ -16,6 +16,8 @@ namespace QindaOffice::Calc::IO {
 [[nodiscard]] QByteArray commentsPartXml(const QHash<quint64, CellComment> &comments);
 
 // The <autoFilter> element for a sheet's filter model (empty when inactive).
+// M108 (D-125): the full model is xlsx_filter.h's; this one keeps the
+// criteria's dxf ids as read (Custom Views).
 [[nodiscard]] QByteArray autoFilterXml(const AutoFilter &filter);
 
 // One xl/tables/tableN.xml part (id is workbook-wide and assigned by the

@@ -4,6 +4,8 @@
 // the same contract — mutate in place, then reindex and recalculate.
 
 #include "structure.h"
+
+#include "sort_range.h"
 #include "sparkline.h"
 
 #include "chart_spec.h"
@@ -309,92 +311,17 @@ bool insertSheetAt(Workbook &book, qint32 index, const QString &name)
 void sortRange(Workbook &book, qint32 sheet, const CellRange &range, qint32 keyColumn,
                bool ascending, bool headerRow)
 {
-    if (sheet < 0 || sheet >= book.sheetCount() || !range.isValid()) {
-        return;
-    }
-    if (keyColumn < range.topLeft.col || keyColumn > range.bottomRight.col) {
-        return;
-    }
-    const qint32 first = range.topLeft.row + (headerRow ? 1 : 0);
-    if (first >= range.bottomRight.row) {
-        return; // nothing to reorder
-    }
-    Sheet &target = book.sheetAt(sheet);
-
-    QVector<qint32> order;
-    order.reserve(range.bottomRight.row - first + 1);
-    for (qint32 r = first; r <= range.bottomRight.row; ++r) {
-        order.append(r);
-    }
-    const auto keyAt = [&](qint32 row) {
-        const Cell *cell = target.cellAt({row, keyColumn});
-        return cell != nullptr ? cell->value : Value(std::monostate{});
-    };
-    // std::stable_sort so equal keys keep their original order, which is
-    // what makes a second sort on another column behave as a tie-break.
-    std::stable_sort(order.begin(), order.end(), [&](qint32 a, qint32 b) {
-        const Value va = keyAt(a);
-        const Value vb = keyAt(b);
-        // Blanks sort last in BOTH directions: a descending sort that
-        // floated the empty tail to the top would bury the data.
-        const bool ba = isBlank(va);
-        const bool bb = isBlank(vb);
-        if (ba != bb) {
-            return !ba;
-        }
-        if (ba) {
-            return false;
-        }
-        const int cmp = compareValues(va, vb);
-        return ascending ? cmp < 0 : cmp > 0;
-    });
-
-    QHash<quint64, Cell> cells = target.cells();
-    QHash<quint64, qint32> styles = target.styleIds();
-    // Lift the block out first: source and destination rows overlap, so
-    // writing in place would read cells that have already been overwritten.
-    QHash<quint64, Cell> moved;
-    QHash<quint64, qint32> movedStyles;
-    for (int i = 0; i < order.size(); ++i) {
-        const qint32 source = order.at(i);
-        const qint32 destination = first + i;
-        const qint32 delta = destination - source;
-        for (qint32 c = range.topLeft.col; c <= range.bottomRight.col; ++c) {
-            const CellAddr from{source, c};
-            const CellAddr to{destination, c};
-            const auto cell = cells.constFind(from.key());
-            if (cell != cells.constEnd()) {
-                Cell copy = cell.value();
-                if (copy.ast && delta != 0) {
-                    // A formula that travels keeps meaning the same thing
-                    // relative to its new row (absolute axes stay put).
-                    copy.ast = shiftNode(copy.ast, delta, 0);
-                    copy.formula = nodeText(copy.ast);
-                }
-                moved.insert(to.key(), copy);
-            }
-            const auto style = styles.constFind(from.key());
-            if (style != styles.constEnd()) {
-                movedStyles.insert(to.key(), style.value());
-            }
-        }
-    }
-    for (qint32 r = first; r <= range.bottomRight.row; ++r) {
-        for (qint32 c = range.topLeft.col; c <= range.bottomRight.col; ++c) {
-            const quint64 key = CellAddr{r, c}.key();
-            cells.remove(key);
-            styles.remove(key);
-        }
-    }
-    for (const auto &[key, cell] : moved.asKeyValueRange()) {
-        cells.insert(key, cell);
-    }
-    for (const auto &[key, id] : movedStyles.asKeyValueRange()) {
-        styles.insert(key, id);
-    }
-    target.replaceContents(std::move(cells), std::move(styles), target.columnWidths(),
-                           target.rowHeights(), target.merges());
-    book.reindexAll();
+    // M108 (D-125): Sort A to Z / Z to A is a one-level Sort (sort_range.h),
+    // which also moves notes, links, validations and conditional formats and
+    // leaves the rows a filter hid where they are.
+    SortRequest request;
+    request.range = range;
+    request.hasHeader = headerRow;
+    SortLevel level;
+    level.key = keyColumn;
+    level.descending = !ascending;
+    request.levels.append(level);
+    static_cast<void>(sortWorkbookRange(book, sheet, request));
 }
 
 } // namespace QindaOffice::Calc

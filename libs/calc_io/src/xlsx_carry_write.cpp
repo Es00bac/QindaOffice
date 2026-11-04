@@ -6,6 +6,7 @@
 
 #include "xlsx_carry_phases.h"
 #include "xlsx_extlinks.h"
+#include "xlsx_queries.h"
 
 #include <QObject>
 
@@ -17,7 +18,7 @@ bool applyCarry(QHash<QString, QByteArray> *parts, const PatchManifest &manifest
     // M103 (D-119): the external links are written last, from the model,
     // whether or not a package was carried (a link typed here has none).
     if (manifest.source.carried.isEmpty()) {
-        return writeExternalLinks(parts, manifest, nullptr, error);
+        return writeExternalLinks(parts, manifest, nullptr, error) && writeTextQueries(parts, manifest, nullptr, error);
     }
     QString loadError;
     const std::shared_ptr<const Ooxml::Package> source = Ooxml::Package::fromData(manifest.source.carried, &loadError);
@@ -29,7 +30,7 @@ bool applyCarry(QHash<QString, QByteArray> *parts, const PatchManifest &manifest
                                                   "they were not saved (%1).")
                                           .arg(loadError));
         }
-        return writeExternalLinks(parts, manifest, nullptr, error);
+        return writeExternalLinks(parts, manifest, nullptr, error) && writeTextQueries(parts, manifest, nullptr, error);
     }
     Carry::Context ctx(parts, manifest, source);
     Carry::CarryState state;
@@ -48,7 +49,7 @@ bool applyCarry(QHash<QString, QByteArray> *parts, const PatchManifest &manifest
     // The chart sheets' workbook relationships are re-pointed only once
     // flush has written every relationship part it owns (M69).
     return ctx.flush(error) && Carry::finishChartSheets(parts, chartSheets, error)
-        && writeExternalLinks(parts, manifest, source.get(), error);
+        && writeExternalLinks(parts, manifest, source.get(), error) && writeTextQueries(parts, manifest, source.get(), error);
 }
 
 } // namespace QindaOffice::Calc::IO

@@ -11,6 +11,7 @@
 // helpers in xlsx_parts.*.
 
 #include "sheet_rules.h"
+#include "xlsx_filter.h"
 #include "xlsx_style.h"
 
 #include <QHash>
@@ -52,10 +53,13 @@ void readChartSheet(const QString &packagePath, Workbook *wb, qint32 sheetIndex,
 
 // The xlsx_read_parts.cpp readers (called by readSheetExtras).
 [[nodiscard]] AutoFilter readAutoFilter(const QByteArray &xml);
+// M108 (D-125): with the package's dxfs, so colour criteria resolve (xlsx_filter.h).
+[[nodiscard]] AutoFilter readAutoFilter(const QByteArray &xml, const FilterReadContext &context);
 [[nodiscard]] QHash<quint64, CellComment> readComments(QXlsx::ZipReader &zip,
                                                        const QString &sheetPart);
 // Structured tables, resolved through the sheet's rels (table parts).
 [[nodiscard]] QList<TableSpec> readTables(QXlsx::ZipReader &zip, const QString &sheetPart);
+[[nodiscard]] QList<TableSpec> readTables(QXlsx::ZipReader &zip, const QString &sheetPart, const FilterReadContext &context);
 // Sheet view state (frozen pane, selection) from the sheet XML; the page
 // setup is xlsx_print.h's since M78.
 void readSheetViews(const QByteArray &xml, Sheet *sheet);

@@ -26,8 +26,14 @@ struct LineOutline {
     quint8 level = 0; // 0..kMaxOutlineLevel
     bool hidden = false;
     bool collapsed = false;
+    // M108 (D-125): the line is hidden BY A FILTER (an AutoFilter or a table's
+    // filter hid the row). Excel's file keeps no such mark — a filtered row is
+    // simply `hidden` — so the reader sets it for the hidden rows a filter's
+    // criteria exclude. It tells SUBTOTAL(9) and Reapply what the filter hid
+    // from what was hidden by hand; meaningful only while `hidden`.
+    bool filtered = false;
     bool operator==(const LineOutline &) const = default;
-    [[nodiscard]] bool isDefault() const { return level == 0 && !hidden && !collapsed; }
+    [[nodiscard]] bool isDefault() const { return level == 0 && !hidden && !collapsed && !filtered; }
 };
 
 inline constexpr quint8 kMaxOutlineLevel = 7;

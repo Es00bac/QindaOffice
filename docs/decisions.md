@@ -5,6 +5,55 @@ Durable cross-cutting choices, newest first. Each entry: context, decision,
 consequences. For desktop-level architecture see
 `container-wm/docs/wiki/adr/`.
 
+## D-125: The Data-tab tools QindaCalc lacked (M108)
+
+**Date:** 2026-11-03 · **Status:** accepted
+
+**Context.** QindaCalc had a one-key sort, a value-list AutoFilter and none of
+Excel's Sort dialog, filter menus, Advanced Filter, Subtotal, Auto Outline,
+Forecast Sheet, Analysis ToolPak or text import with refresh. The Excel parity
+program ([excel-parity.md](plans/excel-parity.md)) names them as M108.
+
+**Decision.**
+
+1. **Filtering is materialized.** A filter marks rows (`LineOutline::filtered`)
+   when it is applied or reapplied, as Excel does; rows are not re-evaluated
+   per paint or per edit. Reapply is a command, a typed value does not hide a
+   row, an inserted row is visible, and a filter's rows and rows hidden by
+   hand are different marks. This replaces the previous dynamic evaluation of
+   the legacy value list (kept as a shim: `applyFilterValues`). Tests that
+   relied on the dynamic behaviour were updated (`tst_calc_rules`,
+   `tst_calc_aggregate_visibility`).
+2. **One criteria model.** `FilterColumn` (`filter_model.h`) holds every kind
+   Excel's `<filterColumn>` holds, for sheets and tables; `sortState` rides
+   with it. Colour and icon criteria name dxf colours, written through the
+   save's dxf table so untouched colours keep their `dxfId`.
+3. **Sort moves everything a row owns** (`sort_move.cpp`) and has one door for
+   custom lists (`sortOrderLists()`), where M106's store plugs in; no second
+   store is made here.
+4. **The ToolPak writes static values**, as Excel's does, from the worksheet
+   functions' kernels; Forecast Sheet writes `FORECAST.ETS` formulas over its
+   own history. Menu budget: 14 commands joined the Data menu (Sort…, Clear,
+   Reapply, Advanced…, Subtotal…, Auto Outline, Clear Outline, Outline
+   Settings, Forecast Sheet…, Data Analysis…, From Text/CSV…, Refresh, Refresh
+   All, Connections…); every option lives in a dialog and the ribbon.
+5. **Text imports are legacy text queries** — a connection with a `textPr` and
+   a `queryTable` part, tied to a TABLE — because the model can state them
+   exactly and Refresh needs nothing else; Power Query is M116. The model
+   (`Workbook::textQueries`, `TableSpec::queryId`) is the only source of truth:
+   a save drops the text connections the model took over from the carried
+   `connections.xml` (`WorkbookSource::textConnections`) and writes its own, and
+   leaves every other connection byte for byte.
+6. **Consent.** A file is read only by the owner's action. Queries that refresh
+   on open or every N minutes wait for the notice bar's Enable (as the links to
+   other workbooks do, D-119).
+
+**Consequences.** `sheet_rules.h` gained `AutoFilter::columns`/`sortState` and
+`TableSpec::filter`/`queryId`; `Workbook` gained `textQueries`; `LineOutline`
+gained `filtered`. Charts: Forecast Sheet appends a `ChartSpec` and nothing
+more, so M105's chart model replaces it in one place. Open: ToolPak chart
+outputs, fixed-width text, Selected-Cell-Value filter commands.
+
 ## D-120: Office interchange is verified without Microsoft Office
 
 **Date:** 2026-11-03 · **Status:** accepted (owner: "Verifying against Excel

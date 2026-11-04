@@ -15,6 +15,7 @@
 
 #include "parser.h"
 #include "sheet.h"
+#include "sort_range.h"
 #include "structure.h"
 #include "table_edit.h"
 
@@ -132,11 +133,18 @@ void SpreadsheetDocument::sortRange(const CellRange &range, qint32 keyColumn, bo
     if (!range.isValid()) {
         return;
     }
-    const WorkbookSnapshot before = takeSnapshot(m_workbook, m_activeSheet);
-    CalcEng::sortRange(m_workbook, m_activeSheet, range, keyColumn, ascending, headerRow);
-    pushUndo(before, tr("Sort"));
-    setDirty(true);
-    emit contentChanged();
+    // M108 (D-125): a one-level Sort, with Excel's refusals (merged cells of
+    // different sizes, array formulas) said to the user.
+    CalcEng::SortRequest request;
+    request.range = range;
+    request.hasHeader = headerRow;
+    CalcEng::SortLevel level;
+    level.key = keyColumn;
+    level.descending = !ascending;
+    request.levels.append(level);
+    editWorkbook(tr("Sort"), [&request, this](CalcEng::Workbook &book, qint32 *) {
+        return CalcEng::sortWorkbookRange(book, m_activeSheet, request).error;
+    });
 }
 
 void SpreadsheetDocument::mergeCells(const CellRange &range)

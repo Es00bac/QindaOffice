@@ -76,6 +76,11 @@ public:
     // per distinct format) — the source dxf's parts the model does not hold
     // (a number format, borders) kept in it.
     [[nodiscard]] int idFor(const CondFormatRule &rule);
+    // M108 (D-125): the dxf a colour filter or colour sort names — the fill
+    // (`fill`) or the font colour of `color`, nullopt being "No Fill" /
+    // "Automatic" — the source's own dxf `sourceId` while it still holds
+    // that colour.
+    [[nodiscard]] int idForColor(const std::optional<Rgb> &color, bool fill, int sourceId);
     // "<dxfs count="N">…</dxfs>", or empty when the table is empty.
     [[nodiscard]] QByteArray xml() const;
 

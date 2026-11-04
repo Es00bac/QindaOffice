@@ -289,6 +289,16 @@ public:
     bool changeExternalSource(qint32 index, const QString &target, const LinkSource &read, QString *problem);
     // Break Link: the formulas that use the link become their values.
     bool breakExternalLink(qint32 index);
+    // ---- M108 (D-125): the Data-tab tools, calc_data_ops.cpp ----
+    // One undo step around an engine edit of the workbook: `edit` changes the
+    // workbook it is given (and recalculates what it needs) and answers an
+    // error — "" when it is done. An error puts the workbook back as it was
+    // and is reported through editRefused; false is returned. `activeSheet`
+    // is the sheet the edit may move to (set when it adds a sheet).
+    using WorkbookEdit = std::function<QString(CalcEng::Workbook &book, qint32 *activeSheet)>;
+    // With `error` the refusal is handed back instead (a dialog shows it in place).
+    bool editWorkbook(const QString &undoText, const WorkbookEdit &edit, bool sheetsChanged = false,
+                      QString *error = nullptr);
 
     // Undo seam: the command object restores a snapshot through here so
     // dirty/content/structure notifications stay uniform.

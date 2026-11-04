@@ -45,15 +45,22 @@ void readSheetExtras(const QString &packagePath, qint32 sheetIndex, const ThemeP
     if (counts != nullptr) {
         *counts += sheetCounts;
     }
-    const AutoFilter filter = readAutoFilter(xml);
+    // M108 (D-125): every criterion and the sort state; colour criteria name
+    // the package's dxfs.
+    const FilterReadContext filterContext{sourceDxfs, palette};
+    const AutoFilter filter = readAutoFilter(xml, filterContext);
     if (filter.active) {
         sheet->setAutoFilter(filter);
+    } else if (const std::optional<SortState> sort = readSheetSortState(xml, filterContext)) {
+        AutoFilter standalone; // a worksheet-level <sortState>: kept, written back
+        standalone.sortState = sort;
+        sheet->setAutoFilter(standalone);
     }
     const QHash<quint64, CellComment> comments = readComments(zip, parts.at(sheetIndex));
     if (!comments.isEmpty()) {
         sheet->setComments(comments);
     }
-    const QList<TableSpec> tables = readTables(zip, parts.at(sheetIndex));
+    const QList<TableSpec> tables = readTables(zip, parts.at(sheetIndex), filterContext);
     if (!tables.isEmpty()) {
         sheet->setTables(tables);
     }

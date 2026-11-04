@@ -151,3 +151,15 @@ target_link_libraries(calc_io
 
 qqo_set_strict_warnings(calc_io)
 
+
+# M108 (D-125): <autoFilter> and <sortState> in full - every criterion kind
+# and sort condition read and written as Excel spells them.
+target_sources(calc_io PRIVATE
+    src/xlsx_filter.h
+    src/xlsx_read_filter.cpp
+    src/xlsx_write_filter.cpp
+    # M108 (D-125): the legacy text queries (connections.xml textPr + queryTable parts).
+    src/xlsx_queries.h
+    src/xlsx_read_queries.cpp
+    src/xlsx_write_queries.cpp
+)

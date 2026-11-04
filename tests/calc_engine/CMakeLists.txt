@@ -98,3 +98,15 @@ qqo_add_calc_test(tst_calc_style_model)
 # (tst_calc_extlinks).
 qqo_add_calc_test(tst_calc_3d)
 qqo_add_calc_test(tst_calc_extlinks)
+
+# M108 (D-125): Data-tab tools - Sort (levels on values, colours, icons and
+# custom lists; what moves with a row; filtered rows) and AutoFilter.
+qqo_add_calc_test(tst_calc_sort)
+qqo_add_calc_test(tst_calc_filter)
+qqo_add_calc_test(tst_calc_filter_state)
+qqo_add_calc_test(tst_calc_advanced_filter)
+qqo_add_calc_test(tst_calc_subtotal)
+qqo_add_calc_test(tst_calc_forecast_sheet)
+qqo_add_calc_test(tst_calc_toolpak)
+qqo_add_calc_test(tst_calc_toolpak_tables)
+qqo_add_calc_test(tst_calc_text_query)

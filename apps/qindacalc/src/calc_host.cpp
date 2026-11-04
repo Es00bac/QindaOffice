@@ -64,6 +64,7 @@ CalcHost::CalcHost()
     createCondFormatActions(); // every conditional-format command (M78)
     createViewActions();       // Split, New Window, Custom Views (M82)
     createM90Actions();        // Solver, sparklines, table design (M90)
+    createDataM108Actions();   // Sort, filter menus, Subtotal, Forecast, ToolPak, text queries (M108)
     m_links = new CalcLinks(this); // Edit Links (M103, D-119)
     m_links->createActions(actions());
     createAssistant();
@@ -76,6 +77,7 @@ CalcHost::CalcHost()
     insertDataToolMenus();
     insertViewMenus();
     insertM90Menus();
+    insertDataM108Menus();
     m_links->insertMenus(menuTree());
     wireEditCommands();
     // Undo of a sheet insert/delete (or a load) changes the sheet list.
@@ -174,16 +176,10 @@ void CalcHost::wireGrid()
         refreshGrid();
     });
     connect(m_grid, &SpreadsheetItem::contextMenuRequested, this, &CalcHost::contextMenuRequested);
-    connect(m_grid, &SpreadsheetItem::filterButtonClicked, this, [this](int column, qreal x, qreal y) {
-        const AutoFilter filter = sheet().autoFilter();
-        if (!filter.active || !filter.range.isValid()) {
-            return;
-        }
-        const QStringList values = sheet().filterValuesFor(
-            qint32(column), [this](const CellAddr &addr) { return m_document->displayTextAt(addr); });
-        const QStringList allowed =
-            filter.allowed.contains(qint32(column)) ? filter.allowed.value(qint32(column)) : values;
-        emit filterMenuRequested(column, values, allowed, x, y);
+    connect(m_grid, &SpreadsheetItem::filterButtonClicked, this, [this](int row, int column, qreal x, qreal y) {
+        // M108 (D-125): the dropdown's state is built when it opens (calc_host_filter.cpp).
+        m_filterHeaderRow = row;
+        emit filterMenuRequested(column, x, y);
     });
     connect(m_grid, &SpreadsheetItem::zoomChanged, this, [this] { updateSelectionStatus(); });
     // M82: a split bar dragged away (or a sheet with its own split shown).
@@ -212,6 +208,7 @@ void CalcHost::syncFromCursor()
     syncDataToolsFromCursor();  // M78
     syncViewsFromCursor();      // M82
     syncM90FromCursor();        // M90
+    syncDataM108FromCursor();   // M108
     m_links->sync(actions());   // M103: Edit Links needs a link
 }
 
@@ -248,6 +245,7 @@ void CalcHost::documentReplaced()
         showStatusMessage(warnings.join(QLatin1Char(' ')), 15000);
     }
     m_links->documentOpened(); // links to other workbooks: ask before reading any (M103)
+    m_queries->documentOpened(); // text queries that refresh by themselves: ask before reading any (M108)
 }
 
 // ---- sheets --------------------------------------------------------------------
@@ -504,7 +502,7 @@ void CalcHost::updateSelectionStatus()
     }
     const qreal zoom = m_grid != nullptr ? m_grid->zoom() : 1.0;
     summary += tr("   Zoom: %1%").arg(qRound(zoom * 100));
-    setStatusInfo(summary);
+    setStatusInfo(filterStatusText() + summary); // "N of M records found" while filtering (M108)
 }
 
 void CalcHost::applyPreferences()

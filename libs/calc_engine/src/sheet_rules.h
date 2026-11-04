@@ -14,9 +14,11 @@
 // with the rows and columns they cover, exactly as it moves merges.
 
 #include "cell.h"
+#include "filter_model.h"
 #include "value.h"
 
 #include <QHash>
+#include <QMap>
 #include <QStringList>
 
 #include <memory>
@@ -370,9 +372,33 @@ struct KeptRule {
 // entry is unfiltered. Empty `allowed` therefore means "show everything".
 struct AutoFilter {
     CellRange range;
+    // The legacy value checklist (before M108): an absolute column index to
+    // the display texts kept. filter_apply.h reads it as a Values criterion
+    // when `columns` has none for that column; nothing writes it any more.
     QHash<qint32, QStringList> allowed;
     bool active = false;
+    // M108 (D-125): the criteria of every column Excel's <filterColumn>
+    // names — keyed by colId, i.e. relative to range.topLeft.col, as the
+    // file does, so an edit left of the range cannot misplace them — and the
+    // <sortState> of the range. A filter with `active` false and a sortState
+    // is a worksheet-level <sortState> read from a file.
+    QMap<qint32, FilterColumn> columns;
+    std::optional<SortState> sortState;
     bool operator==(const AutoFilter &) const = default;
+
+    // The criteria of the column at absolute index `column`, or nullptr (also
+    // for a column outside the range).
+    [[nodiscard]] const FilterColumn *column(qint32 absoluteColumn) const
+    {
+        const auto it = columns.constFind(absoluteColumn - range.topLeft.col);
+        return it == columns.constEnd() ? nullptr : &it.value();
+    }
+    // Whether the range's header row shows the filtered mark on `column`.
+    [[nodiscard]] bool columnFiltered(qint32 absoluteColumn) const
+    {
+        const FilterColumn *c = column(absoluteColumn);
+        return (c != nullptr && c->isActive()) || allowed.contains(absoluteColumn);
+    }
 };
 
 // --- Cell comments --------------------------------------------------------
@@ -416,6 +442,14 @@ struct TableSpec {
     // missing entries are empty. New rows of the table get it.
     QStringList calculatedColumns;
     bool autoFilter = true; // the header shows Excel's filter buttons (<autoFilter> in the part)
+    // M108 (D-125): the table's own filter criteria and sort state — the
+    // <autoFilter> and <sortState> of the table part. `columns` are keyed by
+    // table column (colId); `range` and `active` are not used (the table's
+    // range, less its totals row, is the filter's).
+    AutoFilter filter;
+    // M108 (D-125): the text query that fills this table (Workbook::
+    // textQueries, text_query.h); 0 for a table the owner builds.
+    qint32 queryId = 0;
     bool operator==(const TableSpec &) const = default;
 };
 

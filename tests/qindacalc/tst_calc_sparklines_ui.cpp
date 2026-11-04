@@ -83,12 +83,19 @@ private slots:
         QCOMPARE(cell(scene, 0, 5, 0), Value(3.0));
         scene.doc->undoStack()->undo();
         QCOMPARE(cell(scene, 0, 5, 0), Value(5.0));
+        // M108 (D-125): setting a filter applies it (Excel marks the rows), and the visible totals follow.
+        // The list sits outside the table: a sheet filter does not share a table's range.
+        type(scene, 10, 0, QStringLiteral("Other"));
+        type(scene, 11, 0, QStringLiteral("2"));
+        type(scene, 12, 0, QStringLiteral("3"));
+        type(scene, 14, 0, QStringLiteral("=SUBTOTAL(109,A12:A13)"));
+        QCOMPARE(cell(scene, 0, 14, 0), Value(5.0));
         AutoFilter filter;
         filter.active = true;
-        filter.range = {{0, 0}, {2, 0}};
+        filter.range = {{10, 0}, {12, 0}};
         filter.allowed.insert(0, {QStringLiteral("2")});
         scene.doc->setAutoFilter(filter);
-        QCOMPARE(cell(scene, 0, 5, 0), Value(2.0));
+        QCOMPARE(cell(scene, 0, 14, 0), Value(2.0));
     }
 };
 CALC_TEST_MAIN(CalcSparklinesUiTest)

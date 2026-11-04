@@ -307,22 +307,6 @@ void CalcHost::toggleFilter(bool on)
     refreshGrid();
 }
 
-void CalcHost::applyFilterValues(int column, const QStringList &kept)
-{
-    AutoFilter filter = sheet().autoFilter();
-    if (!filter.active || !filter.range.isValid()) {
-        return;
-    }
-    const QStringList values = sheet().filterValuesFor(
-        qint32(column), [this](const CellAddr &addr) { return m_document->displayTextAt(addr); });
-    if (kept.size() == values.size()) {
-        // Everything allowed is the same as no filter on this column.
-        filter.allowed.remove(qint32(column));
-    } else {
-        filter.allowed.insert(qint32(column), kept);
-    }
-    m_document->setAutoFilter(filter);
-    refreshGrid();
-}
+// applyFilterValues (the M12 checklist) is calc_host_filter.cpp's since M108 (D-125).
 
 } // namespace QindaOffice::Apps::QindaCalc

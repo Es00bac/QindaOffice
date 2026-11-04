@@ -12,11 +12,13 @@
 #include "xlsx_formula.h"
 #include "xlsx_package.h"
 #include "xlsx_parts.h"
+#include "xlsx_queries.h"
 #include "xlsx_read_cells.h"
 #include "xlsx_read_features.h"
 #include "xlsx_sparklines.h"
 #include "xlsx_carry.h"
 #include "xlsx_read_pivot.h"
+#include "filter_apply.h"
 #include "xlsx_read_xml.h"
 #include "xlsx_rules.h"
 #include "xlsx_style.h"
@@ -429,7 +431,13 @@ bool readXlsxImpl(QXlsx::Document &doc, Workbook *out, const ThemePalette &palet
     // sheet it reads had not been read yet (Summary before Detail — the
     // common layout) recorded no edge for that reference; recalculating over
     // the load-time index ordered such cells by hash order.
+    attachTextQueries(package.has_value() ? &*package : nullptr, out); // M108 (D-125): the text queries behind tables
     out->endBulkLoad();
+    // M108 (D-125): a filtered list's hidden rows are its filter's, so that
+    // clearing the filter shows them (and SUBTOTAL knows them).
+    for (qint32 s = 0; s < out->sheetCount(); ++s) {
+        reconcileFilterFlags(*out, s);
+    }
     // View state that lives outside the sheet parts: the active tab and the
     // _xlnm print names, both from xl/workbook.xml. (QXlsx's activeSheet()
     // is unusable here: the read loop above selects every sheet in turn, so

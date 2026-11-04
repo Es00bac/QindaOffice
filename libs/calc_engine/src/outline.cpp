@@ -159,6 +159,9 @@ void setGroupCollapsed(SheetOutline &outline, OutlineAxis axis, const OutlineGro
     }
     for (qint32 i = group.first; i <= group.last; ++i) {
         LineOutline line = outline.line(axis, i);
+        if (line.filtered) {
+            continue; // a row a filter hid stays hidden whatever the group does (M108)
+        }
         line.hidden = collapse || std::any_of(keepHidden.cbegin(), keepHidden.cend(), [i](const OutlineGroup &inner) {
                           return i >= inner.first && i <= inner.last;
                       });
@@ -176,7 +179,7 @@ void showOutlineLevel(SheetOutline &outline, OutlineAxis axis, int level)
     const QList<OutlineGroup> groups = outlineGroups(outline, axis);
     QMap<qint32, LineOutline> &lines = outline.lines(axis);
     for (auto it = lines.begin(); it != lines.end(); ++it) {
-        if (it.value().level > 0) {
+        if (it.value().level > 0 && !it.value().filtered) {
             it.value().hidden = it.value().level >= level;
         }
     }
@@ -203,6 +206,9 @@ void setLinesHidden(SheetOutline &outline, OutlineAxis axis, qint32 first, qint3
     for (qint32 i = std::max<qint32>(0, first); i <= last; ++i) {
         LineOutline line = outline.line(axis, i);
         line.hidden = hidden;
+        if (!hidden) {
+            line.filtered = false; // shown by hand: no longer the filter's (M108)
+        }
         outline.setLine(axis, i, line);
     }
 }

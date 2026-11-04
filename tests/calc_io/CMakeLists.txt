@@ -113,3 +113,14 @@ qqo_add_calc_io_test(tst_calc_io_lambda)
 qqo_add_calc_io_test(tst_calc_io_extlinks)
 qqo_add_calc_io_test(tst_calc_io_extlinks_libre)
 set_tests_properties(tst_calc_io_extlinks tst_calc_io_extlinks_libre PROPERTIES TIMEOUT 600)
+
+# M108 (D-125): <autoFilter> and <sortState> as Excel writes them - every
+# criterion kind and sort condition from a hand-built package, a table's
+# own, hidden rows, dxf ids, and LibreOffice filtering the saved file.
+qqo_add_calc_io_test(tst_calc_io_filter)
+set_tests_properties(tst_calc_io_filter PROPERTIES TIMEOUT 600)
+# M108 (D-125): the legacy text query - a connection with a textPr and a
+# queryTable part - read, edited, saved beside a Power Query connection that
+# stays byte for byte, removed, and re-opened by LibreOffice.
+qqo_add_calc_io_test(tst_calc_io_queries)
+set_tests_properties(tst_calc_io_queries PROPERTIES TIMEOUT 600)
