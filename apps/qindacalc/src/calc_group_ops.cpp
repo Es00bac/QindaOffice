@@ -1,15 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Sheet-group selection (M106) and the remaining replay paths for Paste,
-// Fill/Series/Justify and block Insert/Delete/Move. These still collect child
-// Undo commands and require migration to complete grouped transaction parity.
-// D-145's content, clear, format and geometry commands use calc_edit_plan;
-// D-144's whole-line structural commands preflight their complete sheet group.
-// Fill Across Worksheets below retains its separate rollback path.
+// Sheet-group selection (M106) and the remaining block Insert/Delete/Move
+// replay. D-145's content/format commands and D-146's Paste/Fill commands use
+// calc_edit_plan; D-144's whole-line edits preflight the complete group.
+// Fill Across Worksheets below prepares every destination before committing.
 
 #include "spreadsheet_document.h"
 
 #include "calc_clip_block.h"
 #include "calc_paste.h"
+#include "calc_paste_plan.h"
 #include "calc_undo.h"
 
 #include "sheet.h"
@@ -122,38 +121,13 @@ FillOutcome SpreadsheetDocument::fillAcrossSheets(const CellRange &range, int wh
         emit editRefused(out.refusal);
         return out;
     }
-    const qint32 active = m_activeSheet;
-    // Every target passes the guards before the first changes.
-    for (const qint32 s : group) {
-        if (s == active) {
-            continue;
-        }
-        m_activeSheet = s;
-        const bool refused = refuseCellEdit(range);
-        m_activeSheet = active;
-        if (refused) {
-            return out;
-        }
-    }
-    const ClipBlock clip = captureClip(*this, range);
+    const auto clip = captureClip(*this, range);
     PasteOptions options;
     options.what = what == 1 ? PasteWhat::Formulas : what == 2 ? PasteWhat::Formats : PasteWhat::All;
-    const WorkbookSnapshot before = takeSnapshot(m_workbook, m_activeSheet);
-    for (const qint32 s : group) {
-        if (s == active) {
-            continue;
-        }
-        const PasteOutcome result = pasteClipInto(m_workbook, s, {range.topLeft, range.topLeft}, clip, options, clipDocumentId(this));
-        if (!result.ok) {
-            restoreSnapshot(&m_workbook, before);
-            out.refusal = result.refusal;
-            emit editRefused(result.refusal);
-            return out;
-        }
-    }
-    pushUndo(before, tr("Fill across worksheets"));
-    setDirty(true);
-    emit contentChanged();
+    WorkbookEditPlan plan;
+    for (const auto index : group) if (index != m_activeSheet)
+        appendPastePlan(plan, index, {range.topLeft, range.topLeft}, clip, options, clipDocumentId(this));
+    if (!commitEditPlan(plan, tr("Fill across worksheets"), &out.refusal)) return out;
     out.ok = true;
     out.filled = range;
     return out;

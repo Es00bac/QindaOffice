@@ -7824,3 +7824,52 @@ Fill/Series/Justify, block Insert/Delete/Move, Fill Across Worksheets, grouped C
 and all other tracked Excel parity requirements remain open. The legacy replay
 call sites are explicitly retained in `calc_group_ops.cpp`, `calc_paste_ops.cpp`,
 `calc_fill_ops.cpp` and `calc_cells_ops.cpp` for the next migration.
+
+## M106 Prepared grouped Paste/Fill gates (D-146)
+
+Headless on qinda, 2026-11-04. `portageq envvar MAKEOPTS` returned
+`-j24 -l24`; it was left unchanged. Builds used the dev preset with no
+parallelism override. No model workers, installation or live-session application
+launch was used.
+
+Eight suites passed across the two recorded runs, using
+`ctest --preset dev -j24 --test-load 24 --output-on-failure`:
+
+- `/tmp/qindacalc-group-transfer-regressions.log`: **6/6** —
+  `tst_calc_vba_transfer`, `tst_calc_paste_ui`, `tst_calc_fill_ui`,
+  `tst_calc_group_ui`, `tst_calc_group_transactions`, `tst_calc_copy_areas_ui`.
+  These retain the existing native Paste Special, nonadjacent copy, clipboard/
+  cross-sheet Cut, fill-handle/directional/series and grouping regressions.
+- `/tmp/qindacalc-group-transfer-new-gates.log`: **2/2** —
+  `tst_calc_prepared_paste` and `tst_calc_group_transfers`.
+  The native test proves preparation leaves values, styles, reference revision
+  and UDF calls unchanged; disjoint prepared tiles retain each other's new
+  threads and outside identities; copied roots/replies have fresh identities;
+  the final batch invokes a dependent UDF only after all targets are written;
+  pasting blanks respects manual calculation and marks dependents stale.
+  The document/window test proves late protected-sheet refusal for Paste,
+  AutoFill, directional Fill, Series, Justify and Fill Across Worksheets;
+  later merge/source failures; password cancellation preserving earlier grants;
+  stale prompts preserving an intervening edit; locked source reads into
+  authorized destinations; format-only fills without value access; per-sheet
+  series, one-step Undo/Redo; partial-tile comment retention; and grouped
+  conversation identities through saves and Undo.
+
+The new document run used
+`QQO_OOXML_SCHEMA_DIR=/home/cabewse/scratch/qqo/ecma-xsd`. Both saves in its
+conversation case were schema-validated; the first was reopened and checked,
+and Undo after the second restored the earlier message identities. No native
+Excel instance was used: the transaction assertions do not independently prove
+every mixed-source or complex-selection grouped-fill edge case.
+
+Inspected `M106-group-fill-{1280,520}.png` in
+`/home/cabewse/scratch/qqo/xl/review`: A1:A5 contains 1,3,5,7,9, the original
+source values and B2=50 remain intact, both sheet tabs stay grouped, the active
+sheet stays in place, and the narrow toolbar wraps with commands visible.
+The selection status shows sum 25/average 5/count 5. No QML items, action IDs,
+menu structure or structural fixtures changed.
+
+Only block Insert/Delete/Move still calls `replayOnGroup`. Its transaction
+migration, grouped/cross-workbook Cut, sparse/filtered transfers, remaining
+multi-area operations, exact mixed-source fill comparison and the rest of the
+Excel parity program remain open.

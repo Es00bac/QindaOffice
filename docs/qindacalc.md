@@ -1733,3 +1733,23 @@ sparse storage.
 Paste, Fill/Series/Justify, block shifts/moves and Fill Across Worksheets still
 require migration from their older grouped replay/rollback paths. Grouped Cut,
 remaining multi-area operations and the full Excel parity program remain open.
+
+
+### Grouped Paste and Fill transactions (D-146)
+
+Paste, AutoFill, directional Fill, Series, Justify and Fill Across Worksheets now
+check every destination before changing any grouped sheet. A later permission,
+merge/array boundary, invalid series source or text-extension refusal leaves the
+whole operation unchanged. Canceling a later range password also preserves every
+target and its Undo history; edits made while a prompt is open are retained and
+the pending operation is abandoned.
+
+A successful operation has one Undo/Redo step. Fill reads its source cells
+without requiring permission to change those sources. Fill Formatting Only uses
+the worksheet's formatting permission and keeps cell values. Copied comments
+survive repeated tiles and a partial final tile, with fresh message identities.
+Erasing cells during Paste or Justify respects manual calculation.
+
+Grouped block Insert/Delete/Move and Cut still need their transaction migration.
+Sparse/filtered transfers, remaining multi-area operations and the wider Excel
+parity program remain open.

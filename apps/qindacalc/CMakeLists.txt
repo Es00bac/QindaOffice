@@ -307,8 +307,10 @@ qt_add_qml_module(qindacalc_app
         src/calc_clip_css.cpp src/calc_clip_css.h
         src/calc_paste.h
         src/calc_paste_ops.cpp
+        src/calc_paste_plan.h src/calc_paste_plan.cpp
         src/calc_custom_lists.cpp src/calc_custom_lists.h
         src/calc_fill_ops.cpp src/calc_fill_ops.h
+        src/calc_fill_prepare.cpp src/calc_fill_prepare.h
         src/calc_editing.cpp src/calc_editing.h
         src/calc_editing_paste.cpp
         src/calc_editing_fill.cpp

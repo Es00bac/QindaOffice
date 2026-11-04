@@ -458,8 +458,8 @@ private:
     // D-145: prepare indexed writes, check all targets and authorize all ranges,
     // then commit one batch/Undo without changing the visible active sheet.
     [[nodiscard]] QList<qint32> editingSheets() const;
-    bool commitEditPlan(const WorkbookEditPlan &, const QString &undoText);
-    // M106's remaining transfer/fill/block paths replay inside one undo macro.
+    bool commitEditPlan(const WorkbookEditPlan &, const QString &undoText, QString *error = nullptr);
+    // M106's remaining block Insert/Delete/Move paths replay inside one undo macro.
     // False when not grouped or during the replay itself — run it once.
     bool replayOnGroup(const std::function<void()> &op, const QString &undoText);
     bool m_groupReplay = false;

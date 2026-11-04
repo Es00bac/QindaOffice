@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "cell_paste.h"
+#include "cell_paste_plan_p.h"
 
 #include "parser.h"
 #include "range_math.h"
@@ -9,6 +10,7 @@
 #include <QCoreApplication>
 
 #include <cmath>
+#include <algorithm>
 
 namespace QindaOffice::CalcTransfer {
 
@@ -263,8 +265,8 @@ CellRange pasteArea(const ClipBlock &clip, const CellRange &target, const PasteO
     return {target.topLeft, {target.topLeft.row + rows * tilesRows - 1, target.topLeft.col + cols * tilesCols - 1}};
 }
 
-QString pasteClipRefusal(const Workbook &book, qint32 sheetIndex, const CellRange &target, const ClipBlock &clip,
-                         const PasteOptions &options, const QString &documentId, bool interfaceOnly)
+QString pasteGeometryRefusal(const Workbook &book, qint32 sheetIndex, const CellRange &target, const ClipBlock &clip,
+                         const PasteOptions &options, const QString &documentId)
 {
     if (clip.isEmpty() || !target.isValid() || sheetIndex < 0 || sheetIndex >= book.sheetCount()) return tr("There is nothing to paste.");
     if (clip.rows > Sheet::kMaxRows || clip.cols > Sheet::kMaxCols || qint64(clip.rows)*clip.cols > 4'000'000
@@ -304,44 +306,33 @@ QString pasteClipRefusal(const Workbook &book, qint32 sheetIndex, const CellRang
             if (it.value().isArrayAnchor() && rangesOverlap(it.value().arrayRange,area) && !rangeContains(area,it.value().arrayRange))
                 return tr("You can't change part of an array.");
     }
-    CommentThreads threads;
-    return preparePasteThreads(sheet,clip,area,options,&threads,interfaceOnly);
+    return {};
 }
 
-PasteOutcome pasteClipInto(Workbook &book, qint32 sheetIndex, const CellRange &target, const ClipBlock &clip,
-                           const PasteOptions &options, const QString &documentId, bool interfaceOnly)
+PasteOutcome pasteClipInto(Workbook &book, qint32 sheet, const CellRange &target, const ClipBlock &clip,
+                          const PasteOptions &options, const QString &documentId, bool interfaceOnly)
 {
     PasteOutcome outcome;
-    outcome.refusal = pasteClipRefusal(book,sheetIndex,target,clip,options,documentId,interfaceOnly);
-    if (!outcome.refusal.isEmpty()) return outcome;
-    if (clip.isEmpty() || !target.isValid()) {
-        outcome.refusal = tr("There is nothing to paste.");
-        return outcome;
-    }
-    const PasteParts parts = partsOf(options);
-    const bool link = options.link;
-    if (link && (clip.documentId != documentId || !clip.source.isValid())) {
-        outcome.refusal = tr("Paste Link needs cells copied from this workbook.");
-        return outcome;
-    }
-    Sheet &sheet = book.sheetAt(sheetIndex);
-    const CellRange area = pasteArea(clip, target, options);
-    if (area.bottomRight.row >= Sheet::kMaxRows || area.bottomRight.col >= Sheet::kMaxCols) {
-        outcome.refusal = tr("The pasted cells would run past the end of the sheet.");
-        return outcome;
-    }
-    for (const CellRange &merge : sheet.merges()) {
-        if (rangesOverlap(merge, area) && !rangeContains(area, merge) && (parts.contents || parts.merges || parts.otherFormats)) {
-            outcome.refusal = tr("To do this, all the merged cells need to be the same size.");
-            return outcome;
-        }
-    }
+    const auto prepared = preparePaste(book, sheet, target, clip, options, documentId, interfaceOnly, &outcome.refusal);
+    if (!prepared) return outcome;
+    applyPreparedPaste(book, *prepared);
+    outcome.ok = true;
+    outcome.area = prepared->area();
+    return outcome;
+}
 
-    CommentThreads pastedThreads;
-    if (const auto why = preparePasteThreads(sheet, clip, area, options, &pastedThreads, interfaceOnly); !why.isEmpty()) {
-        outcome.refusal = why;
-        return outcome;
-    }
+void applyPreparedPaste(Workbook &book, const PreparedPaste &prepared)
+{
+    const auto &plan = *prepared.m_data;
+    const auto sheetIndex = plan.sheet;
+    Q_ASSERT(sheetIndex >= 0 && sheetIndex < book.sheetCount());
+    Sheet &sheet = book.sheetAt(sheetIndex);
+    Q_ASSERT(sheet.identity() == plan.identity);
+    const auto &clip = plan.clip;
+    const auto &options = plan.options;
+    const auto &area = plan.area;
+    const auto parts = partsOf(options);
+    const bool link = options.link;
     QSet<quint64> threadCells;
     for (const auto &message : clip.threads.comments) if (message.parentId.isEmpty()) threadCells.insert(message.cell.key());
     const qint32 blockRows = options.transpose ? clip.cols : clip.rows;
@@ -517,15 +508,25 @@ PasteOutcome pasteClipInto(Workbook &book, qint32 sheetIndex, const CellRange &t
         rules += addedValidations;
         sheet.setValidations(rules);
     }
-    sheet.setThreadedComments(std::move(pastedThreads));
-    book.endBatch();
+    // A delta retains comment threads added by another disjoint prepared tile.
+    // Replacing the whole preflight snapshot here would erase those earlier tiles.
+    if (plan.threadsChanged) {
+        auto threads = sheet.threadedComments();
+        threads.comments.removeIf([&plan](const ThreadedComment &comment) { return plan.removedThreads.contains(comment.id.toUpper()); });
+        threads.comments += plan.addedThreads;
+        for (const auto &person : plan.people) {
+            auto known = std::find_if(threads.people.cbegin(), threads.people.cend(), [&person](const auto &p) { return p.id.compare(person.id, Qt::CaseInsensitive) == 0; });
+            if (known == threads.people.cend()) threads.people.append(person);
+            else Q_ASSERT(known->displayName == person.displayName && known->userId == person.userId && known->providerId == person.providerId);
+        }
+        threads.managed = true;
+        sheet.setThreadedComments(std::move(threads));
+    }
     if (!w.erased.isEmpty()) {
-        book.recalc(w.erased);
+        book.recalcEdited(w.erased);
         syncTableHeaders(book, sheetIndex);
     }
-    outcome.ok = true;
-    outcome.area = area;
-    return outcome;
+    book.endBatch();
 }
 
 } // namespace QindaOffice::CalcTransfer

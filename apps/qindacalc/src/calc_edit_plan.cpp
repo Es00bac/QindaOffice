@@ -83,8 +83,9 @@ QList<qint32> SpreadsheetDocument::editingSheets() const
     sheets.prepend(m_activeSheet);
     return sheets;
 }
-bool SpreadsheetDocument::commitEditPlan(const WorkbookEditPlan &plan, const QString &text)
+bool SpreadsheetDocument::commitEditPlan(const WorkbookEditPlan &plan, const QString &text, QString *error)
 {
+    if (error) error->clear();
     const auto active = m_activeSheet;
     const auto group = groupedSheets();
     const auto version = m_editAccess->revision();
@@ -101,7 +102,8 @@ bool SpreadsheetDocument::commitEditPlan(const WorkbookEditPlan &plan, const QSt
                 return false;
         return true;
     };
-    const auto fail = [this](const QString &why) {
+    const auto fail = [this, error](const QString &why) {
+        if (error) *error = why;
         emit editRefused(why);
         return false;
     };

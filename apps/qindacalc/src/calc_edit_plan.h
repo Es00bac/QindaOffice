@@ -10,8 +10,9 @@ class Workbook;
 }
 namespace QindaOffice::Apps::QindaCalc
 {
-// AGENT-CONTRACT: GUI-thread, short-lived plans owned by SpreadsheetDocument. Checks are pure and must not evaluate user
-// functions; writes cannot refuse and run only after all checks/permissions.
+// AGENT-CONTRACT: GUI-thread, short-lived plans owned by SpreadsheetDocument.
+// Checks may prepare detached data but cannot mutate the workbook or evaluate
+// user functions. Writes cannot refuse and run after all checks/permissions.
 // Capture values/indices, never borrowed workbook references across prompts.
 struct WorkbookEditPlan {
     struct Access {

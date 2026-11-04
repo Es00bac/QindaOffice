@@ -12,6 +12,7 @@
 // in Excel's words. It never starts or ends an undo step.
 
 #include "cell_clip.h"
+#include <memory>
 
 namespace QindaOffice::CalcTransfer {
 
@@ -73,6 +74,28 @@ struct PasteOutcome {
 // for Transpose) at the target's top-left, repeated when the target is an
 // exact multiple of it; may run past the sheet.
 [[nodiscard]] CalcEng::CellRange pasteArea(const ClipBlock &clip, const CalcEng::CellRange &target, const PasteOptions &options);
+
+// Immutable preparation separates every refusal from the write. The caller
+// owns authorization and freshness; apply on the same workbook before any
+// overlapping edit. Disjoint destinations may compose when incoming author
+// identities agree (grouped Paste and tiles from one AutoFill source).
+class PreparedPaste {
+public:
+    [[nodiscard]] CalcEng::CellRange area() const;
+private:
+    struct Data;
+    std::shared_ptr<const Data> m_data;
+    explicit PreparedPaste(std::shared_ptr<const Data> data);
+    friend std::optional<PreparedPaste> preparePaste(const CalcEng::Workbook &, qint32,
+        const CalcEng::CellRange &, const ClipBlock &, const PasteOptions &, const QString &, bool, QString *);
+    friend void applyPreparedPaste(CalcEng::Workbook &, const PreparedPaste &);
+};
+[[nodiscard]] std::optional<PreparedPaste> preparePaste(const CalcEng::Workbook &, qint32 sheet,
+    const CalcEng::CellRange &target, const ClipBlock &, const PasteOptions &, const QString &documentId,
+    bool interfaceOnly = false, QString *error = nullptr);
+// No authorization, user callbacks or failure paths; all checks happened in
+// preparePaste. Joins an outer calculation batch when present.
+void applyPreparedPaste(CalcEng::Workbook &, const PreparedPaste &);
 
 // Writes the clip into `sheet` of `book`. `documentId` says which document
 // the workbook is (Paste Link needs it equal to the clip's).

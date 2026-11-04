@@ -5,6 +5,58 @@ Durable cross-cutting choices, newest first. Each entry: context, decision,
 consequences. For desktop-level architecture see
 `container-wm/docs/wiki/adr/`.
 
+## D-146: Prepare grouped Paste and Fill before any write
+
+**Date:** 2026-11-04 · **Status:** implemented transaction component; full parity remains open.
+
+**Context.** Grouped Paste and Fill still replayed one sheet at a time. Their
+first result could report success even when a later sheet refused. Fill Across
+Worksheets rolled back a partially written workbook; AutoFill could fail on a
+later tile. Both approaches allowed calculations to observe intermediate edits.
+
+**Decision.** `calc_transfer` exposes an opaque immutable `PreparedPaste`.
+Preparation checks geometry, array/report/merge boundaries and comment metadata
+without changing the workbook or evaluating formulas. Application is a
+non-refusing write into the same fresh worksheet. `pasteClipInto` is the combined
+prepare/apply wrapper used by existing native callers. The caller still owns
+cell authorization and freshness. Disjoint preparations from compatible source
+authors compose through comment deltas: removed IDs and newly copied messages
+are applied to the current graph, preserving comments from preceding tiles and
+all outside threads. Arbitrary overlapping/stale plans are outside that API
+contract; the grouped and AutoFill callers construct disjoint targets.
+
+The document appends prepared pastes to D-145's checked transaction. Grouped
+Paste, AutoFill/directional Fill, Series, Justify and Fill Across Worksheets now
+preflight every target and permission before one calculation batch, Undo step
+and content notification. Failure returns the actual whole-operation refusal.
+A password prompt can still grant session access, but cancellation/staleness
+writes no target cells and never restores over an intervening user edit.
+
+Fill preparation captures each sheet's existing source values/formulas and
+formats before prompts. Repeated AutoFill tiles use bounded repeated-paste
+chunks; a final partial tile uses a detached source subset. Numeric/date/custom
+series are computed before mutation. Justify prepares its complete text and
+checks extension collisions before writing. Source cells that are only read do
+not need destination write grants; format-only fills use formatting permission
+without requiring value access. Erased paste cells and Justify join the outer
+calculation batch and respect manual calculation.
+
+Microsoft documents [grouped edits](https://support.microsoft.com/en-us/excel/group-worksheets),
+[AutoFill](https://support.microsoft.com/en-us/excel/get-started/fill-data-automatically-in-worksheet-cells)
+and [Fill Across Worksheets](https://support.microsoft.com/en-gb/excel/enter-data-in-multiple-worksheets-at-the-same-time).
+The tests prove transaction boundaries and preserve the existing per-sheet fill
+source behavior; they are not a new native-Excel oracle for every mixed-source
+or complex-selection fill edge case.
+
+**Consequences.** A new Core/Gui-only `calc_transfer` test target verifies
+preparation, disjoint comment composition, UDF batching and manual calculation.
+Grouped UI tests cover late refusals, cancellation/stale prompts, source and
+format permissions, separate sheet series, partial-tile conversations and two
+schema-validated saves with identity-preserving Undo. Block Insert/Delete/Move
+still uses legacy group replay. Grouped/cross-workbook Cut, sparse transfers,
+filtered-copy visibility, remaining multi-area operations and all other parity
+milestones remain required work.
+
 ## D-145: Preflight grouped content and format edits before committing
 
 **Date:** 2026-11-04 · **Status:** implemented component; grouped transfer/fill and full parity remain open.

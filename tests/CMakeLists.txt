@@ -8,6 +8,7 @@ add_subdirectory(office_docx)
 add_subdirectory(office_math)
 add_subdirectory(office_quick)
 add_subdirectory(calc_engine)
+add_subdirectory(calc_transfer)
 add_subdirectory(calc_io)
 # M114 (D-131): compound files and VBA projects, the VBA language.
 add_subdirectory(vba_project)
