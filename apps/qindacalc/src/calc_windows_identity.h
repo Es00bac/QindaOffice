@@ -16,6 +16,10 @@ using WindowsIdentityQuery = std::function<WindowsIdentityReply(const QStringLis
 // fixed system wbinfo arguments, no shell, login-name environment or password.
 [[nodiscard]] WindowsIdentityResult queryWindowsIdentity(quint64 uid, const WindowsIdentityQuery &);
 [[nodiscard]] QString resolveWindowsPrincipal(const QString &name, const WindowsIdentityQuery &);
+[[nodiscard]] QString windowsPrincipalName(const QString &sid, const WindowsIdentityQuery &);
+// GUI-thread bridge for synchronous VBA properties, backed by a detached
+// worker and bounded system query. Does not persist or grant an identity.
+[[nodiscard]] QString awaitWindowsPrincipal(const QString &nameOrSid, bool toSid);
 [[nodiscard]] WindowsIdentityReply runWindowsIdentityQuery(const QStringList &);
 // GUI-thread session cache. The detached lookup runs on a worker; GUI callers
 // may await it through a local event loop. No identity is stored in a workbook.

@@ -29,6 +29,7 @@ inline constexpr qint32 kMaxRow = 1048575;
 inline constexpr qint32 kMaxCol = 16383;
 
 class SessionHost;
+struct UserAccessIdentity;
 
 struct SessionState : std::enable_shared_from_this<SessionState> {
     Calc::Workbook *wb = nullptr;
@@ -56,6 +57,11 @@ struct SessionState : std::enable_shared_from_this<SessionState> {
     std::optional<bool> saved; // ThisWorkbook.Saved = … during this run
     int eventDepth = 0;
     QString lastProblem;
+    QSet<QByteArray> editRangeGrants; // standalone session only; document hosts own their own grants
+    QHash<QString, std::weak_ptr<UserAccessIdentity>> userAccessObjects;
+    [[nodiscard]] QByteArray editRangeGrantKey(const Calc::Sheet *, const Calc::ProtectedRange &) const;
+    void invalidateEditRangeGrants(const Calc::Sheet *);
+    void pruneEditRangeGrants();
 
     struct Clip {
         const Calc::Sheet *sheet = nullptr;

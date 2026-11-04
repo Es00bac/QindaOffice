@@ -100,6 +100,8 @@ private slots:
         QVERIFY(!protectedRangePasswordMatches(range, QStringLiteral("Password")));
         range.hashValue = direct;
         const auto key = protectedRangeAccessKey(range);
+        auto replacement = range; replacement.identity = QUuid::createUuid();
+        QVERIFY(protectedRangeAccessKey(replacement) != key); // a same-title replacement is a different live object
         QVERIFY(!setProtectedRangePassword(&range, QString(QChar(0xfeff))));
         QCOMPARE(protectedRangeAccessKey(range), key);
         setProtectedRangePassword(&range, QStringLiteral("secret"));
@@ -145,7 +147,9 @@ private slots:
         Workbook book;
         book.addSheet(QStringLiteral("Inputs"));
         book.sheetAt(0).setProtectedRanges({definition()});
+        const auto identity = book.sheetAt(0).protectedRanges().first().identity;
         applyStructureEdit(book, {StructureOp::InsertRows, 0, 2, 2});
+        QCOMPARE(book.sheetAt(0).protectedRanges().first().identity, identity);
         QCOMPARE(book.sheetAt(0).protectedRanges().first().areas, (QList<CellRange>{{{1, 0}, {5, 1}}, {{9, 4}, {9, 4}}}));
         applyStructureEdit(book, {StructureOp::RemoveColumns, 0, 0, 2});
         QCOMPARE(book.sheetAt(0).protectedRanges().first().areas, (QList<CellRange>{{{9, 2}, {9, 2}}}));

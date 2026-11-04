@@ -886,6 +886,12 @@ The library is:
   CodeName, Index, Visible, Activate, Select, Range, Cells, Rows, Columns,
   UsedRange, Protect, Unprotect, Calculate, Evaluate, Paste and
   ShowAllData.
+- Worksheet.Protection: the read-only AllowFormatting/AllowInserting/
+  AllowDeleting/AllowSorting/AllowFiltering/AllowUsingPivotTables flags and
+  AllowEditRanges. Editable-range collections support Count, Item by title or
+  index, Add and For Each. A range exposes Title, Range, Users, ChangePassword,
+  Delete and Unprotect. User lists support Count, Item by account/SID or index,
+  Add, DeleteAll and For Each; each user supports Name, AllowEdit and Delete.
 - Range: Value, Value2, Formula, FormulaR1C1, FormulaLocal, Text,
   NumberFormat, HasFormula, Address (every argument), Row, Column, Rows,
   Columns, Cells, Count, Item, Offset, Resize, End, CurrentRegion,
@@ -1456,8 +1462,35 @@ Unfamiliar rules are never silently rewritten. Excel's ignored descriptor child
 elements are retained but do not authorize edits. Identity state is never saved,
 copied into a workbook or recovered from a journal.
 
-M111 remains in progress for the Excel/VBA range-permissions object model and
-advanced Windows rule coverage, plus mention/cloud notification authoring.
+VBA exposes these definitions through `Worksheet.Protection.AllowEditRanges`:
+
+```vb
+Dim editable As Object
+Set editable = ActiveSheet.Protection.AllowEditRanges.Add("BudgetEntry", Range("B2:B8"), "range-key")
+ActiveSheet.Protect
+editable.Unprotect Password:="range-key"
+Range("B2").Value = 12
+```
+
+Definitions and user lists can be changed on an unprotected sheet. Collection
+items remain attached to the same range after a title change, structural edit
+or collection-index shift; deleting and recreating a title cannot retarget a
+held object. `Range` is read-only and currently exposes single-area VBA ranges;
+multi-area VBA Range support remains a required M114 follow-up. `Title`, user
+`Name` and user `AllowEdit` are writable. Name resolution uses the same bounded
+system Winbind bridge as the manager, with literal SID support offline.
+
+`Unprotect` unlocks the range for this document session, leaving the sheet's
+protection and cell Locked formatting intact. Supplying a password checks it
+on a worker. Omitting it uses account access, an existing grant, or the normal
+range-password dialog. Unlocking alone creates no Undo step or recovery change.
+Stopping a macro cancels a pending prompt/check and prevents a late grant. All
+definition edits in a macro share its one Undo step. Worksheet functions cannot
+change definitions or unlock ranges.
+
+M111 remains in progress for advanced Windows rule coverage and mention/cloud
+notification authoring. M114 still requires multi-area VBA Range support and
+the complete Worksheet.Protect options, including UserInterfaceOnly.
 Spelling of unmodelled drawing-object text
 follows M109; AutoCorrect and the remaining advanced proofing options belong
 to M113's Options work. See [the parity tracker](plans/excel-parity.md).

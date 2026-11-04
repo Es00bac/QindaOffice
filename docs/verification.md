@@ -7402,7 +7402,67 @@ window fixtures remain unchanged. Winbind is absent on this machine; identity
 protocol and revocation were verified offline, without claiming a live domain
 login test.
 
-M111 remains open for the range-permissions VBA object model, advanced Windows
-rules, mention/cloud notification authoring and drawing/proofing dependencies.
+The next checkpoint adds the range-permissions VBA objects. Advanced Windows
+rules, mention/cloud notification authoring and drawing/proofing dependencies remain open.
 Group-wide rollback after a later refusal remains a required M106 follow-up.
 The complete Excel parity program remains open.
+
+## M111 VBA protection/range/user object gates (D-128, in progress)
+
+All seven selected suites passed on 2026-11-04 in
+`/tmp/qindacalc-vba-protection-final-gates.log`. Builds inherited the configured
+MAKEOPTS unchanged (`-j24 -l24`); parallel ctest used matching job/load limits.
+All window verification ran offscreen/software. No installation, live desktop
+launch, voice or model worker was used.
+
+- `tst_calc_vba_protection`: real macros exercise Protection, AllowEditRanges,
+  AllowEditRange, UserAccessList and UserAccess; named Add and Item arguments,
+  Count and For Each; title/password changes, deletion, range lookup and user
+  allow/deny/name changes. Aliases follow renames and become invalid after
+  deletion/recreation; range objects survive a collection-index shift and row
+  insertion. Duplicate/invalid titles, unknown accounts, protected metadata
+  edits and incorrect passwords refuse. Omitted passwords prompt through the
+  host seam. Unlocking does not change the definition or sheet protection;
+  protection cycles expire standalone grants. Host-owned unlocks distinguish
+  omitted from explicit passwords and resolve/display principal names. The
+  file's locked-action flags become read-only positive Protection properties.
+  A separate final focused run also checks that worksheet functions cannot
+  add/rename definitions, edit user lists or call the host's unlock callback.
+- `tst_calc_macros_ui`: the new range/user definitions make one macro Undo step;
+  wrong passwords report a run-time error without granting; explicit unlock
+  changes neither Undo history nor recovery bytes. A real password-dialog
+  button works through the macro input filter, and the next macro can edit the
+  range while physical Locked formatting stays true. Stop closes an omitted-
+  password prompt and invalidates an explicit detached check, with no late
+  grant. Recovery keeps the internal definition UUID and discards access;
+  Undo/Redo retains the UUID without reviving grants. Existing macro security,
+  editor, save/reopen, event, dialog and Stop tests also passed.
+- `tst_calc_protected_ranges`: native identity round trips, structural edits
+  preserving identity, and a same-metadata replacement receiving a distinct
+  authentication key, alongside existing password/sparse-guard/model tests.
+- `tst_calc_range_permissions_ui`: existing Windows identity/permission tests
+  plus bounded SID-to-name reply parsing, including spaces and invalid types.
+  `tst_calc_vba`, `tst_calc_io_protected_ranges` and
+  `tst_calc_protected_ranges_ui`: existing object-model, file, password,
+  definition, cache, undo and recovery regressions.
+
+The focused macro integration also passed in
+`/tmp/qindacalc-vba-range-prompt-gate.log`; final worksheet-function guards
+passed in `/tmp/qindacalc-vba-protection-udf-gate.log`. The package suite was
+also run with the ECMA-376 schema directory explicitly enabled, recorded in
+`/tmp/qindacalc-vba-protection-schema-gate.log`. The final API/object-model
+run passed 2/2 in `/tmp/qindacalc-vba-protection-api-final-gates.log`.
+Inspected the final
+`M111-vba-range-unlock-1280.png` in `/home/cabewse/scratch/qqo/xl/review`:
+range/sheet labels, account-integration explanation, password focus and
+reachable Unlock/Cancel controls. Existing manager/password/error and macro
+captures still cover 1280/520 in sloom-dark/light. This checkpoint adds no QML
+layout, action ID or menu-tree change; existing structural fixtures remain
+unchanged.
+
+Multi-area VBA Range objects and full Worksheet.Protect named options,
+including UserInterfaceOnly, remain required M114 work. Native multi-area
+definitions remain intact; their VBA Range getter currently refuses explicitly.
+M111's advanced Windows rules, mentions/notifications and drawing/proofing
+dependencies, M106 grouped rollback and the rest of the Excel parity program
+remain open.

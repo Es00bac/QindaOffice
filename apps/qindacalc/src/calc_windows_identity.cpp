@@ -81,6 +81,28 @@ QString resolveWindowsPrincipal(const QString &name, const WindowsIdentityQuery 
     if (type != QLatin1String("(1)") && type != QLatin1String("(2)") && type != QLatin1String("(4)") && type != QLatin1String("(5)")) return {};
     return rangePermissionSid(fields.first());
 }
+QString windowsPrincipalName(const QString &input, const WindowsIdentityQuery &query)
+{
+    const auto sid = rangePermissionSid(input);
+    if (sid.isEmpty() || !query) return {};
+    const auto reply = query({QStringLiteral("--sid-to-name=") + sid});
+    if (!reply.success || reply.output.size() > 4096) return {};
+    const auto text = QString::fromUtf8(reply.output.trimmed()); const auto split = text.lastIndexOf(QLatin1Char(' '));
+    if (split <= 0 || text.contains(QLatin1Char('\n')) || text.contains(QLatin1Char('\r'))) return {};
+    const auto type = text.mid(split + 1);
+    if (type != QLatin1String("1") && type != QLatin1String("2") && type != QLatin1String("4") && type != QLatin1String("5")) return {};
+    return text.left(split);
+}
+QString awaitWindowsPrincipal(const QString &nameOrSid, bool toSid)
+{
+    QFutureWatcher<QString> watcher; QEventLoop loop;
+    QObject::connect(&watcher, &QFutureWatcher<QString>::finished, &loop, &QEventLoop::quit);
+    watcher.setFuture(QtConcurrent::run([nameOrSid, toSid] {
+        return toSid ? resolveWindowsPrincipal(nameOrSid, runWindowsIdentityQuery) : windowsPrincipalName(nameOrSid, runWindowsIdentityQuery);
+    }));
+    if (!watcher.isFinished()) loop.exec();
+    return watcher.result();
+}
 CalcWindowsIdentity::CalcWindowsIdentity(QObject *parent) : QObject(parent)
 {
     m_expiry.setSingleShot(true); m_expiry.setTimerType(Qt::PreciseTimer); m_expiry.setInterval(30000);

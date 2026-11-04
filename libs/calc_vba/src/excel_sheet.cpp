@@ -4,6 +4,7 @@
 // sheet operations (structure.h), protection, AutoFilterMode, Paste.
 
 #include "excel_objects.h"
+#include "excel_protection.h"
 
 #include "parser.h"
 #include "protection.h"
@@ -66,7 +67,7 @@ bool SheetObject::hasMember(const QString &name) const
         QStringLiteral("SELECT"), QStringLiteral("VISIBLE"), QStringLiteral("DELETE"), QStringLiteral("COPY"), QStringLiteral("MOVE"),
         QStringLiteral("CALCULATE"), QStringLiteral("PARENT"), QStringLiteral("APPLICATION"), QStringLiteral("PROTECT"),
         QStringLiteral("UNPROTECT"), QStringLiteral("PROTECTCONTENTS"), QStringLiteral("AUTOFILTERMODE"), QStringLiteral("SHOWALLDATA"),
-        QStringLiteral("PASTE"), QStringLiteral("EVALUATE")};
+        QStringLiteral("PASTE"), QStringLiteral("EVALUATE"), QStringLiteral("PROTECTION")};
     return names.contains(name);
 }
 
@@ -187,6 +188,7 @@ Value SheetObject::invoke(Vba::Interpreter &vm, const QString &name, const Args 
     if (name == QLatin1String("PARENT")) return Value::object(m_st->workbookObject());
     if (name == QLatin1String("APPLICATION")) return Value::object(m_st->applicationObject());
     if (name == QLatin1String("PROTECTCONTENTS")) return Value::boolean(s.protection().enabled);
+    if (name == QLatin1String("PROTECTION")) return Value::object(protectionObject(m_st, m_sheet));
     if (name == QLatin1String("PROTECT") || name == QLatin1String("UNPROTECT")) {
         const ArgList a(args, {QStringLiteral("PASSWORD")});
         const QString password = a.has(0) ? vm.scalar(a.at(0)).toString() : QString();
@@ -203,7 +205,7 @@ Value SheetObject::invoke(Vba::Interpreter &vm, const QString &name, const Args 
             m_st->changed = true;
             if (m_st->ui.aboutToChange) m_st->ui.aboutToChange();
         }
-        if (m_st->ui.protectionChanging) m_st->ui.protectionChanging(index);
+        m_st->invalidateEditRangeGrants(m_sheet);
         s.setProtection(p);
         return {};
     }

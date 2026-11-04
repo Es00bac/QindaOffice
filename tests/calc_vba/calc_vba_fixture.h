@@ -28,6 +28,8 @@ struct Fixture {
     int saves = 0;
     std::function<bool(qint32, const Calc::CellRange &)> authorizeCells;
     std::function<void(qint32)> protectionChanging;
+    std::function<bool(qint32, const QByteArray &, const std::optional<QString> &)> unlockEditRange;
+    std::function<QString(const QString &)> resolveWindowsPrincipal, windowsPrincipalName;
     std::unique_ptr<ExcelSession> session;
 
     Fixture()
@@ -52,6 +54,9 @@ struct Fixture {
         SessionUi ui;
         ui.authorizeCells = authorizeCells;
         ui.protectionChanging = protectionChanging;
+        ui.unlockEditRange = unlockEditRange;
+        ui.resolveWindowsPrincipal = resolveWindowsPrincipal;
+        ui.windowsPrincipalName = windowsPrincipalName;
         ui.immediate = [this](const QString &line) { printed.append(line); };
         ui.statusBar = [this](const QString &text) { status.append(text); };
         ui.msgBox = [this](const QString &prompt, int buttons, const QString &title) {

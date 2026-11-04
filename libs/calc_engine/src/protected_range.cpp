@@ -76,7 +76,7 @@ QByteArray protectedRangeAccessKey(const ProtectedRange &range)
 {
     QByteArray bytes;
     QDataStream stream(&bytes, QIODevice::WriteOnly);
-    stream << range.name << range.algorithmName << range.hashValue << range.saltValue << range.spinCount
+    stream << range.identity << range.name << range.algorithmName << range.hashValue << range.saltValue << range.spinCount
         << range.legacyHash << range.securityDescriptor << range.sourceXml << range.unreadReference << range.referencesKnown;
     for (const auto &area : range.areas) stream << area.topLeft.row << area.topLeft.col << area.bottomRight.row << area.bottomRight.col;
     return QCryptographicHash::hash(bytes, QCryptographicHash::Sha256);

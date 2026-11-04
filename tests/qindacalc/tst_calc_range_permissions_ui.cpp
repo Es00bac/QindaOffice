@@ -57,6 +57,11 @@ private slots:
         QCOMPARE(App::resolveWindowsPrincipal(user, {}), user); // literal SID needs no domain service
         QVERIFY(App::resolveWindowsPrincipal(QStringLiteral("Bad\nName"), {}).isEmpty());
         QVERIFY(App::resolveWindowsPrincipal(QStringLiteral("Deleted"), [&](const QStringList &) { return App::WindowsIdentityReply{true, user.toLatin1() + " SID_DELETED (6)"}; }).isEmpty());
+        QCOMPARE(App::windowsPrincipalName(user, [&](const QStringList &args) {
+            calls += args; return App::WindowsIdentityReply{true, QByteArrayLiteral("DOMAIN\\Alice Smith 1\n")};
+        }), QStringLiteral("DOMAIN\\Alice Smith"));
+        QCOMPARE(calls.last(), QStringLiteral("--sid-to-name=") + user);
+        QVERIFY(App::windowsPrincipalName(user, [](const QStringList &) { return App::WindowsIdentityReply{true, QByteArrayLiteral("Deleted 6\n")}; }).isEmpty());
     }
     void domainAccessIsIndependentOfPasswordsAndRecovery()
     {

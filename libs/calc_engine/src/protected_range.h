@@ -3,6 +3,7 @@
 #include "value.h"
 #include <QByteArray>
 #include <QJsonArray>
+#include <QUuid>
 #include <functional>
 
 namespace QindaOffice::Calc {
@@ -10,6 +11,10 @@ namespace QindaOffice::Calc {
 // plaintext. No successful authentication or session grant belongs here:
 // copying, undoing, saving or recovering a workbook must not grant access.
 struct ProtectedRange {
+    // AGENT-CONTRACT (calc_engine / calc_vba, D-128): this identity survives
+    // renames, structure edits and native undo/recovery. It is neither an
+    // OOXML attribute nor an authentication grant.
+    QUuid identity = QUuid::createUuid();
     QString name;
     QList<CellRange> areas;
     QString algorithmName, hashValue, saltValue;

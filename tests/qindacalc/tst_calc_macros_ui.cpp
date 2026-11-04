@@ -13,6 +13,9 @@
 #include "calc_m78_support.h"
 
 #include "qindacalc/src/calc_macros.h"
+#include "qindacalc/src/calc_edit_access.h"
+#include "qindacalc/src/calc_edit_ranges.h"
+#include "qindacalc/src/calc_review.h"
 
 #include "calc_io/carry_fixtures.h"
 #include "preferences.h"
@@ -103,7 +106,75 @@ private slots:
     void macrosDialogRunOptionsDelete();
     void messageBoxAndStop();
     void grabs();
+    void editableRangeObjectModelUsesDocumentSessionAccess();
 };
+
+void CalcMacrosUiTest::editableRangeObjectModelUsesDocumentSessionAccess()
+{
+    QTemporaryDir dir;
+    Scene scene(QSize(1280, 800)); QVERIFY2(scene.ready(), qPrintable(scene.error));
+    const auto extra = QStringLiteral(
+        "Sub DefineRanges()\nDim r\nSet r = ActiveSheet.Protection.AllowEditRanges.Add(\"Inputs\", Range(\"A2:A3\"), \"secret\")\n"
+        "r.Users.Add \"AU\", True\nActiveSheet.Protect\nEnd Sub\n"
+        "Sub UnlockOnly()\nActiveSheet.Protection.AllowEditRanges(\"Inputs\").Unprotect \"secret\"\nEnd Sub\n"
+        "Sub UnlockPrompt()\nActiveSheet.Protection.AllowEditRanges(\"Inputs\").Unprotect\nEnd Sub\n"
+        "Sub WrongPassword()\nActiveSheet.Protection.AllowEditRanges(\"Inputs\").Unprotect \"wrong\"\nEnd Sub\n"
+        "Sub WriteInput()\nRange(\"A2\").Value = 42\nEnd Sub\n");
+    QVERIFY(open(scene, writeMacroBook(dir.path(), extra)));
+    auto *macros = scene.host.macros(); macros->enableContent(false); QVERIFY(macros->enabled());
+    const auto steps = scene.doc->undoStack()->count();
+    QSignalSpy failures(macros, &CalcMacros::runFailed);
+    QVERIFY(macros->runMacro(QStringLiteral("DefineRanges")).isEmpty());
+    QCOMPARE(failures.count(), 0);
+    QCOMPARE(scene.doc->undoStack()->count(), steps + 1);
+    const auto definition = scene.doc->workbook()->sheetAt(0).protectedRanges().first();
+    const auto before = scene.doc->recoverySnapshot();
+    const auto unlockSteps = scene.doc->undoStack()->count();
+    QVERIFY(macros->runMacro(QStringLiteral("WrongPassword")).isEmpty());
+    QCOMPARE(failures.count(), 1); QVERIFY(failures.first().at(0).toString().contains(QStringLiteral("1004")));
+    QVERIFY(dialogOpened(scene, "macroErrorDialog")); QVERIFY(answer(scene, "macroErrorDialog", true)); failures.clear();
+    QVERIFY(!scene.doc->editAccess()->canEdit(0, {{1, 0}, {1, 0}}));
+    QVERIFY(macros->runMacro(QStringLiteral("UnlockOnly")).isEmpty());
+    QCOMPARE(scene.doc->recoverySnapshot(), before); QCOMPARE(scene.doc->undoStack()->count(), unlockSteps);
+    QVERIFY(scene.doc->editAccess()->canEdit(0, {{1, 0}, {1, 0}}));
+    QVERIFY(scene.doc->workbook()->isCellLocked(0, {1, 0}));
+    QVERIFY(macros->runMacro(QStringLiteral("WriteInput")).isEmpty()); QCOMPARE(cellNumber(scene, 1, 0), 42.0);
+    scene.doc->undoStack()->undo(); QVERIFY(blank(scene, 1, 0));
+    scene.doc->editAccess()->relock();
+    auto *manager = scene.host.review()->editRanges(); bool prompted = false;
+    const auto promptConnection = connect(manager, &QindaOffice::Apps::QindaCalc::CalcEditRanges::unlockRequested, manager, [&] {
+        prompted = manager->unlockState().value(QStringLiteral("pending")).toBool() && dialogOpened(scene, "editRangeUnlockDialog");
+        if (!prompted) { manager->runCommand(QString::fromLatin1(ActionId::kCalcEditRangeCancelUnlock)); return; }
+        grab(scene, QStringLiteral("M111-vba-range-unlock-1280"));
+        setText(scene, "editRangeUnlockPassword", QStringLiteral("secret"));
+        QTimer::singleShot(8000, manager, [manager] { manager->cancelPendingUnlock(); });
+        auto *submit = scene.item(QStringLiteral("editRangeUnlockSubmit"));
+        if (!submit) { manager->cancelPendingUnlock(); return; }
+        QTest::mouseClick(scene.window, Qt::LeftButton, Qt::NoModifier, submit->mapToScene(QPointF(submit->width()/2, submit->height()/2)).toPoint());
+    }, Qt::QueuedConnection);
+    QVERIFY(macros->runMacro(QStringLiteral("UnlockPrompt")).isEmpty()); QVERIFY(prompted);
+    disconnect(promptConnection);
+    QVERIFY(scene.doc->editAccess()->canEdit(0, {{1, 0}, {1, 0}}));
+    QCOMPARE(failures.count(), 0);
+    scene.doc->editAccess()->relock();
+    const auto stopConnection = connect(manager, &QindaOffice::Apps::QindaCalc::CalcEditRanges::unlockRequested, macros, &CalcMacros::stop, Qt::QueuedConnection);
+    QVERIFY(macros->runMacro(QStringLiteral("UnlockPrompt")).isEmpty()); disconnect(stopConnection);
+    QVERIFY(!manager->unlockPending()); QVERIFY(!scene.doc->editAccess()->canEdit(0, {{1, 0}, {1, 0}}));
+    QCOMPARE(failures.count(), 1); QCOMPARE(failures.first().at(0).toString(), QStringLiteral("Macro stopped"));
+    QVERIFY(dialogOpened(scene, "macroErrorDialog")); QVERIFY(answer(scene, "macroErrorDialog", true));
+    failures.clear();
+    QTimer::singleShot(0, macros, &CalcMacros::stop);
+    QVERIFY(macros->runMacro(QStringLiteral("UnlockOnly")).isEmpty());
+    QVERIFY(!scene.doc->editAccess()->canEdit(0, {{1, 0}, {1, 0}}));
+    QCOMPARE(failures.count(), 1); QCOMPARE(failures.first().at(0).toString(), QStringLiteral("Macro stopped"));
+    QVERIFY(dialogOpened(scene, "macroErrorDialog")); QVERIFY(answer(scene, "macroErrorDialog", true));
+    SpreadsheetDocument recovered; QString error; QVERIFY2(recovered.loadRecovery(before, &error), qPrintable(error));
+    QCOMPARE(recovered.workbook()->sheetAt(0).protectedRanges().first().identity, definition.identity);
+    QVERIFY(!recovered.editAccess()->canEdit(0, {{1, 0}, {1, 0}}));
+    scene.doc->undoStack()->undo(); QVERIFY(scene.doc->workbook()->sheetAt(0).protectedRanges().isEmpty());
+    scene.doc->undoStack()->redo(); QCOMPARE(scene.doc->workbook()->sheetAt(0).protectedRanges().first().identity, definition.identity);
+    QVERIFY(!scene.doc->editAccess()->canEdit(0, {{1, 0}, {1, 0}}));
+}
 
 void CalcMacrosUiTest::disabledUntilEnabled()
 {

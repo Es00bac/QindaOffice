@@ -8,7 +8,8 @@ QJsonArray protectedRangesToJson(const QList<ProtectedRange> &ranges)
     for (const auto &range : ranges) {
         QJsonArray areas;
         for (const auto &area : range.areas) areas.append(QJsonArray{area.topLeft.row, area.topLeft.col, area.bottomRight.row, area.bottomRight.col});
-        out.append(QJsonObject{{QStringLiteral("name"), range.name}, {QStringLiteral("areas"), areas},
+        out.append(QJsonObject{{QStringLiteral("identity"), range.identity.toString(QUuid::WithoutBraces)},
+            {QStringLiteral("name"), range.name}, {QStringLiteral("areas"), areas},
             {QStringLiteral("algorithm"), range.algorithmName}, {QStringLiteral("hash"), range.hashValue},
             {QStringLiteral("salt"), range.saltValue}, {QStringLiteral("spin"), range.spinCount},
             {QStringLiteral("legacy"), range.legacyHash}, {QStringLiteral("descriptor"), range.securityDescriptor},
@@ -23,6 +24,8 @@ QList<ProtectedRange> protectedRangesFromJson(const QJsonArray &array)
     for (const auto &value : array) {
         const auto object = value.toObject();
         ProtectedRange range;
+        const QUuid identity(object.value(QStringLiteral("identity")).toString());
+        if (!identity.isNull()) range.identity = identity;
         range.name = object.value(QStringLiteral("name")).toString();
         range.algorithmName = object.value(QStringLiteral("algorithm")).toString();
         range.hashValue = object.value(QStringLiteral("hash")).toString();

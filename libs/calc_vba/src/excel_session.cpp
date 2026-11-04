@@ -98,6 +98,8 @@ ExcelSession::~ExcelSession()
 
 bool ExcelSession::loadProject(QList<Vba::CompileError> *errors)
 {
+    m_state->editRangeGrants.clear();
+    m_state->userAccessObjects.clear();
     QList<Vba::Interpreter::Source> sources;
     for (const Calc::VbaModuleSource &m : m_state->wb->vba.modules) {
         Vba::ModuleAst::Kind kind = Vba::ModuleAst::Kind::Standard;
@@ -152,6 +154,7 @@ namespace {
 // Every top-level run (a macro, an event the window raises) starts here.
 void beginRun(SessionState &st)
 {
+    st.pruneEditRangeGrants();
     st.changed = false;
     st.saved.reset();
 }

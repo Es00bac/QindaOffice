@@ -305,8 +305,55 @@ result. A workbook revision or sheet switch during an awaited lookup refuses
 the pending edit. A changed group token during a password prompt also refuses
 the pending batch, including cells preflighted with the earlier identity. Unknown rules
 cannot silently become grants, and a denied account can still use a valid range
-password. M111 remains open for range-permission VBA APIs, advanced Windows
-rules and the drawing/proofing dependencies; the full Excel parity goal is open.
+password. The subsequent checkpoint adds the VBA API. Advanced Windows rules,
+mentions/notifications and drawing/proofing dependencies remain open.
+
+**VBA editable ranges and user lists.** The Qt Core-only object model now
+exposes Worksheet.Protection, AllowEditRanges, AllowEditRange, UserAccessList
+and UserAccess. Collections support positional/named Add, one-based and named
+Item, Count and enumeration. A definition supports read/write Title,
+read-only Range and Users, ChangePassword, Delete and Unprotect; user entries
+support read/write Name and AllowEdit, plus Delete and DeleteAll. The public
+contracts follow [AllowEditRanges.Add](https://learn.microsoft.com/en-us/office/vba/api/excel.alloweditranges.add),
+[AllowEditRange](https://learn.microsoft.com/en-us/office/vba/api/excel.alloweditrange),
+[UserAccessList](https://learn.microsoft.com/en-us/office/vba/api/excel.useraccesslist)
+and [UserAccess.Name](https://learn.microsoft.com/en-us/office/vba/api/excel.useraccess.name).
+Mutation requires an unprotected worksheet outside a worksheet function. A
+foreign-sheet Range, duplicate/invalid title, unavailable definition, unknown
+account or unsupported ACL refuses without rewriting the retained definition.
+
+`ProtectedRange` has an internal UUID, preserved through structural operations,
+copies and native Undo/recovery, but never emitted as an OOXML attribute. Old
+journals mint an identity when none was stored. Live VBA objects resolve by
+sheet/code-name and UUID, so title changes and collection-index changes cannot
+retarget them. The access key includes this identity: a replacement with the
+same visible metadata cannot inherit the old object's grant. User-entry aliases
+share a live principal handle; rename updates aliases and delete invalidates
+them rather than binding them to a later same-name user.
+
+Explicit Unprotect delegates to the document-owned access service, not workbook
+metadata. A supplied password runs against a detached definition on a worker;
+an omitted password uses verified account access, an existing grant, or the
+normal modal prompt. No unlock marks the workbook dirty or adds Undo/recovery
+state. The standalone Qt Core session has a separate in-memory grant cache,
+keyed to the definition and sheet-protection state; protection cycles, edits
+and project reload invalidate it. Document hosts retain sole ownership of
+their session grants.
+
+The macro input filter recognizes the actual pending range dialog, so its
+buttons and Escape work while the grid stays behind its modal scrim. Stop
+cancels that prompt or invalidates an explicit password check's generation.
+Interrupted host calls report a stopped macro rather than a spurious password
+error. A late worker cannot grant after Stop, a document revision or a sheet
+switch. Principal name/SID queries use bounded workers and revalidate the
+definition before applying a resolved name. Protection option getters invert
+the file's locked-action flags and remain read-only.
+
+This checkpoint does not implement multi-area VBA Range objects or the full
+Worksheet.Protect named options/UserInterfaceOnly behavior; these are required
+M114 follow-ups. Multi-area native definitions remain intact and a VBA Range
+request refuses explicitly. Advanced Windows rules, mentions/notifications,
+drawing/proofing dependencies and the full Excel parity program remain open.
 
 ## D-137: Filter using the selected cell (M108 follow-up)
 

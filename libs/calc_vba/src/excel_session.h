@@ -49,6 +49,11 @@ struct SessionUi {
     // False refuses before mutation. No callback: passwordless definitions only.
     std::function<bool(qint32 sheet, const Calc::CellRange &)> authorizeCells;
     std::function<void(qint32 sheet)> protectionChanging; // invalidate range grants before Protect/Unprotect
+    // Explicit AllowEditRange.Unprotect. Password omission may prompt; an
+    // explicit empty string must not be confused with an omitted argument.
+    std::function<bool(qint32 sheet, const QByteArray &definitionKey, const std::optional<QString> &password)> unlockEditRange;
+    std::function<QString(const QString &name)> resolveWindowsPrincipal; // trusted name -> SID, empty on failure
+    std::function<QString(const QString &sid)> windowsPrincipalName; // SID -> display name, empty when unavailable
     // A cell's text width in pixels with its style (AutoFit); an estimate
     // from the character count when unset.
     std::function<qreal(const QString &text, const Calc::CellStyle &style)> textWidth;

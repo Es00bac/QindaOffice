@@ -22,6 +22,11 @@ class CalcEditRanges final : public QObject {
 public:
     explicit CalcEditRanges(CalcHost *host, QObject *parent);
     ~CalcEditRanges() override;
+    // Explicit VBA Unprotect: omitted password uses the normal prompt;
+    // supplied passwords verify on a detached worker without opening a dialog.
+    [[nodiscard]] bool unlockForMacro(qint32 sheet, const QByteArray &key, const std::optional<QString> &password);
+    [[nodiscard]] bool unlockPending() const { return m_unlockPending; }
+    void cancelPendingUnlock(); // trusted macro Stop; invalidates explicit checks too
     void createActions(Quick::ActionModel *);
     void insertMenus(Quick::MenuTree *);
     [[nodiscard]] QVariantMap state() const;
@@ -78,6 +83,7 @@ private:
     bool m_unlockPending = false, m_accepted = false;
     bool m_checkingPassword = false;
     quint64 m_unlockGeneration = 0;
+    quint64 m_macroUnlockGeneration = 0;
     QEventLoop *m_wait = nullptr;
     QString m_rangeDescriptor, m_permissionDescriptor, m_permissionError;
     int m_permissionIndex = -1;

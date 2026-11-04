@@ -9,6 +9,9 @@
 
 #include "calc_host.h"
 #include "calc_edit_access.h"
+#include "calc_edit_ranges.h"
+#include "calc_review.h"
+#include "calc_windows_identity.h"
 
 #include <QCoreApplication>
 #include <QEventLoop>
@@ -65,7 +68,9 @@ bool CalcMacros::eventFilter(QObject *watched, QEvent *event)
         });
         return true;
     }
-    const bool allowed = m_waiting || m_progressVisible;
+    const auto *review = m_host->review();
+    const bool rangePrompt = review && review->editRanges()->unlockPending();
+    const bool allowed = m_waiting || m_progressVisible || rangePrompt;
     switch (event->type()) {
     case QEvent::ShortcutOverride:
         event->accept(); // "the focus takes this key itself": no shortcut fires
@@ -74,7 +79,7 @@ bool CalcMacros::eventFilter(QObject *watched, QEvent *event)
         const auto *key = static_cast<QKeyEvent *>(event);
         const bool breakKey = key->key() == Qt::Key_Cancel
             || (key->key() == Qt::Key_Pause && key->modifiers().testFlag(Qt::ControlModifier));
-        if (breakKey || (key->key() == Qt::Key_Escape && !m_waiting)) {
+        if (breakKey || (key->key() == Qt::Key_Escape && !m_waiting && !rangePrompt)) {
             stop();
             return true;
         }
@@ -157,6 +162,11 @@ CalcVba::SessionUi CalcMacros::sessionUi()
         return m_host->spreadsheetDocument()->editAccess()->authorize(sheet, range).isEmpty();
     };
     ui.protectionChanging = [this](qint32 sheet) { m_host->spreadsheetDocument()->editAccess()->invalidateSheet(sheet); };
+    ui.unlockEditRange = [this](qint32 sheet, const QByteArray &key, const std::optional<QString> &password) {
+        return m_host->review()->editRanges()->unlockForMacro(sheet, key, password);
+    };
+    ui.resolveWindowsPrincipal = [](const QString &name) { return awaitWindowsPrincipal(name, true); };
+    ui.windowsPrincipalName = [](const QString &sid) { return awaitWindowsPrincipal(sid, false); };
     ui.textWidth = [](const QString &text, const QindaOffice::Calc::CellStyle &style) {
         QFont font(style.fontFamily.isEmpty() ? QStringLiteral("Calibri") : style.fontFamily);
         font.setPointSizeF(style.fontSize > 0 ? style.fontSize : 11);
@@ -207,7 +217,10 @@ Vba::RunResult CalcMacros::execute(const QString &undoText, const std::function<
     updateFilter();
     emit runningChanged();
     emit currentModuleChanged(); // the editor is read-only while code runs
-    const Vba::RunResult result = body(*s);
+    Vba::RunResult result = body(*s);
+    if (m_stop && !result.stopped) {
+        result.ok = false; result.stopped = true; result.stopReason = tr("Code execution has been interrupted");
+    }
     m_running = false;
     updateFilter();
     m_progressVisible = false;
@@ -300,6 +313,7 @@ QString CalcMacros::runMacro(const QString &name)
 void CalcMacros::stop()
 {
     m_stop = true;
+    if (m_running) m_host->review()->editRanges()->cancelPendingUnlock();
     if (m_session) m_session->interpreter().requestStop();
 }
 

@@ -6,8 +6,32 @@
 
 #include "parser.h"
 #include "cell_protection.h"
+#include <QCryptographicHash>
+#include <QDataStream>
+#include <QIODevice>
 
 namespace QindaOffice::CalcVba {
+QByteArray SessionState::editRangeGrantKey(const Calc::Sheet *s, const Calc::ProtectedRange &range) const
+{
+    QByteArray bytes;
+    QDataStream stream(&bytes, QIODevice::WriteOnly);
+    const auto &p = sheet(s).protection();
+    stream << quint64(quintptr(s)) << range.identity << Calc::protectedRangeAccessKey(range)
+        << p.enabled << p.algorithmName << p.hashValue << p.saltValue << p.spinCount << p.legacyHash;
+    return QCryptographicHash::hash(bytes, QCryptographicHash::Sha256);
+}
+void SessionState::invalidateEditRangeGrants(const Calc::Sheet *s)
+{
+    for (const auto &range : sheet(s).protectedRanges()) editRangeGrants.remove(editRangeGrantKey(s, range));
+    if (ui.protectionChanging) ui.protectionChanging(indexOf(s));
+}
+void SessionState::pruneEditRangeGrants()
+{
+    QSet<QByteArray> live;
+    for (qint32 s = 0; s < wb->sheetCount(); ++s) if (wb->sheetAt(s).protection().enabled)
+        for (const auto &range : wb->sheetAt(s).protectedRanges()) live.insert(editRangeGrantKey(&wb->sheetAt(s), range));
+    editRangeGrants.intersect(live);
+}
 
 qint32 SessionState::indexOf(const Calc::Sheet *s) const
 {
@@ -36,8 +60,15 @@ void SessionState::beforeChange(const Calc::Sheet *s, const Calc::CellRange &ran
     if (target.isChartSheet()) raise(1004, QStringLiteral("A chart sheet has no cells"));
     if (target.protection().enabled && cellsOnly) {
         const qint32 index = indexOf(s);
+        auto exceptions = allowEditRanges ? Calc::passwordlessEditAreas(*wb, index) : QList<Calc::CellRange>{};
+        if (allowEditRanges && !ui.authorizeCells && target.protectedRangesInitialized())
+            for (const auto &r : target.protectedRanges()) if (r.referencesKnown && !r.name.isEmpty() && editRangeGrants.contains(editRangeGrantKey(s, r))) {
+                int names = 0;
+                for (const auto &other : target.protectedRanges()) if (other.name.compare(r.name, Qt::CaseInsensitive) == 0) ++names;
+                if (names == 1) exceptions += r.areas;
+            }
         const bool locked = allowEditRanges && ui.authorizeCells ? !ui.authorizeCells(index, range)
-            : Calc::lockedCellInRange(*wb, index, range, allowEditRanges ? Calc::passwordlessEditAreas(*wb, index) : QList<Calc::CellRange>{}).has_value();
+            : Calc::lockedCellInRange(*wb, index, range, exceptions).has_value();
         if (locked) {
             raise(1004, QStringLiteral("The cell or chart you're trying to change is on a protected sheet. "
                                        "To make a change, unprotect the sheet."));

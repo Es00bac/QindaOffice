@@ -10,6 +10,31 @@
 #include <QtConcurrent/QtConcurrent>
 namespace QindaOffice::Apps::QindaCalc {
 using namespace QindaOffice::Calc;
+bool CalcEditRanges::unlockForMacro(qint32 s, const QByteArray &key, const std::optional<QString> &password)
+{
+    const auto generation = ++m_macroUnlockGeneration;
+    auto *doc = m_host->spreadsheetDocument(); auto *access = doc->editAccess();
+    if (s < 0 || s >= doc->workbook()->sheetCount()) return false;
+    const auto definitions = doc->workbook()->sheetAt(s).protectedRanges();
+    int index = -1;
+    for (int i = 0; i < definitions.size(); ++i) if (protectedRangeAccessKey(definitions.at(i)) == key) index = i;
+    if (index < 0) return false;
+    const auto revision = access->revision(); const int active = doc->activeSheet(); const auto sheetName = doc->workbook()->sheetName(s);
+    const auto range = definitions.at(index);
+    if (!password && !range.securityDescriptor.isEmpty() && !access->windowsIdentity()->fresh()
+        && rangePermissionAccess(range.securityDescriptor, {}) != RangePermissionResult::Unsupported) access->windowsIdentity()->refresh(true);
+    if (generation != m_macroUnlockGeneration || access->revision() != revision || doc->activeSheet() != active
+        || s >= doc->workbook()->sheetCount() || doc->workbook()->sheetName(s) != sheetName) return false;
+    if (!password && access->isUnlocked(s, index)) return true;
+    if (!password) return requestUnlock(s, {}, {index}) && generation == m_macroUnlockGeneration;
+    QFutureWatcher<bool> watcher; QEventLoop loop;
+    connect(&watcher, &QFutureWatcher<bool>::finished, &loop, &QEventLoop::quit);
+    watcher.setFuture(QtConcurrent::run([range, supplied = *password] { return protectedRangePasswordMatches(range, supplied); }));
+    if (!watcher.isFinished()) loop.exec();
+    return watcher.result() && generation == m_macroUnlockGeneration && access->revision() == revision && doc->activeSheet() == active && s < doc->workbook()->sheetCount()
+        && doc->workbook()->sheetName(s) == sheetName && access->grantVerified(s, key).isEmpty();
+}
+void CalcEditRanges::cancelPendingUnlock() { ++m_macroUnlockGeneration; finishUnlock(false); }
 bool CalcEditRanges::requestUnlock(qint32 s, CellAddr at, const QList<int> &candidates, bool waitForAnswer)
 {
     if (m_unlockPending || !isSignalConnected(QMetaMethod::fromSignal(&CalcEditRanges::unlockRequested))) return false;
