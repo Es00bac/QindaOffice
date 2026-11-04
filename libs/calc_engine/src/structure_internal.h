@@ -13,6 +13,7 @@
 
 #include <QMap>
 #include <optional>
+#include <functional>
 
 namespace QindaOffice::Calc {
 class Sheet;
@@ -182,6 +183,7 @@ void moveSheetPrintAndKept(Sheet &sheet, const StructureEdit &edit);
 // for modelled rules, on every sheet. Called BEFORE the cells move (and
 // before moveSheetPrintAndKept moves their sqref).
 void moveKeptRuleFormulas(Workbook &book, const StructureEdit &edit);
+[[nodiscard]] QString mapKeptFormulaText(const QString &, const std::function<QString(const QString &)> &);
 // M82 (D-091), custom_view.cpp: the edited sheet's parts of the Custom
 // Views — hidden lines, filter range, print area, titles and breaks, the
 // cells shown — move with the cells.

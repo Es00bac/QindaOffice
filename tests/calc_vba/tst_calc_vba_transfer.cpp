@@ -7,6 +7,21 @@ namespace T=QindaOffice::CalcTransfer;
 class CalcVbaTransferTest : public QObject {
     Q_OBJECT
 private slots:
+    void crossSheetCutMovesHeldRangesAndFiresBothChangeEvents()
+    {
+        Fixture f; f.wb.addSheet(QStringLiteral("Other")); f.wb.setCellInput(0,{0,0},QStringLiteral("7"));
+        QVERIFY(f.load(macro(QStringLiteral(
+            "Dim held As Range, font As Object, found As Range\nSet held=Range(\"A1\")\nSet font=held.Font\nSet found=held.Find(7)\n"
+            "held.Cut Worksheets(2).Range(\"C3\")\nfont.Bold=True\n"
+            "Debug.Print held.Worksheet.Name; held.Address; held.Value; held.Font.Bold\nDebug.Print held.FindNext(found).Address\n"
+            "Application.EnableEvents=False\nWorksheets(2).Rows(1).Insert\nDebug.Print held.Address\n"
+            "ActiveSheet.Delete\nDebug.Print held.Worksheet.Name; held.Address; held.Value")),{},
+            QStringLiteral("Private Sub Workbook_SheetChange(ByVal Sh As Object, ByVal Target As Range)\n"
+                           "Debug.Print Sh.Name; Target.Address\nEnd Sub\n")));
+        QCOMPARE(f.run(),(QStringList{QStringLiteral("Sheet1$A$1"),QStringLiteral("Other$C$3"),
+            QStringLiteral("Other$C$3 7 True"),QStringLiteral("$C$3"),QStringLiteral("$C$4"),QStringLiteral("Other$C$4 7 ")}));
+        QCOMPARE(f.wb.sheetCount(),1); QCOMPARE(f.cell(0,0),Calc::Value()); QCOMPARE(f.number(3,2,0),7.0);
+    }
     void worksheetFunctionsCannotChangeTheClipboard()
     {
         Fixture f; QVERIFY(f.load(QStringLiteral("Function CopyCell()\nRange(\"A1\").Copy\nCopyCell=1\nEnd Function\n"

@@ -283,6 +283,16 @@ struct Parser {
                                    ? QStringLiteral("'") + sheet + QStringLiteral("'")
                                    : sheet);
             }
+            if (peek().type == Token::Type::Identifier) {
+                const QString name = quotedSheetName(sheet) + QLatin1Char('!') + take().text;
+                if (isOp(QStringLiteral("("))) {
+                    take();
+                    QVector<NodePtr> args;
+                    if (!parseArguments(args, false)) return Node::makeError(Err::Value);
+                    return Node::makeCall(name, std::move(args));
+                }
+                return Node::makeName(name);
+            }
             return Node::makeError(Err::Ref);
         }
         case Token::Type::Op:

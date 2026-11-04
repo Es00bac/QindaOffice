@@ -138,3 +138,4 @@ qqo_add_calc_test(tst_calc_text_query)
 
 # M111: comment identities, replies, resolution and structural movement.
 qqo_add_calc_test(tst_calc_threads)
+qqo_add_calc_test(tst_calc_cross_move)

@@ -4,6 +4,7 @@
 // sheet operations (structure.h), protection, AutoFilterMode, Paste.
 
 #include "excel_objects.h"
+#include <QScopedValueRollback>
 #include "excel_protection.h"
 
 #include "parser.h"
@@ -204,16 +205,27 @@ Value SheetObject::invoke(Vba::Interpreter &vm, const QString &name, const Args 
         const ArgList a(args, {QStringLiteral("DESTINATION")});
         if (!a.has(0) && m_st->selectionAreas.size() > 1) raise(1004, QStringLiteral("Pasting into multiple selected areas is not implemented yet"));
         const auto dest = a.has(0) ? m_st->rangeArg(a.at(0), m_sheet) : qMakePair(m_sheet, m_st->selection);
+        const auto systemClip = m_st->ui.clipboardRead ? m_st->ui.clipboardRead() : CalcTransfer::ClipBlock{};
+        if(systemClip.cut && !m_st->clip.cut) {
+            const auto cut=m_st->ui.clipboardCutSource ? m_st->ui.clipboardCutSource() : std::optional<SessionCut>{};
+            if(!cut || cut->sheet<0 || cut->sheet>=m_st->wb->sheetCount())
+                raise(1004,QStringLiteral("The cut source is not available in this workbook"));
+            RangeObject source(m_st,&m_st->wb->sheetAt(cut->sheet),cut->range);
+            QScopedValueRollback<QByteArray> capability(m_st->clipboardMoveToken,cut->token);
+            source.invoke(vm,QStringLiteral("CUT"),{Vba::CallArg{{},Value::object(m_st->range(dest.first,dest.second)),false,nullptr}});
+            if(m_st->ui.clipboardCutConsumed) m_st->ui.clipboardCutConsumed(cut->token);
+            m_st->clip={}; return {};
+        }
         if (!m_st->clip.cut) {
-            const auto copied = m_st->ui.clipboardRead ? m_st->ui.clipboardRead() : m_st->clip.copy ? *m_st->clip.copy : CalcTransfer::ClipBlock{};
+            const auto copied = m_st->ui.clipboardRead ? systemClip : m_st->clip.copy ? *m_st->clip.copy : CalcTransfer::ClipBlock{};
             if (copied.isEmpty()) raise(1004,QStringLiteral("Paste method of Worksheet class failed: nothing was copied"));
             RangeObject destination(m_st,dest.first,dest.second); destination.pasteBlock(copied,{}); return {};
         }
         if (m_st->clip.sheetIdentity.isNull()) raise(1004, QStringLiteral("Paste method of Worksheet class failed: nothing was cut"));
-        const auto *cutSheet = m_st->sheetByIdentity(m_st->clip.sheetIdentity);
-        const auto cutAreas = Calc::resolveRangeRevision(m_st->clip.revision, cutSheet->rangeRevision(), {m_st->clip.range});
-        if (!cutAreas || cutAreas->size() != 1) raise(1004, QStringLiteral("The cut cells no longer exist"));
-        RangeObject source(m_st, cutSheet, cutAreas->first());
+        const auto cut = Calc::resolveRangeLocation(m_st->clip.revision, m_st->wb->rangeRevision(),
+                                                   {m_st->clip.sheetIdentity,{m_st->clip.range}});
+        if (!cut || cut->areas.size() != 1) raise(1004, QStringLiteral("The cut cells no longer exist"));
+        RangeObject source(m_st, m_st->sheetByIdentity(cut->sheet), cut->areas.first());
         source.invoke(vm, m_st->clip.cut ? QStringLiteral("CUT") : QStringLiteral("COPY"),
                       {Vba::CallArg{{}, Value::object(m_st->range(dest.first, dest.second)), false, nullptr}});
         if (m_st->clip.cut) m_st->clip = {};

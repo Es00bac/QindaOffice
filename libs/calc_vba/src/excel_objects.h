@@ -23,7 +23,7 @@ public:
     QList<Value> enumerate(Vba::Interpreter &vm) override;
     [[nodiscard]] bool hasMember(const QString &name) const override;
 
-    [[nodiscard]] const Calc::Sheet *sheetPtr() const { return m_st->sheetByIdentity(m_sheetIdentity); }
+    [[nodiscard]] const Calc::Sheet *sheetPtr() const { refresh(); return m_st->sheetByIdentity(m_sheetIdentity); }
     // AGENT-GUARD (D-139): single-rectangle consumers must refuse multiple
     // areas, never use their bounding box or silently edit just the first.
     [[nodiscard]] Calc::CellRange range() const;
@@ -49,10 +49,6 @@ public:
     // structure, transfer and data operations have their own files.
     void clear(bool contents, bool formats);
     void insertOrDelete(bool insert, const Value &shift, const Value &origin);
-    // What copyTo writes: formulas and constants (shifted like a copy, or
-    // unchanged like a cut), computed values only, and the formats.
-    enum CopyWhat { CopyFormulas = 1, CopyValues = 2, CopyFormats = 4, CopyAsCut = 8 };
-    void copyTo(const Calc::Sheet *sheet, const Calc::CellAddr &at, int what);
     void pasteBlock(const CalcTransfer::ClipBlock &, const CalcTransfer::PasteOptions &);
     Value transfer(Vba::Interpreter &, const QString &, const Args &);
     Value sort(const Args &args);
@@ -76,7 +72,8 @@ private:
     [[nodiscard]] Calc::Sheet &sheet() const { return m_st->sheet(sheetPtr()); }
     [[nodiscard]] qint32 sheetIndex() const;
     std::shared_ptr<SessionState> m_st;
-    QUuid m_sheetIdentity;
+    mutable QUuid m_sheetIdentity;
+    QUuid m_originalSheetIdentity;
     mutable Calc::CellRange m_range;
     mutable QList<Calc::CellRange> m_areas;
     QList<Calc::CellRange> m_originalAreas;

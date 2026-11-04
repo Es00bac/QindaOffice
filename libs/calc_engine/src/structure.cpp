@@ -481,7 +481,7 @@ void applyStructureEdit(Workbook &book, const StructureEdit &edit)
     moveKeptRuleFormulas(book, edit);  // formulas inside the rules kept as written (M90)
     moveAuditState(book, edit);        // ignored errors and watched cells (M104)
     moveSheetContents(book.sheetAt(edit.sheet), edit);
-    book.sheetAt(edit.sheet).recordRangeEdit(edit);
+    book.recordRangeEdit(edit);
     // Inserted table columns are named and inserted table rows filled with
     // the calculated columns (M69); endBulkLoad then reindexes once.
     book.beginBulkLoad();

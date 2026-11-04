@@ -9,6 +9,7 @@
 #include "custom_view.h"
 #include "external_links.h"
 #include "sheet.h"
+#include "range_revision.h"
 #include "user_functions.h"
 #include "vba_store.h"
 #include "named_styles.h"
@@ -120,6 +121,12 @@ struct WorkbookSource {
 class Workbook final : public EvalHost {
 public:
     Workbook();
+
+    // Runtime reference lineage shared by every sheet, addressed by stable
+    // sheet UUIDs. In-memory undo preserves it; file/recovery loading does not.
+    [[nodiscard]] const RangeRevision &rangeRevision() const { return m_rangeRevision; }
+    void restoreRangeRevision(const RangeRevision &revision) { if (revision) m_rangeRevision = revision; }
+    void recordRangeEdit(const RangeRevisionEdit &);
 
     [[nodiscard]] qint32 sheetCount() const override { return qint32(m_sheets.size()); }
     [[nodiscard]] QString sheetName(qint32 index) const override;
@@ -428,6 +435,7 @@ private:
     // Clears the spill-owner mark of a cell about to hold user content.
     static void claimCell(Cell &cell) { cell.spillAnchor = CellAddr{}; }
 
+    RangeRevision m_rangeRevision = newRangeRevision();
     std::vector<std::unique_ptr<Sheet>> m_sheets;
     QHash<QString, qint32> m_sheetIndex;
     qint32 m_activeTab = 0;

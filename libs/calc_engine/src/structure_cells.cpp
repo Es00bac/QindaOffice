@@ -2,6 +2,7 @@
 #include "structure_cells.h"
 
 #include "structure_cells_internal.h"
+#include "structure_cross_internal.h"
 
 #include "sheet.h"
 #include "structure_internal.h"
@@ -349,13 +350,18 @@ void remapWorkbook(Workbook &book, const Map &map, const RangeRevisionEdit &edit
     rewriteRules(book, map);
     rewriteCharts(book, map);
     moveSheetContents(book, map);
-    book.sheetAt(map.sheet).recordRangeEdit(edit);
+    book.recordRangeEdit(edit);
     book.reindexAll();
 }
 
 } // namespace
 
 } // namespace CellRemap
+
+QString CellRemap::refuseMap(const Workbook &book, const Map &map, bool pushesOffSheet)
+{
+    return commonRefusal(book,map,pushesOffSheet);
+}
 
 QString cellShiftRefusal(const Workbook &book, const CellShiftEdit &edit)
 {
@@ -372,20 +378,53 @@ void applyCellShift(Workbook &book, const CellShiftEdit &edit)
     CellRemap::remapWorkbook(book, CellRemap::shiftMap(edit), edit);
 }
 
-QString cellMoveRefusal(const Workbook &book, const CellMove &move)
+QString cellMoveRefusal(const Workbook &book, const CellMove &move, bool sourceInterfaceOnly, bool targetInterfaceOnly)
 {
-    if (move.sheet < 0 || move.sheet >= book.sheetCount() || !move.from.isValid() || !move.to.isValid()) {
-        return QStringLiteral("There is nothing to move.");
-    }
-    const CellRange dest = translatedRange(move.from, move.to.row - move.from.topLeft.row, move.to.col - move.from.topLeft.col);
-    if (dest.bottomRight.row >= Sheet::kMaxRows || dest.bottomRight.col >= Sheet::kMaxCols) {
+    const qint32 target=move.targetSheet<0 ? move.sheet : move.targetSheet;
+    if(move.sheet<0 || move.sheet>=book.sheetCount() || target<0 || target>=book.sheetCount()
+       || !move.from.isValid() || !move.to.isValid()) return QStringLiteral("There is nothing to move.");
+    if(move.from.bottomRight.row>=Sheet::kMaxRows || move.from.bottomRight.col>=Sheet::kMaxCols
+       || qint64(move.to.row)+move.from.bottomRight.row-move.from.topLeft.row>=Sheet::kMaxRows
+       || qint64(move.to.col)+move.from.bottomRight.col-move.from.topLeft.col>=Sheet::kMaxCols)
         return QStringLiteral("The cells would run past the end of the worksheet.");
+    const auto dest=translatedRange(move.from,move.to.row-move.from.topLeft.row,move.to.col-move.from.topLeft.col);
+    const auto hasObjects=[&](qint32 index,const CellRange &area) {
+        const auto &sheet=book.sheetAt(index);
+        for(auto it=sheet.comments().cbegin();it!=sheet.comments().cend();++it)
+            if(area.contains({qint32(it.key() & 0xffffffffu),qint32(it.key() >> 32)})) return true;
+        for(const auto &comment:sheet.threadedComments().comments) if(area.contains(comment.cell)) return true;
+        for(const auto &chart:book.charts) if(chart.sheet==index && area.contains({chart.anchorRow,chart.anchorCol})) return true;
+        for(const auto &image:book.images) if(image.sheet==index && area.contains({image.anchorRow,image.anchorCol})) return true;
+        return false;
+    };
+    const auto protectedObjects=[&](qint32 sheet,bool interfaceOnly) {
+        const auto &p=book.sheetAt(sheet).protection(); return !interfaceOnly && p.isProtected() && p.objects;
+    };
+    const bool sourceObjects=hasObjects(move.sheet,move.from);
+    if((protectedObjects(move.sheet,sourceInterfaceOnly) && sourceObjects)
+       || (protectedObjects(target,targetInterfaceOnly) && (sourceObjects || hasObjects(target,dest))))
+        return QStringLiteral("Unprotect the worksheet's objects before moving comments, notes or drawings.");
+    for (const auto &[index,area] : QList<std::pair<qint32,CellRange>>{{move.sheet,move.from},{target,dest}}) {
+        const auto &sheet=book.sheetAt(index);
+        for(auto it=sheet.cells().cbegin();it!=sheet.cells().cend();++it) {
+            if(!it->hasFormula()) continue;
+            const CellAddr at{qint32(it.key() & 0xffffffffu),qint32(it.key() >> 32)};
+            if(const auto spill=book.spillExtent(index,at); spill && rangesOverlap(area,*spill)
+               && !area.contains(at) && !(index==move.sheet && move.from.contains(at)))
+                return QStringLiteral("You can't change part of an array.");
+            const auto block=book.arrayBlockAt(index,at);
+            if(!block || (index==move.sheet && rangeContains(move.from,*block))) continue;
+            if(rangesOverlap(area,*block) && !rangeContains(area,*block)) return QStringLiteral("You can't change part of an array.");
+        }
     }
-    return CellRemap::commonRefusal(book, CellRemap::moveMap(move), false);
+
+    if(target!=move.sheet) return CrossMove::refusal(book,move);
+    return CellRemap::commonRefusal(book,CellRemap::moveMap(move),false);
 }
 
 void applyCellMove(Workbook &book, const CellMove &move)
 {
+    if (move.targetSheet >= 0 && move.targetSheet != move.sheet) { CrossMove::apply(book,move); return; }
     CellRemap::remapWorkbook(book, CellRemap::moveMap(move), move);
 }
 

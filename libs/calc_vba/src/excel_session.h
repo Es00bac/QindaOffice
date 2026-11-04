@@ -34,6 +34,8 @@ namespace QindaOffice::CalcVba {
 
 namespace Calc = QindaOffice::Calc;
 
+struct SessionCut { qint32 sheet = -1; Calc::CellRange range; QByteArray token; };
+
 struct SessionUi {
     std::function<int(const QString &prompt, int buttons, const QString &title)> msgBox;
     std::function<std::optional<QString>(const QString &prompt, const QString &title, const QString &initial)> inputBox;
@@ -50,6 +52,10 @@ struct SessionUi {
     std::function<QString()> clipboardDocumentId;
     std::function<void(const CalcTransfer::ClipBlock &)> clipboardWrite;
     std::function<CalcTransfer::ClipBlock()> clipboardRead;
+    // Trusted process-local capability: MIME data alone can never authorize deletion.
+    std::function<std::optional<SessionCut>()> clipboardCutSource;
+    std::function<void(const QByteArray &)> clipboardCutConsumed;
+    std::function<void()> clipboardCutCancelled;
     // Optional document-session range authorization, including password prompts.
     // False refuses before mutation. No callback: passwordless definitions only.
     std::function<bool(qint32 sheet, const Calc::CellRange &)> authorizeCells;
@@ -85,6 +91,10 @@ public:
     [[nodiscard]] qint32 activeSheet() const;
     [[nodiscard]] Calc::CellRange selection() const;
     [[nodiscard]] Calc::CellAddr activeCell() const;
+
+    // Host publishes a native pending Cut after committing the macro's one Undo
+    // step, so its own batched contentChanged signal cannot invalidate it.
+    [[nodiscard]] std::optional<SessionCut> takePendingCut();
 
     // A macro by name ("Macro1", "Module1.Macro1", "Sheet1.Macro2").
     Vba::RunResult runMacro(const QString &name);

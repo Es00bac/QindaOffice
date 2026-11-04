@@ -80,6 +80,7 @@ struct SessionState : std::enable_shared_from_this<SessionState> {
         std::shared_ptr<const CalcTransfer::ClipBlock> copy;
         Calc::RangeRevision revision; // source coordinates at Cut, follows structural edits
     } clip;
+    QByteArray clipboardMoveToken; // scoped to consuming a host-authorized Cut
     [[nodiscard]] QString clipboardDocumentId() const {
         return ui.clipboardDocumentId ? ui.clipboardDocumentId() : QString::number(quintptr(wb));
     }

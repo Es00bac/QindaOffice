@@ -4,6 +4,7 @@
 // the same contract — mutate in place, then reindex and recalculate.
 
 #include "structure.h"
+#include "formula_names.h"
 
 #include "sort_range.h"
 #include "sparkline.h"
@@ -33,12 +34,16 @@ namespace {
     case Node::Kind::Text:
     case Node::Kind::Bool:
     case Node::Kind::Error:
-    case Node::Kind::Name:
     case Node::Kind::Array:
     case Node::Kind::Missing:
         return node;
     case Node::Kind::StructRef: // follows its table by name (structure_tables.cpp)
         return node;
+    case Node::Kind::Name: {
+        const auto name = splitLocalName(node->text);
+        if (!name || name->sheet.compare(from, Qt::CaseInsensitive) != 0) return node;
+        return to.isEmpty() ? Node::makeError(Err::Ref) : Node::makeName(quotedSheetName(to) + QLatin1Char('!') + name->name);
+    }
     case Node::Kind::Ref: {
         // Unquote first: 'Q1 Sales'!A1 names the sheet Q1 Sales (M61). Both
         // ends of a 3-D reference are looked at, another workbook's sheets
@@ -60,12 +65,17 @@ namespace {
         return Node::makeBinary(node->op, requalify(node->left, from, to),
                                 requalify(node->right, from, to));
     case Node::Kind::Call: {
+        QString function = node->text;
+        if (const auto name = splitLocalName(function); name && name->sheet.compare(from, Qt::CaseInsensitive) == 0) {
+            if (to.isEmpty()) return Node::makeError(Err::Ref);
+            function = quotedSheetName(to) + QLatin1Char('!') + name->name;
+        }
         QVector<NodePtr> args;
         args.reserve(node->args.size());
         for (const NodePtr &arg : node->args) {
             args.append(requalify(arg, from, to));
         }
-        return Node::makeCall(node->text, std::move(args));
+        return Node::makeCall(function, std::move(args));
     }
     }
     return node;

@@ -32,8 +32,8 @@ bool copyAreasToClipboard(SpreadsheetDocument *, const QList<CalcEng::CellRange>
 // Publishes an already detached copy (VBA uses the same rich/HTML/text formats).
 void copyBlockToClipboard(const ClipBlock &);
 // Starts a pending move. The source stays intact until a successful Paste.
-void cutRangeToClipboard(SpreadsheetDocument *document, const CalcEng::CellRange &range,
-                         ClipShape shape = ClipShape::Cells);
+bool cutRangeToClipboard(SpreadsheetDocument *document, const CalcEng::CellRange &range,
+                         ClipShape shape = ClipShape::Cells, qint32 sourceSheet = -1);
 
 // What is on the clipboard as a block of cells (isEmpty when it holds nothing
 // grid-shaped) and where it came from.
@@ -49,13 +49,17 @@ bool pasteClipboard(SpreadsheetDocument *document, const CalcEng::CellRange &tar
                     QString *refusal = nullptr);
 
 // The shared clipboard entry point for plain Paste and Insert Copied/Cut Cells.
-// Pending cuts move within their source worksheet, consume the capability on success,
+// Pending cuts move within their workbook, consume the capability on success,
 // and preserve it on refusal. A source edit cancels the capability.
 [[nodiscard]] PasteOutcome pasteClipboardInto(SpreadsheetDocument *document, const CalcEng::CellRange &target,
                                               const PasteOptions &options,
                                               std::optional<CalcEng::CellShiftKind> insert = std::nullopt);
 [[nodiscard]] CalcEng::CellRange pendingCutRange(const SpreadsheetDocument *document, qint32 sheet);
 void cancelPendingCut();
+struct ClipboardCutSource { qint32 sheet = -1; CalcEng::CellRange range; QByteArray token; };
+// A process-local deletion capability, never reconstructed from serialized MIME.
+[[nodiscard]] std::optional<ClipboardCutSource> pendingCutSource(const SpreadsheetDocument *);
+void consumePendingCut(const QByteArray &token);
 
 // MIME type of the rich representation (exposed for tests).
 [[nodiscard]] const char *richCellsMimeType();

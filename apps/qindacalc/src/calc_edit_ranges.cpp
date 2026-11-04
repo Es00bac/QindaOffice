@@ -5,6 +5,7 @@
 #include "calc_windows_identity.h"
 #include "calc_host.h"
 #include "standard_actions.h"
+#include <QPointer>
 namespace QindaOffice::Apps::QindaCalc {
 using namespace QindaOffice::Calc;
 namespace ActionId = Quick::ActionId;
@@ -12,12 +13,17 @@ CalcEditRanges::CalcEditRanges(CalcHost *host, QObject *parent) : QObject(parent
 {
     connect(host->spreadsheetDocument(), &SpreadsheetDocument::contentChanged, this, [this] { sync(); emit changed(); emit unlockChanged(); });
     connect(host->spreadsheetDocument()->editAccess(), &CalcEditAccess::changed, this, [this] { sync(); emit changed(); emit unlockChanged(); });
-    host->spreadsheetDocument()->editAccess()->setPrompt([this](qint32 s, CellAddr at, const QList<int> &candidates) { return requestUnlock(s, at, candidates); });
+    // AGENT-GUARD: DocumentHost may destroy the document before its controller
+    // children. A weak callback tolerates either order without accessing the
+    // document from this controller's destructor or leaving a dangling `this`.
+    const QPointer<CalcEditRanges> owner(this);
+    host->spreadsheetDocument()->editAccess()->setPrompt([owner](qint32 s, CellAddr at, const QList<int> &candidates) {
+        return owner && owner->requestUnlock(s, at, candidates);
+    });
     connect(host->spreadsheetDocument()->editAccess()->windowsIdentity(), &CalcWindowsIdentity::changed, this, &CalcEditRanges::permissionsChanged);
 }
 CalcEditRanges::~CalcEditRanges()
 {
-    m_host->spreadsheetDocument()->editAccess()->setPrompt({});
     if (m_wait) m_wait->quit(); // ActionModel may already be gone during host teardown.
 }
 void CalcEditRanges::createActions(Quick::ActionModel *model)

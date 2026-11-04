@@ -131,6 +131,7 @@ add_library(calc_engine STATIC
     src/sheet.cpp
     src/sheet.h
     src/range_revision.h src/range_revision.cpp
+    src/formula_names.h src/formula_names.cpp
     src/sheet_rules.cpp
     src/sheet_rules.h
     src/sheet_rules_eval.cpp
@@ -313,6 +314,10 @@ target_sources(calc_engine PRIVATE
     src/structure_cells.h
     src/structure_cells_internal.h
     src/structure_cells_refs.cpp
+    src/structure_cross.cpp
+    src/structure_cross_refs.cpp
+    src/structure_cross_rules.cpp
+    src/structure_cross_internal.h
 )
 
 

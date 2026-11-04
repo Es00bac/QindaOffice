@@ -10,12 +10,12 @@ namespace QindaOffice::Apps::QindaCalc {
 WorkbookSnapshot takeSnapshot(const CalcEng::Workbook &workbook, qint32 activeSheet)
 {
     WorkbookSnapshot snap;
+    snap.rangeRevision = workbook.rangeRevision();
     snap.activeSheet = activeSheet;
     for (qint32 s = 0; s < workbook.sheetCount(); ++s) {
         const CalcEng::Sheet &sheet = workbook.sheetAt(s);
         SheetSnapshot ss;
         ss.identity = sheet.identity();
-        ss.rangeRevision = sheet.rangeRevision();
         ss.name = sheet.name();
         ss.cells = sheet.cells();
         for (const qint32 col : sheet.sizedColumns()) {
@@ -97,13 +97,13 @@ WorkbookSnapshot takeSnapshot(const CalcEng::Workbook &workbook, qint32 activeSh
 void restoreSnapshot(CalcEng::Workbook *workbook, const WorkbookSnapshot &snapshot)
 {
     CalcEng::Workbook fresh;
+    fresh.restoreRangeRevision(snapshot.rangeRevision);
     // M114 (D-131): the enabled macros' functions are runtime state, not
     // document state — the restored book keeps answering UDF calls.
     fresh.setUserFunctions(workbook->userFunctions());
     for (const SheetSnapshot &ss : snapshot.sheets) {
         CalcEng::Sheet &sheet = fresh.addSheet(ss.name);
         sheet.restoreIdentity(ss.identity);
-        sheet.restoreRangeRevision(ss.rangeRevision);
         for (auto it = ss.cells.constBegin(); it != ss.cells.constEnd(); ++it) {
             const quint64 key = it.key();
             const CalcEng::CellAddr addr{qint32(key & 0xffffffffu), qint32(key >> 32)};

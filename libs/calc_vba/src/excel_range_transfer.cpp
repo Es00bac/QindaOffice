@@ -51,27 +51,36 @@ Value RangeObject::transfer(Vba::Interpreter &vm, const QString &name, const Arg
         const ArgList a(args,{QStringLiteral("DESTINATION")});
         if (a.has(0)) {
             const auto [target,rect] = m_st->rangeArg(a.at(0),sheetPtr());
-            m_st->checkChange(sheetPtr(),m_range);
+            const auto *source=sheetPtr();
+            const auto targetId=target->identity(), sourceId=source->identity();
+            const auto revision=m_st->wb->rangeRevision();
+            const Calc::CellMove move{sheetIndex(),m_range,rect.topLeft,m_st->indexOf(target)};
+            const auto destination=Calc::translatedRange(move.from,rect.topLeft.row-move.from.topLeft.row,rect.topLeft.col-move.from.topLeft.col);
+            const auto refusal=Calc::cellMoveRefusal(*m_st->wb,move,m_st->userInterfaceOnly(source),m_st->userInterfaceOnly(target));
+            if(!refusal.isEmpty()) raise(1004,refusal);
+            m_st->checkChange(source,move.from); m_st->checkChange(target,destination);
             refuseArrayPart();
-            if (target == sheetPtr()) {
-                const Calc::CellMove move{sheetIndex(),m_range,rect.topLeft};
-                const auto destination = Calc::translatedRange(m_range,rect.topLeft.row-m_range.topLeft.row,rect.topLeft.col-m_range.topLeft.col);
-                if (const auto why=Calc::cellMoveRefusal(*m_st->wb,move); !why.isEmpty()) raise(1004,why);
-                m_st->checkChange(target,destination);
-                if (const auto why=Calc::cellMoveRefusal(*m_st->wb,move); !why.isEmpty()) raise(1004,why);
-                m_st->beginChange(); Calc::applyCellMove(*m_st->wb,move);
-                m_st->afterAreaChange(sheetPtr(),unionAreas({move.from,destination}));
-                return Value::boolean(true);
+            if(revision!=m_st->wb->rangeRevision() || move.sheet>=m_st->wb->sheetCount() || move.targetSheet>=m_st->wb->sheetCount()
+               || m_st->wb->sheetAt(move.sheet).identity()!=sourceId || m_st->wb->sheetAt(move.targetSheet).identity()!=targetId)
+                raise(1004,QStringLiteral("The worksheet changed while the move was being authorized"));
+            if(!m_st->clipboardMoveToken.isEmpty()) {
+                const auto live=m_st->ui.clipboardCutSource ? m_st->ui.clipboardCutSource() : std::optional<SessionCut>{};
+                if(!live || live->token!=m_st->clipboardMoveToken) raise(1004,QStringLiteral("The cut source changed before the move could complete"));
             }
-            copyTo(target,rect.topLeft,CopyFormulas|CopyFormats|CopyAsCut);
-            if (!(target == sheetPtr() && rect.topLeft == m_range.topLeft)) {
-                const Calc::CellRange moved{rect.topLeft,{rect.topLeft.row+m_range.bottomRight.row-m_range.topLeft.row,rect.topLeft.col+m_range.bottomRight.col-m_range.topLeft.col}};
-                for (qint32 r=m_range.topLeft.row;r<=m_range.bottomRight.row;++r) for(qint32 c=m_range.topLeft.col;c<=m_range.bottomRight.col;++c) {
-                    if (target==sheetPtr() && moved.contains({r,c})) continue;
-                    m_st->wb->setCellValue(sheetIndex(),{r,c},Calc::Value()); sheet().setStyleIdAt({r,c},0);
+            m_st->beginChange(); Calc::applyCellMove(*m_st->wb,move);
+            if(source==target) m_st->afterAreaChange(source,unionAreas({move.from,destination}));
+            else {
+                m_st->afterChange(source,move.from);
+                // The source handler may legitimately delete the destination sheet.
+                for(qint32 s=0;s<m_st->wb->sheetCount();++s) if(m_st->wb->sheetAt(s).identity()==targetId) {
+                    m_st->afterChange(&m_st->wb->sheetAt(s),destination); break;
                 }
             }
-        } else m_st->clip = {sheet().identity(),m_range,true,{},sheet().rangeRevision()};
+        } else {
+            if(m_range.cellCount()>4'000'000) raise(7,QStringLiteral("The cut selection is too large"));
+            if(m_st->ui.clipboardCutCancelled) m_st->ui.clipboardCutCancelled();
+            m_st->clip = {sheet().identity(),m_range,true,{},m_st->wb->rangeRevision()};
+        }
         return Value::boolean(true);
     }
     const ArgList a(args,{QStringLiteral("PASTE"),QStringLiteral("OPERATION"),QStringLiteral("SKIPBLANKS"),QStringLiteral("TRANSPOSE")});

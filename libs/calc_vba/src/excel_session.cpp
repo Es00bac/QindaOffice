@@ -288,6 +288,17 @@ bool ExcelSession::changed() const
     return m_state->changed;
 }
 
+std::optional<SessionCut> ExcelSession::takePendingCut()
+{
+    if(!m_state->clip.cut) return std::nullopt;
+    const auto clip=m_state->clip; m_state->clip={};
+    const auto location=Calc::resolveRangeLocation(clip.revision,m_state->wb->rangeRevision(),{clip.sheetIdentity,{clip.range}});
+    if(!location || location->areas.size()!=1) return std::nullopt;
+    for(qint32 s=0;s<m_state->wb->sheetCount();++s) if(m_state->wb->sheetAt(s).identity()==location->sheet)
+        return SessionCut{s,location->areas.first(),{}};
+    return std::nullopt;
+}
+
 void ExcelSession::refreshProtectionState() { m_state->pruneEditRangeGrants(); }
 
 void ExcelSession::resetChanged()

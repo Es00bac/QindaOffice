@@ -108,7 +108,8 @@ struct Mover {
     }
 };
 
-QString movedXml(const QString &xml, Mover &mover)
+template<typename FormulaMover>
+QString movedXml(const QString &xml, FormulaMover &mover)
 {
     // Element text: <formula>, <formula1>, <formula2>, <xm:f> (x14's
     // <x14:formula1> holds an <xm:f>, matched on its own).
@@ -141,6 +142,15 @@ QString movedXml(const QString &xml, Mover &mover)
 }
 
 } // namespace
+
+QString StructureMath::mapKeptFormulaText(const QString &xml, const std::function<QString(const QString &)> &transform)
+{
+    struct Mapper {
+        const std::function<QString(const QString &)> &transform;
+        QString move(const QString &text, bool) { return transform(text); }
+    } mapper{transform};
+    return movedXml(xml,mapper);
+}
 
 void StructureMath::moveKeptRuleFormulas(Workbook &book, const StructureEdit &edit)
 {

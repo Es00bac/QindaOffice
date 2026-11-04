@@ -125,7 +125,7 @@ Value RangeObject::find(const Args &args, bool next, bool previous)
         search.matchCase = a.has(6) && vm.scalar(a.at(6)).toBool();
         search.sheetIdentity = sheet().identity();
         search.within = m_areas;
-        search.revision = sheet().rangeRevision();
+        search.revision = m_st->wb->rangeRevision();
         // Without After the search starts after the range's last cell, so
         // its first cell is found first.
         after = a.has(1) ? m_st->rangeArg(a.at(1), sheetPtr()).second.topLeft : m_range.bottomRight;
@@ -134,16 +134,16 @@ Value RangeObject::find(const Args &args, bool next, bool previous)
         const ArgList a(args, {QStringLiteral("AFTER")});
         after = a.has(0) ? m_st->rangeArg(a.at(0), sheetPtr()).second.topLeft : m_range.topLeft;
     }
-    const auto *searchSheet = m_st->sheetByIdentity(search.sheetIdentity);
+    const auto location = Calc::resolveRangeLocation(search.revision,m_st->wb->rangeRevision(),{search.sheetIdentity,search.within});
+    if (!location || location->areas.isEmpty()) return Value::object(nullptr);
+    const auto *searchSheet = m_st->sheetByIdentity(location->sheet);
     const qint32 index = m_st->indexOf(searchSheet);
     if (index < 0) return Value::object(nullptr);
     const Calc::Sheet &s = m_st->wb->sheetAt(index);
-    const auto within = Calc::resolveRangeRevision(search.revision, s.rangeRevision(), search.within);
-    if (!within || within->isEmpty()) return Value::object(nullptr);
     // The matching cells, in search order, then the first one after `after`.
     QList<Calc::CellAddr> hits;
     const Qt::CaseSensitivity cs = search.matchCase ? Qt::CaseSensitive : Qt::CaseInsensitive;
-    for (const auto &area : unionAreas(*within)) for (const auto &[addr, value] : m_st->wb->nonBlankCellsIn(index, area)) {
+    for (const auto &area : unionAreas(location->areas)) for (const auto &[addr, value] : m_st->wb->nonBlankCellsIn(index, area)) {
         QString text = Vba::Value(toVba(value)).toString();
         if (search.formulas) {
             if (const Calc::Cell *cell = s.cellAt(addr); cell && cell->hasFormula()) text = QLatin1Char('=') + cell->formula;

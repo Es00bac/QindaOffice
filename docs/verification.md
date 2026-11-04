@@ -7687,3 +7687,42 @@ as did the focused real-window Undo test. Inspected offscreen/software captures
 `/home/cabewse/scratch/qqo/xl/review`. No chrome,
 action identity or structural fixture changes. Full Excel parity is still open;
 see the [program tracker](plans/excel-parity.md) for the remaining scope.
+
+
+## M106/M114 Cross-sheet Cut gates (D-143)
+
+- `tst_calc_cross_move`: source/destination reference rewrites, conflicting
+  sheet-local names, named LAMBDA and lexical LET/LAMBDA bindings, qualified-name
+  dependencies and sheet renames; kept-rule formula XML; notes/thread identities,
+  inherited styles, merges, validation/CF, links, editable-range identities and
+  watches; object protection with explicit UIOnly exemptions; dynamic spill
+  anchors move while independent children refuse; sheet-isolated
+  row/column edits and reverse cross-sheet history resolution.
+- `tst_calc_vba_transfer`: held Range/Font and FindNext survive a cross-sheet Cut,
+  later destination edits and deletion of the original sheet; both sheet-change
+  events receive their correct affected ranges. Existing transfer/array checks
+  remain required.
+- `tst_calc_copy_areas_ui::cutAcrossSheetsAndVbaConsumeOneCapability`: desktop
+  Cut consumed by VBA, desktop cross-sheet Cut, native Cut published to the
+  desktop, one Undo step for both sheets, Undo/Redo and one-time consumption;
+  save/reopen/move/save/reopen retains notes, comment IDs and tables.
+- `tst_calc_copy_areas_ui::insertCutPreflightsWithoutCallingUdfs`: a target UDF
+  spill remains protected during detached planning, refusal performs no UDF
+  calls or mutation, and a valid cross-sheet Insert Cut Cells is one Undo step.
+- `tst_calc_copy_areas_ui::replacingCutDuringAuthorizationAborts`: both desktop
+  and VBA paths preserve source/target and history when a password prompt
+  replaces the clipboard; the replacement clipboard survives. The fixture also
+  checks teardown with a heap-allocated prompt callback, which exposed and
+  now guards the Review-controller/document destruction-order bug.
+- Existing parser/recalc, structural/block-move, VBA areas/protection/runtime,
+  paste and macro window suites cover the shared model and Undo changes.
+
+Passed the ten native parser/recalc/structure/block/VBA suites and the paste
+window suite. The expanded clipboard suite exposed the teardown bug; after
+repair, clipboard, macro and Review UI suites all passed. The final cross-sheet
+round-trip test and native move suite also passed. Inspected the 1280 px
+`M106-cross-sheet-cut-1280.png` under `/home/cabewse/scratch/qqo/xl/review`:
+source cells cleared, the table and formulas at B9:B10, dependent value 14 at
+F1, and the Table Design context. No new chrome, action IDs or fixture changes.
+Full parity remains open; cross-workbook Cut, grouped transactions, scenario
+relocation, unsupported block metadata and sparse large transfers remain in scope.

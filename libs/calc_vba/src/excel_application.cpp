@@ -137,7 +137,7 @@ Value ApplicationObject::invoke(Vba::Interpreter &vm, const QString &name, const
     if (name == QLatin1String("CURSOR")) return Value::longValue(-4143);    // xlDefault
     if (name == QLatin1String("VERSION")) return Value::string(QStringLiteral("16.0"));
     if (name == QLatin1String("NAME")) return Value::string(QStringLiteral("QindaCalc"));
-    if (name == QLatin1String("CUTCOPYMODE")) return Value::longValue(st.clip.cut ? 2 : st.clip.copy ? 1 : 0);
+    if (name == QLatin1String("CUTCOPYMODE")) return Value::longValue(st.clip.cut || (st.ui.clipboardCutSource && st.ui.clipboardCutSource().has_value()) ? 2 : st.clip.copy ? 1 : 0);
     if (name == QLatin1String("VOLATILE")) return {}; // read from the code when the functions are loaded
     if (name == QLatin1String("CALLER")) {
         if (st.callerSheet < 0) raise(1004, QStringLiteral("Application.Caller is a cell only inside a function used in a cell"));
@@ -207,7 +207,8 @@ void ApplicationObject::assign(Vba::Interpreter &vm, const QString &name, const 
     } else if (name == QLatin1String("DISPLAYALERTS")) {
         st.displayAlerts = v.toBool();
     } else if (name == QLatin1String("CUTCOPYMODE")) {
-        if (!v.toBool()) st.clip = {};
+        if(st.readOnly) raise(1004,QStringLiteral("A worksheet function cannot change the clipboard"));
+        if (!v.toBool()) { st.clip = {}; if(st.ui.clipboardCutCancelled) st.ui.clipboardCutCancelled(); }
     } else if (name == QLatin1String("INTERACTIVE") || name == QLatin1String("ENABLECANCELKEY") || name == QLatin1String("CURSOR")) {
         // AGENT-NOTE: accepted and not acted on — the window takes no input
         // during a run anyway, and Stop always works (the owner's way out).

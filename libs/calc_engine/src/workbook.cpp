@@ -2,6 +2,7 @@
 #include "workbook.h"
 #include "number_format.h"
 #include "row_visibility.h"
+#include "formula_names.h"
 
 namespace QindaOffice::Calc {
 
@@ -11,6 +12,14 @@ Workbook::Workbook()
     // the io bridge and the view treat 0 as "no explicit style".
     m_styles.append(CellStyle{});
     m_styleIndex.insert(styleHash(m_styles.first()), 0);
+}
+
+void Workbook::recordRangeEdit(const RangeRevisionEdit &edit)
+{
+    const qint32 source = std::visit([](const auto &e) { return e.sheet; }, edit);
+    qint32 target = source;
+    if (const auto *move = std::get_if<CellMove>(&edit); move && move->targetSheet >= 0) target = move->targetSheet;
+    m_rangeRevision = nextRangeRevision(m_rangeRevision, edit, sheetAt(source).identity(), sheetAt(target).identity());
 }
 
 QString Workbook::sheetName(qint32 index) const
@@ -413,6 +422,17 @@ void Workbook::setDefinedNames(QList<DefinedName> names)
 
 NodePtr Workbook::nameFormula(const QString &name, qint32 sheet) const
 {
+    if (const auto qualified = splitLocalName(name)) {
+        const auto scope = sheetIndex(qualified->sheet);
+        if (scope < 0) return Node::makeError(Err::Ref);
+        const auto body = nameFormula(qualified->name, scope);
+        if (body) return qualifyFormulaContext(*this, body, scope, true);
+        if (auto ref = namedRange(qualified->name)) {
+            if (ref->sheet.isEmpty()) ref->sheet = quotedSheetName(sheetName(scope));
+            return Node::makeRef(*ref);
+        }
+        return Node::makeError(Err::Name);
+    }
     const auto found = m_definedIndex.constFind(name.toUpper());
     if (found == m_definedIndex.constEnd()) {
         return {};

@@ -171,6 +171,13 @@ CalcVba::SessionUi CalcMacros::sessionUi()
     ui.clipboardDocumentId = [this] { return clipDocumentId(m_host->spreadsheetDocument()); };
     ui.clipboardWrite = [](const CalcTransfer::ClipBlock &clip) { copyBlockToClipboard(clip); };
     ui.clipboardRead = [] { return clipboardBlock(); };
+    ui.clipboardCutSource = [this]() -> std::optional<CalcVba::SessionCut> {
+        const auto source=pendingCutSource(m_host->spreadsheetDocument());
+        if(!source) return std::nullopt;
+        return CalcVba::SessionCut{source->sheet,source->range,source->token};
+    };
+    ui.clipboardCutConsumed = [](const QByteArray &token) { consumePendingCut(token); };
+    ui.clipboardCutCancelled = [] { cancelPendingCut(); };
     ui.authorizeCells = [this](qint32 sheet, const QindaOffice::Calc::CellRange &range) {
         return m_host->spreadsheetDocument()->editAccess()->authorize(sheet, range).isEmpty();
     };
@@ -245,6 +252,11 @@ Vba::RunResult CalcMacros::execute(const QString &undoText, const std::function<
         // The whole run is one undo step (D-131).
         doc->commitSnapshotStep(*m_before, undoText, sheetsBefore != sheetsAfter);
         m_before.reset();
+    }
+    if(const auto cut=m_session ? m_session->takePendingCut() : std::optional<CalcVba::SessionCut>{}) {
+        const auto shape=cut->range.topLeft.row==0 && cut->range.bottomRight.row==Calc::Sheet::kMaxRows-1 ? ClipShape::Columns
+            : cut->range.topLeft.col==0 && cut->range.bottomRight.col==Calc::Sheet::kMaxCols-1 ? ClipShape::Rows : ClipShape::Cells;
+        if(!cutRangeToClipboard(doc,cut->range,shape,cut->sheet)) m_host->showStatusMessage(tr("The selected cells could not be cut to the clipboard."),8000);
     }
     // The view the run left; its own selection events do not run code again.
     applyView();

@@ -88,19 +88,21 @@ bool copyAreasToClipboard(SpreadsheetDocument *document, const QList<CalcEng::Ce
     copyBlockToClipboard(clip); return true;
 }
 
-void cutRangeToClipboard(SpreadsheetDocument *document, const CalcEng::CellRange &range, ClipShape shape)
+bool cutRangeToClipboard(SpreadsheetDocument *document, const CalcEng::CellRange &range, ClipShape shape, qint32 sourceSheet)
 {
     if (!range.isValid()) {
-        return;
+        return false;
     }
-    ClipBlock clip = captureClip(*document, range, shape);
+    if(sourceSheet<0) sourceSheet=document->activeSheet();
+    if(sourceSheet>=document->workbook()->sheetCount()) return false;
+    ClipBlock clip = CalcTransfer::captureClip(*document->workbook(),sourceSheet,range,shape,clipDocumentId(document));
     if (clip.isEmpty()) {
-        return;
+        return false;
     }
     forgetCut();
     PendingCut &state = pending();
     state.document = document;
-    state.sheet = document->activeSheet();
+    state.sheet = sourceSheet;
     state.range = range;
     state.token = QUuid::createUuid().toByteArray();
     clip.cut = true;
@@ -119,6 +121,7 @@ void cutRangeToClipboard(SpreadsheetDocument *document, const CalcEng::CellRange
         }
     });
     Q_UNUSED(clipboardWatch);
+    return true;
 }
 
 ClipBlock clipboardBlock(ClipboardSource *source)
@@ -163,6 +166,19 @@ CalcEng::CellRange pendingCutRange(const SpreadsheetDocument *document, qint32 s
         ? pending().range : CalcEng::CellRange{};
 }
 
+std::optional<ClipboardCutSource> pendingCutSource(const SpreadsheetDocument *document)
+{
+    if(!clipboardIsCut() || pending().document!=document) return std::nullopt;
+    return ClipboardCutSource{pending().sheet,pending().range,pending().token};
+}
+void consumePendingCut(const QByteArray &token)
+{
+    // Event handlers may have replaced the clipboard while the move completed.
+    // Only consume the exact capability that authorized this operation.
+    if(!clipboardIsCut() || pending().token!=token) return;
+    forgetCut(); QGuiApplication::clipboard()->clear();
+}
+
 void cancelPendingCut()
 {
     const QMimeData *mime = QGuiApplication::clipboard()->mimeData();
@@ -195,8 +211,8 @@ PasteOutcome pasteClipboardInto(SpreadsheetDocument *document, const CalcEng::Ce
         return outcome;
     }
     // Never turn an unavailable Cut into a copy or delete a source in another process.
-    if (!clipboardIsCut() || pending().document != document || pending().sheet != document->activeSheet()) {
-        outcome.refusal = QCoreApplication::translate("CalcClipboard", "Cut cells can currently be moved within their source worksheet. Use Copy for another worksheet or workbook.");
+    if (!clipboardIsCut() || pending().document != document) {
+        outcome.refusal = QCoreApplication::translate("CalcClipboard", "Cut cells from another workbook are not available to this move operation.");
         return outcome;
     }
     if (options != PasteOptions{}) {
@@ -212,19 +228,22 @@ PasteOutcome pasteClipboardInto(SpreadsheetDocument *document, const CalcEng::Ce
     const qint32 dc = target.topLeft.col - source.topLeft.col;
     outcome.area = {{source.topLeft.row + dr, source.topLeft.col + dc},
                     {source.bottomRight.row + dr, source.bottomRight.col + dc}};
-    pending().applying = true;
-    outcome.ok = target.topLeft == source.topLeft && !insert.has_value();
+    const auto token=pending().token;
+    pending().applying = false;
+    outcome.ok = pending().sheet == document->activeSheet() && target.topLeft == source.topLeft && !insert.has_value();
     if (!outcome.ok) {
         const auto refused = QObject::connect(document, &SpreadsheetDocument::editRefused, document,
                                               [&outcome](const QString &why) { outcome.refusal = why; });
-        outcome.ok = document->moveCells(source, target.topLeft, false, insert.has_value(), insert);
+        outcome.ok = document->moveCellsFromSheet(pending().sheet, source, target.topLeft, insert, [token] {
+            if(!clipboardIsCut() || pending().token!=token) return false;
+            pending().applying=true; return true;
+        });
         QObject::disconnect(refused);
     }
     pending().applying = false;
     if (outcome.ok) {
         // A cut is consumed exactly once; a second Ctrl+V must not duplicate the move.
-        forgetCut();
-        QGuiApplication::clipboard()->clear();
+        consumePendingCut(token);
     }
     return outcome;
 }

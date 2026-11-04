@@ -13,6 +13,7 @@ class RangeRevisionNode
     RangeRevision parent;
     quint64 depth = 0;
     RangeRevisionEdit edit;
+    QUuid sourceSheet, targetSheet;
     ~RangeRevisionNode()
     {
         // AGENT-GUARD: a long macro must not recursively destroy tens of
@@ -29,12 +30,14 @@ RangeRevision newRangeRevision()
     return std::make_shared<RangeRevisionNode>();
 }
 
-RangeRevision nextRangeRevision(RangeRevision parent, const RangeRevisionEdit &edit)
+RangeRevision nextRangeRevision(RangeRevision parent, const RangeRevisionEdit &edit, const QUuid &sourceSheet, const QUuid &targetSheet)
 {
     auto node = newRangeRevision();
     node->depth = parent ? parent->depth + 1 : 0;
     node->parent = std::move(parent);
     node->edit = edit;
+    node->sourceSheet = sourceSheet;
+    node->targetSheet = targetSheet;
     return node;
 }
 
@@ -117,33 +120,63 @@ QList<CellRange> mapped(const QList<CellRange> &areas, const RangeRevisionEdit &
     }
     return result;
 }
+std::optional<RangeLocation> mappedLocation(const RangeLocation &location, const RangeRevisionNode &node, bool backwards)
+{
+    const auto source = backwards ? node.targetSheet : node.sourceSheet;
+    const auto target = backwards ? node.sourceSheet : node.targetSheet;
+    if (const auto *move = std::get_if<CellMove>(&node.edit); move && source != target) {
+        const auto dest = translatedRange(move->from, move->to.row - move->from.topLeft.row, move->to.col - move->from.topLeft.col);
+        const auto from = backwards ? dest : move->from;
+        const auto to = backwards ? move->from : dest;
+        RangeLocation result{location.sheet,{}};
+        bool relocated = false, stayed = false;
+        for (const auto &area : location.areas) {
+            if (location.sheet == source && rangeContains(from,area)) {
+                result.areas.append(translatedRange(area,to.topLeft.row-from.topLeft.row,to.topLeft.col-from.topLeft.col));
+                relocated = true;
+            } else if (location.sheet != target || !rangeContains(to,area)) {
+                result.areas.append(area); stayed = true;
+            }
+        }
+        // Excel Range cannot address different worksheets in one object.
+        if (relocated && stayed) return std::nullopt;
+        if (relocated) result.sheet = target;
+        return result;
+    }
+    if (!source.isNull() && location.sheet != source) return location;
+    return RangeLocation{location.sheet,mapped(location.areas,node.edit,backwards)};
+}
 } // namespace
 
-std::optional<QList<CellRange>> resolveRangeRevision(const RangeRevision &from, const RangeRevision &to,
-                                                     const QList<CellRange> &areas)
+std::optional<RangeLocation> resolveRangeLocation(const RangeRevision &from, const RangeRevision &to,
+                                                 const RangeLocation &location)
 {
-    if (!from || !to)
-        return std::nullopt;
+    if (!from || !to) return std::nullopt;
     auto a = from;
     auto b = to;
     QList<RangeRevision> forward;
-    QList<CellRange> result = areas;
+    std::optional<RangeLocation> result = location;
     while (a != b) {
         if (a->depth >= b->depth) {
-            if (!a->parent)
-                return std::nullopt;
-            result = mapped(result, a->edit, true);
+            if (!a->parent) return std::nullopt;
+            if (result) result = mappedLocation(*result,*a,true);
             a = a->parent;
         } else {
-            if (!b->parent)
-                return std::nullopt;
+            if (!b->parent) return std::nullopt;
             forward.append(b);
             b = b->parent;
         }
     }
     for (auto it = forward.crbegin(); it != forward.crend(); ++it)
-        result = mapped(result, (*it)->edit, false);
+        if (result) result = mappedLocation(*result,**it,false);
     return result;
+}
+
+std::optional<QList<CellRange>> resolveRangeRevision(const RangeRevision &from, const RangeRevision &to,
+                                                   const QList<CellRange> &areas)
+{
+    const auto result = resolveRangeLocation(from,to,{{},areas});
+    return result ? std::optional<QList<CellRange>>(result->areas) : std::nullopt;
 }
 
 } // namespace QindaOffice::Calc

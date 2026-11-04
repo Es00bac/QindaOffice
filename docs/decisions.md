@@ -5,6 +5,79 @@ Durable cross-cutting choices, newest first. Each entry: context, decision,
 consequences. For desktop-level architecture see
 `container-wm/docs/wiki/adr/`.
 
+## D-143: Cross-sheet Cut and workbook-wide range history (M106/M114 follow-up)
+
+**Date:** 2026-11-04 · **Status:** implemented component; full parity remains open.
+
+**Context.** VBA's cross-sheet Cut used a value/formula copy followed by clearing
+source cells. It lost annotations and dependent references. The desktop refused
+cross-sheet Cut. D-142's sheet-owned revision chains could not follow a reference
+to another sheet and then back through Undo.
+
+**Decision.** The workbook owns one runtime structural lineage. Each step stores
+stable source/destination sheet UUIDs; row/column edits affect only that sheet,
+while a cross-sheet move changes both the range's coordinates and its sheet.
+Undo snapshots retain the shared revision. File/recovery loading creates a new
+root. Held Range, Areas/Font handles, pending native Cut and FindNext scopes
+use the same resolver. A moved range remains valid after deleting its original
+sheet. A disjoint object whose areas end up on different sheets refuses rather
+than inventing a cross-sheet Excel Range; exact complex-area behavior remains
+part of the multi-area follow-up.
+
+`CellMove` accepts a destination sheet. The engine preflights before mutation,
+rewrites formulas and names in their original context, then moves cells and
+styles, notes/conversations, merges, tables, links, validation/conditional rules,
+editable-range definitions, watches and ignored errors. It updates chart/image
+anchors and modeled chart, sparkline and PivotCache sources. Kept rules outside
+the moved cells have their formula XML rewritten; unparseable affected formulas
+remain marked stale for the existing save warning. A move preserves conversation
+message identities. Author conflicts, malformed/read-only metadata, partial
+arrays/merges/tables, protected annotations and other existing block restrictions
+refuse before the mutation. Destination object protection also guards incoming
+annotations, with explicit per-sheet UserInterfaceOnly exemptions for VBA.
+
+[Moving a formula preserves its referenced cells](https://support.microsoft.com/en-us/excel/move-or-copy-a-formula-in-excel).
+References left on the source sheet gain its qualifier in a moved formula,
+matching [this reported native example](https://techcommunity.microsoft.com/t5/excel/how-to-avoid-linking-back-to-original-sheet-when-cutting-and/m-p/2232007).
+Sheet-local names likewise retain their original scope using
+[worksheet-qualified names](https://support.microsoft.com/en-us/excel/names-in-formulas).
+The parser/evaluator now understands those names, including named LAMBDA calls,
+and tracks their dependencies and sheet rename/delete behavior. LET/LAMBDA
+bindings are preserved during qualification.
+
+The window and VBA share the engine operation. A cross-sheet move is one
+workbook Undo step; Insert Cut Cells plans the destination shift on a detached
+workbook without macro providers before mutating the live book. Cached target
+spill footprints are retained for this plan; moving a spill anchor is permitted,
+while moving or overwriting a child independently refuses. Native change
+events cover the original source and destination. Desktop Cut still requires
+a live process-local capability: serialized MIME alone cannot delete cells.
+Both desktop and VBA recheck that capability after authorization prompts and
+consume only the original token, preserving any newer clipboard contents.
+VBA's pending Cut is published after committing its macro Undo step, so the
+macro's own batched contentChanged cannot cancel it. CutCopyMode=False cancels
+host Cut too; UDFs cannot change it.
+
+The prompt-cancellation fixture also exposed a pre-existing teardown defect:
+Review's edit-range controller cleared its prompt after DocumentHost had already
+destroyed the document. The prompt now holds a weak controller reference, so
+either destruction order is safe and a replacement callback is not cleared by
+an older controller's destructor.
+
+**Remaining scope.** Cut across workbooks/windows, sparse transfers beyond the
+four-million-cell bound, grouped transaction preflight, multi-area destination
+paste/structural operations, workbook-name qualification and the other tracked
+milestones remain required. Scenario-changing cells are currently refused on
+cross-sheet moves; native scenario relocation and unsupported block metadata
+remain explicit follow-ups. This does not close the Excel parity program.
+
+**Verification.** Engine and VBA tests cover reference scope, lexical bindings,
+held handles, source-sheet deletion, object protection and metadata movement.
+The real window exercises desktop ↔ VBA Cut, both-sheet Undo/Redo, one-time
+consumption, prompt-time clipboard replacement and repeated XLSX round-trips
+with notes, threaded identities and tables. See
+[the gates](verification.md#m106m114-cross-sheet-cut-gates-d-143).
+
 ## D-142: Live VBA range coordinates and native cell shifts (M114 follow-up)
 
 **Date:** 2026-11-04 · **Status:** implemented component; full parity remains open.
@@ -14,7 +87,9 @@ so later writes could silently target different cells. The imported-sheet source
 journal cannot solve this: native sheets have no source part, and Undo replaces
 sheet instances. Native Insert/Delete also refused partial rows and columns.
 
-**Decision.** Each engine Sheet has an opaque in-memory range revision. Whole
+**Decision.** Each engine Sheet initially had an opaque in-memory range revision.
+D-143 moves ownership to the workbook and tags edits with sheet UUIDs to support
+cross-sheet movement. Whole
 row/column edits, cell shifts and same-sheet moves append immutable typed steps
 before recalculation, using the same reference arithmetic as formula rewriting.
 The revision contains no workbook/sheet pointers. VBA Range objects retain their

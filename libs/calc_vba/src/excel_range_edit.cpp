@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Range edits (excel_objects.h): Clear*, legacy cross-sheet copy, Merge,
+// Range edits (excel_objects.h): Clear*, Merge,
 // comments and Select/Activate. Structural Insert/Delete and rich transfers
 // live in excel_range_structure.cpp / excel_range_transfer.cpp.
 
@@ -44,66 +44,6 @@ void RangeObject::clear(bool contents, bool formats)
         }
     }
     if (contents) m_st->afterAreaChange(sheetPtr(), m_areas);
-}
-
-void RangeObject::copyTo(const Calc::Sheet *target, const Calc::CellAddr &at, int what)
-{
-    refresh();
-    const qint32 from = sheetIndex();
-    const qint32 to = m_st->indexOf(target);
-    if (to < 0) raise(424);
-    const qint32 rows = m_range.bottomRight.row - m_range.topLeft.row + 1;
-    const qint32 cols = m_range.bottomRight.col - m_range.topLeft.col + 1;
-    const Calc::CellRange dest{at, {at.row + rows - 1, at.col + cols - 1}};
-    if (dest.bottomRight.row > kMaxRow || dest.bottomRight.col > kMaxCol) raise(1004);
-    if (m_range.cellCount() > 2'000'000) raise(7);
-    // Read everything first: the destination may overlap the source.
-    struct Item {
-        Calc::CellAddr offset;
-        Calc::Cell cell;
-        Calc::Value value;
-        qint32 style = 0;
-        bool filled = false;
-    };
-    QList<Item> items;
-    const Calc::Sheet &source = sheet();
-    for (qint32 r = 0; r < rows; ++r) {
-        for (qint32 c = 0; c < cols; ++c) {
-            const Calc::CellAddr addr{m_range.topLeft.row + r, m_range.topLeft.col + c};
-            Item item;
-            item.offset = {r, c};
-            item.style = source.styleIdAt(addr);
-            if (const Calc::Cell *cell = source.cellAt(addr); cell && !cell->isSpilled()) {
-                item.cell = *cell;
-                item.filled = true;
-            }
-            item.value = m_st->wb->cellValue(from, addr.row, addr.col);
-            items.append(item);
-        }
-    }
-    const bool content = what & (CopyValues | CopyFormulas);
-    if (!content && (what & CopyFormats)) m_st->beforeFormatChange(target, dest, m_st->sheet(target).protection().formatCells);
-    m_st->beforeChange(target, dest, content);
-    Calc::Workbook &wb = *m_st->wb;
-    const qint32 dr = at.row - m_range.topLeft.row;
-    const qint32 dc = at.col - m_range.topLeft.col;
-    wb.beginBatch();
-    for (const Item &item : std::as_const(items)) {
-        const Calc::CellAddr addr{at.row + item.offset.row, at.col + item.offset.col};
-        if (what & CopyValues) {
-            wb.setCellValue(to, addr, item.value);
-        } else if (what & CopyFormulas) {
-            if (item.filled && item.cell.hasFormula()) {
-                const Calc::NodePtr ast = (what & CopyAsCut) ? item.cell.ast : Calc::shiftNode(item.cell.ast, dr, dc);
-                wb.installFormula(to, addr, ast, Calc::nodeText(ast), item.cell.dynamicArray);
-            } else {
-                wb.setCellValue(to, addr, item.filled ? item.cell.value : Calc::Value());
-            }
-        }
-        if (what & CopyFormats) wb.sheetAt(to).setStyleIdAt(addr, item.style);
-    }
-    wb.endBatch();
-    m_st->afterChange(target, dest);
 }
 
 Value RangeObject::invokeEdit(Vba::Interpreter &vm, const QString &name, const Args &args)

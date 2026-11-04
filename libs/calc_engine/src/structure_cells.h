@@ -47,15 +47,19 @@ struct CellShiftEdit {
 [[nodiscard]] QString cellShiftRefusal(const Workbook &book, const CellShiftEdit &edit);
 void applyCellShift(Workbook &book, const CellShiftEdit &edit);
 
-// A block of cells moved on one sheet (drag and drop, a cut pasted by moving):
+// A block of cells moved within a workbook (drag and drop, a cut pasted by moving):
 // everything in `from` lands with its top-left at `to`, the cells it covers
 // there are overwritten, the vacated cells are empty.
 struct CellMove {
     qint32 sheet = 0;
     CellRange from;
     CellAddr to;
+    qint32 targetSheet = -1; // -1: same sheet; otherwise a sheet in this workbook
 };
-[[nodiscard]] QString cellMoveRefusal(const Workbook &book, const CellMove &move);
+// UI-only protection exemptions are explicit, per sheet, supplied only by
+// an authorized macro session. Cell-content authorization remains the caller's.
+[[nodiscard]] QString cellMoveRefusal(const Workbook &book, const CellMove &move,
+                                      bool sourceInterfaceOnly = false, bool targetInterfaceOnly = false);
 void applyCellMove(Workbook &book, const CellMove &move);
 
 } // namespace QindaOffice::Calc

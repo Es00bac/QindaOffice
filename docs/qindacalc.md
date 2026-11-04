@@ -1649,3 +1649,34 @@ a shape heuristic (vertical for squares/wider ranges, horizontal for taller
 ranges); exact equivalence for every native Excel edge case remains open.
 Multi-area structural edits, general whole-line formatting assignment and the
 remaining M114 features are still required work.
+
+
+### Cut between worksheets and shared desktop/VBA Cut (D-143)
+
+Cut/Paste moves cells between worksheets in the same workbook, including Insert
+Cut Cells. Formulas that refer to moved cells follow them; moved formulas keep
+references to cells left on the original sheet. Formatting, notes, conversation
+identities, merges, tables, links and modeled rules move together. Undo restores
+both sheets in one step.
+
+```vb
+Dim held As Range
+Set held = Worksheets("Source").Range("A1:B3")
+held.Cut Worksheets("Destination").Range("D5")
+Debug.Print held.Worksheet.Name, held.Address
+```
+
+Held references follow onto the destination sheet and through later edits and
+Undo. Worksheet-qualified local names keep the original definition even when
+the destination has a same-named definition. The qualifier also works with
+named LAMBDA calls and follows sheet renames.
+
+A desktop Cut can be consumed by `Worksheet.Paste`; a VBA Cut is available to
+the desktop when the macro returns. Successful paste consumes the pending Cut
+once. Replacing the clipboard during a password prompt aborts the pending move
+without deleting source cells or adding an Undo step. Copies continue to use
+the rich/text/HTML clipboard.
+
+Cross-workbook Cut, larger sparse transfers, grouped transaction preflight and
+multi-area destination operations remain open. Cross-sheet moves that touch
+scenario-changing cells or unsupported block metadata refuse explicitly.

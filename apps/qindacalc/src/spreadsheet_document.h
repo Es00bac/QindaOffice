@@ -365,7 +365,13 @@ public:
     bool insertCells(const CalcEng::CellRange &block, CalcEng::CellShiftKind kind);
     bool deleteCells(const CalcEng::CellRange &block, CalcEng::CellShiftKind kind);
     bool moveCells(const CalcEng::CellRange &from, const CalcEng::CellAddr &to, bool copy, bool insert,
-                   std::optional<CalcEng::CellShiftKind> insertKind = std::nullopt);
+                   std::optional<CalcEng::CellShiftKind> insertKind = std::nullopt,
+                   const std::function<bool()> &confirmMove = {});
+    // confirmMove runs after authorization and before mutation, on the GUI
+    // thread; false aborts. Clipboard moves use it to recheck their capability.
+    bool moveCellsFromSheet(qint32 sourceSheet, const CalcEng::CellRange &from, const CalcEng::CellAddr &to,
+                            std::optional<CalcEng::CellShiftKind> insertKind = std::nullopt,
+                            const std::function<bool()> &confirmMove = {});
     bool insertClipCells(const ClipBlock &clip, const CalcEng::CellAddr &at, CalcEng::CellShiftKind kind);
     // The Clear menu over every area of a selection (calc_clear_ops.cpp); Contents keeps the
     // formats (the Delete key), All also takes notes, links, formats and rules. One undo step.

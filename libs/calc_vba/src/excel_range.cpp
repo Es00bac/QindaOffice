@@ -66,20 +66,23 @@ RangeObject::RangeObject(std::shared_ptr<SessionState> st, const Calc::Sheet *sh
     if (m_areas.isEmpty()) raise(1004, QStringLiteral("A Range must contain cells"));
     m_range = m_areas.first();
     m_originalAreas = m_areas;
-    m_originalRevision = m_st->sheet(sheet).rangeRevision();
+    m_originalSheetIdentity = m_sheetIdentity;
+    m_originalRevision = m_st->wb->rangeRevision();
     m_resolvedRevision = m_originalRevision;
 }
 
 void RangeObject::refresh() const
 {
-    const auto &current = sheet().rangeRevision();
+    const auto &current = m_st->wb->rangeRevision();
     if (current != m_resolvedRevision) {
-        const auto resolved = Calc::resolveRangeRevision(m_originalRevision, current, m_originalAreas);
-        m_areas = resolved ? unionAreas(*resolved) : QList<Calc::CellRange>{};
+        const auto resolved = Calc::resolveRangeLocation(m_originalRevision, current, {m_originalSheetIdentity,m_originalAreas});
+        m_areas = resolved ? unionAreas(resolved->areas) : QList<Calc::CellRange>{};
+        if (resolved) m_sheetIdentity = resolved->sheet;
         m_resolvedRevision = current;
         if (!m_areas.isEmpty()) m_range = m_areas.first();
     }
-    if (m_areas.isEmpty()) raise(1004, QStringLiteral("The cells this Range referred to no longer exist"));
+    if (m_areas.isEmpty()) raise(1004, QStringLiteral("The cells this Range referred to no longer form a range on one worksheet"));
+    (void)m_st->sheetByIdentity(m_sheetIdentity);
 }
 
 Calc::CellRange RangeObject::range() const

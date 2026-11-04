@@ -10,6 +10,7 @@
 #include "calc_clip_block.h"
 #include "calc_paste.h"
 #include "calc_undo.h"
+#include "calc_edit_access.h"
 
 #include "range_math.h"
 #include "sheet.h"
@@ -17,6 +18,51 @@
 namespace QindaOffice::Apps::QindaCalc {
 
 using namespace CalcEng;
+
+bool SpreadsheetDocument::moveCellsFromSheet(qint32 sourceSheet,const CellRange &from,const CellAddr &to,
+                                            std::optional<CellShiftKind> insertKind, const std::function<bool()> &confirmMove)
+{
+    if(sourceSheet==m_activeSheet) return moveCells(from,to,false,insertKind.has_value(),insertKind,confirmMove);
+    const CellMove move{sourceSheet,from,to,m_activeSheet};
+    const auto refuse=[this](const QString &why) { if(!why.isEmpty()) emit editRefused(why); return !why.isEmpty(); };
+    if(sourceSheet<0 || sourceSheet>=m_workbook.sheetCount() || !from.isValid() || !to.isValid()) return false;
+    if(isGrouped()) { emit editRefused(tr("Ungroup the worksheets before moving cut cells.")); return false; }
+    if(refuse(cellMoveRefusal(m_workbook,{sourceSheet,from,from.topLeft}))) return false;
+    if(qint64(to.row)+from.bottomRight.row-from.topLeft.row>=Sheet::kMaxRows
+       || qint64(to.col)+from.bottomRight.col-from.topLeft.col>=Sheet::kMaxCols) {
+        emit editRefused(tr("The cells would run past the end of the worksheet.")); return false;
+    }
+    const auto destination=translatedRange(from,to.row-from.topLeft.row,to.col-from.topLeft.col);
+    // A prospective Insert Cut Cells is preflighted on a detached workbook.
+    // It has no macro provider, so planning cannot run user code or emit UI events.
+    const auto plan=takeSnapshot(m_workbook,m_activeSheet);
+    std::optional<CellShiftEdit> shift;
+    if(insertKind) {
+        if(*insertKind!=CellShiftKind::InsertDown && *insertKind!=CellShiftKind::InsertRight) return false;
+        const auto &p=m_workbook.sheetAt(m_activeSheet).protection();
+        if(refuseOnProtectedSheet(*insertKind==CellShiftKind::InsertDown ? p.insertRows : p.insertColumns,tr("insert cells"))) return false;
+        shift=CellShiftEdit{m_activeSheet,destination,*insertKind};
+        if(refuse(cellShiftRefusal(m_workbook,*shift))) return false;
+        Workbook trial; restoreSnapshot(&trial,plan);
+        // Retain the target's cached spill footprint without evaluating its
+        // UDF provider. Planning may not erase a spill and then authorize a
+        // write into one of its children. These fixed extents are trial-only.
+        for(auto it=m_workbook.sheetAt(m_activeSheet).cells().cbegin();it!=m_workbook.sheetAt(m_activeSheet).cells().cend();++it) {
+            if(!it->hasFormula()) continue;
+            const CellAddr at{qint32(it.key() & 0xffffffffu),qint32(it.key() >> 32)};
+            if(const auto spill=m_workbook.spillExtent(m_activeSheet,at)) trial.sheetAt(m_activeSheet).ensureCell(at).arrayRange=*spill;
+        }
+        applyCellShift(trial,*shift);
+        if(refuse(cellMoveRefusal(trial,move))) return false;
+    } else if(refuse(cellMoveRefusal(m_workbook,move))) return false;
+    if(refuse(m_editAccess->authorize(sourceSheet,from)) || refuse(m_editAccess->authorize(m_activeSheet,destination))) return false;
+    if(confirmMove && !confirmMove()) { emit editRefused(tr("The cut source changed before the move could complete.")); return false; }
+    const auto before=takeSnapshot(m_workbook,m_activeSheet);
+    if(shift) applyCellShift(m_workbook,*shift);
+    applyCellMove(m_workbook,move);
+    pushUndo(before,insertKind ? tr("Insert cut cells") : tr("Move cells"));
+    setDirty(true); emit contentChanged(); return true;
+}
 
 bool SpreadsheetDocument::insertCells(const CellRange &block, CellShiftKind kind)
 {
@@ -130,7 +176,7 @@ bool SpreadsheetDocument::insertClipCells(const ClipBlock &clip, const CellAddr 
     return true;
 }
 
-bool SpreadsheetDocument::moveCells(const CellRange &from, const CellAddr &to, bool copy, bool insert, std::optional<CellShiftKind> insertKind)
+bool SpreadsheetDocument::moveCells(const CellRange &from, const CellAddr &to, bool copy, bool insert, std::optional<CellShiftKind> insertKind, const std::function<bool()> &confirmMove)
 {
     if (!from.isValid() || !to.isValid() || to == from.topLeft) {
         return false;
@@ -138,7 +184,7 @@ bool SpreadsheetDocument::moveCells(const CellRange &from, const CellAddr &to, b
     bool first = false;
     bool got = false;
     if (replayOnGroup([&] {
-            const bool here = moveCells(from, to, copy, insert, insertKind);
+            const bool here = moveCells(from, to, copy, insert, insertKind, confirmMove);
             if (!got) {
                 first = here;
                 got = true;
@@ -165,6 +211,7 @@ bool SpreadsheetDocument::moveCells(const CellRange &from, const CellAddr &to, b
     if (refuseCellEdit(from) || refuseCellEdit(dest)) {
         return false;
     }
+    if(confirmMove && !confirmMove()) { emit editRefused(tr("The cut source changed before the move could complete.")); return false; }
     const WorkbookSnapshot before = takeSnapshot(m_workbook, m_activeSheet);
     CellRange source = from;
     if (insert) {

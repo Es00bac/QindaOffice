@@ -40,6 +40,7 @@ struct Map {
 
 [[nodiscard]] Map shiftMap(const CellShiftEdit &edit);
 [[nodiscard]] Map moveMap(const CellMove &move);
+[[nodiscard]] QString refuseMap(const Workbook &, const Map &, bool pushesOffSheet);
 
 // structure_cells_refs.cpp: everything that holds addresses, rewritten.
 void rewriteFormulas(Workbook &book, const Map &map);   // every sheet's cells

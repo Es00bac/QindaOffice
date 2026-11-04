@@ -101,7 +101,7 @@ class CalcVbaStructureTest : public QObject
         QVERIFY(f.load(macro(QStringLiteral("Range(\"B2\").Insert Shift:=123"))));
         QVERIFY(f.run().last().startsWith(QLatin1String("ERROR 1004:")));
         QCOMPARE(f.changes, 0);
-        const auto revision = f.wb.sheetAt(0).rangeRevision();
+        const auto revision = f.wb.rangeRevision();
         QVERIFY(f.load(macro(QStringLiteral("Range(\"B2\").Insert CopyOrigin:=123"))));
         QVERIFY(f.run().last().startsWith(QLatin1String("ERROR 1004:")));
         QCOMPARE(f.changes, 0);
@@ -109,7 +109,7 @@ class CalcVbaStructureTest : public QObject
         QVERIFY(f.load(macro(QStringLiteral("Rows(1).Insert"))));
         QVERIFY(f.run().last().startsWith(QLatin1String("ERROR 1004:")));
         QCOMPARE(f.changes, 0);
-        QCOMPARE(f.wb.sheetAt(0).rangeRevision(), revision);
+        QCOMPARE(f.wb.rangeRevision(), revision);
         QCOMPARE(f.text(Calc::Sheet::kMaxRows - 1, 1), QStringLiteral("tail"));
     }
     void partialArrayEditRefusesWithoutHistory()
@@ -117,7 +117,7 @@ class CalcVbaStructureTest : public QObject
         Fixture f;
         const auto formula = Calc::parseFormula(QStringLiteral("SEQUENCE(3,2)"));
         f.wb.installArrayFormula(0, {{1, 1}, {3, 2}}, formula.root, QStringLiteral("SEQUENCE(3,2)"));
-        const auto revision = f.wb.sheetAt(0).rangeRevision();
+        const auto revision = f.wb.rangeRevision();
         for (const auto &statement : {QStringLiteral("Rows(3).Insert"), QStringLiteral("Rows(3).Delete"),
                                       QStringLiteral("Range(\"B3\").Delete xlShiftUp")}) {
             QVERIFY(f.load(macro(statement)));
@@ -125,7 +125,7 @@ class CalcVbaStructureTest : public QObject
             QVERIFY(!out.isEmpty());
             QVERIFY(out.last().contains(QLatin1String("part of an array")));
             QCOMPARE(f.changes, 0);
-            QCOMPARE(f.wb.sheetAt(0).rangeRevision(), revision);
+            QCOMPARE(f.wb.rangeRevision(), revision);
             QCOMPARE(f.number(3, 2), 6.0);
         }
     }
@@ -136,7 +136,7 @@ class CalcVbaStructureTest : public QObject
                                       "Sub WriteHeld()\nheld=99\nEnd Sub\n")));
         QCOMPARE(f.run(), QStringList{});
         const auto identity = f.wb.sheetAt(0).identity();
-        f.wb.sheetAt(0).restoreRangeRevision(Calc::newRangeRevision());
+        f.wb.restoreRangeRevision(Calc::newRangeRevision());
         QCOMPARE(f.wb.sheetAt(0).identity(), identity);
         QVERIFY(f.run(QStringLiteral("WriteHeld")).last().startsWith(QLatin1String("ERROR 1004:")));
         QCOMPARE(f.changes, 0);

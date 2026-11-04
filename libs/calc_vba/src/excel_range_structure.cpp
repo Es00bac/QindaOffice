@@ -65,6 +65,7 @@ InsertFormats formatsFor(const Calc::Sheet &sheet, const Calc::CellRange &area, 
 void RangeObject::insertOrDelete(bool insert, const Value &shift, const Value &origin)
 {
     const auto area = range(); // resolve once, preserve event coordinates after deletion
+    const auto *affectedSheet = sheetPtr();
     const qint32 index = sheetIndex();
     const bool rows = area.topLeft.col == 0 && area.bottomRight.col == kMaxCol;
     const bool cols = area.topLeft.row == 0 && area.bottomRight.row == kMaxRow;
@@ -111,11 +112,11 @@ void RangeObject::insertOrDelete(bool insert, const Value &shift, const Value &o
     else
         Calc::applyCellShift(*m_st->wb, cellEdit);
     if (insert) {
-        formats.apply(sheet());
+        formats.apply(m_st->sheet(affectedSheet));
         // A format-reading UDF and precision-as-displayed must see the
         // completed CopyOrigin formats, not the intermediate blank cells.
         m_st->wb->recalcAll();
     }
-    m_st->afterChange(sheetPtr(), area);
+    m_st->afterChange(affectedSheet, area);
 }
 } // namespace QindaOffice::CalcVba
