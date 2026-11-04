@@ -7296,3 +7296,61 @@ Run logs: `/tmp/qindacalc-edit-ranges-persistence-gates.log` (10/10) and
 No QML layout, fixture or pixel changes were needed. Definitions are now
 retained safely; they do not yet grant edits to locked cells. The complete
 M111 milestone and Excel parity program remain open.
+
+## M111 editable-range manager and session-access gates (D-128, in progress)
+
+Fourteen selected suites passed across the recorded runs on 2026-11-04. Builds
+kept the configured MAKEOPTS unchanged (`-j24 -l24`); parallel ctest used the
+same job/load limits. All window tests ran offscreen/software. No installation,
+live desktop launch, voice or model worker was used.
+
+- `tst_calc_protected_ranges`: exact sparse physical-lock queries, including
+  whole sheets, whole columns, row-over-column defaults, explicit locked/unlocked
+  empty cells and overlapping exceptions. Mixed small rectangles are compared
+  against individual `isCellLocked` results. Duplicate/unreadable definitions
+  cannot grant access. Existing verifier/persistence tests still pass.
+- `tst_calc_protected_ranges_ui`: the manager's validation, password retention,
+  Undo, stale refusal, deletion and protected-definition guards; session grants
+  leave Locked formatting, undo history and recovery bytes unchanged; recovery,
+  definition changes, relocking and protection cycles do not resurrect grants.
+  Prompted input resumes, cancel/stale input stays unapplied, a canceled batch
+  cannot write earlier authorized cells, and Clear Formats restores rich runs
+  exactly with Undo. Detached asynchronous checks cannot grant after cancellation
+  or an intervening document edit. The suite waits for those worker handles to
+  finish, rather than assuming that canceling the dialog stopped a check.
+- The same suite clicks New/Save and the actual wrong/correct password buttons
+  at 1280/520 in sloom-dark/light. It checks cleared password fields, visible
+  error feedback, the resumed original input and retained sheet protection.
+  Local unions, whole columns, quoting and reference round trips are checked;
+  external, other-sheet, out-of-bounds and executable formulas are refused.
+- `tst_calc_vba`: passwordless definitions without an application callback;
+  application-authorized content writes; denied direct formatting/ClearFormats;
+  protection-cycle invalidation inside one macro; and explicitly allowed cell
+  formatting. Existing VBA object-model tests also pass.
+- `tst_calc_ui`, `tst_calc_menu_export`, `tst_calc_features_ui`,
+  `tst_calc_spelling_ui`, `tst_calc_format_ui`, `tst_calc_macros_ui`,
+  `tst_calc_paste_ui`, `tst_calc_edit_ui`, `tst_calc_group_ui`,
+  `tst_calc_format_data_ui` and `tst_calc_format_paint_ui`: ribbon squeeze,
+  existing structural fixtures, desktop menu validation, native protection,
+  spelling, macros and shared editing/formatting regressions.
+
+Run logs: `/tmp/qindacalc-edit-ranges-dialog-gates.log` (8/8),
+`/tmp/qindacalc-edit-ranges-final-gates.log` (7/7),
+`/tmp/qindacalc-edit-ranges-command-gates.log` (7/7),
+`/tmp/qindacalc-edit-ranges-async-gates.log` (8/8), and the final focused
+`/tmp/qindacalc-edit-ranges-ui-final-gates.log` (3/3). The initial UI run caught
+incorrect toolkit type names; the final dialogs use the installed `Tk.Button`
+and `Tk.Notice` types. Existing main-window structural fixtures are unchanged.
+
+Inspected `M111-edit-ranges-{empty,new,unlocked}-*`,
+`M111-edit-range-unlock-*` and `M111-edit-range-password-error-*` PNGs in
+`/home/cabewse/scratch/qqo/xl/review`. Checked both themes/widths, wrapped text
+and buttons, populated reference/password fields, masked/cleared passwords,
+wrong-password feedback and protected-sheet status. The manager remains usable
+at 520 pixels and all Review strip commands remain reachable.
+
+Windows user permission authoring/authentication remains open, with its
+retention-only status visible in the manager. Group-wide cancellation/preflight
+is a separate M106 follow-up: these gates prove single-document batches and
+existing grouped-edit regressions, not atomic rollback across a group after a
+later refusal. M111 and the complete Excel parity program remain open.

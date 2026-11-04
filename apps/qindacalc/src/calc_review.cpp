@@ -11,7 +11,7 @@
 namespace QindaOffice::Apps::QindaCalc {
 using namespace QindaOffice::Calc;
 namespace ActionId = Quick::ActionId;
-CalcReview::CalcReview(CalcHost *host) : QObject(host), m_host(host), m_accessibility(new CalcAccessibility(host, this))
+CalcReview::CalcReview(CalcHost *host) : QObject(host), m_host(host), m_accessibility(new CalcAccessibility(host, this)), m_editRanges(new CalcEditRanges(host, this))
 {
     QSettings settings;
     const QString name = settings.value(QStringLiteral("calc/review/author"), QString::fromLocal8Bit(qgetenv("USER"))).toString();
@@ -285,6 +285,7 @@ void CalcReview::navigate(int step)
 void CalcReview::createActions(Quick::ActionModel *model)
 {
     m_accessibility->createActions(model);
+    m_editRanges->createActions(model);
     const auto make = [&](const char *id, const QString &label, const char *icon, const std::function<void()> &run) {
         auto *action = model->add(QString::fromLatin1(id), label, {}, QString::fromLatin1(icon));
         connect(action, &Quick::ActionEntry::triggered, this, [this, run] { if (!m_host->m_syncing) run(); });
@@ -321,6 +322,7 @@ void CalcReview::createActions(Quick::ActionModel *model)
 void CalcReview::insertMenus(Quick::MenuTree *tree)
 {
     m_accessibility->insertMenus(tree);
+    m_editRanges->insertMenus(tree);
     using Quick::MenuNode;
     tree->appendTo(QStringLiteral("calcReviewMenu"), MenuNode::action(QString::fromLatin1(ActionId::kCalcWorkbookStatistics)));
     tree->appendTo(QStringLiteral("calcReviewMenu"), MenuNode::separator());

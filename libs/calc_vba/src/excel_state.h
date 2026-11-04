@@ -79,7 +79,7 @@ struct SessionState : std::enable_shared_from_this<SessionState> {
     [[nodiscard]] const Calc::Sheet *activeSheetPtr() const;
     // Before a change: refused while a UDF runs, on a protected sheet's
     // locked cells, on a chart sheet; the run's first change tells the app.
-    void beforeChange(const Calc::Sheet *sheet, const Calc::CellRange &range, bool cellsOnly = true);
+    void beforeChange(const Calc::Sheet *sheet, const Calc::CellRange &range, bool cellsOnly = true, bool allowEditRanges = true);
     void beforeStructureChange(const Calc::Sheet *sheet);
     // After cells changed: Worksheet_Change (and Workbook_SheetChange).
     void afterChange(const Calc::Sheet *sheet, const Calc::CellRange &range);

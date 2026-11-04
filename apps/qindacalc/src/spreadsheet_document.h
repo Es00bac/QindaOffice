@@ -47,11 +47,13 @@ struct BorderPlan;
 struct ClipBlock;       // M106 (D-123), calc_clip_block.h
 struct PasteOptions;
 struct PasteOutcome;
+class CalcEditAccess;
 
 class SpreadsheetDocument final : public Core::Document {
     Q_OBJECT
 public:
     SpreadsheetDocument();
+    [[nodiscard]] CalcEditAccess *editAccess() const { return m_editAccess; }
 
     // AGENT-NOTE (M102, D-118): the workbook knows the file it belongs to
     // for CELL("filename") and INFO("directory"). The path is the document's
@@ -212,14 +214,16 @@ public:
     // The guards every edit path asks: true — and editRefused emitted —
     // when the active sheet's protection (or the workbook's structure
     // lock) forbids the change.
-    bool refuseLockedCells(const CalcEng::CellRange &range);
+    // Content edits honor editable-range grants. Formatting/other commands
+    // can request the physical Locked state without prompting for exceptions.
+    bool refuseLockedCells(const CalcEng::CellRange &range, bool allowEditRanges = true);
     bool refuseOnProtectedSheet(bool actionLocked, const QString &action);
     bool refuseStructureChange();
     // ---- M69 (D-078): calc_table_ops.cpp. One undo step each. ----
     // The guard every cell-content edit asks first: a chart sheet has no
     // cells, part of a legacy array formula cannot change (Excel's rule),
     // and locked cells of a protected sheet refuse (refuseLockedCells).
-    bool refuseCellEdit(const CalcEng::CellRange &range);
+    bool refuseCellEdit(const CalcEng::CellRange &range, bool allowEditRanges = true);
     // Inserting or deleting rows (columns) through a legacy array block is
     // refused, as in Excel.
     bool refuseArraySplit(bool rows, qint32 at, qint32 count, bool insert);
@@ -448,6 +452,7 @@ private:
     QUndoCommand *m_groupMacro = nullptr; // the one step the visits' steps are children of
 
     CalcEng::Workbook m_workbook;
+    CalcEditAccess *m_editAccess;
     // Staging area for the worker-thread load (loadStaged writes it off the
     // GUI thread, adoptStagedLoad moves it in on the GUI thread; the host
     // never starts a second load while one is staged).

@@ -45,6 +45,10 @@ struct SessionUi {
     std::function<bool()> save;                           // ThisWorkbook.Save
     std::function<bool()> isSaved;                        // the document has no unsaved changes
     std::function<QString()> fullName;                    // the file's path ("" when unsaved)
+    // Optional document-session range authorization, including password prompts.
+    // False refuses before mutation. No callback: passwordless definitions only.
+    std::function<bool(qint32 sheet, const Calc::CellRange &)> authorizeCells;
+    std::function<void(qint32 sheet)> protectionChanging; // invalidate range grants before Protect/Unprotect
     // A cell's text width in pixels with its style (AutoFit); an estimate
     // from the character count when unset.
     std::function<qreal(const QString &text, const Calc::CellStyle &style)> textWidth;

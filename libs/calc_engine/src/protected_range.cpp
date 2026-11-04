@@ -63,6 +63,7 @@ bool setProtectedRangePassword(ProtectedRange *range, const QString &password)
     SheetProtection protection;
     QString normalized = password;
     if (normalized.startsWith(QChar(0xfeff))) normalized.remove(0, 1);
+    if (normalized.isEmpty() && !password.isEmpty()) return false;
     setPassword(&protection, normalized);
     range->algorithmName = protection.algorithmName;
     range->hashValue = protection.hashValue;

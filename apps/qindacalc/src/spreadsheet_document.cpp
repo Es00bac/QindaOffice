@@ -2,6 +2,7 @@
 #include "spreadsheet_document.h"
 
 #include "calc_recovery.h"
+#include "calc_edit_access.h"
 #include "calc_undo.h"
 #include "csv.h"
 #include "number_format.h"
@@ -25,7 +26,7 @@
 namespace CalcEng = QindaOffice::Calc;
 namespace QindaOffice::Apps::QindaCalc {
 
-SpreadsheetDocument::SpreadsheetDocument()
+SpreadsheetDocument::SpreadsheetDocument() : m_editAccess(new CalcEditAccess(this))
 {
     m_workbook.addSheet(tr("Sheet1"));
     // AGENT-GUARD: dirty follows the undo stack's clean index, it is not a
@@ -87,6 +88,7 @@ bool SpreadsheetDocument::loadStaged(const QString &path, QString *error)
 
 void SpreadsheetDocument::adoptStagedLoad(const QString &path)
 {
+    m_editAccess->reset();
     m_workbook = std::move(m_staged);
     m_openWarnings = m_stagedWarnings; // what this file holds that a save cannot keep
     // The file's active tab wins (default 0); clamp against a workbook
@@ -292,6 +294,7 @@ bool SpreadsheetDocument::loadRecovery(const QByteArray &snapshot, QString *erro
     if (!snapshotFromJson(json, &restored, error)) {
         return false;
     }
+    m_editAccess->reset();
     restoreSnapshot(&m_workbook, restored);
     m_openWarnings.clear();
     CalcEng::IO::readThreadedComments(&m_workbook, &m_openWarnings, true);

@@ -26,6 +26,8 @@ struct Fixture {
     QStringList inputs;
     int changes = 0;
     int saves = 0;
+    std::function<bool(qint32, const Calc::CellRange &)> authorizeCells;
+    std::function<void(qint32)> protectionChanging;
     std::unique_ptr<ExcelSession> session;
 
     Fixture()
@@ -48,6 +50,8 @@ struct Fixture {
             {QStringLiteral("Module1"), Calc::VbaModuleSource::Kind::Standard, module},
         };
         SessionUi ui;
+        ui.authorizeCells = authorizeCells;
+        ui.protectionChanging = protectionChanging;
         ui.immediate = [this](const QString &line) { printed.append(line); };
         ui.statusBar = [this](const QString &text) { status.append(text); };
         ui.msgBox = [this](const QString &prompt, int buttons, const QString &title) {

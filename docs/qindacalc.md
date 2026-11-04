@@ -1415,10 +1415,26 @@ coverage notices. Review drawing text, images of text, rights-management
 permissions and color-only meaning manually; a check cannot certify that all
 content is accessible.
 
-M111 remains in progress. Allow Edit Ranges definitions now survive file saves,
-undo/recovery and structural edits, including Excel 2010 definitions and their
-password verifiers/security descriptors. Its manager, password prompts and
-permission-aware edit guards remain open; the persistence work alone does not
-enable editing locked cells. Spelling of unmodelled drawing-object text
+### Allow Edit Ranges
+
+Review ▸ Allow Edit Ranges manages exceptions for locked cells on a protected
+sheet. On an unprotected sheet, choose New or Modify, enter a unique title and
+cell references such as `=$A$2:$B$4,$E$8`, and keep, replace or remove the range's
+password. Use Current Selection fills the reference field. Save Range and
+Delete each make one undo step. Protect Sheet opens the normal protection
+dialog. Definitions survive saves, copies, undo/recovery and structural edits,
+including Excel 2010 definitions and their password verifiers/descriptors.
+
+On a protected sheet, editing a password range asks for its password and then
+continues the pending edit. A wrong password keeps the prompt open; Cancel
+leaves that edit unapplied. You can also unlock a selected range in the manager.
+An accepted password lasts for this document session. Lock Password Ranges
+Again revokes password grants; passwordless ranges remain editable by everyone.
+Reload/recovery and protection cycles require passwords again. Formatting and
+sorting still follow their command-specific protection rules.
+
+Windows user permissions are retained but cannot yet be edited or authenticated
+here; the manager explains this when a definition contains them. M111 remains
+in progress for that work. Spelling of unmodelled drawing-object text
 follows M109; AutoCorrect and the remaining advanced proofing options belong
 to M113's Options work. See [the parity tracker](plans/excel-parity.md).

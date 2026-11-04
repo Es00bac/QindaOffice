@@ -5,6 +5,7 @@
 #include "excel_objects.h"
 
 #include "parser.h"
+#include "cell_protection.h"
 
 namespace QindaOffice::CalcVba {
 
@@ -28,20 +29,15 @@ const Calc::Sheet *SessionState::activeSheetPtr() const
     return &wb->sheetAt(qBound(qint32(0), activeSheet, wb->sheetCount() - 1));
 }
 
-void SessionState::beforeChange(const Calc::Sheet *s, const Calc::CellRange &range, bool cellsOnly)
+void SessionState::beforeChange(const Calc::Sheet *s, const Calc::CellRange &range, bool cellsOnly, bool allowEditRanges)
 {
     if (readOnly) raise(1004, QStringLiteral("A function used in a cell cannot change the workbook"));
     Calc::Sheet &target = sheet(s);
     if (target.isChartSheet()) raise(1004, QStringLiteral("A chart sheet has no cells"));
     if (target.protection().enabled && cellsOnly) {
         const qint32 index = indexOf(s);
-        const bool small = range.cellCount() <= 100000;
-        bool locked = !small;
-        for (qint32 r = range.topLeft.row; small && !locked && r <= range.bottomRight.row; ++r) {
-            for (qint32 c = range.topLeft.col; c <= range.bottomRight.col && !locked; ++c) {
-                locked = wb->isCellLocked(index, {r, c});
-            }
-        }
+        const bool locked = allowEditRanges && ui.authorizeCells ? !ui.authorizeCells(index, range)
+            : Calc::lockedCellInRange(*wb, index, range, allowEditRanges ? Calc::passwordlessEditAreas(*wb, index) : QList<Calc::CellRange>{}).has_value();
         if (locked) {
             raise(1004, QStringLiteral("The cell or chart you're trying to change is on a protected sheet. "
                                        "To make a change, unprotect the sheet."));

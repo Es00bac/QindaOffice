@@ -453,6 +453,7 @@ QtObject {
                 { action: "calcCommentAction", size: "large" },
                 { action: "calcDeleteCommentAction", iconName: "message-square-x" }] },
             { id: "protect", label: qsTr("Protect"), items: [
+                { action: "calcAllowEditRangesAction", size: "large" },
                 { action: "calcProtectSheetAction", size: "large" },
                 { action: "calcProtectWorkbookAction", size: "large" },
                 "calcUnprotectSheetAction", "calcUnprotectWorkbookAction",

@@ -75,6 +75,11 @@ void SpreadsheetDocument::clearAreas(const QList<CellRange> &areas, ClearWhat wh
             return;
         }
     }
+    const auto protection = m_workbook.sheetAt(m_activeSheet).protection();
+    const bool formattingLocked = protection.enabled && protection.formatCells && (what == ClearWhat::All || what == ClearWhat::Formats);
+    // A password prompt must precede mutations of PivotTables/data tables.
+    // Otherwise a stale-prompt rollback could discard an intervening edit.
+    for (const auto &range : areas) if (refuseLockedCells(range, !formattingLocked)) return;
     const WorkbookSnapshot before = takeSnapshot(m_workbook, m_activeSheet);
     // A selection holding a whole PivotTable (or data table) deletes it, Excel's Delete (M74, M78);
     // part of one is refused below.
@@ -97,7 +102,7 @@ void SpreadsheetDocument::clearAreas(const QList<CellRange> &areas, ClearWhat wh
         }
     }
     for (const CellRange &range : areas) {
-        if (refuseCellEdit(range)) {
+        if (refuseCellEdit(range, !formattingLocked)) {
             if (pivotsGone) {
                 restoreSnapshot(&m_workbook, before);
             }
@@ -133,7 +138,7 @@ void SpreadsheetDocument::clearAreas(const QList<CellRange> &areas, ClearWhat wh
                         changed = true;
                     }
                     if (Cell *cell = sheet.cellAt({row, col}); cell != nullptr && cell->rich != nullptr && what == ClearWhat::Formats) {
-                        cell->rich.reset(); // the runs are formatting
+                        m_workbook.setRichText(m_activeSheet, {row, col}, {}); // detach the shared cell map before clearing formatting
                         changed = true;
                     }
                 }

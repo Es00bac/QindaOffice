@@ -117,6 +117,36 @@ private slots:
 
     void eventsAndUdfs();
     void protectionAndRefusals();
+    void editableRangesKeepContentAndFormattingPermissionsSeparate()
+    {
+        Fixture f;
+        const auto module = macro(QStringLiteral("Range(\"A1\").Value = 1")) + QStringLiteral(
+            "Sub FormatCell()\nRange(\"A1\").Font.Bold = True\nEnd Sub\n"
+            "Sub ClearFormat()\nRange(\"A1\").ClearFormats\nEnd Sub\n"
+            "Sub Cycle()\nActiveSheet.Unprotect\nActiveSheet.Protect\nRange(\"A1\").Value = 2\nEnd Sub\n");
+        QVERIFY(f.load(module));
+        Calc::SheetProtection p; p.enabled = true;
+        f.wb.sheetAt(0).setProtection(p);
+        Calc::ProtectedRange range; range.name = QStringLiteral("Inputs"); range.areas = {{{0, 0}, {0, 0}}};
+        f.wb.sheetAt(0).setProtectedRanges({range});
+        QVERIFY(f.run().isEmpty()); // passwordless definitions work without an application callback
+        QCOMPARE(f.wb.cellValue(0, 0, 0), Calc::Value(1.0));
+        Calc::setProtectedRangePassword(&range, QStringLiteral("secret"));
+        f.wb.sheetAt(0).setProtectedRanges({range});
+        QVERIFY(f.run().last().startsWith(QLatin1String("ERROR 1004:")));
+        bool granted = true; int protectionChanges = 0;
+        f.authorizeCells = [&](qint32 s, const Calc::CellRange &area) { return granted && s == 0 && area == range.areas.first(); };
+        f.protectionChanging = [&](qint32) { granted = false; ++protectionChanges; };
+        QVERIFY(f.load(module));
+        QVERIFY(f.run().isEmpty());
+        QVERIFY(f.run(QStringLiteral("FormatCell")).last().startsWith(QLatin1String("ERROR 1004:")));
+        QVERIFY(f.run(QStringLiteral("ClearFormat")).last().startsWith(QLatin1String("ERROR 1004:")));
+        QVERIFY(f.run(QStringLiteral("Cycle")).last().startsWith(QLatin1String("ERROR 1004:")));
+        QCOMPARE(protectionChanges, 2);
+        QCOMPARE(f.wb.cellValue(0, 0, 0), Calc::Value(1.0));
+        p.formatCells = false; f.wb.sheetAt(0).setProtection(p);
+        QVERIFY(f.run(QStringLiteral("FormatCell")).isEmpty());
+    }
     void everyRunTakesItsUndoSnapshot();
 };
 

@@ -8,6 +8,7 @@
 #include "calc_macros.h"
 
 #include "calc_host.h"
+#include "calc_edit_access.h"
 
 #include <QCoreApplication>
 #include <QEventLoop>
@@ -152,6 +153,10 @@ CalcVba::SessionUi CalcMacros::sessionUi()
     };
     ui.isSaved = [this] { return !m_host->spreadsheetDocument()->isDirty(); };
     ui.fullName = [this] { return documentPath(); };
+    ui.authorizeCells = [this](qint32 sheet, const QindaOffice::Calc::CellRange &range) {
+        return m_host->spreadsheetDocument()->editAccess()->authorize(sheet, range).isEmpty();
+    };
+    ui.protectionChanging = [this](qint32 sheet) { m_host->spreadsheetDocument()->editAccess()->invalidateSheet(sheet); };
     ui.textWidth = [](const QString &text, const QindaOffice::Calc::CellStyle &style) {
         QFont font(style.fontFamily.isEmpty() ? QStringLiteral("Calibri") : style.fontFamily);
         font.setPointSizeF(style.fontSize > 0 ? style.fontSize : 11);

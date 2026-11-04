@@ -41,7 +41,10 @@ PasteOutcome SpreadsheetDocument::pasteClip(const ClipBlock &clip, const CalcEng
     }
     // The guards a typed edit meets: a chart sheet, a PivotTable's output, part
     // of an array or a data table, locked cells of a protected sheet.
-    if (refuseCellEdit(area)) {
+    const auto protection = m_workbook.sheetAt(m_activeSheet).protection();
+    if ((options.what == PasteWhat::ColumnWidths && refuseOnProtectedSheet(protection.formatColumns, tr("paste column widths")))
+        || (options.what == PasteWhat::Validation && refuseOnProtectedSheet(true, tr("change data validation")))
+        || refuseCellEdit(area, !(options.what == PasteWhat::Formats && protection.formatCells))) {
         return outcome;
     }
     const WorkbookSnapshot before = takeSnapshot(m_workbook, m_activeSheet);

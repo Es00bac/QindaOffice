@@ -38,8 +38,8 @@ Calc::CellStyle RangeObject::styleOf() const
 void RangeObject::patchStyle(const std::function<void(Calc::CellStyle &)> &patch)
 {
     Calc::Sheet &s = sheet();
-    if (s.protection().enabled && !s.protection().formatCells) {
-        m_st->beforeChange(m_sheet, m_range, true); // locked cells refuse, as Excel's Format Cells
+    if (s.protection().enabled && s.protection().formatCells) {
+        m_st->beforeChange(m_sheet, m_range, true, false); // physical Locked flag, no content-only exceptions
     } else {
         m_st->beforeChange(m_sheet, m_range, false);
     }

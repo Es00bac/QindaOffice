@@ -40,7 +40,8 @@ Value RangeObject::sort(const Args &args)
         plan.append({keyRange.topLeft.col, ascending});
     }
     if (plan.isEmpty()) raise(1004, QStringLiteral("Sort needs Key1"));
-    m_st->beforeChange(m_sheet, area);
+    if (sheet().protection().enabled && sheet().protection().sort) raise(1004, QStringLiteral("The sheet's protection does not allow sorting"));
+    m_st->beforeChange(m_sheet, area, true, false);
     for (qsizetype i = plan.size() - 1; i >= 0; --i)
         Calc::sortRange(*m_st->wb, index, area, plan.at(i).first, plan.at(i).second, header == 1);
     m_st->afterChange(m_sheet, area);

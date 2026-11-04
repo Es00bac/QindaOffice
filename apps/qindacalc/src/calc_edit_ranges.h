@@ -1,0 +1,68 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#pragma once
+#include "protected_range.h"
+#include <QObject>
+#include <QVariantMap>
+#include <QtQml/qqmlregistration.h>
+class QEventLoop;
+namespace QindaOffice::Quick { class ActionModel; class MenuTree; }
+namespace QindaOffice::Apps::QindaCalc {
+class CalcHost;
+// Window-owned GUI-thread view/controller. Manager edits pin a sheet and a
+// revision; unlock prompts pin verifier keys. Plaintext lives only in the
+// current check and is never persisted. Host/document outlive the controller.
+class CalcEditRanges final : public QObject {
+    Q_OBJECT
+    QML_ELEMENT
+    QML_UNCREATABLE("Owned by CalcReview.")
+    Q_PROPERTY(QVariantMap state READ state NOTIFY changed)
+    Q_PROPERTY(QVariantMap unlockState READ unlockState NOTIFY unlockChanged)
+public:
+    explicit CalcEditRanges(CalcHost *host, QObject *parent);
+    ~CalcEditRanges() override;
+    void createActions(Quick::ActionModel *);
+    void insertMenus(Quick::MenuTree *);
+    [[nodiscard]] QVariantMap state() const;
+    [[nodiscard]] QVariantMap unlockState() const;
+    Q_INVOKABLE void begin();
+    Q_INVOKABLE void finish();
+    Q_INVOKABLE void select(int index);
+    Q_INVOKABLE void selectUnlock(int index);
+    Q_INVOKABLE QString runCommand(const QString &id, const QVariantMap &draft = {});
+signals:
+    void changed();
+    void dialogRequested();
+    void selectionPicked(const QString &references);
+    void unlockRequested();
+    void unlockChanged();
+    void unlockFinished();
+private:
+    [[nodiscard]] int sheetIndex() const;
+    [[nodiscard]] int selectedIndex() const;
+    [[nodiscard]] QString definitionRefusal() const;
+    [[nodiscard]] QString selectionText() const;
+    [[nodiscard]] QString nextTitle() const;
+    void refresh();
+    void sync();
+    QString save(const QVariantMap &);
+    QString remove();
+    bool requestUnlock(qint32 sheet, QindaOffice::Calc::CellAddr, const QList<int> &, bool wait = true);
+    void finishUnlock(bool accepted);
+    void submitPassword(const QString &);
+    CalcHost *m_host;
+    QString m_sheet, m_mode = QStringLiteral("list"), m_error, m_initialRefs;
+    QByteArray m_selected;
+    QVariantMap m_draft;
+    quint64 m_revision = 0, m_epoch = 0;
+    bool m_open = false;
+    qint32 m_unlockSheet = -1;
+    QString m_unlockSheetName, m_unlockLocation, m_unlockError;
+    QList<QindaOffice::Calc::ProtectedRange> m_unlockRanges;
+    int m_unlockIndex = 0;
+    quint64 m_unlockRevision = 0;
+    bool m_unlockPending = false, m_accepted = false;
+    bool m_checkingPassword = false;
+    quint64 m_unlockGeneration = 0;
+    QEventLoop *m_wait = nullptr;
+};
+} // namespace QindaOffice::Apps::QindaCalc

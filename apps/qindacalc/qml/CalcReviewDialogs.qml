@@ -12,6 +12,15 @@ QtObject {
     property ThreadCommentsDialog comments: ThreadCommentsDialog { host: root.host; hostItem: root.hostItem }
     property WorkbookStatisticsDialog statistics: WorkbookStatisticsDialog { host: root.host; hostItem: root.hostItem }
     property AccessibilityDialog accessibility: AccessibilityDialog { host: root.host; hostItem: root.hostItem }
+    property EditRangesDialog editRanges: EditRangesDialog { host: root.host; hostItem: root.hostItem }
+    property EditRangeUnlockDialog unlockRange: EditRangeUnlockDialog { host: root.host; hostItem: root.hostItem }
+    property Connections editRangeRequests: Connections {
+        target: root.host.review.editRanges
+        function onDialogRequested() { root.editRanges.load(); root.editRanges.open() }
+        function onUnlockRequested() { root.unlockRange.open() }
+        function onUnlockFinished() { root.unlockRange.close() }
+        function onSelectionPicked(references) { root.editRanges.useReferences(references) }
+    }
     property Connections accessibilityRequests: Connections {
         target: root.host.review.accessibility
         function onDialogRequested() { root.accessibility.load(); root.accessibility.open() }

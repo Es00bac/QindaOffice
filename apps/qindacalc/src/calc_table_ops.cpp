@@ -44,7 +44,7 @@ QList<CellRange> arrayBlocks(const CalcEng::Sheet &sheet)
 
 } // namespace
 
-bool SpreadsheetDocument::refuseCellEdit(const CellRange &range)
+bool SpreadsheetDocument::refuseCellEdit(const CellRange &range, bool allowEditRanges)
 {
     const CalcEng::Sheet &sheet = m_workbook.sheetAt(m_activeSheet);
     if (sheet.isChartSheet()) {
@@ -76,7 +76,7 @@ bool SpreadsheetDocument::refuseCellEdit(const CellRange &range)
                             "delete it, or edit it and press Ctrl+Shift+Enter."));
         return true;
     }
-    return refuseLockedCells(range);
+    return refuseLockedCells(range, allowEditRanges);
 }
 
 bool SpreadsheetDocument::refuseArraySplit(bool rows, qint32 at, qint32 count, bool insert)

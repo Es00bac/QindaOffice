@@ -28,7 +28,7 @@ struct ProtectedRange {
 [[nodiscard]] bool protectedRangePasswordMatches(const ProtectedRange &, const QString &password);
 // Empty password removes the verifier. New verifiers use SHA-512, a fresh
 // 16-byte salt and 100,000 rounds, as for sheet protection.
-// False leaves the definition unchanged when the password exceeds 255 chars.
+// False leaves the definition unchanged for >255 chars or a lone stripped BOM.
 bool setProtectedRangePassword(ProtectedRange *, const QString &password);
 // An opaque session-cache key; changes to a definition invalidate its grant.
 [[nodiscard]] QByteArray protectedRangeAccessKey(const ProtectedRange &);

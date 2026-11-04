@@ -42,6 +42,12 @@ int SpreadsheetDocument::applyReplacements(const QList<ReplaceEdit> &edits, cons
             return 0;
         }
     }
+    if (format) for (const auto &hit : restyle) {
+        m_activeSheet = hit.sheet;
+        const bool locked = m_workbook.sheetAt(hit.sheet).protection().formatCells && refuseLockedCells({hit.addr, hit.addr}, false);
+        m_activeSheet = active;
+        if (locked) return 0;
+    }
     const WorkbookSnapshot before = takeSnapshot(m_workbook, m_activeSheet);
     for (const ReplaceEdit &edit : edits) {
         setTableAwareInput(m_workbook, edit.sheet, edit.addr, edit.input);

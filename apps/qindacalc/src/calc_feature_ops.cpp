@@ -9,6 +9,8 @@
 #include "spreadsheet_document.h"
 
 #include "calc_undo.h"
+#include "calc_edit_access.h"
+#include "cell_protection.h"
 
 #include "sheet.h"
 
@@ -22,10 +24,6 @@ namespace {
 // Excel's Hyperlink cell style: its theme colour hlink, underlined.
 constexpr CalcEng::Rgb kLinkColour{0x05, 0x63, 0xC1};
 
-// The guard reads every cell of a range up to this size; a larger range
-// counts as holding a locked cell (it is the default format's state).
-constexpr qint64 kMaxGuardCells = qint64(1) << 20;
-
 bool intersects(const CellRange &a, const CellRange &b)
 {
     return a.topLeft.row <= b.bottomRight.row && b.topLeft.row <= a.bottomRight.row
@@ -34,24 +32,14 @@ bool intersects(const CellRange &a, const CellRange &b)
 
 } // namespace
 
-bool SpreadsheetDocument::refuseLockedCells(const CellRange &range)
+bool SpreadsheetDocument::refuseLockedCells(const CellRange &range, bool allowEditRanges)
 {
-    const CalcEng::Sheet &sheet = m_workbook.sheetAt(m_activeSheet);
-    if (!sheet.protection().enabled || !range.isValid()) {
-        return false;
-    }
-    bool locked = range.cellCount() > kMaxGuardCells;
-    for (qint32 row = range.topLeft.row; !locked && row <= range.bottomRight.row; ++row) {
-        for (qint32 col = range.topLeft.col; !locked && col <= range.bottomRight.col; ++col) {
-            locked = m_workbook.isCellLocked(m_activeSheet, {row, col});
-        }
-    }
-    if (locked) {
-        emit editRefused(tr("The cell you are trying to change is on a protected sheet (“%1”). "
-                            "Unprotect the sheet (Review ▸ Unprotect Sheet) to change it.")
-                             .arg(sheet.name()));
-    }
-    return locked;
+    if (!range.isValid()) return false;
+    const auto why = allowEditRanges ? m_editAccess->authorize(m_activeSheet, range)
+        : CalcEng::lockedCellInRange(m_workbook, m_activeSheet, range)
+            ? tr("This command cannot change locked cells on a protected sheet. Use Review ▸ Unprotect Sheet.") : QString();
+    if (!why.isEmpty()) emit editRefused(why);
+    return !why.isEmpty();
 }
 
 bool SpreadsheetDocument::refuseOnProtectedSheet(bool actionLocked, const QString &action)
@@ -245,6 +233,7 @@ void SpreadsheetDocument::protectSheet(const CalcEng::SheetProtection &options, 
     protection.enabled = true;
     CalcEng::setPassword(&protection, password);
     const WorkbookSnapshot before = takeSnapshot(m_workbook, m_activeSheet);
+    m_editAccess->invalidateSheet(m_activeSheet);
     sheet.setProtection(protection);
     pushUndo(before, tr("Protect sheet"));
     setDirty(true);
@@ -262,6 +251,7 @@ bool SpreadsheetDocument::unprotectSheet(const QString &password)
         return false;
     }
     const WorkbookSnapshot before = takeSnapshot(m_workbook, m_activeSheet);
+    m_editAccess->invalidateSheet(m_activeSheet);
     sheet.setProtection({});
     pushUndo(before, tr("Unprotect sheet"));
     setDirty(true);

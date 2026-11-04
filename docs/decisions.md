@@ -191,9 +191,9 @@ range definitions separately from cell Locked formatting and sheet protection.
 Definitions retain multiple areas, password verifiers, Windows security
 descriptor attributes/children and unmodelled XML. No plaintext password or
 successful authentication belongs in a workbook, undo snapshot or recovery
-payload. Authentication grants must be document-session state; the manager,
-password prompt and edit-guard integration are still required before this
-component is complete.
+payload. Authentication grants are document-session state; the manager and
+password/edit-guard implementation are described below. Windows user
+permission authoring/authentication remains required for the complete feature.
 
 The reader accepts standard SpreadsheetML and
 [Excel 2010 protected ranges](https://learn.microsoft.com/en-us/openspecs/office_standards/ms-xlsx/85f5567f-2599-41ad-ae26-8cfab23ce754).
@@ -208,8 +208,8 @@ accepts supported ISO hashes, legacy XOR verifiers and the ISO-hashed legacy
 verifier variant required by MS-XLSX; malformed or unsupported strong hashes
 cannot fall through to passwordless access. The iteration order and bounds
 follow [MS-OFFCRYPTO](https://learn.microsoft.com/en-us/openspecs/office_file_formats/ms-offcrypto/1357ea58-646e-4483-92ef-95d718079d6f).
-A zero legacy verifier means no password. Passwordless access and the eventual
-session grants must not change the underlying cell-format Locked flag or hide
+A zero legacy verifier means no password. Passwordless access and session
+grants must not change the underlying cell-format Locked flag or hide
 the fact that Windows domain permissions need an authenticated identity.
 
 Old journals without these fields hydrate from their retained source package,
@@ -217,8 +217,52 @@ mapping the structural journal once. Known recovered definitions, including
 an explicitly empty list, win over source data. If an old record's source is
 unreadable, recovery stays visible with a warning and native save refuses
 before touching its destination. Later structural edits must not accidentally
-mark that missing state known. See the persistence gates in verification.md;
-this is the storage foundation, not the finished Allow Edit Ranges UI.
+mark that missing state known. The persistence gates below record that
+foundation separately from its subsequent UI and session-access gates.
+
+**Allow Edit Ranges manager and password access.** Review exposes New, Modify,
+Delete, current selection, password keep/set/remove, Protect Sheet, Unlock and
+Lock Password Ranges Again through persistent window actions. The manager
+pins its sheet and revision, validates unique titles and local reference
+unions/intersections/names without formula execution, and saves each definition
+change in one undo step. Protected sheets expose inspection/unlocking; editing
+definitions requires unprotecting the sheet.
+
+`CalcEditAccess` belongs to the document, not its workbook snapshots. It grants
+passwordless ranges according to ISO semantics and caches verified passwords
+against the sheet, source, protection and exact range definition. Copies,
+reloads/recovery, definition edits/deletions and protection cycles cannot carry
+or resurrect grants. Revocation invalidates pending edits. Windows descriptors
+remain retained metadata; the UI states that Windows identity/permission editing
+is not yet available.
+
+Cell-content guards can suspend for a modal range-password prompt and resume
+the original edit after successful authorization. Input, Replace and spelling
+batches preflight their cells before writing; a canceled or stale prompt refuses
+that pending edit. Password
+checks run on detached definitions in a worker. Their completion must match the
+current prompt generation, document revision, sheet and verifier key before a
+GUI-thread grant is recorded. Canceling or changing the document prevents a
+late worker result from authorizing anything. Password fields clear after each
+attempt and closing a dialog.
+
+The same session policy covers typed input, ordinary guarded paste/fill/clear,
+Replace and spelling, VBA content writes and the assistant's existing-grant
+checks. The physical cell-format Locked flag stays intact. Formatting-only
+commands and sorting retain their own restrictions; range grants do not remove
+those command guards. VBA Protect/Unprotect explicitly invalidates grants even
+when both happen inside a single run before its content notification. This
+also corrects an inverted VBA `formatCells` guard. Clear Formats now detaches
+rich-text state through the workbook setter before clearing it, preserving Undo.
+
+The sparse protection query respects cell > row > column formatting for empty
+and filled cells and exact whole-row/column/sheet requests, with no arbitrary
+large-range refusal or rectangular cell walk. Single-cell checks retain direct
+lookup cost. Overlapping exceptions are combined; unreadable references and
+ambiguous duplicate titles cannot grant access. The tests compare mixed sparse
+formats against individual physical-cell checks and exercise the real dialogs
+at both window widths/themes. M111 remains open for Windows permissions and
+the remaining drawing/proofing dependencies; the full parity program is open.
 
 ## D-137: Filter using the selected cell (M108 follow-up)
 
@@ -612,6 +656,13 @@ To, Find and Replace's options, Clear and grouped sheets — were missing.
   worksheet part stores as `sheetView@tabSelected` (written only for a group of
   two or more — a lone selected tab is every workbook's ordinary state — and
   kept by undo and recovery).
+
+**Remaining group transaction work.** `replayOnGroup` currently visits sheets
+sequentially. A later refusal or password cancellation can follow an earlier
+successful visit; group-wide rollback/preflight remains required. It must also
+preserve a genuinely intervening edit rather than restoring an old whole-book
+snapshot over it. M111's input/Replace/spelling batch guarantees do not close
+this M106 follow-up.
 
 **Shortcuts that moved.** Excel's keys for Insert and Delete are for cells, so
 Insert Rows/Delete Rows give up Ctrl+Shift+= and Ctrl+-, Zoom Out in QindaCalc

@@ -27,5 +27,7 @@ struct ProofChange { ProofText source; QList<ProofReplacement> replacements; };
 // Replacements use original UTF-16 positions and must be disjoint.
 [[nodiscard]] QString replacedProofText(QString text, QList<ProofReplacement> replacements);
 // Empty error on success. Caller owns rollback, undo and document notification.
-[[nodiscard]] QString applyProofChanges(QindaOffice::Calc::Workbook &book, const QList<ProofChange> &changes);
+using ProofEditPermission = std::function<bool(qint32, QindaOffice::Calc::CellAddr)>;
+[[nodiscard]] QString applyProofChanges(QindaOffice::Calc::Workbook &book, const QList<ProofChange> &changes,
+    const ProofEditPermission &permission = {});
 } // namespace QindaOffice::Apps::QindaCalc

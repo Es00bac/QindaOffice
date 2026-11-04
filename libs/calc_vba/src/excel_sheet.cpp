@@ -203,6 +203,7 @@ Value SheetObject::invoke(Vba::Interpreter &vm, const QString &name, const Args 
             m_st->changed = true;
             if (m_st->ui.aboutToChange) m_st->ui.aboutToChange();
         }
+        if (m_st->ui.protectionChanging) m_st->ui.protectionChanging(index);
         s.setProtection(p);
         return {};
     }

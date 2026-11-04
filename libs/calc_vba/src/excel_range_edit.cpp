@@ -14,7 +14,8 @@ namespace QindaOffice::CalcVba {
 void RangeObject::clear(bool contents, bool formats)
 {
     const qint32 index = sheetIndex();
-    m_st->beforeChange(m_sheet, m_range);
+    const bool formattingLocked = formats && sheet().protection().formatCells;
+    m_st->beforeChange(m_sheet, m_range, contents || formattingLocked, !formattingLocked);
     if (contents) refuseArrayPart();
     Calc::Sheet &s = sheet();
     Calc::Workbook &wb = *m_st->wb;

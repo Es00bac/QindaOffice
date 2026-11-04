@@ -4,6 +4,7 @@
 #include "ooxml_namespaces.h"
 #include "sheet_rules.h"
 #include "table_edit.h"
+#include "cell_protection.h"
 #include <QCoreApplication>
 #include <algorithm>
 #include <array>
@@ -60,7 +61,7 @@ QString currentText(const Workbook &book, const ProofText &source)
     }
     return {};
 }
-QString refusal(const Workbook &book, const ProofText &source, const QString &after)
+QString refusal(const Workbook &book, const ProofText &source, const QString &after, const ProofEditPermission &permission)
 {
     if (source.sheet < 0 || source.sheet >= book.sheetCount()) return tr("The worksheet no longer exists.");
     const auto &sheet = book.sheetAt(source.sheet);
@@ -69,7 +70,9 @@ QString refusal(const Workbook &book, const ProofText &source, const QString &af
         if (sheet.isChartSheet()) return tr("A chart sheet has no cells.");
         const auto *cell = sheet.cellAt(source.cell);
         if (!cell || cell->hasFormula() || !cell->formula.isEmpty() || cell->isSpilled()) return tr("Formula results cannot be corrected as text.");
-        if (sheet.protection().enabled && book.isCellLocked(source.sheet, source.cell)) return tr("Unprotect the sheet before correcting this locked cell.");
+        const bool allowed = permission ? permission(source.sheet, source.cell)
+            : !lockedCellInRange(book, source.sheet, {source.cell, source.cell}, passwordlessEditAreas(book, source.sheet));
+        if (!allowed) return tr("Unlock the cell's edit range or unprotect the sheet before correcting it.");
         for (const auto &pivot : sheet.pivots()) if (pivot.extent.contains(source.cell)) return tr("Correct the source data instead of a PivotTable result.");
         for (const auto &table : sheet.dataTables()) if (table.ref.contains(source.cell)) return tr("Cannot change part of a data table.");
         if (book.arrayBlockAt(source.sheet, source.cell)) return tr("Cannot change part of an array formula.");
@@ -132,7 +135,7 @@ RichTextPtr replacedRich(const Cell &cell, const QList<ProofReplacement> &replac
     return rich;
 }
 }
-QString applyProofChanges(Workbook &book, const QList<ProofChange> &changes)
+QString applyProofChanges(Workbook &book, const QList<ProofChange> &changes, const ProofEditPermission &permission)
 {
     // AGENT-GUARD: Change All is atomic, including protection/validation on a
     // later sheet. No source text or dependency changes before this loop ends.
@@ -146,7 +149,7 @@ QString applyProofChanges(Workbook &book, const QList<ProofChange> &changes)
                 return tr("The spelling correction has invalid text positions.");
             end = edit.start + edit.length;
         }
-        if (const auto why = refusal(book, change.source, replacedProofText(change.source.text, change.replacements)); !why.isEmpty())
+        if (const auto why = refusal(book, change.source, replacedProofText(change.source.text, change.replacements), permission); !why.isEmpty())
             return change.source.label + QStringLiteral(": ") + why;
     }
     for (const auto &change : changes) {

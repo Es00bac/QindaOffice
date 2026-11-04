@@ -209,7 +209,7 @@ QString CalcHost::applySort(const QVariantMap &state)
     }
     // The document's own refusals (a protected sheet, locked cells, a chart
     // sheet) are reported by the window; the data's are shown in the dialog.
-    if (m_document->refuseOnProtectedSheet(sheet().protection().sort, tr("sort")) || m_document->refuseCellEdit(head->range)) {
+    if (m_document->refuseOnProtectedSheet(sheet().protection().sort, tr("sort")) || m_document->refuseCellEdit(head->range, false)) {
         return {};
     }
     QString error;

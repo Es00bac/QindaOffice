@@ -203,7 +203,7 @@ QString CalcTableStyles::apply(const QString &name)
     QString error;
     if (index >= 0) {
         const TableSpec table = m_host->sheet().tables().at(index);
-        if (doc->refuseLockedCells(table.range)) {
+        if (doc->refuseLockedCells(table.range, false)) {
             return {};
         }
         const auto before = doc->snapshotNow();
@@ -266,7 +266,7 @@ QString CalcTableStyles::setOption(const QString &key, bool on)
             continue;
         }
         const TableSpec table = m_host->sheet().tables().at(index);
-        if (doc->refuseLockedCells(table.range)) {
+        if (doc->refuseLockedCells(table.range, false)) {
             return {};
         }
         const auto before = doc->snapshotNow();

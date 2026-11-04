@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "calc_spelling.h"
 #include "calc_host.h"
+#include "calc_edit_access.h"
 #include <QScopedValueRollback>
 #include <QUndoStack>
 
@@ -45,8 +46,14 @@ void CalcSpelling::change(bool all)
     QScopedValueRollback<bool> applying(m_applying, true);
     if (!draftActive()) {
         QString error;
+        auto *access = m_host->spreadsheetDocument()->editAccess();
+        for (const auto &change : changes) if (change.source.kind == ProofKind::Cell) {
+            error = access->authorize(change.source.sheet, {change.source.cell, change.source.cell});
+            if (!error.isEmpty()) { m_error = error; notify(); return; }
+        }
         if (!m_host->spreadsheetDocument()->editWorkbook(all ? tr("Spelling: Change All") : tr("Spelling: Change"),
-            [&](QindaOffice::Calc::Workbook &book, qint32 *) { return applyProofChanges(book, changes); }, false, &error)) {
+            [&](QindaOffice::Calc::Workbook &book, qint32 *) { return applyProofChanges(book, changes,
+                [access](qint32 sheet, QindaOffice::Calc::CellAddr at) { return access->canEdit(sheet, {at, at}); }); }, false, &error)) {
             m_error = error;
             notify();
             return;

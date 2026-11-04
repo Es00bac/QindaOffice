@@ -12,6 +12,7 @@ set(qindacalc_qml
     qml/SpellingDialog.qml
     qml/WorkbookStatisticsDialog.qml
     qml/AccessibilityDialog.qml
+    qml/EditRangesDialog.qml qml/EditRangeUnlockDialog.qml
     qml/ThreadCommentsDialog.qml
     qml/CalcReviewDialogs.qml
     qml/CommentDialog.qml
@@ -165,6 +166,9 @@ qt_add_qml_module(qindacalc_app
         src/calc_spelling.cpp src/calc_spelling.h src/calc_spelling_edit.cpp
         src/calc_proof_text.h src/calc_proof_scan.cpp src/calc_proof_edit.cpp
         src/calc_review.cpp src/calc_review.h
+        src/calc_edit_access.cpp src/calc_edit_access.h
+        src/calc_edit_ranges.h src/calc_edit_ranges.cpp src/calc_edit_ranges_edit.cpp src/calc_edit_ranges_unlock.cpp
+        src/calc_edit_ranges_refs.h src/calc_edit_ranges_refs.cpp
         src/calc_review_statistics.cpp
         src/calc_accessibility_scan.h src/calc_accessibility_scan.cpp src/calc_accessibility_contrast.cpp
         src/calc_accessibility_eval.h
@@ -338,6 +342,7 @@ qt_add_qml_module(qindacalc_app
 )
 target_include_directories(qindacalc_app PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
 target_link_libraries(qindacalc_app PUBLIC office_quick office_quickplugin office_ai office_aiplugin calc_io calc_vba KF6::SonnetCore)
+target_link_libraries(qindacalc_app PRIVATE Qt6::Concurrent)
 target_compile_definitions(qindacalc_app PRIVATE QT_NO_CAST_FROM_ASCII)
 if(QQO_WITH_CHARTS)
     # The chart surface is the custom ChartItem (D-036); C++ only needs the

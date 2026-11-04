@@ -104,7 +104,7 @@ QString CalcCellStyles::apply(const QString &name)
     Workbook &book = *doc->workbook();
     const CellRange range = m_host->selection();
     const SheetProtection &protection = book.sheetAt(doc->activeSheet()).protection();
-    if (!range.isValid() || (protection.enabled && protection.formatCells && doc->refuseLockedCells(range))) {
+    if (!range.isValid() || (protection.enabled && protection.formatCells && doc->refuseLockedCells(range, false))) {
         return {};
     }
     const auto before = doc->snapshotNow();

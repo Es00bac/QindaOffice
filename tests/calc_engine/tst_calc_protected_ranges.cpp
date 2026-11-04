@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "protected_range.h"
+#include "cell_protection.h"
 #include "protection.h"
 #include "structure.h"
 #include "structure_cells.h"
@@ -19,6 +20,57 @@ ProtectedRange definition()
 class CalcProtectedRangesTest : public QObject {
     Q_OBJECT
 private slots:
+    void sparseLockedCellsRespectRowColumnAndPointPrecedence()
+    {
+        Workbook book;
+        book.addSheet(QStringLiteral("Inputs"));
+        SheetProtection protection; protection.enabled = true;
+        book.sheetAt(0).setProtection(protection);
+        CellStyle unlocked; unlocked.locked = false;
+        const auto plain = book.addStyle(unlocked);
+        const CellRange whole{{0, 0}, {Sheet::kMaxRows - 1, Sheet::kMaxCols - 1}};
+        QCOMPARE(lockedCellInRange(book, 0, whole), (std::optional<CellAddr>{{0, 0}}));
+        QVERIFY(!lockedCellInRange(book, 0, whole, {whole}));
+        book.sheetAt(0).setColumnStyleId(0, plain);
+        const CellRange column{{0, 0}, {Sheet::kMaxRows - 1, 0}};
+        QVERIFY(!lockedCellInRange(book, 0, column));
+        book.sheetAt(0).setRowStyleId(500000, 0); // explicit default row overrides unlocked column
+        QCOMPARE(lockedCellInRange(book, 0, column), (std::optional<CellAddr>{{500000, 0}}));
+        book.sheetAt(0).setStyleIdAt({500000, 0}, plain);
+        QVERIFY(!lockedCellInRange(book, 0, column));
+        book.sheetAt(0).setStyleIdAt({700000, 0}, 0); // empty, explicitly locked cell
+        QCOMPARE(lockedCellInRange(book, 0, column), (std::optional<CellAddr>{{700000, 0}}));
+        QVERIFY(!lockedCellInRange(book, 0, column, {{{700000, 0}, {700000, 0}}}));
+        book.sheetAt(0).setRowStyleId(2, plain);
+        QVERIFY(!lockedCellInRange(book, 0, {{2, 0}, {2, Sheet::kMaxCols - 1}}));
+        book.sheetAt(0).setStyleIdAt({2, 9}, 0);
+        QCOMPARE(lockedCellInRange(book, 0, {{2, 0}, {2, Sheet::kMaxCols - 1}}), (std::optional<CellAddr>{{2, 9}}));
+        auto range = definition();
+        book.sheetAt(0).setProtectedRanges({range});
+        QCOMPARE(passwordlessEditAreas(book, 0), range.areas);
+        book.sheetAt(0).setProtectedRanges({range, range});
+        QVERIFY(passwordlessEditAreas(book, 0).isEmpty());
+    }
+    void sparseGuardMatchesPhysicalCellChecksOnMixedSmallRanges()
+    {
+        Workbook book; book.addSheet(QStringLiteral("Mixed"));
+        SheetProtection p; p.enabled = true; book.sheetAt(0).setProtection(p);
+        CellStyle unlocked; unlocked.locked = false; const int u = book.addStyle(unlocked);
+        for (int row = 0; row < 24; ++row) if (row % 3 == 0) book.sheetAt(0).setRowStyleId(row, row % 2 ? 0 : u);
+        for (int col = 0; col < 18; ++col) if (col % 2 == 0) book.sheetAt(0).setColumnStyleId(col, col % 3 ? u : 0);
+        for (int row = 0; row < 24; ++row) for (int col = 0; col < 18; ++col)
+            if ((row * 7 + col * 3) % 11 == 0) book.sheetAt(0).setStyleIdAt({row, col}, (row + col) % 2 ? u : 0);
+        const QList<CellRange> exceptions{{{1, 1}, {10, 8}}, {{3, 6}, {17, 14}}};
+        for (int row = 0; row < 24; ++row) for (int col = 0; col < 18; ++col) {
+            const CellRange range{{row, col}, {qMin(23, row + 4), qMin(17, col + 5)}};
+            std::optional<CellAddr> expected;
+            for (int r = row; r <= range.bottomRight.row && !expected; ++r) for (int c = col; c <= range.bottomRight.col; ++c) {
+                bool excepted = false; for (const auto &area : exceptions) excepted = excepted || area.contains({r, c});
+                if (!excepted && book.isCellLocked(0, {r, c})) { expected = CellAddr{r, c}; break; }
+            }
+            QCOMPARE(lockedCellInRange(book, 0, range, exceptions), expected);
+        }
+    }
     void passwordVerifiersAndMalformedLocks()
     {
         auto range = definition();
@@ -48,6 +100,8 @@ private slots:
         QVERIFY(!protectedRangePasswordMatches(range, QStringLiteral("Password")));
         range.hashValue = direct;
         const auto key = protectedRangeAccessKey(range);
+        QVERIFY(!setProtectedRangePassword(&range, QString(QChar(0xfeff))));
+        QCOMPARE(protectedRangeAccessKey(range), key);
         setProtectedRangePassword(&range, QStringLiteral("secret"));
         QVERIFY(protectedRangeAccessKey(range) != key); // new salt invalidates old grants
         QVERIFY(protectedRangePasswordMatches(range, QStringLiteral("secret")));

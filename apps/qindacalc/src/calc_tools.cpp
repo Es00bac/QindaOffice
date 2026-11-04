@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "calc_tools.h"
+#include "calc_edit_access.h"
 
 #include "calc_host.h"
 #include "spreadsheet_document.h"
@@ -173,7 +174,7 @@ Ai::EditOutcome CalcTools::apply(const QJsonArray &edits)
                        rule != nullptr && !validationAccepts(*rule, input)) {
                 outcome.errors.append(addrText(address) + QStringLiteral(": ")
                                       + validationDescription(*rule));
-            } else if (m_document->workbook()->isCellLocked(m_document->activeSheet(), address)) {
+            } else if (!m_document->editAccess()->canEdit(m_document->activeSheet(), {address, address})) {
                 // Protection binds the assistants like the keyboard (M66).
                 outcome.errors.append(addrText(address) + QStringLiteral(": ")
                                       + QObject::tr("the cell is locked (the sheet is protected)"));
