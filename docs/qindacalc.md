@@ -1753,3 +1753,24 @@ Erasing cells during Paste or Justify respects manual calculation.
 Grouped block Insert/Delete/Move and Cut still need their transaction migration.
 Sparse/filtered transfers, remaining multi-area operations and the wider Excel
 parity program remain open.
+
+
+### Grouped block edits (D-147)
+
+Block Insert/Delete, Insert Copied Cells and drag moves/copies now check every
+grouped sheet before writing. An insertion followed by a move or paste is planned
+without changing the live workbook. A later refusal or password cancellation
+leaves every target unchanged. Successful operations update references and share
+one Undo/Redo step and final recalculation.
+
+Blank cells inserted down/right inherit formatting from above/left. Plain-text
+clipboard data inserted into those cells keeps that inherited format. Insert
+Copied Cells respects destination range access as well as insertion permission.
+A Cut token is checked once immediately before its move and consumed only on
+success. Cross-sheet Cut keeps its single-source contract; grouped clipboard Cut
+and cross-workbook Cut are still open.
+
+Grouped command coverage remains incomplete: Format Cells/number-adjustment,
+named-style and tab-color paths still require propagation and permission work.
+Sparse/filtered/whole-line transfers and the remaining Excel parity milestones
+also remain open.

@@ -368,15 +368,7 @@ void SpreadsheetDocument::noteSnapshotApplied(const WorkbookSnapshot &snapshot)
 
 void SpreadsheetDocument::pushUndo(const WorkbookSnapshot &before, const QString &text)
 {
-    // AGENT-GUARD (M106): while a grouped edit visits the other sheets (calc_group_ops.cpp) every
-    // step's "after" names the sheet that is on show, so a redo leaves the window there and not on
-    // the last sheet visited; the first step's "before" names it already (it runs first). The
-    // steps are children of one command that replayOnGroup pushes when the visits are done.
-    const WorkbookSnapshot after = takeSnapshot(m_workbook, m_groupReplay ? m_groupHome : m_activeSheet);
-    if (m_groupMacro != nullptr) {
-        new WorkbookUndoCommand(this, before, after, text, m_groupMacro); // owned by its parent
-        return;
-    }
+    const WorkbookSnapshot after = takeSnapshot(m_workbook, m_activeSheet);
     m_undoStack.push(new WorkbookUndoCommand(this, before, after, text));
 }
 

@@ -7873,3 +7873,52 @@ Only block Insert/Delete/Move still calls `replayOnGroup`. Its transaction
 migration, grouped/cross-workbook Cut, sparse/filtered transfers, remaining
 multi-area operations, exact mixed-source fill comparison and the rest of the
 Excel parity program remain open.
+
+## M106 Block transaction and planning-copy gates (D-147)
+
+Headless on qinda, 2026-11-04. Configured `MAKEOPTS` was read as
+`-j24 -l24` and inherited unchanged; dev builds used no limiting flags.
+No model workers, software installation or live-session application launch ran.
+
+`/tmp/qindacalc-block-final-gates.log`: **10/10 suites passed**, using
+`ctest --preset dev -j24 --test-load 24 --output-on-failure` with
+`QQO_OOXML_SCHEMA_DIR=/home/cabewse/scratch/qqo/ecma-xsd` and
+`QQO_GRAB_DIR=/home/cabewse/scratch/qqo/xl/review`:
+
+- `tst_calc_block_transactions`: late-sheet refusals for Insert/Delete Cells,
+  inserted copies, ordinary/inserted moves and copy drags preserve the recovery
+  snapshot, revision, dirty flag and history. A later post-shift author conflict
+  refuses without UDF calls or earlier writes. Planning copies retain a deliberately
+  stale built-in formula cache and never calculate during shifts. Successful
+  grouped moves update references, calculate once after the complete group, check
+  the Cut callback once and create one Undo/Redo step. Copy drags use each sheet's
+  source; blank/text insertion inherits adjacent formats. Inserted copies require
+  destination access before shifting and preserve all targets on password
+  cancellation. Sources inside the inserted stripe follow their original cells.
+  Dynamic spill anchors can move, while independent inserted child overwrites
+  refuse. Password and changed-token refusals create no writes. Cross-sheet
+  Insert Cut consumes the pending Cut once, saves a schema-valid XLSX, reopens
+  with correct references and restores both sheets through Undo/Redo.
+- `tst_calc_edit_ui`, `tst_calc_copy_areas_ui`, `tst_calc_group_transactions`,
+  `tst_calc_group_ui`, `tst_calc_group_transfers`: existing real-window editing,
+  clipboard/Cut, permission, grouping, prepared fill and Undo regressions.
+- `tst_calc_cells`, `tst_calc_cross_move`, `tst_calc_vba_structure`,
+  `tst_calc_vba_transfer`: native structural/reference and VBA transfer gates.
+
+The initial eight-suite run passed, then final tests were rerun after adding
+plain-text insertion inheritance and destination authorization for inserted
+copies. The disposable planning restore is separate from ordinary Undo/recovery
+restoration: the latter still rebuilds dependencies and calculates normally.
+
+Inspected `M106-group-block-{1280,520}.png`: A1 is cleared, selected B2 contains
+10, the displaced value is B3=30, F1/G1 show 20/90 at the wide size, and grouped
+tabs remain visible. The narrow toolbar wraps with its commands visible, the
+formula bar shows 10, and the active sheet stays Sheet1. No QML items, action
+IDs or structural fixtures changed.
+
+`replayOnGroup` and its state/child-Undo machinery are gone. This proves the
+transaction migration for the former replay paths, not full grouped-command
+coverage. Active-only `editFormats`, named-style and tab-color routes still need
+propagation/permission work. Grouped/cross-workbook clipboard Cut, sparse/filtered/
+whole-line transfers, protected insertion edge comparisons, selection fidelity
+and the remaining Excel milestones stay open.

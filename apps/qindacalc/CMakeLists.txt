@@ -323,6 +323,7 @@ qt_add_qml_module(qindacalc_app
         src/calc_group_ops.cpp
         src/calc_edit_plan.h src/calc_edit_plan.cpp
         src/calc_cells_ops.cpp
+        src/calc_block_plan.h src/calc_block_plan.cpp
         src/spreadsheet_item_drag.cpp
         src/spreadsheet_item_areas.cpp
         src/spreadsheet_item_edit.cpp

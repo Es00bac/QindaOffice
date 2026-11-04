@@ -94,13 +94,14 @@ WorkbookSnapshot takeSnapshot(const CalcEng::Workbook &workbook, qint32 activeSh
     return snap;
 }
 
-void restoreSnapshot(CalcEng::Workbook *workbook, const WorkbookSnapshot &snapshot)
+static void restoreSnapshotData(CalcEng::Workbook *workbook, const WorkbookSnapshot &snapshot, bool planning)
 {
     CalcEng::Workbook fresh;
     fresh.restoreRangeRevision(snapshot.rangeRevision);
     // M114 (D-131): the enabled macros' functions are runtime state, not
     // document state — the restored book keeps answering UDF calls.
-    fresh.setUserFunctions(workbook->userFunctions());
+    if (planning) fresh.beginBulkLoad();
+    else fresh.setUserFunctions(workbook->userFunctions());
     for (const SheetSnapshot &ss : snapshot.sheets) {
         CalcEng::Sheet &sheet = fresh.addSheet(ss.name);
         sheet.restoreIdentity(ss.identity);
@@ -178,6 +179,11 @@ void restoreSnapshot(CalcEng::Workbook *workbook, const WorkbookSnapshot &snapsh
     fresh.formats = snapshot.formats;
     fresh.textQueries = snapshot.textQueries;     // M108
 
+    if (planning) {
+        *workbook = std::move(fresh);
+        return;
+    }
+
     // Re-register the dependency index from the restored ASTs and recalc
     // everything once (restores volatile and cycle-detected state).
     fresh.dependencies().clear();
@@ -211,6 +217,15 @@ void restoreSnapshot(CalcEng::Workbook *workbook, const WorkbookSnapshot &snapsh
         }
     }
     *workbook = std::move(fresh);
+}
+
+void restoreSnapshot(CalcEng::Workbook *workbook, const WorkbookSnapshot &snapshot)
+{
+    restoreSnapshotData(workbook, snapshot, false);
+}
+void restoreSnapshotForPlanning(CalcEng::Workbook *workbook, const WorkbookSnapshot &snapshot)
+{
+    restoreSnapshotData(workbook, snapshot, true);
 }
 
 WorkbookUndoCommand::WorkbookUndoCommand(SpreadsheetDocument *document,

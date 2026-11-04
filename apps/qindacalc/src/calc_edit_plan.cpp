@@ -76,7 +76,7 @@ QString formatExpansionRefusal(const Workbook &book, qint32 index, const QList<C
 }
 QList<qint32> SpreadsheetDocument::editingSheets() const
 {
-    auto sheets = m_groupReplay ? QList<qint32>{} : groupedSheets();
+    auto sheets = groupedSheets();
     if (sheets.size() < 2 || !sheets.contains(m_activeSheet))
         return {m_activeSheet};
     sheets.removeAll(m_activeSheet);
@@ -141,10 +141,12 @@ bool SpreadsheetDocument::commitEditPlan(const WorkbookEditPlan &plan, const QSt
         return true;
     const auto before = takeSnapshot(m_workbook, m_activeSheet);
     bool changed = false;
-    m_workbook.beginBatch();
+    if (plan.reindex) m_workbook.beginBulkLoad();
+    else m_workbook.beginBatch();
     for (const auto &write : plan.writes)
         changed = write(m_workbook) || changed;
-    m_workbook.endBatch();
+    if (plan.reindex) m_workbook.endBulkLoad();
+    else m_workbook.endBatch();
     if (changed) {
         pushUndo(before, text);
         setDirty(true);

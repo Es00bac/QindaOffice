@@ -97,6 +97,7 @@ void apply(Workbook &book,const CellMove &move)
     auto &source=book.sheetAt(move.sheet), &target=book.sheetAt(move.targetSheet);
     CommentThreads left,right;
     if(!movedThreads(source,target,move,&left,&right).isEmpty()) return; // caller preflight; defensive no mutation
+    book.beginBulkLoad();
     rewriteWorkbook(book,move); // all references still have their pre-move owner
     moveRules(book,move);
     auto sourceCells=source.cells(), targetCells=target.cells();
@@ -157,6 +158,6 @@ void apply(Workbook &book,const CellMove &move)
         target.setAutoFilter(filter); source.setAutoFilter({});
     }
     book.recordRangeEdit(move);
-    book.reindexAll();
+    book.endBulkLoad();
 }
 } // namespace QindaOffice::Calc::CrossMove

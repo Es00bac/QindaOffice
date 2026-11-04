@@ -5,6 +5,63 @@ Durable cross-cutting choices, newest first. Each entry: context, decision,
 consequences. For desktop-level architecture see
 `container-wm/docs/wiki/adr/`.
 
+## D-147: Retire grouped block replay and plan insert/move operations offline
+
+**Date:** 2026-11-04 · **Status:** implemented transaction component; full parity remains open.
+
+**Context.** Block Insert/Delete, Insert Copied Cells and border drag moves/copies
+were the last users of `replayOnGroup`. Insert-then-paste/move also modified the
+live workbook before its final check and restored a snapshot on refusal. That
+could run formulas or leave earlier grouped sheets changed. D-143's detached
+planning restore still recalculated built-ins and could lose cached spill state.
+
+**Decision.** `restoreSnapshotForPlanning` produces a disposable cached workbook
+with no UDF provider, dependency rebuild or calculation. It retains a suppressed
+bulk scope and must never become the live document. `calc_block_plan` uses it to
+check the post-insertion state before any mutation. Displayed spill footprints
+are frozen for planning; an explicitly moved source anchor is exempt after the
+live source check, so valid anchor moves remain allowed and independent spill
+child overwrites refuse. A source inside the inserted stripe follows its original
+cells before the move is planned. References and copied comment metadata are
+prepared against the same sequence that will be committed.
+
+Every grouped target passes engine checks and applicable range/action permissions
+before a structural `WorkbookEditPlan` runs. Insert Copied Cells now requires
+access to the selected destination as well as insertion permission. A late range
+password cancellation, changed workbook/group or rejected Cut capability leaves
+all targets and history unchanged. The Cut token is confirmed once, after every
+check and authorization, before any write. Single-source cross-sheet Cut uses
+this path too; a pending Cut is still a one-sheet capability and grouped clipboard
+Cut remains explicitly unsupported rather than expanding its deletion authority.
+
+A structural plan uses an outer bulk scope: shifts and cross-sheet moves join it,
+then one dependency rebuild/calculation observes the completed edit. All formerly
+replayed operations now have one workbook snapshot/Undo step. `replayOnGroup`,
+its temporary active-sheet changes and its parent/child Undo machinery are
+removed. Blank-cell insertion uses the shared left/above format inheritance;
+inserted plain text retains that inherited format, while a rich source supplies
+its own formatting. Copy drags continue to capture each grouped sheet's source.
+
+The source behavior is based on the shared structural engine and Microsoft's
+[Move or copy cells](https://support.microsoft.com/en-gb/excel/move-or-copy-cells-rows-and-columns?nochrome=true)
+and [Insert CopyOrigin](https://learn.microsoft.com/en-us/office/vba/api/excel.range.insert)
+contracts. Protected-insertion corner cases beyond the selected target/action
+checks still need native comparison; this is not proof of every Excel protection
+combination or whole-line clipboard behavior.
+
+**Consequences.** Tests cover late-sheet refusals for all block variants,
+post-shift author conflicts without UDF calls, retained built-in caches during
+planning, one final grouped calculation, reference/Undo/Redo behavior, per-sheet
+copy sources, inheritance for blank/text insertion, source relocation through
+insertion, spill anchors/children and Cut consumption/save/reopen.
+
+Retiring replay is not proof that every Excel command supports grouped sheets.
+The audit found active-sheet-only formatting paths in `editFormats` (Format Cells
+and number adjustments), named-style application in `calc_cell_styles.cpp`, and
+tab-color actions. Those require a separate propagation/permission audit. Grouped
+and cross-workbook Cut, sparse/filtered/whole-line transfers, complex selection
+fidelity and all other tracked parity milestones remain required work.
+
 ## D-146: Prepare grouped Paste and Fill before any write
 
 **Date:** 2026-11-04 · **Status:** implemented transaction component; full parity remains open.

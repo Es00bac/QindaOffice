@@ -1,20 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Sheet-group selection (M106) and the remaining block Insert/Delete/Move
-// replay. D-145's content/format commands and D-146's Paste/Fill commands use
-// calc_edit_plan; D-144's whole-line edits preflight the complete group.
-// Fill Across Worksheets below prepares every destination before committing.
+// Sheet-group selection and Fill Across Worksheets. Editing commands prepare
+// indexed writes through calc_edit_plan; no command temporarily switches the
+// active sheet to replay mutations. Block operations use calc_block_plan.
 
 #include "spreadsheet_document.h"
 
 #include "calc_clip_block.h"
 #include "calc_paste.h"
 #include "calc_paste_plan.h"
-#include "calc_undo.h"
 
 #include "sheet.h"
 
-#include <QUndoCommand>
-#include <QUndoStack>
 
 namespace QindaOffice::Apps::QindaCalc {
 
@@ -73,43 +69,6 @@ void SpreadsheetDocument::normalizeSheetGroup()
         }
         m_workbook.sheetAt(m_activeSheet).setTabSelected(true);
     }
-}
-
-bool SpreadsheetDocument::replayOnGroup(const std::function<void()> &op, const QString &undoText)
-{
-    if (m_groupReplay) {
-        return false;
-    }
-    const QList<qint32> group = groupedSheets();
-    if (group.size() < 2 || !group.contains(m_activeSheet)) {
-        return false;
-    }
-    m_groupReplay = true;
-    const qint32 active = m_activeSheet;
-    m_groupHome = active;
-    QList<qint32> order{active};
-    for (const qint32 s : group) {
-        if (s != active) {
-            order.append(s);
-        }
-    }
-    // The visits' steps are children of ONE command, pushed when every visit is done — and not
-    // at all when every visit refused (an empty macro would be an undo step that does nothing).
-    auto *macro = new QUndoCommand(undoText);
-    m_groupMacro = macro;
-    for (const qint32 s : std::as_const(order)) {
-        m_activeSheet = s;
-        op();
-    }
-    m_activeSheet = active;
-    m_groupMacro = nullptr;
-    m_groupReplay = false;
-    if (macro->childCount() > 0) {
-        m_undoStack.push(macro);
-    } else {
-        delete macro;
-    }
-    return true;
 }
 
 FillOutcome SpreadsheetDocument::fillAcrossSheets(const CellRange &range, int what)

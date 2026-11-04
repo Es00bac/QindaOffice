@@ -35,7 +35,7 @@ bool SpreadsheetDocument::editLines(const QList<CellRange> &areas, bool rows, bo
     if (sheets.isEmpty()) sheets.append(m_activeSheet);
     QList<CalcEng::LineEditPlan> plans;
     // AGENT-GUARD: validate ALL grouped sheets before taking Undo or changing
-    // any sheet. replayOnGroup can otherwise leave an early sheet half-edited.
+    // any sheet; a later refusal must not leave an earlier sheet changed.
     for (const auto index : sheets) {
         QString error;
         auto plan = CalcEng::planLineEdits(m_workbook, index, areas, rows, insert, false, &error);

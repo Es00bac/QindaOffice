@@ -459,13 +459,6 @@ private:
     // then commit one batch/Undo without changing the visible active sheet.
     [[nodiscard]] QList<qint32> editingSheets() const;
     bool commitEditPlan(const WorkbookEditPlan &, const QString &undoText, QString *error = nullptr);
-    // M106's remaining block Insert/Delete/Move paths replay inside one undo macro.
-    // False when not grouped or during the replay itself — run it once.
-    bool replayOnGroup(const std::function<void()> &op, const QString &undoText);
-    bool m_groupReplay = false;
-    qint32 m_groupHome = 0; // the sheet on show while a grouped edit visits the others
-    QUndoCommand *m_groupMacro = nullptr; // the one step the visits' steps are children of
-
     CalcEng::Workbook m_workbook;
     CalcEditAccess *m_editAccess;
     // Staging area for the worker-thread load (loadStaged writes it off the

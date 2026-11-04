@@ -19,6 +19,8 @@ struct WorkbookEditPlan {
         qint32 sheet;
         QindaOffice::Calc::CellRange area;
     };
+    // Structural writes need one final dependency rebuild after all positions move.
+    bool reindex = false;
     QList<Access> access;
     QList<std::function<QString(const QindaOffice::Calc::Workbook &)>> checks;
     QList<std::function<bool(QindaOffice::Calc::Workbook &)>> writes; // true if changed

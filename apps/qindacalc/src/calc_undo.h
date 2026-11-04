@@ -110,6 +110,10 @@ struct WorkbookSnapshot {
 // one full recalc (restores volatile/cycle state), then move-assigned in.
 // Callers emit dirty/content signals (see SpreadsheetDocument).
 void restoreSnapshot(CalcEng::Workbook *workbook, const WorkbookSnapshot &snapshot);
+// Disposable planning copy: preserves cached cells, has no UDF provider or
+// dependency rebuild, and keeps recalculation suppressed. Discard it without
+// ending its bulk scope; never install it as a live document or Undo state.
+void restoreSnapshotForPlanning(CalcEng::Workbook *, const WorkbookSnapshot &);
 
 // One undo step: swap between the before/after workbook states and notify
 // the document layer so views, title and journal see the change.
