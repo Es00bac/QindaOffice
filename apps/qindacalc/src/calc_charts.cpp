@@ -40,7 +40,13 @@ int CalcCharts::current() const
         }
         return -1;
     }
-    return m_host->m_grid != nullptr ? m_host->m_grid->selectedChart() : -1;
+    // AGENT-GUARD: the grid's selection can outlive its chart for a moment —
+    // deleting the selected chart pushes an undo step whose redo re-syncs the
+    // host (M104's after-change hook) before the grid hears of the deletion.
+    // An index past the list is no selection; without this, charts.at()
+    // aborted in sync() (tst_calc_charts_sheet, after merging M104 and M105).
+    const int selected = m_host->m_grid != nullptr ? m_host->m_grid->selectedChart() : -1;
+    return selected >= 0 && selected < book->charts.size() ? selected : -1;
 }
 
 Chart::Model CalcCharts::currentModel() const
