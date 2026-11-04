@@ -35,6 +35,7 @@
 #include "xlsx_whatif.h"
 #include "xlsx_write_pivot.h"
 #include "xlsx_vba.h"
+#include "xlsx_filter.h"
 #include "xlsx_write_xml.h"
 
 #include "chart_data.h"
@@ -218,11 +219,10 @@ void writeSheetCells(QXlsx::Worksheet *worksheet, const Workbook &wb, qint32 she
 
 // The post-pass work one sheet needs; `tables` are already file-ready.
 void fillSheetPatch(const Sheet &sheet, qint32 index, const QList<PatchManifest::TablePart> &tables, int *nextVmlBlock,
-                    PatchManifest::SheetPatch *patch)
+                    PatchManifest::SheetPatch *patch, DxfTable *dxfs)
 {
-    if (sheet.autoFilter().active) {
-        patch->autoFilterXml = autoFilterXml(sheet.autoFilter());
-    }
+    // M108 (D-125): the criteria (colour filters name dxfs of this save) and the sort state.
+    patch->autoFilterXml = autoFilterXml(sheet.autoFilter(), dxfs);
     if (!sheet.comments().isEmpty()) {
         patch->commentsPart = QStringLiteral("xl/comments%1.xml").arg(index + 1);
         patch->commentsXml = commentsPartXml(sheet.comments());
@@ -298,7 +298,9 @@ std::unique_ptr<QXlsx::Document> buildXlsx(const Workbook &wb, PatchManifest *ma
         QHash<quint64, QString> headerText;
         QList<PatchManifest::TablePart> tables;
         for (const TableSpec &table : sheet.tables()) {
-            tables.append(tablePartForFile(wb, s, table, &headerText));
+            PatchManifest::TablePart part = tablePartForFile(wb, s, table, &headerText);
+            part.autoFilterXml = tableAutoFilterXml(part.spec, manifest != nullptr ? &dxfs : nullptr); // M108
+            tables.append(part);
         }
         // QXlsx's sheet part naming is deterministic (document order); the
         // post-pass asserts it before touching anything.
@@ -359,7 +361,7 @@ std::unique_ptr<QXlsx::Document> buildXlsx(const Workbook &wb, PatchManifest *ma
             // byte for byte (xlsx_rules.h).
             fillRulesPatch(wb, sheet, &dxfs, &lists, &patch, manifest->warnings);
         }
-        fillSheetPatch(sheet, s, tables, &nextVmlBlock, &patch);
+        fillSheetPatch(sheet, s, tables, &nextVmlBlock, &patch, manifest != nullptr ? &dxfs : nullptr);
         patch.tabSelected = sheet.isTabSelected(); // grouped sheets (M106, D-123)
         patch.customViewsXml = customSheetViewsXml(wb, s); // M82 (D-091)
         fillSheetFeatures(wb, sheet, &patch); // links, outline, protection, source (M66)
@@ -440,6 +442,7 @@ std::unique_ptr<QXlsx::Document> buildXlsx(const Workbook &wb, PatchManifest *ma
         manifest->protection = wb.protection;
         manifest->externalLinks = wb.externalLinks; // M103 (D-119)
         manifest->calc = wb.calcSettings(); // M104 (D-121)
+        manifest->textQueries = wb.textQueries;     // M108 (D-125)
     } else {
         // No post-pass: the workbook range names go through QXlsx itself.
         const QHash<QString, RangeRef> &names = wb.namedRanges();

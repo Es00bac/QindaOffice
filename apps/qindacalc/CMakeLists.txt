@@ -124,6 +124,25 @@ set(qindacalc_qml
     qml/FillAcrossDialog.qml
     qml/FindFormatDialog.qml
     qml/FindReplaceDialog.qml
+    # M108 (D-125): Sort, the AutoFilter menus and what the lane's later tools add.
+    qml/AdvancedFilterDialog.qml
+    qml/CalcDataDialogs.qml
+    qml/ConnectionPropertiesDialog.qml
+    qml/ConnectionsDialog.qml
+    qml/CustomFilterDialog.qml
+    qml/DataAnalysisDialog.qml
+    qml/DataAnalysisParamsDialog.qml
+    qml/FilterValueList.qml
+    qml/ForecastDialog.qml
+    qml/ForecastPreview.qml
+    qml/QueriesNotice.qml
+    qml/OutlineSettingsDialog.qml
+    qml/SubtotalDialog.qml
+    qml/SortDialog.qml
+    qml/SortListDialog.qml
+    qml/SortOptionsDialog.qml
+    qml/TextImportDialog.qml
+    qml/Top10FilterDialog.qml
 )
 foreach(qml_file IN LISTS qindacalc_qml)
     get_filename_component(qml_name "${qml_file}" NAME)
@@ -286,6 +305,23 @@ qt_add_qml_module(qindacalc_app
         src/spreadsheet_item_drag.cpp
         src/spreadsheet_item_areas.cpp
         src/spreadsheet_item_edit.cpp
+        # M108 (D-125): the Data-tab tools - Sort, the AutoFilter menus, and
+        # what follows in the lane's later groups.
+        src/calc_analysis.cpp src/calc_analysis.h
+        src/calc_analysis_fields.cpp
+        src/calc_analysis_forecast.cpp
+        src/calc_analysis_tools.cpp
+        src/calc_queries.cpp src/calc_queries.h
+        src/calc_queries_import.cpp
+        src/calc_queries_refresh.cpp
+        src/calc_data_ops.cpp
+        src/calc_data_support.h
+        src/calc_host_advanced.cpp
+        src/calc_host_subtotal.cpp
+        src/calc_host_filter.cpp
+        src/calc_host_m108.cpp
+        src/calc_host_sort.cpp
+        src/calc_recovery_filters.cpp src/calc_recovery_filters.h
     QML_FILES ${qindacalc_qml}
 )
 target_include_directories(qindacalc_app PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)

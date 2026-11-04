@@ -238,7 +238,7 @@ void CalcIoViewsTest::excelViewsReadIntoTheModel()
     QCOMPARE(s->hiddenColumns, (QList<qint32>{2}));
     QVERIFY(s->filter);
     QCOMPARE(s->autoFilter.range, (CellRange{{0, 0}, {29, 3}}));
-    QCOMPARE(s->autoFilter.allowed.value(1), (QStringList{QStringLiteral("21"), QStringLiteral("31")}));
+    QCOMPARE(s->autoFilter.columns.value(1).values, (QStringList{QStringLiteral("21"), QStringLiteral("31")})); // M108: the criteria model
     QVERIFY(s->printSettings);
     QCOMPARE(s->pageSetup.orientation, 1);
     QCOMPARE(s->pageSetup.paperSize, 9);

@@ -9,21 +9,19 @@ namespace QindaOffice::Calc {
 bool Workbook::rowExcluded(qint32 index, qint32 row, bool includeHidden) const
 {
     if (index < 0 || index >= sheetCount()) return false;
-    const Sheet &sheet = sheetAt(index);
-    if (includeHidden && sheet.isRowHidden(row)) return true;
-    const AutoFilter &filter = sheet.autoFilter();
-    if (!filter.active || row <= filter.range.topLeft.row || row > filter.range.bottomRight.row) return false;
-    for (const auto &[column, allowed] : filter.allowed.asKeyValueRange()) {
-        if (column < filter.range.topLeft.col || column > filter.range.bottomRight.col) continue;
-        const Cell *cell = sheet.cellAt({row, column});
-        if (!allowed.contains(cell != nullptr ? toText(cell->value) : QString())) return true;
-    }
-    return false;
+    // M108 (D-125): a filter hides rows when it is applied and marks them
+    // (LineOutline::filtered); a row hidden by hand counts only for the
+    // hidden-rows variants of SUBTOTAL and AGGREGATE.
+    const LineOutline line = sheetAt(index).outline().line(OutlineAxis::Rows, row);
+    return line.hidden && (includeHidden || line.filtered);
 }
 QSet<CellKey> rowVisibilityTotals(const Workbook &book)
 {
     bool filtering = false;
-    for (qint32 s = 0; s < book.sheetCount(); ++s) filtering = filtering || book.sheetAt(s).autoFilter().active;
+    for (qint32 s = 0; s < book.sheetCount() && !filtering; ++s) {
+        filtering = book.sheetAt(s).autoFilter().active || !book.sheetAt(s).filteredOutRows().isEmpty();
+        for (const TableSpec &table : book.sheetAt(s).tables()) filtering = filtering || !table.filter.columns.isEmpty();
+    }
     if (!filtering) return {};
     QSet<CellKey> totals;
     for (qint32 s = 0; s < book.sheetCount(); ++s) {

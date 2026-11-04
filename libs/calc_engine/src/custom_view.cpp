@@ -6,6 +6,8 @@
 
 #include "custom_view.h"
 
+#include "filter_apply.h"
+
 #include "structure_internal.h"
 #include "workbook.h"
 
@@ -204,6 +206,15 @@ bool showCustomView(Workbook &wb, const QString &guid, qint32 *activeSheet)
             setHiddenLines(outline, OutlineAxis::Columns, part->hiddenColumns);
             sheet.setOutline(outline);
             sheet.setAutoFilter(part->filter ? part->autoFilter : AutoFilter{});
+            // M108 (D-125): the hidden rows of a restored filter are its own
+            // again (the marks of the filter that was shown are dropped).
+            SheetOutline marked = sheet.outline();
+            for (auto line = marked.rows.begin(); line != marked.rows.end();) {
+                line.value().filtered = false;
+                line = line.value().isDefault() ? marked.rows.erase(line) : std::next(line);
+            }
+            sheet.setOutline(marked);
+            reconcileFilterFlags(wb, s);
         }
         if (spec->includePrintSettings && part->printSettings) {
             // AGENT-GUARD: the page setup goes in AFTER the print area —

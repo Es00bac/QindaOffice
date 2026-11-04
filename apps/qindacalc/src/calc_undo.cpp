@@ -85,6 +85,7 @@ WorkbookSnapshot takeSnapshot(const CalcEng::Workbook &workbook, qint32 activeSh
     snap.calc = workbook.calcSettings();
     snap.vba = workbook.vba; // M114 (D-131)
     snap.formats = workbook.formats;
+    snap.textQueries = workbook.textQueries;     // M108
     return snap;
 }
 
@@ -165,6 +166,7 @@ void restoreSnapshot(CalcEng::Workbook *workbook, const WorkbookSnapshot &snapsh
     fresh.setCalcSettings(snapshot.calc);
     fresh.vba = snapshot.vba; // M114 (D-131)
     fresh.formats = snapshot.formats;
+    fresh.textQueries = snapshot.textQueries;     // M108
 
     // Re-register the dependency index from the restored ASTs and recalc
     // everything once (restores volatile and cycle-detected state).

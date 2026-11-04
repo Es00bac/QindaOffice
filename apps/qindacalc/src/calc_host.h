@@ -24,8 +24,11 @@
 #include "calc_editing.h"
 #include "calc_solver.h"
 #include "calc_sparklines.h"
+#include "calc_analysis.h"
 #include "calc_links.h"
+#include "calc_queries.h"
 #include "document_host.h"
+#include "filter_apply.h"
 #include "spreadsheet_document.h"
 #include "spreadsheet_item.h"
 
@@ -100,6 +103,10 @@ class CalcHost : public Quick::DocumentHost {
     Q_PROPERTY(QindaOffice::Apps::QindaCalc::CalcMacros *macros READ macros CONSTANT)
     // M106 (D-123): which of the tabs, in the strip's order, are selected as a group.
     Q_PROPERTY(QVariantList sheetGroupFlags READ sheetGroupFlags NOTIFY sheetsChanged)
+    // M108 (D-125): Forecast Sheet and the Analysis ToolPak (calc_analysis.h);
+    // From Text/CSV, Refresh and Connections (calc_queries.h).
+    Q_PROPERTY(QindaOffice::Apps::QindaCalc::CalcAnalysis *analysis READ analysis CONSTANT)
+    Q_PROPERTY(QindaOffice::Apps::QindaCalc::CalcQueries *queries READ queries CONSTANT)
 public:
     CalcHost();
     ~CalcHost() override;
@@ -201,6 +208,8 @@ public:
     [[nodiscard]] CalcEditing *editing() const { return m_editing; }
     // M106 (D-123): the title says "[Group]" while sheets are grouped.
     [[nodiscard]] QString title() const override;
+    [[nodiscard]] CalcAnalysis *analysis() const { return m_analysis; }
+    [[nodiscard]] CalcQueries *queries() const { return m_queries; }
     // ---- M90: Table Design (calc_host_m90.cpp): "" or Excel's message ----
     [[nodiscard]] QString tableName() const;
     Q_INVOKABLE QVariantList pivotCalculatedFields() const;
@@ -338,6 +347,31 @@ public:
     Q_INVOKABLE QString addCustomView(const QString &name, bool printSettings, bool hiddenRowsCols);
     Q_INVOKABLE QString showCustomView(const QString &guid);
     Q_INVOKABLE void deleteCustomView(const QString &guid);
+    // ---- M108 (D-125): the Data-tab tools. Each dialog's state, and its answer
+    // applied as ONE undo step ("" or what is wrong). Sort and filter are
+    // calc_host_sort.cpp / calc_host_filter.cpp, Advanced Filter and Subtotal
+    // calc_host_advanced.cpp / calc_host_subtotal.cpp. ----
+    Q_INVOKABLE QVariantMap sortDialogState() const;
+    Q_INVOKABLE QVariantList sortColumns(const QVariantMap &state) const;
+    Q_INVOKABLE QVariantMap sortKeyChoices(const QVariantMap &state, int key) const;
+    Q_INVOKABLE QString applySort(const QVariantMap &state);
+    // The AutoFilter dropdown of a header cell: its state, a choice applied
+    // ({type: values | custom | between | top10 | dynamic | color | icon | clear}),
+    // the Custom AutoFilter rows, sorting from the menu, Clear Filter From, Clear, Reapply.
+    Q_INVOKABLE QVariantMap filterMenuState(int column) const;
+    Q_INVOKABLE QString applyFilterChoice(int column, const QVariantMap &choice);
+    Q_INVOKABLE QVariantMap customFilterState(int column) const;
+    Q_INVOKABLE void sortFilterColumn(int column, const QVariantMap &how);
+    Q_INVOKABLE void clearFilterColumn(int column);
+    Q_INVOKABLE void clearAllFilters();
+    Q_INVOKABLE void reapplyFilters();
+    Q_INVOKABLE QVariantMap advancedFilterState() const;
+    Q_INVOKABLE QString applyAdvancedFilter(const QVariantMap &options);
+    Q_INVOKABLE QVariantMap subtotalState() const;
+    Q_INVOKABLE QString applySubtotal(const QVariantMap &options);
+    Q_INVOKABLE QString removeAllSubtotals();
+    Q_INVOKABLE QVariantMap outlineSettingsState() const;
+    Q_INVOKABLE void applyOutlineSettings(const QVariantMap &settings);
     // How a link leaves the app (default QDesktopServices::openUrl, which
     // goes through the desktop portal when sandboxed). Tests record here.
     void setUrlOpener(std::function<bool(const QUrl &)> opener) { m_openUrl = std::move(opener); }
@@ -356,8 +390,9 @@ signals:
     void condFormatRequested();
     void validationRequested();
     void commentRequested(const QString &cell, const QString &text);
-    void filterMenuRequested(int column, const QStringList &values, const QStringList &allowed,
-                             qreal x, qreal y);
+    // The dropdown of the header cell clicked (the host remembers its row);
+    // filterMenuState(column) has what it shows (M108, D-125).
+    void filterMenuRequested(int column, qreal x, qreal y);
     void contextMenuRequested(qreal x, qreal y);
     void chartDialogRequested(const QString &initialRange);
     void imageDialogRequested();
@@ -398,6 +433,10 @@ signals:
     void tableResizeRequested();
     void viewWindowRequested();  // M82: View ▸ New Window
     void tabColorDialogRequested();    // M99: Tab Color ▸ More Colors…
+    void sortDialogRequested();        // M108 (D-125): Data ▸ Sort
+    void advancedFilterRequested();
+    void subtotalRequested();
+    void outlineSettingsRequested();
     void borderColorDialogRequested(); // M99: Line Color ▸ More Colors…
 
 protected:
@@ -524,9 +563,23 @@ private:
     void wireChartGrid();
     friend class CalcFormatCells; friend class CalcCellStyles; friend class CalcTableStyles; friend class CalcFormatPainter; // M107
     friend class CalcEditing; // M106
+    friend class CalcAnalysis;
+    friend class CalcQueries;
     void createM90Actions();
     void insertM90Menus();
     void syncM90FromCursor();
+    // calc_host_m108.cpp (M108, D-125): the Data-tab tools' commands, menus
+    // and enabled state; calc_host_sort.cpp / calc_host_filter.cpp.
+    void createDataM108Actions();
+    void insertDataM108Menus();
+    void syncDataM108FromCursor();
+    void createSortActions();
+    void createFilterActions();
+    void createAdvancedFilterActions();
+    void createSubtotalActions();
+    void syncFilterActions();
+    [[nodiscard]] std::optional<CalcEng::FilterView> filterViewForColumn(int column) const;
+    [[nodiscard]] QString filterStatusText() const;
 
     SpreadsheetDocument *m_document = nullptr;
     QPointer<SpreadsheetItem> m_grid;
@@ -555,6 +608,9 @@ private:
     CalcCharts *m_charts = nullptr;         // M105: Chart Design and Format, Insert ▸ Chart
     CalcFormatCells *m_formatCells = nullptr; // M107: Format Cells, Cell Styles, table styles, Format Painter
     CalcEditing *m_editing = nullptr;       // M106: everyday editing (calc_editing.h)
+    CalcAnalysis *m_analysis = nullptr;     // M108: Forecast Sheet, Data Analysis
+    CalcQueries *m_queries = nullptr;       // M108: From Text/CSV, Refresh, Connections
+    int m_filterHeaderRow = -1;             // M108: the header row of the dropdown last opened
 };
 
 } // namespace QindaOffice::Apps::QindaCalc

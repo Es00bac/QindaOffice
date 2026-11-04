@@ -49,6 +49,13 @@ QQuickRootItem#CalcWindow
               Label#noticeText [hidden]
               Label#noticeTitle [hidden]
               QQuickRectangle#boxFocusRing [hidden]
+            QueriesNotice#queriesNotice [hidden]
+              Button#queriesNoticeEnable [hidden]
+              Button#queriesNoticeKeep [hidden]
+              IconButton#noticeDismiss [hidden]
+              Label#noticeText [hidden]
+              Label#noticeTitle [hidden]
+              QQuickRectangle#boxFocusRing [hidden]
             ScrollBar#gridHScroll
             ScrollBar#gridSplitHScroll [hidden]
             ScrollBar#gridSplitVScroll [hidden]
@@ -348,6 +355,12 @@ QQuickRootItem#CalcWindow
                   QQuickText#ribbonButtonLabel [hidden]
               RibbonSlot#ribbonItem_findSelectMenu
                 RibbonButton#ribbonAction_findSelectMenu
+                  Icon#ribbonButtonIcon [hidden]
+                  QQuickItem#ribbonButtonMenuArea [hidden]
+                  QQuickRectangle#ribbonButtonBackground
+                  QQuickText#ribbonButtonLabel [hidden]
+              RibbonSlot#ribbonItem_sortFilterMenu
+                RibbonButton#ribbonAction_sortFilterMenu
                   Icon#ribbonButtonIcon [hidden]
                   QQuickItem#ribbonButtonMenuArea [hidden]
                   QQuickRectangle#ribbonButtonBackground

@@ -7,13 +7,20 @@
 // (D-075) so the files that move different kinds of state use ONE
 // definition of where an index lands.
 
+#include "filter_model.h"
 #include "parser.h"
 #include "structure.h"
+
+#include <QMap>
+#include <optional>
 
 namespace QindaOffice::Calc {
 class Sheet;
 class Workbook;
 struct TableSpec;
+struct AutoFilter;
+struct FilterColumn;
+struct SortState;
 }
 
 namespace QindaOffice::Calc::StructureMath {
@@ -191,6 +198,16 @@ void moveWhatIfForEdit(Workbook &book, const StructureEdit &edit);
 // ("Format Same As Above / Left"), a removed one's is gone. Called by
 // moveSheetContents.
 void moveSheetDefaultStyles(Sheet &sheet, const StructureEdit &edit);
+// M108 (D-125), filter_structure.cpp: the filters through the edit. A sheet's
+// AutoFilter (range, column criteria — keyed by colId, the legacy checklist by
+// absolute column — and sort state), a table's criteria (`movedFilterColumns`:
+// keys relative to the first column, which moves from `oldFirstColumn` to
+// `newFirstColumn`) and a sort state (nullopt when its range is gone).
+[[nodiscard]] AutoFilter movedAutoFilter(const AutoFilter &filter, const StructureEdit &edit);
+[[nodiscard]] QMap<qint32, FilterColumn> movedFilterColumns(const QMap<qint32, FilterColumn> &columns,
+                                                            qint32 oldFirstColumn, qint32 newFirstColumn,
+                                                            const StructureEdit &edit);
+[[nodiscard]] std::optional<SortState> movedSortState(const std::optional<SortState> &state, const StructureEdit &edit);
 
 // M69 (D-078), structure_tables.cpp: Excel tables through the edit.
 // BEFORE the cells move: structured references to columns or tables the

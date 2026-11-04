@@ -21,7 +21,10 @@ lists what exists today.
   survey of what QindaCalc lacks next to Excel, how it is verified without
   Excel, milestones M99–M116 and what stays outside the suite.
 - [QindaCalc](qindacalc.md) — M114/D-131: macros, the Visual Basic editor and the
-  Developer tab; M107/D-124: Format Cells, Cell Styles, Format Painter, table
+  Developer tab; M108/D-125 ([data tools](qindacalc.md#m108-data-tools)): Sort
+  dialog, AutoFilter menus, Advanced Filter, Subtotal and outlines, Forecast
+  Sheet, Analysis ToolPak, From Text/CSV with Refresh and Connections;
+  M107/D-124: Format Cells, Cell Styles, Format Painter, table
   styles and the default formats of whole rows and columns; M104/D-121: the Formulas tab (Insert Function,
   Name Manager, auditing, Evaluate Formula, Watch Window, calculation options);
   M90/D-098: Solver, sparklines, table design,

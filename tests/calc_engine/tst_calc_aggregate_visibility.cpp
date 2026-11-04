@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "sheet.h"
+#include "filter_apply.h"
 #include "workbook.h"
 #include <QtTest>
 using namespace QindaOffice::Calc;
@@ -29,6 +30,12 @@ private slots:
         filter.range = {{0, 0}, {3, 0}};
         filter.allowed.insert(0, {QStringLiteral("2"), QStringLiteral("4")});
         book.sheetAt(0).setAutoFilter(filter);
+        // M108 (D-125): a filter hides rows when it is applied — and shows the
+        // rows hidden by hand that it lets through — so the row is hidden again after.
+        applyFilters(book, 0);
+        outline = book.sheetAt(0).outline();
+        setLinesHidden(outline, OutlineAxis::Rows, 1, 1, true);
+        book.sheetAt(0).setOutline(outline);
         book.recalcAll();
         QCOMPARE(result(book, QStringLiteral("SUBTOTAL(9,A1:A5)")), Value(7.0));
         QCOMPARE(result(book, QStringLiteral("SUBTOTAL(109,A1:A5)")), Value(5.0));
@@ -49,10 +56,18 @@ private slots:
         filter.range = {{0, 0}, {1, 1}};
         filter.allowed.insert(1, {QStringLiteral("yes")});
         book.sheetAt(0).setAutoFilter(filter);
+        applyFilters(book, 0);
         QCOMPARE(result(book, QStringLiteral("SUBTOTAL(109,A2)")), Value(10.0));
+        // M108 (D-125): as in Excel, editing a filtered column does not filter
+        // again by itself; Reapply does, and the totals follow it.
         book.setCellValue(0, {1, 1}, QStringLiteral("no"));
+        QCOMPARE(book.cellValue(0, 0, 4), Value(10.0));
+        applyFilters(book, 0);
+        book.recalcAll();
         QCOMPARE(book.cellValue(0, 0, 4), Value(0.0));
         book.setCellValue(0, {1, 1}, QStringLiteral("yes"));
+        applyFilters(book, 0);
+        book.recalcAll();
         QCOMPARE(book.cellValue(0, 0, 4), Value(10.0));
     }
     void aggregateOptions()

@@ -422,6 +422,20 @@ void carryQueryTables(Context &ctx, const CarryState &state)
             if (rel.external || relKind(rel.type) != QLatin1String("queryTable")) {
                 continue;
             }
+            // M108 (D-125): a text query's query table is written from the model (xlsx_queries.h).
+            {
+                const QString queryPart = ctx.source().targetPart(sourceTable, rel);
+                int connectionId = 0;
+                if (!queryPart.isEmpty()) {
+                    static_cast<void>(editStartTags(ctx.source().data(queryPart), QStringLiteral("queryTable"), [&connectionId](const QString &tag) {
+                        connectionId = tagAttribute(tag, QStringLiteral("connectionId")).toInt();
+                        return tag;
+                    }));
+                }
+                if (ctx.manifest().source.textConnections.contains(connectionId)) {
+                    continue;
+                }
+            }
             const QByteArray source = ctx.source().data(sourceTable);
             QHash<QString, QPair<QString, QString>> fields; // column name → uniqueName, queryTableFieldId
             static_cast<void>(editStartTags(source, QStringLiteral("tableColumn"), [&](const QString &tag) {

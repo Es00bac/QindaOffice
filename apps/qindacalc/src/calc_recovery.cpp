@@ -6,6 +6,7 @@
 #include "calc_style_json.h"
 
 #include "calc_recovery_features.h"
+#include "calc_recovery_filters.h"
 #include "calc_recovery_links.h"
 #include "calc_recovery_values.h"
 #include "calc_recovery_formulas.h"
@@ -144,6 +145,7 @@ QByteArray snapshotToJson(const WorkbookSnapshot &snapshot)
     root.insert(QStringLiteral("customViews"), customViewSpecsToJson(snapshot.customViews)); // M82
     root.insert(QStringLiteral("externalLinks"), externalLinksToJson(snapshot.externalLinks)); // M103
     root.insert(QStringLiteral("calc"), calcSettingsToJson(snapshot.calc));                  // M104
+    root.insert(QStringLiteral("textQueries"), textQueriesToJson(snapshot.textQueries)); // M108
 
     QJsonArray charts;
     for (const CalcEng::ChartSpec &chart : snapshot.charts) {
@@ -297,6 +299,7 @@ bool snapshotFromJson(const QByteArray &json, WorkbookSnapshot *out, QString *er
     snapshot.customViews = customViewSpecsFromJson(root.value(QStringLiteral("customViews")).toArray()); // M82
     snapshot.externalLinks = externalLinksFromJson(root.value(QStringLiteral("externalLinks")).toArray()); // M103
     snapshot.calc = calcSettingsFromJson(root.value(QStringLiteral("calc")).toObject());                // M104
+    snapshot.textQueries = textQueriesFromJson(root.value(QStringLiteral("textQueries")).toArray());     // M108
     for (const QJsonValue &value : root.value(QStringLiteral("charts")).toArray()) {
         snapshot.charts.append(chartFromJson(value.toObject()));
     }

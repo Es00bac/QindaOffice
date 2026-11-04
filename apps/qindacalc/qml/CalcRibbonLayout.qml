@@ -297,6 +297,10 @@ QtObject {
                 { id: "clearMenu", label: qsTr("Clear"), iconName: "eraser", size: "large",
                   menu: ["calcClearAllAction", "calcClearFormatsAction", "calcClearContentsAction", "calcClearNotesAction",
                          "calcClearHyperlinksAction", "calcRemoveHyperlinksAction"] },
+                // M108 (D-125): Excel's Sort & Filter drop-down, with Custom Sort.
+                { id: "sortFilterMenu", label: qsTr("Sort & Filter"), iconName: "arrow-up-down",
+                  menu: ["calcSortAscendingAction", "calcSortDescendingAction", "calcSortCustomAction", "calcAutoFilterAction",
+                         "calcFilterClearAction", "calcFilterReapplyAction"] },
                 { id: "findSelectMenu", label: qsTr("Find & Select"), iconName: "search", size: "large",
                   menu: ["editFindAction", "editReplaceAction", "|", "calcGoToAction", "calcGoToSpecialAction", "|",
                          "calcSelectFormulasAction", "calcSelectConstantsAction", "calcSelectNotesAction",
@@ -392,7 +396,10 @@ QtObject {
         { id: "data", label: qsTr("Data"), keyTip: "D", groups: [
             { id: "sortFilter", label: qsTr("Sort & filter"), items: [
                 { action: "calcAutoFilterAction", size: "large" },
-                "calcSortAscendingAction", "calcSortDescendingAction"] },
+                "calcSortAscendingAction", "calcSortDescendingAction",
+                // M108 (D-125): Sort…, Clear, Reapply and Advanced.
+                { action: "calcSortCustomAction", size: "large" },
+                "calcFilterClearAction", "calcFilterReapplyAction", "calcAdvancedFilterAction"] },
             { id: "dataTools", label: qsTr("Data tools"), items: [
                 { action: "calcTextToColumnsAction", size: "large" },
                 { action: "calcFlashFillAction" },
@@ -402,18 +409,33 @@ QtObject {
                 { action: "calcConsolidateAction" }] },
             { id: "forecast", label: qsTr("Forecast"), items: [
                 { id: "whatIf", label: qsTr("What-If Analysis"), iconName: "wand", size: "large",
-                  menu: ["calcScenarioManagerAction", "calcGoalSeekAction", "calcDataTableAction"] }] },
+                  menu: ["calcScenarioManagerAction", "calcGoalSeekAction", "calcDataTableAction"] },
+                { action: "calcForecastSheetAction", size: "large" }] },
             { id: "fill", label: qsTr("Fill"), items: [
                 { action: "calcFillDownAction", iconName: "arrow-down-to-line" },
                 { action: "calcFillRightAction", iconName: "arrow-right" }] },
             { id: "outline", label: qsTr("Outline"), items: [
-                { action: "calcGroupAction", size: "large" },
-                { action: "calcUngroupAction", size: "large" },
-                "calcShowDetailAction", "calcHideDetailAction"] },
+                // M108 (D-125): Group and Ungroup carry Auto Outline and Clear Outline.
+                { id: "groupMenu", action: "calcGroupAction", split: true, label: qsTr("Group"), iconName: "group", size: "large",
+                  menu: ["calcGroupAction", "calcAutoOutlineAction"] },
+                { id: "ungroupMenu", action: "calcUngroupAction", split: true, label: qsTr("Ungroup"), iconName: "ungroup", size: "large",
+                  menu: ["calcUngroupAction", "calcClearOutlineAction"] },
+                { action: "calcSubtotalAction", size: "large" },
+                "calcShowDetailAction", "calcHideDetailAction", "calcOutlineSettingsAction"] },
             // M90 (D-098): Excel's Analyze group (the Solver add-in).
-            { id: "analyze", label: qsTr("Analyze"), items: [{ action: "calcSolverAction", size: "large" }] },
-            // M103 (D-119): Excel's Queries & Connections group, which holds Edit Links.
+            { id: "analyze", label: qsTr("Analyze"), items: [
+                { action: "calcDataAnalysisAction", size: "large" },
+                { action: "calcSolverAction", size: "large" }] },
+            // M108 (D-125): Get & Transform Data - From Text/CSV, which leaves a
+            // connection Refresh All reads again.
+            { id: "getData", label: qsTr("Get & Transform Data"), items: [
+                { action: "calcFromTextCsvAction", size: "large" }] },
+            // M103 (D-119): Excel's Queries & Connections group, which holds Edit Links;
+            // M108: Refresh All (with Refresh) and Connections.
             { id: "queriesConnections", label: qsTr("Queries & Connections"), items: [
+                { id: "refreshMenu", action: "calcRefreshAllAction", split: true, label: qsTr("Refresh All"), iconName: "refresh-cw", size: "large",
+                  menu: ["calcRefreshAllAction", "calcRefreshAction"] },
+                { action: "calcConnectionsAction" },
                 { action: "calcEditLinksAction", size: "large", iconName: "link-2" }] }
         ] },
         { id: "review", label: qsTr("Review"), keyTip: "R", groups: [

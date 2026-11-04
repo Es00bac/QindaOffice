@@ -92,6 +92,8 @@ struct WorkbookSnapshot {
     CalcEng::CalcSettings calc;                 // M104 (D-121): calculation mode, iteration, precision
     CalcEng::WorkbookVba vba;                   // M114 (D-131): the macros
     CalcEng::WorkbookFormats formats;           // M107 (D-124): cell styles, table styles
+    // M108 (D-125): the text queries behind tables from Data ▸ From Text/CSV.
+    QList<CalcEng::TextQuery> textQueries;
     qint32 activeSheet = 0;
 };
 

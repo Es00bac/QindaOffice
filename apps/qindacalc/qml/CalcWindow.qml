@@ -161,6 +161,8 @@ OfficeWindow {
                 ]
             }
             MacroNoticeBar { host: window.calc } // M114: macros disabled until enabled
+            // M108 (D-125): text queries that refresh by themselves ask first.
+            QueriesNotice { host: window.calc }
             Tk.Box {
                 objectName: "formulaBar"
                 color: Tk.Theme.color.surface
@@ -421,7 +423,7 @@ OfficeWindow {
         function onBorderColorDialogRequested() { colorDialog.target = "border"; colorDialog.open() }
         function onValidationRequested() { validation.load(); validation.open() }
         function onCommentRequested(cell, text) { commentDialog.cell = cell; commentDialog.text = text; commentDialog.open() }
-        function onFilterMenuRequested(column, values, allowed, x, y) { filterPopover.show(column, values, allowed, gridHost.grid.mapToItem(null, x, y)) }
+        function onFilterMenuRequested(column, x, y) { filterPopover.show(column, window.calc.filterMenuState(column), gridHost.grid.mapToItem(null, x, y)) }
         function onTemplateConsentRequested(path) { templateConsent.path = path; templateConsent.open() }
         function onUnhideSheetRequested(hiddenNames) { unhideSheet.hiddenNames = hiddenNames; unhideSheet.open() }
         // M66 (D-075): links and protection.
@@ -497,7 +499,14 @@ OfficeWindow {
     CalcEditingDialogs { id: editingDialogs; host: window.calc; hostItem: window.contentItem } // M106: Paste Special, Fill, Go To, Find…
     ValidationDialog { id: validation; host: window.calc }
     CommentDialog { id: commentDialog; onCommentApplied: function(text) { window.calc.setCommentText(text) } }
-    FilterPopover { id: filterPopover; onFilterApplied: function(column, kept) { window.calc.applyFilterValues(column, kept) } }
+    FilterPopover {
+        id: filterPopover
+        onChoice: function(column, choice) { window.calc.applyFilterChoice(column, choice) }
+        onSortChosen: function(column, how) { window.calc.sortFilterColumn(column, how) }
+        onDialogRequested: function(kind, column, preset) { dataDialogs.openFilterDialog(kind, column, preset) }
+    }
+    // M108 (D-125): Sort, the Custom AutoFilter and Top 10 dialogs.
+    CalcDataDialogs { id: dataDialogs; host: window.calc; hostItem: window.contentItem }
     CalcChartDialogs { host: window.calc; hostItem: window.contentItem } // M105: Insert Chart, Select Data, Change Type, Move
     LinkDialog { id: linkDialog; host: window.calc }
     ProtectDialog { id: protectDialog; host: window.calc }

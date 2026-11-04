@@ -29,7 +29,7 @@ QJsonObject linesToJson(const QMap<qint32, CalcEng::LineOutline> &lines)
     QJsonObject out;
     for (auto it = lines.constBegin(); it != lines.constEnd(); ++it) {
         out.insert(QString::number(it.key()),
-                   QJsonArray{it.value().level, it.value().hidden, it.value().collapsed});
+                   QJsonArray{it.value().level, it.value().hidden, it.value().collapsed, it.value().filtered});
     }
     return out;
 }
@@ -40,7 +40,7 @@ QMap<qint32, CalcEng::LineOutline> linesFromJson(const QJsonObject &object)
     for (auto it = object.constBegin(); it != object.constEnd(); ++it) {
         const QJsonArray triple = it.value().toArray();
         const CalcEng::LineOutline line{quint8(qBound(0, triple.at(0).toInt(), int(CalcEng::kMaxOutlineLevel))),
-                                        triple.at(1).toBool(), triple.at(2).toBool()};
+                                        triple.at(1).toBool(), triple.at(2).toBool(), triple.at(3).toBool()};
         if (!line.isDefault()) {
             out.insert(it.key().toInt(), line);
         }

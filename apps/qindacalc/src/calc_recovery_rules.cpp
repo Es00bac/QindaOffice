@@ -9,6 +9,8 @@
 
 #include "calc_recovery_rules.h"
 
+#include "calc_recovery_filters.h"
+
 #include "calc_recovery_m78.h"
 
 #include <QJsonArray>
@@ -180,9 +182,11 @@ QJsonObject autoFilterToJson(const CalcEng::AutoFilter &filter)
                                    {QStringLiteral("allowed"),
                                     QJsonArray::fromStringList(allowed)}});
     }
-    return QJsonObject{{QStringLiteral("range"), rangeToJson(filter.range)},
+    QJsonObject object{{QStringLiteral("range"), rangeToJson(filter.range)},
                        {QStringLiteral("active"), filter.active},
                        {QStringLiteral("columns"), columns}};
+    filterExtrasToJson(filter, &object); // M108: the criteria and the sort state
+    return object;
 }
 
 CalcEng::AutoFilter autoFilterFromJson(const QJsonObject &object)
@@ -198,6 +202,7 @@ CalcEng::AutoFilter autoFilterFromJson(const QJsonObject &object)
         }
         filter.allowed.insert(item.value(QStringLiteral("col")).toInt(), allowed);
     }
+    filterExtrasFromJson(object, &filter);
     return filter;
 }
 
@@ -234,7 +239,10 @@ QJsonArray tablesToJson(const QList<CalcEng::TableSpec> &tables)
 {
     QJsonArray array;
     for (const CalcEng::TableSpec &table : tables) {
+        QJsonObject filterObject;
+        filterExtrasToJson(table.filter, &filterObject); // M108
         array.append(QJsonObject{
+            {QStringLiteral("filter"), filterObject},
             {QStringLiteral("name"), table.name},
             {QStringLiteral("range"), rangeToJson(table.range)},
             {QStringLiteral("header"), table.headerRow},
@@ -249,6 +257,7 @@ QJsonArray tablesToJson(const QList<CalcEng::TableSpec> &tables)
             // M69 (D-078): calculated columns and the filter buttons.
             {QStringLiteral("calculated"), QJsonArray::fromStringList(table.calculatedColumns)},
             {QStringLiteral("autoFilter"), table.autoFilter},
+            {QStringLiteral("queryId"), table.queryId}, // M108: its text query
         });
     }
     return array;
@@ -278,6 +287,8 @@ QList<CalcEng::TableSpec> tablesFromJson(const QJsonArray &array)
             table.calculatedColumns.append(formula.toString());
         }
         table.autoFilter = item.value(QStringLiteral("autoFilter")).toBool(true);
+        table.queryId = item.value(QStringLiteral("queryId")).toInt(0);
+        filterExtrasFromJson(item.value(QStringLiteral("filter")).toObject(), &table.filter);
         if (table.range.isValid() && !table.name.isEmpty()) {
             tables.append(table);
         }
@@ -374,6 +385,14 @@ QJsonObject sourceToJson(const CalcEng::WorkbookSource &source)
         {QStringLiteral("macroEnabled"), source.macroEnabled},
         // M74 (D-083): the pivot parts the model took over.
         {QStringLiteral("pivotParts"), QJsonArray::fromStringList(source.pivotParts)},
+        // M108 (D-125): the text-query connections the model took over.
+        {QStringLiteral("textConnections"), [&source] {
+             QJsonArray ids;
+             for (const qint32 id : source.textConnections) {
+                 ids.append(id);
+             }
+             return ids;
+         }()},
         // M78 (D-087): the source's dxf table, which kept rules name.
         {QStringLiteral("dxfs"), QJsonArray::fromStringList(source.dxfs)},
         // M99 (D-115): the styles part's font, fill and border tables and
@@ -401,6 +420,9 @@ CalcEng::WorkbookSource sourceFromJson(const QJsonObject &object)
     }
     for (const QJsonValue &dxf : object.value(QStringLiteral("dxfs")).toArray()) {
         source.dxfs.append(dxf.toString());
+    }
+    for (const QJsonValue &id : object.value(QStringLiteral("textConnections")).toArray()) {
+        source.textConnections.append(id.toInt());
     }
     source.styles = stylesKeptFromJson(object.value(QStringLiteral("styles")).toObject());
     return source;

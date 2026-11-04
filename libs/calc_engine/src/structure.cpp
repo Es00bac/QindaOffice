@@ -382,14 +382,8 @@ void moveSheetContents(Sheet &sheet, const StructureEdit &edit)
             validations.append(rule);
         }
     }
-    AutoFilter filter = sheet.autoFilter();
-    if (filter.range.isValid()) {
-        if (const auto moved = movedRange(filter.range)) {
-            filter.range = *moved;
-        } else {
-            filter = AutoFilter{};
-        }
-    }
+    // M108 (D-125): the range, the column criteria and the sort state.
+    const AutoFilter filter = movedAutoFilter(sheet.autoFilter(), edit);
     // Tables are range-addressed state like every other rule: a table whose
     // span dies with the band is dropped, one straddling an insertion grows
     // — and (M69) its column records follow inserted and removed columns.

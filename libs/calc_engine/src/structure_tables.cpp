@@ -140,6 +140,10 @@ QList<TableSpec> movedTables(const Sheet &sheet, const StructureEdit &edit)
         if (!movedSpan(lo, hi, band)) {
             continue; // the whole table went with the band
         }
+        // M108 (D-125): the filter criteria stay with their table columns.
+        table.filter.columns = movedFilterColumns(table.filter.columns, table.range.topLeft.col,
+                                                  rows ? table.range.topLeft.col : lo, edit);
+        table.filter.sortState = movedSortState(table.filter.sortState, edit);
         if (rows) {
             // A removed header or totals row leaves the table without one.
             table.headerRow = table.headerRow && !removes(band, first);

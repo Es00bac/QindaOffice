@@ -25,6 +25,7 @@
 #include "spreadsheet_document.h"
 #include "spreadsheet_item_cells.h"
 
+#include "filter_apply.h"
 #include "sheet.h"
 
 #include <QPainter>
@@ -242,7 +243,15 @@ void SpreadsheetItem::paintPaneCells(QPainter &p, const QVector<Band> &rows, con
     }
 
     // ---- pass 4: markers, buttons, rules and borders over the text ----
-    const AutoFilter &filter = sheet.autoFilter();
+    // M108 (D-125): the sheet's filter and each table's, with their criteria.
+    struct FilterPaint {
+        FilterView view;
+        AutoFilter criteria;
+    };
+    QList<FilterPaint> filterPaints;
+    for (const FilterView &view : filterViews(sheet)) {
+        filterPaints.append({view, filterOf(sheet, view)});
+    }
     for (const CellLook &look : std::as_const(looks)) {
         const QRectF &cell = look.rect;
         const CellAddr &addr = look.addr;
@@ -256,17 +265,40 @@ void SpreadsheetItem::paintPaneCells(QPainter &p, const QVector<Band> &rows, con
             p.drawPolygon(marker);
             p.setBrush(Qt::NoBrush);
         }
-        // Filter dropdown on the header row of an active filter.
-        if (filter.active && filter.range.isValid() && addr.row == filter.range.topLeft.row
-            && addr.col >= filter.range.topLeft.col && addr.col <= filter.range.bottomRight.col) {
+        // Filter dropdown on the header row of a filter (the sheet's or a table's).
+        for (const FilterPaint &paint : std::as_const(filterPaints)) {
+            if (addr.row != paint.view.range.topLeft.row || addr.col < paint.view.range.topLeft.col
+                || addr.col > paint.view.range.bottomRight.col) {
+                continue;
+            }
+            const FilterColumn *column = paint.criteria.column(addr.col);
+            if (column != nullptr && !column->showButton) {
+                break;
+            }
+            const bool filtered = paint.criteria.columnFiltered(addr.col);
             const QRectF button(cell.right() - kFilterButtonPx, cell.top() + 2, kFilterButtonPx - 2, cell.height() - 4);
             p.setPen(m_headerLineColor);
-            p.setBrush(filter.allowed.contains(addr.col) ? m_selectionColor : m_headerColor);
+            p.setBrush(filtered ? m_selectionColor : m_headerColor);
             p.drawRect(button);
             p.setPen(m_headerTextColor);
             const QPointF centre = button.center();
-            p.drawPolygon(QPolygonF({centre + QPointF(-3, -1.5), centre + QPointF(3, -1.5), centre + QPointF(0, 2.5)}));
+            // The arrow of a column the range is sorted by points the way it is sorted.
+            int sorted = 0;
+            if (const std::optional<SortState> &state = paint.criteria.sortState; state.has_value()
+                && !state->conditions.isEmpty() && !state->columnSort && state->conditions.first().ref.topLeft.col == addr.col) {
+                sorted = state->conditions.first().descending ? -1 : 1;
+            }
+            if (sorted != 0) {
+                const qreal tip = sorted > 0 ? -3.5 : 3.5;
+                p.drawLine(centre + QPointF(0, -tip), centre + QPointF(0, tip));
+                p.drawLine(centre + QPointF(0, tip), centre + QPointF(-2.5, tip - sorted * 2.5));
+                p.drawLine(centre + QPointF(0, tip), centre + QPointF(2.5, tip - sorted * 2.5));
+            } else {
+                p.setBrush(m_headerTextColor);
+                p.drawPolygon(QPolygonF({centre + QPointF(-3, -1.5), centre + QPointF(3, -1.5), centre + QPointF(0, 2.5)}));
+            }
             p.setBrush(Qt::NoBrush);
+            break;
         }
         if (look.pivot) {
             paintPivotRules(p, cell, *look.pivot);

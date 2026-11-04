@@ -210,7 +210,10 @@ void CalcIoRulesTest::autoFilterRoundTrip()
     QVERIFY(read.active);
     QCOMPARE(read.range.topLeft.row, 0);
     QCOMPARE(read.range.bottomRight.row, 3);
-    QCOMPARE(read.allowed.value(1), QStringList({QStringLiteral("1"), QStringLiteral("2")}));
+    // M108 (D-125): the checked items read into the criteria model (the legacy `allowed` map is the in-memory shim).
+    QVERIFY(read.columns.contains(1));
+    QCOMPARE(read.columns.value(1).kind, FilterColumn::Kind::Values);
+    QCOMPARE(read.columns.value(1).values, QStringList({QStringLiteral("1"), QStringLiteral("2")}));
     // And the filter still hides rows: body row 3 (value 3) is out, row 1 stays.
     QVERIFY(back.sheetAt(0).filteredOutRows().contains(3));
     QVERIFY(!back.sheetAt(0).filteredOutRows().contains(1));

@@ -34,6 +34,14 @@ struct PatchManifest {
             QString totalsFormula;  // with totalsFunction "custom"
         };
         QList<Column> columns;
+        // M108 (D-125): the part's <autoFilter> (with the table's criteria and
+        // sort state), or its <sortState> alone, written by xlsx_write_filter.cpp
+        // while the save's dxf table is in hand; empty: none.
+        QByteArray autoFilterXml;
+        // M108 (D-125): the columns a text query fills (TextQuery::fieldCount)
+        // when the table has one (TableSpec::queryId): each carries a
+        // queryTableFieldId; 0 for a table of the owner's.
+        int queryFields = 0;
     };
 
     // A cell QXlsx can only write as a number (it has no API for an error
@@ -207,6 +215,11 @@ struct PatchManifest {
     // The workbook's links to other workbooks, in the order a formula's [n]
     // counts them: written last by xlsx_write_extlinks.cpp.
     QList<ExternalLink> externalLinks;
+
+    // ---- M108 (D-125) ----
+    // The legacy text queries behind tables (xlsx_queries.h), written with
+    // the connections part by the carry stage's last pass.
+    QList<TextQuery> textQueries;
 
     // ---- M74 (D-083): PivotTables (xlsx_write_pivot.h) ----
     // The pivots and caches written from the model, and what the carry

@@ -9,6 +9,7 @@
 // filter.
 
 #include "sheet.h"
+#include "filter_apply.h"
 #include "sheet_rules.h"
 #include "structure.h"
 #include "workbook.h"
@@ -230,6 +231,10 @@ void CalcRulesTest::filterHidesRowsButNeverTheHeader()
     filter.active = true;
     filter.allowed.insert(0, {QStringLiteral("Open")});
     sheet.setAutoFilter(filter);
+    // M108 (D-125): a filter hides the rows it excludes when it is applied
+    // (Excel re-filters only on Reapply), not when it is set.
+    QVERIFY(sheet.filteredOutRows().isEmpty());
+    applyFilters(book, 0);
 
     const QSet<qint32> hidden = sheet.filteredOutRows();
     QCOMPARE(hidden.size(), 1);
@@ -238,8 +243,9 @@ void CalcRulesTest::filterHidesRowsButNeverTheHeader()
     // own controls off the screen.
     QVERIFY(!hidden.contains(0));
 
-    // An inactive filter hides nothing at all, so the view can treat "no
+    // Turning the filter off shows what it hid, so the view can treat "no
     // filter" and "filter matching everything" alike.
+    showFilteredRows(sheet, *filterViewAtHeader(sheet, at(0, 0)));
     filter.active = false;
     sheet.setAutoFilter(filter);
     QVERIFY(sheet.filteredOutRows().isEmpty());

@@ -79,6 +79,11 @@ public:
     // M107 (D-124): the dxfId of a dxf written outside the rules' model — a table
     // style element's — an equal source or added dxf reused, else appended.
     [[nodiscard]] int idForRaw(const QByteArray &xml);
+    // M108 (D-125): the dxf a colour filter or colour sort names — the fill
+    // (`fill`) or the font colour of `color`, nullopt being "No Fill" /
+    // "Automatic" — the source's own dxf `sourceId` while it still holds
+    // that colour.
+    [[nodiscard]] int idForColor(const std::optional<Rgb> &color, bool fill, int sourceId);
     // "<dxfs count="N">…</dxfs>", or empty when the table is empty.
     [[nodiscard]] QByteArray xml() const;
 

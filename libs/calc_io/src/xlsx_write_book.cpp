@@ -83,6 +83,12 @@ QList<PatchManifest::DefinedNameEntry> definedNamesForFile(const Workbook &wb)
     };
     for (qint32 s = 0; s < wb.sheetCount(); ++s) {
         const Sheet &sheet = wb.sheetAt(s);
+        // M108 (D-125): a sheet with an AutoFilter has Excel's hidden
+        // _FilterDatabase name over the filtered range, as Excel writes it
+        // (LibreOffice imports the filter from it).
+        if (sheet.autoFilter().active && sheet.autoFilter().range.isValid()) {
+            add({QStringLiteral("_xlnm._FilterDatabase"), s, areaText(sheet.name(), sheet.autoFilter().range), true, {}});
+        }
         if (sheet.printArea().has_value()) {
             // Every area of a multi-area print area (M78, D-087).
             QStringList areas{areaText(sheet.name(), *sheet.printArea())};
@@ -155,6 +161,13 @@ PatchManifest::TablePart tablePartForFile(const Workbook &wb, qint32 sheet, cons
 {
     PatchManifest::TablePart part;
     part.spec = tableForFile(wb, sheet, table, headerText);
+    if (table.queryId > 0) {
+        for (const TextQuery &query : wb.textQueries) {
+            if (query.id == table.queryId) {
+                part.queryFields = std::min<int>(query.fieldCount, table.range.bottomRight.col - table.range.topLeft.col + 1);
+            }
+        }
+    }
     const qint32 columns = table.range.bottomRight.col - table.range.topLeft.col + 1;
     const qint32 firstData = table.range.topLeft.row + (table.headerRow ? 1 : 0);
     for (qint32 i = 0; i < columns; ++i) {
