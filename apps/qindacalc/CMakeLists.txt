@@ -113,6 +113,17 @@ set(qindacalc_qml
     qml/TableElementDialog.qml
     qml/TableStyleDialog.qml
     qml/TableStylesGallery.qml
+    # M106 (D-123): everyday editing — Paste Special, Fill, Go To, Find…
+    qml/CalcEditingDialogs.qml
+    qml/PasteSpecialDialog.qml
+    qml/FillSeriesDialog.qml
+    qml/CustomListsDialog.qml
+    qml/InsertDeleteCellsDialog.qml
+    qml/GoToDialog.qml
+    qml/GoToSpecialDialog.qml
+    qml/FillAcrossDialog.qml
+    qml/FindFormatDialog.qml
+    qml/FindReplaceDialog.qml
 )
 foreach(qml_file IN LISTS qindacalc_qml)
     get_filename_component(qml_name "${qml_file}" NAME)
@@ -249,6 +260,32 @@ qt_add_qml_module(qindacalc_app
         src/calc_host_m107.cpp
         src/calc_table_styles.cpp src/calc_table_styles.h
         src/calc_table_look.cpp src/calc_table_look.h
+        # M106 (D-123): everyday editing — Paste Special and the clipboard's
+        # blocks (JSON, HTML, text).
+        src/calc_clip_block.cpp src/calc_clip_block.h
+        src/calc_clip_json.cpp
+        src/calc_clip_html.cpp
+        src/calc_clip_html_parse.cpp
+        src/calc_clip_css.cpp src/calc_clip_css.h
+        src/calc_paste.cpp src/calc_paste.h
+        src/calc_paste_parts.cpp
+        src/calc_paste_ops.cpp
+        src/calc_custom_lists.cpp src/calc_custom_lists.h
+        src/calc_fill_ops.cpp src/calc_fill_ops.h
+        src/calc_editing.cpp src/calc_editing.h
+        src/calc_editing_paste.cpp
+        src/calc_editing_fill.cpp
+        src/calc_editing_cells.cpp
+        src/calc_editing_select.cpp
+        src/calc_editing_find.cpp
+        src/calc_editing_group.cpp
+        src/calc_clear_ops.cpp
+        src/calc_find_ops.cpp
+        src/calc_group_ops.cpp
+        src/calc_cells_ops.cpp
+        src/spreadsheet_item_drag.cpp
+        src/spreadsheet_item_areas.cpp
+        src/spreadsheet_item_edit.cpp
     QML_FILES ${qindacalc_qml}
 )
 target_include_directories(qindacalc_app PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)

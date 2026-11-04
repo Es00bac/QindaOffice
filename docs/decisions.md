@@ -217,6 +217,107 @@ commands are not in the command palette (it lists the menu tree); ChartEx (M110)
 and PivotChart creation (M112) are out of this lane — their parts are
 carried byte for byte.
 
+## D-123: QindaCalc's everyday editing: Paste Special, AutoFill, cell shifts, selections, Find and Replace, groups (M106)
+
+**Date:** 2026-11-03 · **Status:** accepted (owner request: "finish adding the
+missing Microsoft Excel features to QindaCalc"; lane `xl-editing`) ·
+**Amends:** D-083 (Cut/Copy/Paste), D-087 (Fill ▸ Down/Right), D-091 (the Edit
+menu), D-115 (what the clipboard carries)
+
+**Context.** QindaCalc pasted values or everything, filled only down and right,
+inserted and deleted whole rows and columns, selected one rectangle, searched
+with a find bar and cleared with one Delete that took the formats too. The
+gestures that fill most of a spreadsheet user's day — Paste Special and the
+paste gallery, the fill handle, Insert/Delete Cells, Ctrl+click selections, Go
+To, Find and Replace's options, Clear and grouped sheets — were missing.
+
+**Decision.**
+
+- **Clipboard.** A copy puts three things on the clipboard: a private JSON
+  block (`application/x-qindacalc-cells` v3: values, formulas, formats, notes,
+  validation, conditional formats, merges, links, widths, heights), an
+  `text/html` table (inline CSS, `x:num` and `x:fmla` as Excel writes them)
+  and quoted tab-separated text. A paste prefers the private block, then HTML,
+  then text; the HTML reader accepts the shapes LibreOffice, Excel, browsers
+  and QindaWrite produce (`<style>` rules, classes, `display:none` rows,
+  conditional comments). Paste Special's twelve parts, five operations, Skip
+  blanks, Transpose and Paste Link (same document only) are one engine
+  (`calc_paste.cpp`) behind the dialog, the Home gallery and the floating Paste
+  Options button, which takes the paste back and makes it again another way
+  while it is the last undo step. Paste Picture and Linked Picture are left
+  out: the drawing layer cannot hold a picture of cells.
+- **Fill.** `calc_engine/fill_series.h` is the single source of what a fill
+  does: numbers (one number copies, Ctrl makes a series; two or more fit the
+  least-squares line), Growth, dates by day / weekday / month / year (the unit
+  is read from the format or the gap), times, text with a number, leading
+  zeros, ordinals, day and month names and custom lists (matching case),
+  formulas with relative references. The fill handle, AutoFill Options, Fill
+  Down/Right/Up/Left, the Series dialog (Rows/Columns, Linear/Growth/Date/
+  AutoFill, unit, Trend, step, stop) and Justify call it; double-click fills to
+  the end of the data beside. Custom lists are per user (`Core::JsonSettings`)
+  with the built-in day and month lists, importable from cells.
+- **Cell shifts.** Insert and Delete Cells (shift right/down/left/up, or entire
+  row/column), Insert Copied Cells, and drag-and-drop by the selection border
+  (move, Ctrl copies, Shift inserts) run one block shift/move engine
+  (`structure_cells.h`) with Excel's reference rule — a range follows a shift
+  only when it lies wholly inside the shifted stripe, otherwise it is cut into
+  pieces — and carry conditional formats, validation, merges, hyperlinks, notes,
+  names and chart references. Where Excel refuses it refuses with its words
+  (merged cells of different sizes, part of a table or an array, nonblank cells
+  off the sheet, PivotTables, data tables, sparklines, filters).
+- **Selection.** `SpreadsheetItem` keeps the active rectangle plus up to 2000
+  more areas (Ctrl+click, Ctrl+drag, Shift+F8 add mode, Go To's
+  "A1:B2,D4"). The name box and status bar list and total every area;
+  formatting, borders, Clear and Delete act on all of them as one undo step;
+  Copy and Cut refuse with "This action won't work on multiple selections."
+  Go To (F5, Ctrl+G) takes references, names and previous references; Go To
+  Special selects by all fifteen of Excel's kinds (`goto_special.h`).
+- **Find and Replace** is Excel's dialog (`find.h`): Within Sheet/Workbook, By
+  Rows/Columns, Look in Formulas/Values/Notes, Match case, Match entire cell,
+  the wildcards `?` `*` `~`, Format… and Replace Format… through M99's cell
+  format model, Find All with Book/Sheet/Name/Cell/Value/Formula, and Replace
+  All as one undo step that says how many it made. It replaces the shell's find
+  bar in QindaCalc; F3 and Shift+F3 repeat the last search.
+- **Clear** is six commands (All, Formats, Contents, Comments and Notes, Clear
+  Hyperlinks, Remove Hyperlinks). **Delete now clears contents only** and keeps
+  the cell's format, as Excel's does; Clear All removes everything.
+- **Sheet groups.** Ctrl+click adds a sheet to the group and shows it (on a
+  grouped sheet it takes it out), Shift+click selects the run from the active
+  sheet, a plain click on an outside sheet ends the group. While grouped, the
+  title says "[Group]" and typing, formatting, clearing, paste, fills, row and
+  column inserts/deletes and widths/heights run on every grouped sheet inside
+  ONE undo step (`replayOnGroup`); Fill ▸ Across Worksheets copies a range to
+  the same cells of the others. The state is `Sheet::tabSelected`, which the
+  worksheet part stores as `sheetView@tabSelected` (written only for a group of
+  two or more — a lone selected tab is every workbook's ordinary state — and
+  kept by undo and recovery).
+
+**Shortcuts that moved.** Excel's keys for Insert and Delete are for cells, so
+Insert Rows/Delete Rows give up Ctrl+Shift+= and Ctrl+-, Zoom Out in QindaCalc
+moves to Ctrl+Shift+-, Find Next keeps F3 only (Ctrl+G is Go To), and the F5
+key is a second entry of Go To. An ambiguous shortcut fires neither, so each is
+held by one command.
+
+**Menu budget.** The exported menu tree is limited (the desktop validator
+allows 1024 items per tree, each id once, and the tree is close to it), so the
+menus carry only the commands that open a dialog — Edit ▸ Paste Special…, Go
+To…, Go To Special…; Data ▸ Fill ▸ Series… and Across Worksheets…; Insert ▸
+Insert / Delete / Insert Copied / Insert Cut Cells…; Settings ▸ Edit Custom
+Lists…. The Paste gallery, AutoFill Options, the quick selects, Add to
+Selection, Clear, Fill Up / Left / Justify, Select All Sheets and Ungroup Sheets
+are ribbon-only (the sheet tab's menu also lists the last two), and
+`tst_calc_menu_export` pins that.
+
+**Consequences.** Cut stays an immediate clear (a pending "marching ants" cut
+is not modelled), so Insert Cut Cells and cut-then-paste do not make formulas
+elsewhere follow the moved cells; a drag-move does. A cell shift refuses
+sparklines and scenarios it would have to rewrite rather than carry them wrongly.
+AutoFill Options' Flash Fill reuses the existing Flash Fill. Tests: engine
+(fill kinds, series maths, custom lists, block shifts and refusals, Go To
+Special predicates, find options and wildcards), the clipboard in every mode
+and its HTML both ways, the real window with synthetic mouse gestures and
+undo, and the xlsx round trip of the group.
+
 ## D-120: Office interchange is verified without Microsoft Office
 
 **Date:** 2026-11-03 · **Status:** accepted (owner: "Verifying against Excel

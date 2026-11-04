@@ -203,6 +203,9 @@ QByteArray snapshotToJson(const WorkbookSnapshot &snapshot)
         if (sheet.freezeRows != 0 || sheet.freezeCols != 0) {
             out.insert(QStringLiteral("freeze"), QJsonArray{sheet.freezeRows, sheet.freezeCols});
         }
+        if (sheet.tabSelected) {
+            out.insert(QStringLiteral("tabSelected"), true); // M106: grouped sheets
+        }
         if (sheet.hidden) {
             out.insert(QStringLiteral("hidden"), true);
         }
@@ -358,6 +361,7 @@ bool snapshotFromJson(const QByteArray &json, WorkbookSnapshot *out, QString *er
             sheet.freezeCols = freeze.at(1).toInt();
         }
         sheet.hidden = object.value(QStringLiteral("hidden")).toBool(false);
+        sheet.tabSelected = object.value(QStringLiteral("tabSelected")).toBool(false);
         sheet.tabColor = colorFromJson(object.value(QStringLiteral("tabColor"))); // absent before M99
         sheet.chartSheet = object.value(QStringLiteral("chartSheet")).toBool(false);
         const QJsonArray cursor = object.value(QStringLiteral("cursor")).toArray();

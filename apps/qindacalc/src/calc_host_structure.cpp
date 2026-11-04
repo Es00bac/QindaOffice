@@ -61,7 +61,8 @@ void CalcHost::createStructureActions()
     connect(make(ActionId::kCalcClearContents, tr("Clear &Contents"), QKeySequence(Qt::Key_Delete),
                  "eraser"),
             &ActionEntry::triggered, this, [this] {
-                m_document->clearCells(selection());
+                // Clear Contents keeps the formats, over every selected area (M106).
+                m_document->clearAreas(m_editing->areas(), ClearWhat::Contents);
                 refreshGrid();
             });
     connect(make(ActionId::kCalcRowHeight, tr("Row &Height…")), &ActionEntry::triggered, this,

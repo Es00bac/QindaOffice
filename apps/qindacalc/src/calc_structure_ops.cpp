@@ -35,6 +35,9 @@ constexpr qint32 kMaxBand = 1024;
 
 void SpreadsheetDocument::insertRows(qint32 at, qint32 count)
 {
+    if (replayOnGroup([=, this] { insertRows(at, count); }, count == 1 ? tr("Insert row") : tr("Insert rows"))) {
+        return;
+    }
     if (refuseOnProtectedSheet(m_workbook.sheetAt(m_activeSheet).protection().insertRows, tr("insert rows"))) {
         return;
     }
@@ -57,6 +60,9 @@ void SpreadsheetDocument::insertRows(qint32 at, qint32 count)
 
 void SpreadsheetDocument::removeRows(qint32 at, qint32 count)
 {
+    if (replayOnGroup([=, this] { removeRows(at, count); }, count == 1 ? tr("Delete row") : tr("Delete rows"))) {
+        return;
+    }
     if (refuseOnProtectedSheet(m_workbook.sheetAt(m_activeSheet).protection().deleteRows, tr("delete rows"))) {
         return;
     }
@@ -79,6 +85,9 @@ void SpreadsheetDocument::removeRows(qint32 at, qint32 count)
 
 void SpreadsheetDocument::insertColumns(qint32 at, qint32 count)
 {
+    if (replayOnGroup([=, this] { insertColumns(at, count); }, count == 1 ? tr("Insert column") : tr("Insert columns"))) {
+        return;
+    }
     if (refuseOnProtectedSheet(m_workbook.sheetAt(m_activeSheet).protection().insertColumns, tr("insert columns"))) {
         return;
     }
@@ -102,6 +111,9 @@ void SpreadsheetDocument::insertColumns(qint32 at, qint32 count)
 
 void SpreadsheetDocument::removeColumns(qint32 at, qint32 count)
 {
+    if (replayOnGroup([=, this] { removeColumns(at, count); }, count == 1 ? tr("Delete column") : tr("Delete columns"))) {
+        return;
+    }
     if (refuseOnProtectedSheet(m_workbook.sheetAt(m_activeSheet).protection().deleteColumns, tr("delete columns"))) {
         return;
     }
@@ -190,6 +202,9 @@ void SpreadsheetDocument::unmergeCells(const CellAddr &anchor)
 
 void SpreadsheetDocument::setColumnWidths(const QList<qint32> &columns, qreal px)
 {
+    if (replayOnGroup([=, this] { setColumnWidths(columns, px); }, tr("Column width"))) {
+        return;
+    }
     if (refuseOnProtectedSheet(m_workbook.sheetAt(m_activeSheet).protection().formatColumns, tr("change column widths"))) {
         return;
     }
@@ -208,6 +223,9 @@ void SpreadsheetDocument::setColumnWidths(const QList<qint32> &columns, qreal px
 
 void SpreadsheetDocument::setRowHeights(const QList<qint32> &rows, qreal px)
 {
+    if (replayOnGroup([=, this] { setRowHeights(rows, px); }, tr("Row height"))) {
+        return;
+    }
     if (refuseOnProtectedSheet(m_workbook.sheetAt(m_activeSheet).protection().formatRows, tr("change row heights"))) {
         return;
     }
@@ -226,44 +244,10 @@ void SpreadsheetDocument::setRowHeights(const QList<qint32> &rows, qreal px)
 
 void SpreadsheetDocument::fillRange(const CellRange &range, bool down)
 {
-    if (refuseCellEdit(range)) {
-        return;
-    }
-    if (!range.isValid() || range.cellCount() < 2) {
-        return;
-    }
-    const WorkbookSnapshot before = takeSnapshot(m_workbook, m_activeSheet);
-    CalcEng::Sheet &sheet = m_workbook.sheetAt(m_activeSheet);
-    for (qint32 row = range.topLeft.row; row <= range.bottomRight.row; ++row) {
-        for (qint32 col = range.topLeft.col; col <= range.bottomRight.col; ++col) {
-            const CellAddr source = down ? CellAddr{range.topLeft.row, col}
-                                         : CellAddr{row, range.topLeft.col};
-            const CellAddr target{row, col};
-            if (target == source) {
-                continue;
-            }
-            const CalcEng::Cell *from = sheet.cellAt(source);
-            if (from == nullptr) {
-                sheet.clearCell(target);
-                m_workbook.setCellValue(m_activeSheet, target, CalcEng::Value());
-                continue;
-            }
-            if (from->ast) {
-                // A filled formula means the same thing relative to its own
-                // row/column, which is what shiftNode expresses.
-                const CalcEng::NodePtr shifted = CalcEng::shiftNode(
-                    from->ast, target.row - source.row, target.col - source.col);
-                m_workbook.installFormula(m_activeSheet, target, shifted,
-                                          CalcEng::nodeText(shifted), from->dynamicArray);
-            } else {
-                m_workbook.setCellValue(m_activeSheet, target, from->value);
-            }
-            sheet.setStyleIdAt(target, sheet.styleIdAt(source));
-        }
-    }
-    pushUndo(before, down ? tr("Fill down") : tr("Fill right"));
-    setDirty(true);
-    emit contentChanged();
+    // M106 (D-123): Ctrl+D and Ctrl+R are the Fill menu's Down and Right
+    // (calc_fill_ops.cpp) — a copy of the first row (column) over the selection,
+    // or of the cell above (to the left) into a single cell.
+    static_cast<void>(fillDirection(range, down ? FillDirection::Down : FillDirection::Right));
 }
 
 void SpreadsheetDocument::removeSheet(qint32 index)

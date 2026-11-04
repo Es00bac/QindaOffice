@@ -221,7 +221,9 @@ void readSheetViews(const QByteArray &xml, Sheet *sheet)
         }
         const QStringView name = reader.name();
         const auto attributes = reader.attributes();
-        if (name == QLatin1String("pane")) {
+        if (name == QLatin1String("sheetView") && attributes.value(QLatin1String("tabSelected")) == QLatin1String("1")) {
+            sheet->setTabSelected(true); // M106: a selected tab (grouped sheets when several)
+        } else if (name == QLatin1String("pane")) {
             const QStringView state = attributes.value(QLatin1String("state"));
             if (state == QLatin1String("frozen") || state == QLatin1String("frozenSplit")) {
                 sheet->setFreeze(attributes.value(QLatin1String("ySplit")).toInt(),

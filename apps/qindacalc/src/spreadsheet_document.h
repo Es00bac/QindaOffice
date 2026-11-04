@@ -12,7 +12,9 @@
 // pushes one QUndoStack command, so Ctrl+Z/Ctrl+Y behave like every other
 // spreadsheet (see calc_undo.h for the snapshot design).
 
+#include "calc_fill_ops.h"
 #include "data_table.h"
+#include "find.h"
 #include "data_tools.h"
 #include "document.h"
 #include "pivot_edit.h"
@@ -20,6 +22,7 @@
 #include "text_to_columns.h"
 #include "sheet_rules.h"
 #include "style_edit.h"
+#include "structure_cells.h"
 #include "workbook.h"
 
 #include <QUndoStack>
@@ -41,6 +44,9 @@ namespace QindaOffice::Apps::QindaCalc {
 struct WorkbookSnapshot;
 struct StylePatch;
 struct BorderPlan;
+struct ClipBlock;       // M106 (D-123), calc_clip_block.h
+struct PasteOptions;
+struct PasteOutcome;
 
 class SpreadsheetDocument final : public Core::Document {
     Q_OBJECT
@@ -323,6 +329,54 @@ public:
     // refresh values, not content — no undo step.
     void calculateNow();
     void calculateSheet(qint32 sheet);
+    // ---- M106 (D-123): everyday editing, calc_paste_ops.cpp and friends. One
+    // undo step each; a refusal says why through editRefused (Excel's words)
+    // and leaves the sheet alone. ----
+    // Paste Special (calc_paste.h): `clip` into `target`, the active sheet.
+    PasteOutcome pasteClip(const ClipBlock &clip, const CalcEng::CellRange &target, const PasteOptions &options);
+    // AutoFill, the Fill menu and Edit ▸ Fill ▸ Series (calc_fill_ops.h, calc_fill_ops.cpp):
+    // `request.source` extended to `request.extended`; Fill Down / Right / Up / Left over a
+    // selection (a single cell fills from its neighbour); a series over the selection;
+    // Justify. The outcome carries a refusal's words (also sent as editRefused).
+    FillOutcome autoFill(const FillRequest &request);
+    FillOutcome fillDirection(const CalcEng::CellRange &range, FillDirection direction);
+    FillOutcome fillSeries(const CalcEng::CellRange &selection, const CalcEng::SeriesSpec &spec, bool byRows);
+    bool justifyCells(const CalcEng::CellRange &range);
+    // Insert / Delete Cells with shifting, drag and drop and Insert Copied / Cut Cells
+    // (calc_cells_ops.cpp, engine structure_cells.h): everything that addresses the cells
+    // follows; what cannot follow is refused in Excel's words (editRefused) and nothing
+    // changes. moveCells: Ctrl copies (a paste), Shift inserts (the target cells shift
+    // aside); a plain move carries references along.
+    bool insertCells(const CalcEng::CellRange &block, CalcEng::CellShiftKind kind);
+    bool deleteCells(const CalcEng::CellRange &block, CalcEng::CellShiftKind kind);
+    bool moveCells(const CalcEng::CellRange &from, const CalcEng::CellAddr &to, bool copy, bool insert);
+    bool insertClipCells(const ClipBlock &clip, const CalcEng::CellAddr &at, CalcEng::CellShiftKind kind);
+    // The Clear menu over every area of a selection (calc_clear_ops.cpp); Contents keeps the
+    // formats (the Delete key), All also takes notes, links, formats and rules. One undo step.
+    void clearAreas(const QList<CalcEng::CellRange> &areas, ClearWhat what);
+    // Formatting commands over every area of a selection, one undo step.
+    // `kind` is M107's: a whole row or column formats its default (restyleRange).
+    void restyleAreas(const QList<CalcEng::CellRange> &areas, const StylePatch &patch, const QString &undoText,
+                      CalcEng::LineKind kind = CalcEng::LineKind::Cells);
+    void applyBordersAreas(const QList<CalcEng::CellRange> &areas, const BorderPlan &plan, const QString &undoText);
+    // Replace All (calc_find_ops.cpp): the new input of each cell found, on any sheet of the
+    // workbook, and optionally a format over the cells in `restyle` — ONE undo step. Returns how
+    // many cells changed (0: nothing done, a locked cell refuses the lot).
+    int applyReplacements(const QList<CalcEng::ReplaceEdit> &edits, const QList<CalcEng::FindHit> &restyle,
+                          const StylePatch &patch, const QString &undoText);
+    // ---- Sheet grouping (calc_group_ops.cpp): Ctrl+click / Shift+click sheet tabs select
+    // several; what is typed, formatted, cleared or resized on one is done on all of them as
+    // ONE undo step. The state is each Sheet's isTabSelected (a lone selected tab is no group).
+    [[nodiscard]] QList<qint32> groupedSheets() const;
+    [[nodiscard]] bool isGrouped() const { return groupedSheets().size() >= 2; }
+    // `sheets` become the group (the active one is always in it; fewer than two: ungrouped).
+    // View state: no undo step.
+    void setSheetGroup(const QList<qint32> &sheets);
+    // After a load: a lone selection is dropped, a group gains the active sheet.
+    void normalizeSheetGroup();
+    // Fill ▸ Across Worksheets: `range` of the active sheet copied to the same cells of the other
+    // grouped sheets — what: 0 All, 1 Contents, 2 Formats.
+    FillOutcome fillAcrossSheets(const CalcEng::CellRange &range, int what);
 
     // Undo seam: the command object restores a snapshot through here so
     // dirty/content/structure notifications stay uniform.
@@ -374,6 +428,13 @@ private:
                       CalcEng::LineKind kind = CalcEng::LineKind::Cells);
     // M78: the value typed input would give at `addr` (a formula's result).
     [[nodiscard]] CalcEng::Value inputValueAt(const CalcEng::CellAddr &addr, const QString &input) const;
+
+    // M106: runs `op` on every grouped sheet (the active one first) inside one undo macro;
+    // false when the active sheet is not grouped or this is the replay itself — run it once.
+    bool replayOnGroup(const std::function<void()> &op, const QString &undoText);
+    bool m_groupReplay = false;
+    qint32 m_groupHome = 0; // the sheet on show while a grouped edit visits the others
+    QUndoCommand *m_groupMacro = nullptr; // the one step the visits' steps are children of
 
     CalcEng::Workbook m_workbook;
     // Staging area for the worker-thread load (loadStaged writes it off the

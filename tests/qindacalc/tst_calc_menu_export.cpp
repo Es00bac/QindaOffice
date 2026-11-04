@@ -136,6 +136,21 @@ private slots:
                                "calcCondFormatClearSheetAction"}) {
             QVERIFY2(ids.contains(QString::fromLatin1(id)), id);
         }
+        // M106 (D-123): the dialogs of everyday editing reach the panel. The options of their
+        // dropdowns (quick selects, Clear, Fill Up) are ribbon-only to spare the exported tree its
+        // item budget (the validator allows 1024 per tree), and no id is exported twice.
+        for (const char *id : {"calcPasteSpecialAction", "calcGoToAction", "calcGoToSpecialAction", "calcFillSeriesAction",
+                               "calcFillAcrossSheetsAction", "calcEditCustomListsAction", "calcInsertCellsAction",
+                               "calcDeleteCellsAction", "calcInsertCopiedCellsAction", "calcInsertCutCellsAction"}) {
+            QVERIFY2(ids.contains(QString::fromLatin1(id)), id);
+        }
+        for (const char *id : {"calcClearAllAction", "calcSelectFormulasAction", "calcSelectionAddModeAction", "calcFillUpAction"}) {
+            QVERIFY2(!ids.contains(QString::fromLatin1(id)), id);
+        }
+        QStringList unique = ids;
+        unique.removeDuplicates();
+        QCOMPARE(unique.size(), ids.size());
+        QVERIFY2(ids.size() <= 1024, qPrintable(QString::number(ids.size())));
     }
 };
 

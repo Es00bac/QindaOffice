@@ -79,6 +79,8 @@ CalcHost::CalcHost()
     createChartActions();      // Chart Design and Format (M105)
     m_formatCells = new CalcFormatCells(this);
     m_formatCells->createAll(actions()); // Format Cells, styles, Format Painter, the Format menu (M107)
+    m_editing = new CalcEditing(this); // Paste Special, AutoFill, cells, Go To, Find, grouping (M106)
+    m_editing->createActions(actions());
     createAssistant();
     insertMenus();
     insertLookMenus();         // M99
@@ -94,9 +96,11 @@ CalcHost::CalcHost()
     m_macros->insertMenus(menuTree());
     insertChartMenus();
     m_formatCells->insertAllMenus(menuTree()); // M107
+    m_editing->insertMenus(menuTree());
     wireEditCommands();
     // Undo of a sheet insert/delete (or a load) changes the sheet list.
     connect(m_document, &SpreadsheetDocument::structureChanged, this, [this] {
+        emit titleChanged(); // [Group] (M106)
         emit sheetsChanged();
         refreshGrid();
         emit chartsChanged();
@@ -175,6 +179,7 @@ void CalcHost::attachGrid(SpreadsheetItem *grid)
     grid->setDocument(m_document);
     wireGrid();
     m_formatCells->attachGrid(grid); // M107: the Format Painter paints where a selection ends
+    m_editing->attachGrid(grid); // M106: the fill handle, drag-and-drop
     applyPreferences();
     syncFromCursor();
     updateSelectionStatus();
@@ -191,8 +196,9 @@ void CalcHost::wireGrid()
         if (m_macros) m_macros->selectionMoved(m_document->activeSheet(), range); // M114: Worksheet_SelectionChange
     });
     connect(m_grid, &SpreadsheetItem::editCommitted, this, &CalcHost::commitInput);
-    connect(m_grid, &SpreadsheetItem::clearRequested, this, [this](const CellRange &range) {
-        m_document->clearCells(range);
+    connect(m_grid, &SpreadsheetItem::clearRequested, this, [this](const CellRange &) {
+        // The Delete key clears the contents of every selected area and keeps the formats (M106).
+        m_document->clearAreas(m_editing->areas(), ClearWhat::Contents);
         refreshGrid();
         if (m_macros) m_macros->cellsEdited(m_document->activeSheet(), range); // M114: Worksheet_Change
     });
@@ -251,6 +257,7 @@ void CalcHost::syncFromCursor()
     m_syncing = false;
     syncChartsFromCursor();     // M105
     m_formatCells->sync(actions()); // M107
+    m_editing->sync(actions()); // M106
 }
 
 void CalcHost::commitInput(const CellAddr &addr, const QString &input)
@@ -346,6 +353,10 @@ void CalcHost::setActiveSheet(int index)
     if (engineIndex < 0 || engineIndex == m_document->activeSheet()) {
         return;
     }
+    // A sheet outside the group ends it (Excel's); one of the group keeps it (M106).
+    if (m_document->isGrouped() && !m_document->groupedSheets().contains(engineIndex)) {
+        m_document->setSheetGroup({});
+    }
     if (m_grid != nullptr) {
         m_grid->cancelEditor();
         // The cursor travels with its sheet (Excel restores it per tab).
@@ -432,7 +443,8 @@ void CalcHost::unhideSheets(const QString &name)
 
 QString CalcHost::cursorText() const
 {
-    return addrText(cursor());
+    // Several areas selected: the name box lists them all, as Excel's accepts them back (M106).
+    return m_grid != nullptr && m_grid->isMultiSelection() ? m_grid->areasText() : addrText(cursor());
 }
 
 QString CalcHost::formulaText() const
@@ -486,6 +498,10 @@ void CalcHost::commitNameBox(const QString &rawText)
         goToRange(parsed.root->ref);
         return;
     }
+    // Several areas typed ("A1:B2,D4"): the name box selects them all (M106).
+    if (text.contains(QLatin1Char(',')) && m_editing->goTo(text).isEmpty()) {
+        return;
+    }
     const auto existing = m_document->workbook()->namedRange(text.toUpper());
     if (existing.has_value()) {
         if (existing->isSpan() || existing->isExternal()) {
@@ -526,20 +542,31 @@ void CalcHost::updateSelectionStatus()
     if (range.cellCount() > 1) {
         summary = QStringLiteral("%1:%2").arg(addrText(range.topLeft), addrText(range.bottomRight));
     }
-    if (range.cellCount() <= kMaxAggregateCells) {
+    // Several areas (Ctrl+click, M106): all of them are listed and counted.
+    const QList<CellRange> areas = m_editing->areas();
+    qint64 total = 0;
+    for (const CellRange &area : areas) {
+        total += area.cellCount();
+    }
+    if (areas.size() > 1) {
+        summary = m_grid->areasText();
+    }
+    if (total <= kMaxAggregateCells) {
         double sum = 0;
         qint64 numbers = 0;
         qint64 filled = 0;
-        for (qint32 r = range.topLeft.row; r <= range.bottomRight.row; ++r) {
-            for (qint32 c = range.topLeft.col; c <= range.bottomRight.col; ++c) {
-                const Value value = wb->cellValue(m_document->activeSheet(), r, c);
-                if (isBlank(value)) {
-                    continue;
-                }
-                ++filled;
-                if (const auto number = toNumber(value); number && isNumber(value)) {
-                    sum += *number;
-                    ++numbers;
+        for (const CellRange &area : areas) {
+            for (qint32 r = area.topLeft.row; r <= area.bottomRight.row; ++r) {
+                for (qint32 c = area.topLeft.col; c <= area.bottomRight.col; ++c) {
+                    const Value value = wb->cellValue(m_document->activeSheet(), r, c);
+                    if (isBlank(value)) {
+                        continue;
+                    }
+                    ++filled;
+                    if (const auto number = toNumber(value); number && isNumber(value)) {
+                        sum += *number;
+                        ++numbers;
+                    }
                 }
             }
         }

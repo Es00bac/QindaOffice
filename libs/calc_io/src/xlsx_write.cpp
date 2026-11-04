@@ -360,6 +360,7 @@ std::unique_ptr<QXlsx::Document> buildXlsx(const Workbook &wb, PatchManifest *ma
             fillRulesPatch(wb, sheet, &dxfs, &lists, &patch, manifest->warnings);
         }
         fillSheetPatch(sheet, s, tables, &nextVmlBlock, &patch);
+        patch.tabSelected = sheet.isTabSelected(); // grouped sheets (M106, D-123)
         patch.customViewsXml = customSheetViewsXml(wb, s); // M82 (D-091)
         fillSheetFeatures(wb, sheet, &patch); // links, outline, protection, source (M66)
         fillWhatIfPatch(wb, s, &patch);       // scenarios and data tables (M78)

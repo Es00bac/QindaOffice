@@ -7,7 +7,9 @@ import QindaOffice.Calc
 // The sheet tabs under the grid: one Tk.TabStrip over the host's sheet
 // names inside a Flickable, an add button, double-click renames,
 // right-click opens the Sheet menu for THAT sheet (the host activates it
-// first). AGENT-NOTE: the Flickable is load-bearing — a workbook's tabs
+// first). Ctrl+click and Shift+click group sheets (M106, D-123): the grouped
+// tabs wear an accent bar along their top and the window title says [Group].
+// AGENT-NOTE: the Flickable is load-bearing — a workbook's tabs
 // outgrow narrow windows (eleven analysis sheets need ~700px), and the
 // strip alone has no overflow behavior; the nudge buttons appear only
 // while the model overflows.
@@ -88,7 +90,12 @@ Tk.Box {
                 style: "pill"
                 model: bar.host.sheetNames
                 currentIndex: bar.host.activeSheet
-                onTabActivated: function(index) { bar.host.activeSheet = index }
+                onTabActivated: function(index) {
+                    // A click switches sheets — or, with Ctrl or Shift held, groups them (M106).
+                    bar.host.editing.sheetTabActivated(index)
+                    // The strip moved its own index; it follows the host again.
+                    strip.currentIndex = Qt.binding(function() { return bar.host.activeSheet })
+                }
                 onCurrentIndexChanged: flicker.ensureVisible(currentIndex)
                 // Double-click → rename; right-click → the Sheet menu.
                 TapHandler {
@@ -126,6 +133,23 @@ Tk.Box {
                         y: tab !== null ? tab.y + tab.height - height : 0
                         width: tab !== null ? tab.width : 0
                         height: 4
+                        z: 2
+                    }
+                }
+                // M106 (D-123): the tabs of a sheet group, an accent bar along the top.
+                Repeater {
+                    model: bar.host.sheetGroupFlags
+                    delegate: Rectangle {
+                        required property int index
+                        required property bool modelData
+                        objectName: "sheetGroupMark_" + index
+                        readonly property Item tab: { strip.implicitWidth; bar.host.sheetNames; return strip.tabItem(index) }
+                        visible: modelData && tab !== null
+                        color: Tk.Theme.color.accent
+                        x: tab !== null ? tab.x : 0
+                        y: tab !== null ? tab.y : 0
+                        width: tab !== null ? tab.width : 0
+                        height: 3
                         z: 2
                     }
                 }

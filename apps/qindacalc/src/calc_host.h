@@ -21,6 +21,7 @@
 #include "calc_formulas.h"
 #include "calc_charts.h"
 #include "calc_format_cells.h"
+#include "calc_editing.h"
 #include "calc_solver.h"
 #include "calc_sparklines.h"
 #include "calc_links.h"
@@ -85,6 +86,8 @@ class CalcHost : public Quick::DocumentHost {
     Q_PROPERTY(QindaOffice::Apps::QindaCalc::CalcSolver *solver READ solver CONSTANT)
     Q_PROPERTY(QindaOffice::Apps::QindaCalc::CalcSparklines *sparklines READ sparklines CONSTANT)
     Q_PROPERTY(QindaOffice::Apps::QindaCalc::CalcFormatCells *formatCells READ formatCells CONSTANT) // M107 (D-124)
+    // M106 (D-123): Paste Special, AutoFill, cells, Go To, Find, grouping (calc_editing.h).
+    Q_PROPERTY(QindaOffice::Apps::QindaCalc::CalcEditing *editing READ editing CONSTANT)
     // M90: Table Design's Table Name for the table under the cursor ("" outside one).
     Q_PROPERTY(QString tableName READ tableName NOTIFY cursorChanged)
     // M99 (D-115): the colour of each tab, in the strip's order ("#rrggbb", "" for none).
@@ -95,6 +98,8 @@ class CalcHost : public Quick::DocumentHost {
     Q_PROPERTY(QindaOffice::Apps::QindaCalc::CalcFormulas *formulas READ formulas CONSTANT)
     // M114 (D-131): macros — the Developer tab, the editor, security (calc_macros.h).
     Q_PROPERTY(QindaOffice::Apps::QindaCalc::CalcMacros *macros READ macros CONSTANT)
+    // M106 (D-123): which of the tabs, in the strip's order, are selected as a group.
+    Q_PROPERTY(QVariantList sheetGroupFlags READ sheetGroupFlags NOTIFY sheetsChanged)
 public:
     CalcHost();
     ~CalcHost() override;
@@ -154,6 +159,7 @@ public:
     Q_INVOKABLE void applyTabColor(const QColor &color);
     Q_INVOKABLE void applyBorderColor(const QColor &color);
     [[nodiscard]] QStringList sheetTabColors() const;
+    [[nodiscard]] QVariantList sheetGroupFlags() const;
 
     // ---- structure dialog answers (calc_host_structure.cpp) ----
     Q_INVOKABLE void applyRowHeight(qreal px);
@@ -173,10 +179,6 @@ public:
     Q_INVOKABLE void applyFilterValues(int column, const QStringList &kept);
 
     // ---- text (calc_host_text.cpp) ----
-    Q_INVOKABLE bool findNext(const QString &needle, bool caseSensitive);
-    Q_INVOKABLE bool findPrevious(const QString &needle, bool caseSensitive);
-    Q_INVOKABLE void replaceCurrent(const QString &needle, const QString &replacement, bool caseSensitive);
-    Q_INVOKABLE int replaceAll(const QString &needle, const QString &replacement, bool caseSensitive);
     // The picture picker's answer: anchored at the grid cursor, one undo
     // step. Takes the QML file URL, which is not a path until it is.
     Q_INVOKABLE void insertImageChosen(const QUrl &file);
@@ -196,6 +198,9 @@ public:
     [[nodiscard]] CalcFormulas *formulas() const { return m_formulas; }
     [[nodiscard]] CalcMacros *macros() const { return m_macros; }
     [[nodiscard]] CalcFormatCells *formatCells() const { return m_formatCells; }
+    [[nodiscard]] CalcEditing *editing() const { return m_editing; }
+    // M106 (D-123): the title says "[Group]" while sheets are grouped.
+    [[nodiscard]] QString title() const override;
     // ---- M90: Table Design (calc_host_m90.cpp): "" or Excel's message ----
     [[nodiscard]] QString tableName() const;
     Q_INVOKABLE QVariantList pivotCalculatedFields() const;
@@ -453,7 +458,6 @@ private:
     void applyPatch(const StylePatch &patch, const QString &undoText);
     // calc_host_text.cpp
     void createTextActions();
-    [[nodiscard]] QList<CalcEng::CellAddr> matches(const QString &needle, bool caseSensitive) const;
     void loadTemplate(const QString &path);
     // calc_host_ai.cpp
     void createAssistant();
@@ -519,6 +523,7 @@ private:
     void syncChartsFromCursor();
     void wireChartGrid();
     friend class CalcFormatCells; friend class CalcCellStyles; friend class CalcTableStyles; friend class CalcFormatPainter; // M107
+    friend class CalcEditing; // M106
     void createM90Actions();
     void insertM90Menus();
     void syncM90FromCursor();
@@ -549,6 +554,7 @@ private:
     CalcMacros *m_macros = nullptr;         // M114: macros and the Developer tab
     CalcCharts *m_charts = nullptr;         // M105: Chart Design and Format, Insert ▸ Chart
     CalcFormatCells *m_formatCells = nullptr; // M107: Format Cells, Cell Styles, table styles, Format Painter
+    CalcEditing *m_editing = nullptr;       // M106: everyday editing (calc_editing.h)
 };
 
 } // namespace QindaOffice::Apps::QindaCalc

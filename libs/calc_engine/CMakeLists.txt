@@ -287,6 +287,28 @@ target_sources(calc_engine PRIVATE
 
 qqo_set_strict_warnings(calc_engine)
 
+# M106 (D-123): everyday editing — AutoFill and Edit ▸ Fill ▸ Series (series
+# kinds, the day and month lists and the owner's lists), cell-block shifts
+# (Insert / Delete Cells), Find with Excel's options and Go To Special.
+target_sources(calc_engine PRIVATE
+    src/custom_lists.cpp
+    src/custom_lists.h
+    src/fill_math.cpp
+    src/fill_math.h
+    src/fill_number_kind.cpp
+    src/fill_series.cpp
+    src/fill_series.h
+    src/find.cpp
+    src/find.h
+    src/goto_special.cpp
+    src/goto_special.h
+    src/range_math.h
+    src/structure_cells.cpp
+    src/structure_cells.h
+    src/structure_cells_internal.h
+    src/structure_cells_refs.cpp
+)
+
 
 # M89 (D-097): the formula bar's completion — functions with Excel's
 # argument names (data/function_signatures.txt, a resource), defined names,

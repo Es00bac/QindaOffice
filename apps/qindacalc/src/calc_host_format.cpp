@@ -181,7 +181,8 @@ int CalcHost::cellNumberFormatIndex() const
 
 void CalcHost::applyPatch(const StylePatch &patch, const QString &undoText)
 {
-    m_document->restyleRange(selection(), patch, undoText, m_formatCells->lineKind()); // M107: whole rows / columns format their defaults
+    // Every area of the selection (M106), whole rows / columns formatting their defaults (M107).
+    m_document->restyleAreas(m_editing->areas(), patch, undoText, m_formatCells->lineKind());
     refreshGrid();
     syncFormatFromCursor();
     emit cursorChanged();

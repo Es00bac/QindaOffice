@@ -15,25 +15,11 @@
 
 namespace QindaOffice::Apps::QindaCalc {
 
-namespace {
-
-// The anchors of the legacy array formulas lying wholly in `range`.
-QList<CalcEng::CellAddr> arrayAnchorsIn(const CalcEng::Sheet &sheet, const CalcEng::CellRange &range)
-{
-    QList<CalcEng::CellAddr> anchors;
-    for (auto it = sheet.cells().constBegin(); it != sheet.cells().constEnd(); ++it) {
-        const CalcEng::CellRange &block = it.value().arrayRange;
-        if (it.value().isArrayAnchor() && range.contains(block.topLeft) && range.contains(block.bottomRight)) {
-            anchors.append(block.topLeft);
-        }
-    }
-    return anchors;
-}
-
-} // namespace
-
 void SpreadsheetDocument::applyInput(const CalcEng::CellAddr &addr, const QString &input)
 {
+    if (replayOnGroup([=, this] { applyInput(addr, input); }, tr("Set cell"))) {
+        return; // grouped sheets: typed on every one (M106)
+    }
     if (refuseCellEdit({addr, addr})) {
         return;
     }
@@ -96,6 +82,9 @@ void SpreadsheetDocument::applyInputs(const QList<QPair<CalcEng::CellAddr, QStri
     if (edits.isEmpty()) {
         return;
     }
+    if (replayOnGroup([=, this] { applyInputs(edits, undoText); }, undoText)) {
+        return;
+    }
     for (const auto &[addr, input] : edits) {
         Q_UNUSED(input);
         if (refuseCellEdit({addr, addr})) {
@@ -113,59 +102,9 @@ void SpreadsheetDocument::applyInputs(const QList<QPair<CalcEng::CellAddr, QStri
 
 void SpreadsheetDocument::clearCells(const CalcEng::CellRange &range)
 {
-    if (!range.isValid()) {
-        return;
-    }
-    const WorkbookSnapshot before = takeSnapshot(m_workbook, m_activeSheet);
-    // A selection holding a whole PivotTable deletes it, Excel's Delete
-    // (M74, D-083); part of one is refused below.
-    bool pivotsGone = false;
-    const QList<CalcEng::PivotTable> pivots = m_workbook.sheetAt(m_activeSheet).pivots();
-    for (qsizetype i = pivots.size() - 1; i >= 0; --i) {
-        const CalcEng::CellRange &extent = pivots.at(i).extent;
-        if (extent.isValid() && range.contains(extent.topLeft) && range.contains(extent.bottomRight)) {
-            pivotsGone = CalcEng::removePivotTable(m_workbook, {m_activeSheet, qint32(i)}) || pivotsGone;
-        }
-    }
-    // So does a whole data table's results (M78, D-087).
-    QList<CalcEng::DataTableSpec> tables = m_workbook.sheetAt(m_activeSheet).dataTables();
-    const qsizetype tableCount = tables.size();
-    tables.removeIf([&range](const CalcEng::DataTableSpec &table) {
-        return range.contains(table.ref.topLeft) && range.contains(table.ref.bottomRight);
-    });
-    if (tables.size() != tableCount) {
-        m_workbook.sheetAt(m_activeSheet).setDataTables(tables);
-        pivotsGone = true;
-    }
-    if (refuseCellEdit(range)) {
-        if (pivotsGone) {
-            restoreSnapshot(&m_workbook, before);
-        }
-        return;
-    }
-    CalcEng::Sheet &sheet = m_workbook.sheetAt(m_activeSheet);
-    // A whole array formula in the range goes with its block (M69).
-    for (const CalcEng::CellAddr &anchor : arrayAnchorsIn(sheet, range)) {
-        m_workbook.setCellValue(m_activeSheet, anchor, CalcEng::Value());
-    }
-    QSet<CalcEng::CellKey> cleared;
-    for (qint32 row = range.topLeft.row; row <= range.bottomRight.row; ++row) {
-        for (qint32 col = range.topLeft.col; col <= range.bottomRight.col; ++col) {
-            if (sheet.clearCell({row, col})) {
-                const CalcEng::CellKey key(m_activeSheet, row, col);
-                m_workbook.dependencies().updateCell(key, {});
-                cleared.insert(key);
-            }
-        }
-    }
-    if (cleared.isEmpty() && !pivotsGone) {
-        return;
-    }
-    m_workbook.recalc(cleared);
-    CalcEng::syncTableHeaders(m_workbook, m_activeSheet); // a cleared header is Column<N> (M69)
-    pushUndo(before, pivotsGone ? tr("Delete PivotTable") : tr("Clear cells"));
-    setDirty(true);
-    emit contentChanged();
+    // M106 (D-123): everything goes (Cut's clear of its source); the Clear menu and the Delete key
+    // have their own, kinder, kinds (calc_clear_ops.cpp).
+    clearAreas({range}, ClearWhat::All);
 }
 
 void SpreadsheetDocument::pasteCells(const CalcEng::CellAddr &at, const QStringList &rows)
@@ -218,6 +157,9 @@ void SpreadsheetDocument::restyleRange(const CalcEng::CellRange &range,
 {
     if (!range.isValid()) {
         return;
+    }
+    if (replayOnGroup([=, this] { restyleRange(range, patch, undoText); }, undoText)) {
+        return; // formatted on every grouped sheet (M106)
     }
     // Protection (M66): a cell's own lock cannot change while the sheet is
     // protected, and formatting reaches locked cells only when allowed.

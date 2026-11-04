@@ -145,6 +145,20 @@ public:
     // Test seam: the grab handle (0..7, clockwise from the top left) of the
     // selected chart, in item coordinates.
     Q_INVOKABLE QPointF chartHandle(int handle) const;
+    // ---- M106 (D-123), spreadsheet_item_areas.cpp: several areas selected at once ----
+    // Ctrl+click or Ctrl+drag adds an area; Shift+F8 (Add to Selection) makes plain clicks add.
+    // The areas, those added first and the one being edited (anchor..cursor) last — one for an
+    // ordinary selection. Commands that format or clear apply to every area; the cursor is in
+    // the last.
+    [[nodiscard]] QList<CalcEng::CellRange> selectionAreas() const;
+    [[nodiscard]] bool isMultiSelection() const { return !m_extraAreas.isEmpty(); }
+    [[nodiscard]] bool isSelected(const CalcEng::CellAddr &addr) const;
+    // Replaces the selection with `areas`, the last of them active; empty keeps it.
+    void setSelectionAreas(const QList<CalcEng::CellRange> &areas);
+    [[nodiscard]] bool addMode() const { return m_addMode; }
+    Q_INVOKABLE void setAddMode(bool on);
+    // The areas as the name box and status bar show them: "A1:B2,D4:D9" ("A1" for one cell).
+    [[nodiscard]] QString areasText() const;
 
     // ---- view ----
     [[nodiscard]] qreal zoom() const { return m_zoom; }
@@ -181,6 +195,10 @@ public:
     // translate). Use this outside the painter only.
     [[nodiscard]] QRectF cursorItemRect() const;
     Q_INVOKABLE qreal autofitColumnWidth(int col) const;
+    // M106 (D-123), spreadsheet_item_edit.cpp: the cells from (row0, col0) to
+    // (row1, col1) as a rectangle in ITEM coordinates (the headers included) — where
+    // the floating Paste Options and AutoFill Options buttons sit.
+    Q_INVOKABLE QRectF rangeItemRect(int row0, int col0, int row1, int col1) const;
     // Test seam: the grid-space top of a row (collapses onto the row above
     // when a filter hides it).
     Q_INVOKABLE int rowTopForTest(int row) const { return rowTop(row); }
@@ -336,6 +354,13 @@ signals:
     // value) — the editor does not open there.
     void pivotCellActivated(int row, int col);
     void outlineLevelClicked(bool rows, int level);
+    // M106 (D-123), spreadsheet_item_drag.cpp: the fill handle dragged from `source` over `extended`
+    // (Ctrl held: the opposite of the plain drag) or double-clicked, the selection dragged by its
+    // border to `to` (Ctrl copies, Shift inserts), and Add to Selection switched.
+    void fillRequested(const CalcEng::CellRange &source, const CalcEng::CellRange &extended, bool ctrl);
+    void fillDoubleClicked(const CalcEng::CellRange &source);
+    void moveRequested(const CalcEng::CellRange &source, const CalcEng::CellAddr &to, bool copy, bool insert);
+    void addModeChanged();
     void outlineToggled(bool rows, int line, int level);
     // M105: a chart was selected or deselected on the sheet; a drag moved or
     // resized one (the host makes it one undo step); Delete over a selected
@@ -472,6 +497,25 @@ private:
     // A split bar under `pos` (grid coordinates): 1 vertical, 2 horizontal,
     // 3 their crossing, 0 none.
     [[nodiscard]] int splitBarAt(const QPointF &gridPos) const;
+    // spreadsheet_item_drag.cpp (M106): the fill handle and drag-and-drop of the selection.
+    enum class EditDrag { None, Fill, Move };
+    [[nodiscard]] QRectF selectionGridRect() const;
+    [[nodiscard]] bool editGesturesAllowed() const;
+    [[nodiscard]] bool overFillHandle(const QPointF &gridPos) const;
+    [[nodiscard]] bool overSelectionBorder(const QPointF &gridPos) const;
+    bool editDragPress(const QPointF &gridPos, Qt::MouseButton button);
+    bool editDragMove(const QPointF &gridPos);
+    bool editDragRelease(Qt::KeyboardModifiers modifiers);
+    void paintSelectionFrame(QPainter &p);
+    EditDrag m_editDrag = EditDrag::None;
+    CalcEng::CellRange m_dragSource;
+    CalcEng::CellRange m_dragPreview;
+    CalcEng::CellAddr m_dragGrab; // the cell a move was picked up by
+    // spreadsheet_item_areas.cpp (M106): the areas before the active one; Add to Selection mode;
+    // a click that adds an area keeps them (setCursorCell would drop them otherwise).
+    QList<CalcEng::CellRange> m_extraAreas;
+    bool m_addMode = false;
+    bool m_keepAreas = false;
     void setChrome(QColor &slot, const QColor &value);
     // spreadsheet_item_overlay.cpp (M78): Page Break Preview and the
     // invalid-data circles, in grid coordinates.

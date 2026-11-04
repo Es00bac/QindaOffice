@@ -10,7 +10,7 @@ import QindaOffice.Calc
 // CalcHost, with the ribbon (CalcRibbonLayout.qml: font, size, borders,
 // colours, alignment, number format, cells, editing, charts, data tools,
 // sheets), the formula bar with its name box, the grid, the sheet tabs, the
-// find/replace bar, the assistant dock and the dialogs the host asks for —
+// Find and Replace dialog (M106), the assistant dock and the dialogs the host asks for —
 // since M74 (D-083) also the PivotTable Fields pane, which shows while the
 // cursor is in a PivotTable and Field List is on, and the pivot dialogs;
 // since M78 (D-087) the Page Layout, what-if and data-tool dialogs
@@ -23,6 +23,17 @@ OfficeWindow {
     width: 1180
     height: 780
 
+    // The sheet tab's menu: the Sheet menu plus Excel's Select All Sheets and Ungroup Sheets
+    // (M106, D-123). They are not in the exported menu tree (its item budget); the Sheet tab of
+    // the ribbon carries them as well.
+    function sheetTabMenuNode() {
+        const node = window.menuNode("calcSheetMenu")
+        if (node === null) return null
+        return Object.assign({}, node, { children: node.children.concat([
+            { kind: "separator" },
+            { kind: "action", id: "calcSelectAllSheetsAction" },
+            { kind: "action", id: "calcUngroupSheetsAction" }]) })
+    }
     function menuNode(id) {
         const menus = window.host.menuTree.menus
         for (let i = 0; i < menus.length; ++i) if (menus[i].id === id) return menus[i]
@@ -113,17 +124,6 @@ OfficeWindow {
             displayText: currentIndex < 0 ? window.calc.formatCells.numberFormatLabel : currentText
             onActivated: function(index) { window.calc.applyNumberFormat(index) }
         }
-    }
-
-    findBar: FindBar {
-        id: findBar
-        replaceEnabled: true
-        placeholderText: qsTr("Search inputs and values")
-        onFindNext: function(text, cs) { window.calc.findNext(text, cs) }
-        onFindPrevious: function(text, cs) { window.calc.findPrevious(text, cs) }
-        onReplaceOne: function(text, replacement, cs) { window.calc.replaceCurrent(text, replacement, cs) }
-        onReplaceAll: function(text, replacement, cs) { window.calc.replaceAll(text, replacement, cs) }
-        onClosed: gridHost.grid.forceActiveFocus()
     }
 
     // ---- content: formula bar, grid, sheet tabs; assistant in a dock ----
@@ -262,7 +262,7 @@ OfficeWindow {
             }
             CalcSheetTabs {
                 host: window.calc
-                sheetMenuNode: window.menuNode("calcSheetMenu")
+                sheetMenuNode: window.sheetTabMenuNode()
             }
         }
         Tk.DockPanel {
@@ -313,7 +313,8 @@ OfficeWindow {
         kind: "menu", id: "calcGridContextMenu", title: "",
         children: [
             { kind: "action", id: "editCutAction" }, { kind: "action", id: "editCopyAction" },
-            { kind: "action", id: "editPasteAction" }, { kind: "action", id: "calcClearContentsAction" },
+            { kind: "action", id: "editPasteAction" }, { kind: "action", id: "calcPasteSpecialAction" },
+            { kind: "action", id: "calcClearContentsAction" },
             { kind: "separator" },
             { kind: "action", id: "calcInsertRowsAction" }, { kind: "action", id: "calcInsertColumnsAction" },
             { kind: "action", id: "calcDeleteRowsAction" }, { kind: "action", id: "calcDeleteColumnsAction" },
@@ -368,14 +369,21 @@ OfficeWindow {
         ]
     })
 
-    // Find Next / Previous re-open the bar and step from there.
+    // Shift+F4 / Ctrl+Shift+F4 repeat the last Find and Replace search (M106, D-123; Excel's keys,
+    // F3 being Paste Names); with none yet they open the dialog.
     Connections {
         target: window.host.actions.entry("editFindNextAction")
-        function onTriggered() { if (!findBar.visible) findBar.open(); else window.calc.findNext(findBar.text, findBar.caseSensitive) }
+        function onTriggered() {
+            if (Object.keys(window.calc.editing.findState()).length > 0) window.calc.editing.findAgain(true)
+            else editingDialogs.openFind(false)
+        }
     }
     Connections {
         target: window.host.actions.entry("editFindPreviousAction")
-        function onTriggered() { if (!findBar.visible) findBar.open(); else window.calc.findPrevious(findBar.text, findBar.caseSensitive) }
+        function onTriggered() {
+            if (Object.keys(window.calc.editing.findState()).length > 0) window.calc.editing.findAgain(false)
+            else editingDialogs.openFind(false)
+        }
     }
     Connections {
         target: window.host.actions.entry("formatTextColorAction")
@@ -396,7 +404,7 @@ OfficeWindow {
     }
     Connections {
         target: window.calc
-        function onFindRequested(replace) { if (replace) findBar.openReplace(); else findBar.open() }
+        function onFindRequested(replace) { editingDialogs.openFind(replace) }
         function onImageDialogRequested() { imageDialog.open() }
         function onAssistantToggleRequested(visible) { if (visible === dock.hiddenPanels.includes("assistant")) { if (visible) dock.showPanel("assistant"); else dock.hidePanel("assistant") } }
         function onRowHeightRequested(current) { sizeDialog.forRows = true; sizeDialog.value = current; sizeDialog.open() }
@@ -486,6 +494,7 @@ OfficeWindow {
     CalcFormulaDialogs { host: window.calc; hostItem: window.contentItem; formulaField: formulaField; parentWindow: window }
     CalcMacroDialogs { host: window.calc; hostItem: window.contentItem; parentWindow: window } // M114: Developer
     CalcFormatDialogs { host: window.calc; hostItem: window.contentItem } // M107: Format Cells, Cell and Table Styles
+    CalcEditingDialogs { id: editingDialogs; host: window.calc; hostItem: window.contentItem } // M106: Paste Special, Fill, Go To, Find…
     ValidationDialog { id: validation; host: window.calc }
     CommentDialog { id: commentDialog; onCommentApplied: function(text) { window.calc.setCommentText(text) } }
     FilterPopover { id: filterPopover; onFilterApplied: function(column, kept) { window.calc.applyFilterValues(column, kept) } }

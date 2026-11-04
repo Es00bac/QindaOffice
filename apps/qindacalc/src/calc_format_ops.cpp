@@ -44,6 +44,9 @@ void SpreadsheetDocument::applyBorders(const CellRange &range, const BorderPlan 
     if (!range.isValid()) {
         return;
     }
+    if (replayOnGroup([=, this] { applyBorders(range, plan, undoText); }, undoText)) {
+        return; // bordered on every grouped sheet (M106)
+    }
     const SheetProtection &protection = m_workbook.sheetAt(m_activeSheet).protection();
     // The shared edge beyond the selection is formatted too: both ranges must be allowed.
     const CellRange reach{{qMax(0, range.topLeft.row - 1), qMax(0, range.topLeft.col - 1)},

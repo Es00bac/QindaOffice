@@ -406,6 +406,42 @@ inline const char kCalcChartFormatSelection[] = "calcChartFormatSelectionAction"
 inline const char kCalcChartResetStyle[] = "calcChartResetStyleAction";
 inline const char kCalcChartDelete[] = "calcChartDeleteAction";
 
+// M106 (D-123): everyday editing — Paste Special and the Paste gallery, the
+// fill handle's AutoFill Options, the Fill menu, Insert / Delete Cells, Go
+// To, the Clear menu, sheet grouping. The gallery's entries are
+// "calcPasteChoice_<id>" (a fresh paste), the Paste Options button's
+// "calcPasteOption_<id>" (the last paste made again that way, a radio group)
+// and AutoFill Options' "calcFillOption_<kind>"; <id> is calc_paste.h's.
+inline const char kCalcPasteSpecial[] = "calcPasteSpecialAction";
+inline const char kCalcPasteChoicePrefix[] = "calcPasteChoice_";
+inline const char kCalcPasteOptionPrefix[] = "calcPasteOption_";
+inline const char kCalcFillOptionPrefix[] = "calcFillOption_";
+inline const char kCalcFillUp[] = "calcFillUpAction";
+inline const char kCalcFillLeft[] = "calcFillLeftAction";
+inline const char kCalcFillAcrossSheets[] = "calcFillAcrossSheetsAction";
+inline const char kCalcFillSeries[] = "calcFillSeriesAction";
+inline const char kCalcFillJustify[] = "calcFillJustifyAction";
+inline const char kCalcEditCustomLists[] = "calcEditCustomListsAction";
+inline const char kCalcInsertCells[] = "calcInsertCellsAction";
+inline const char kCalcDeleteCells[] = "calcDeleteCellsAction";
+inline const char kCalcInsertCopiedCells[] = "calcInsertCopiedCellsAction";
+inline const char kCalcInsertCutCells[] = "calcInsertCutCellsAction";
+inline const char kCalcGoTo[] = "calcGoToAction";
+inline const char kCalcGoToSpecial[] = "calcGoToSpecialAction";
+inline const char kCalcSelectFormulas[] = "calcSelectFormulasAction";
+inline const char kCalcSelectConstants[] = "calcSelectConstantsAction";
+inline const char kCalcSelectNotes[] = "calcSelectNotesAction";
+inline const char kCalcSelectConditionalFormats[] = "calcSelectConditionalFormatsAction";
+inline const char kCalcSelectValidation[] = "calcSelectValidationAction";
+inline const char kCalcSelectionAddMode[] = "calcSelectionAddModeAction";
+inline const char kCalcClearAll[] = "calcClearAllAction";
+inline const char kCalcClearFormats[] = "calcClearFormatsAction";
+inline const char kCalcClearNotes[] = "calcClearNotesAction";
+inline const char kCalcClearHyperlinks[] = "calcClearHyperlinksAction";
+inline const char kCalcRemoveHyperlinks[] = "calcRemoveHyperlinksAction";
+inline const char kCalcUngroupSheets[] = "calcUngroupSheetsAction";
+inline const char kCalcSelectAllSheets[] = "calcSelectAllSheetsAction";
+
 // QindaShow commands.
 inline const char kShowFillColor[] = "showFillColorAction";
 inline const char kShowStrokeColor[] = "showStrokeColorAction";
