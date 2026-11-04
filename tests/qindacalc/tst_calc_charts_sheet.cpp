@@ -94,7 +94,11 @@ private slots:
 
     void selectMoveResizeDeleteWithMouseAndKeys()
     {
-        Scene scene(QSize(1280, 800));
+        // AGENT-NOTE: tall enough that the moved chart's bottom-right handle
+        // and the resize drag below it stay inside the window — with every
+        // Excel-parity tab merged (M104-M114) the ribbon pushes the grid
+        // down, and at 800 px the drag left the window and never resized.
+        Scene scene(QSize(1280, 1000));
         QVERIFY2(scene.ready(), qPrintable(scene.error));
         QVERIFY(QTest::qWaitForWindowExposed(scene.window));
         fillData(scene);

@@ -98,8 +98,6 @@ add_library(calc_io STATIC
     src/xlsx_text.cpp
     src/xlsx_text.h
     src/xlsx_write.cpp
-    src/xlsx_write_floating.cpp
-    src/xlsx_write_floating.h
     src/xlsx_write_book.cpp
     src/xlsx_write_book.h
     src/xlsx_write_charts.cpp

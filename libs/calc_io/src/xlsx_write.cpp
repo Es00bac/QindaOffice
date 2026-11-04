@@ -30,7 +30,6 @@
 #include "xlsx_views.h"
 #include "xlsx_write_book.h"
 #include "xlsx_write_charts.h"
-#include "xlsx_write_floating.h"
 #include "xlsx_write_features.h"
 #include "xlsx_write_rules.h"
 #include "xlsx_whatif.h"
