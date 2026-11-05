@@ -29,7 +29,6 @@ add_library(show_model STATIC
     src/chart_painter.cpp
     src/chart_workbook.cpp
     src/chart_workbook.h
-    src/custom_geometry.cpp
     src/fodp_design.cpp
     src/fodp_extended.cpp
     src/fodp_extended.h
@@ -61,14 +60,12 @@ add_library(show_model STATIC
     src/pptx_read_shapes.cpp
     src/pptx_read_shapes.h
     src/pptx_read_table.cpp
-    src/pptx_read_text.cpp
     src/pptx_read_text.h
     src/pptx_reader.cpp
     src/pptx_reader.h
     src/pptx_resize.cpp
     src/pptx_resize.h
     src/pptx_review.h
-    src/pptx_text_style.cpp
     src/pptx_timing.cpp
     src/pptx_timing.h
     src/pptx_timing_builder.h
@@ -120,11 +117,7 @@ add_library(show_model STATIC
     src/pptx_slides.h
     src/presentation.cpp
     src/presentation.h
-    src/preset_geometry_actions.cpp
-    src/preset_geometry.cpp
     src/preset_geometry.h
-    src/preset_geometry_lines.cpp
-    src/preset_geometry_parts.h
     src/render_parts.h
     src/sections.cpp
     src/sections.h
@@ -150,7 +143,6 @@ add_library(show_model STATIC
     src/table_edit.h
     src/table_edit_look.cpp
     src/table_painter.cpp
-    src/text_painter.cpp
     src/text_painter.h
 )
 
@@ -171,3 +163,6 @@ target_link_libraries(show_model PUBLIC Qt6::Core Qt6::Gui KF6::Archive office_o
 
 qqo_set_strict_warnings(show_model)
 
+
+# D-153: shared DrawingML text/style primitives, without a Calc dependency.
+target_link_libraries(show_model PUBLIC office_drawing)

@@ -10,6 +10,7 @@
 #include "page_layout.h"
 #include "image_geometry.h"
 #include "image_paint.h"
+#include "shape_paint.h"
 #include <QBuffer>
 #include <QImageReader>
 
@@ -277,6 +278,21 @@ CellRange printUsedRange(const Workbook &book, qint32 sheetIndex)
                 take({markers.endRow - (markers.endOffsetY == 0 && markers.endRow > markers.anchorRow ? 1 : 0),
                       markers.endCol - (markers.endOffsetX == 0 && markers.endCol > markers.anchorCol ? 1 : 0)});
             }
+        }
+    }
+    for (const auto &shape : book.shapes) {
+        if (shape.sheet != sheetIndex || shape.hidden || !shape.printable || !shape.isValid()) continue;
+        const auto filtered = sheet.filteredOutRows();
+        const auto themeTree = Ooxml::parseXml(book.source.themeXml);
+        const auto theme = Drawing::IO::parseThemeContext(themeTree.get());
+        const auto bounds = shapePaintBounds(shape, drawingFrame(shape, sheet, {}, filtered), &theme);
+        const QRectF grid(0, 0, imageAxisPosition(sheet, Sheet::kMaxCols, false, filtered),
+                          imageAxisPosition(sheet, Sheet::kMaxRows, true, filtered));
+        DrawingAnchor markers;
+        if (setDrawingFrame(markers, sheet, bounds.intersected(grid), filtered)) {
+            take({markers.anchorRow, markers.anchorCol});
+            take({markers.endRow - (markers.endOffsetY == 0 && markers.endRow > markers.anchorRow ? 1 : 0),
+                  markers.endCol - (markers.endOffsetX == 0 && markers.endCol > markers.anchorCol ? 1 : 0)});
         }
     }
     if (bottom < 0) {

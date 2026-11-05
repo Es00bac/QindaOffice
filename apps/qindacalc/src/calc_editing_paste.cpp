@@ -132,7 +132,7 @@ void CalcEditing::syncPaste(Quick::ActionModel *model)
 {
     const QMimeData *mime = QGuiApplication::clipboard()->mimeData();
     const bool picture = clipboardHasPicture(mime);
-    const bool anything = !picture && mime != nullptr
+    const bool anything = !m_host->m_shapes->selected() && !picture && mime != nullptr
         && (mime->hasText() || mime->hasHtml() || mime->hasFormat(QString::fromLatin1(richCellsMimeType())));
     model->setEnabled(QString::fromLatin1(ActionId::kCalcPasteSpecial), anything);
     for (const PasteChoice &choice : pasteChoices()) {
@@ -166,6 +166,13 @@ QString CalcEditing::pasteWith(const PasteOptions &options)
         if (m_host->m_grid) m_host->m_grid->selectPicture(id);
         emit floatingChanged(); m_host->syncFromCursor();
         return {};
+    }
+    if (m_host->m_shapes->selected()) {
+        if (options != PasteOptions{}) return tr("Cell Paste Special options do not apply to shape text.");
+        const auto *mime = QGuiApplication::clipboard()->mimeData();
+        if (!mime || mime->hasFormat(QString::fromLatin1(richCellsMimeType())) || (mime->hasHtml() && mime->html().contains(QStringLiteral("<table"), Qt::CaseInsensitive)))
+            return tr("Select worksheet cells to paste a cell range.");
+        return m_host->m_shapes->pasteText(mime->text());
     }
     const ClipBlock clip = clipboardBlock();
     if (clip.isEmpty()) {

@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
-// Building blocks of the preset outlines (internal to show_model):
+// Building blocks of the preset outlines (internal to office_ooxml):
 // the shape's box with the formula names of presetShapeDefinitions.xml
 // (l, t, r, b, w, h, hc, vc, ss), adjust values, and the path helpers the
 // preset builders in preset_geometry.cpp and preset_geometry_lines.cpp
 // share.
 
-#include "preset_geometry.h"
+#include "ooxml_geometry.h"
 
 #include <QHash>
 #include <QPolygonF>
@@ -15,7 +15,7 @@
 
 #include <functional>
 
-namespace QindaOffice::Show::Geometry::Presets {
+namespace QindaOffice::Ooxml::Geometry::Presets {
 
 struct Box {
     qreal l, t, r, b, w, h, hc, vc, ss;
@@ -197,4 +197,4 @@ inline QPainterPath arcPath(const QRectF &rect, qreal startDeg, qreal sweepDeg, 
 // the callouts; preset_geometry_lines.cpp.
 void addLinePresets(QHash<QString, Builder> &table);
 
-} // namespace QindaOffice::Show::Geometry::Presets
+} // namespace QindaOffice::Ooxml::Geometry::Presets

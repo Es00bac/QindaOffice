@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+#include "drawing_objects.h"
 // Sheet-list operations and range sorting (structure.h). Split from
 // structure.cpp to keep both files inside the line budget; the two share
 // the same contract — mutate in place, then reindex and recalculate.
@@ -241,6 +242,8 @@ bool removeSheet(Workbook &book, qint32 index)
         images.append(spec);
     }
     book.images = images;
+    book.shapes.removeIf([index](const ShapeSpec &shape) { return shape.sheet == index; });
+    for (auto &shape : book.shapes) if (shape.sheet > index) --shape.sheet;
     // Names scoped to the sheet go with it; later scopes shift down (D-069).
     QList<DefinedName> defined;
     for (DefinedName entry : book.definedNames()) {
@@ -312,7 +315,7 @@ bool moveSheet(Workbook &book, qint32 from, qint32 to)
         charts.append(spec);
     }
     book.charts = charts;
-    for (ImageSpec &spec : book.images) {
+    for (DrawingAnchor &spec : drawingAnchors(book)) {
         spec.sheet = remap(spec.sheet);
     }
     QList<DefinedName> defined = book.definedNames();

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+#include "drawing_objects.h"
 #include "structure_cells.h"
 
 #include "structure_cells_internal.h"
@@ -203,12 +204,12 @@ QString commonRefusal(const Workbook &book, const Map &map, bool pushesOffSheet)
         return QStringLiteral("A chart sheet has no cells.");
     }
     if (pushesOffSheet) {
-        for (const auto &image : book.images) {
+        for (const DrawingAnchor &image : drawingAnchors(book)) {
             if (image.sheet != map.sheet || image.placement == ImageSpec::Placement::Free) continue;
             if (!map.cell({image.anchorRow, image.anchorCol})
                 || (image.placement == ImageSpec::Placement::MoveAndSize && image.endRow >= 0 && image.endCol >= 0
                     && !map.cell({image.endRow, image.endCol})))
-                return QStringLiteral("Cannot shift a picture off of the worksheet.");
+                return QStringLiteral("Cannot shift a drawing off of the worksheet.");
         }
         for (const auto &[packed, cell] : sheet.cells().asKeyValueRange()) {
             const CellAddr addr{qint32(packed & 0xffffffffu), qint32(packed >> 32)};
@@ -401,13 +402,13 @@ QString cellMoveRefusal(const Workbook &book, const CellMove &move, bool sourceI
        || qint64(move.to.col)+move.from.bottomRight.col-move.from.topLeft.col>=Sheet::kMaxCols)
         return QStringLiteral("The cells would run past the end of the worksheet.");
     const auto dest=translatedRange(move.from,move.to.row-move.from.topLeft.row,move.to.col-move.from.topLeft.col);
-    for (const auto &image : book.images) {
+    for (const DrawingAnchor &image : drawingAnchors(book)) {
         if (image.sheet != move.sheet || image.placement != ImageSpec::Placement::MoveAndSize
             || !move.from.contains({image.anchorRow, image.anchorCol}) || image.endRow < 0 || image.endCol < 0) continue;
         const qint64 endRow = qint64(image.endRow) + move.to.row - move.from.topLeft.row;
         const qint64 endCol = qint64(image.endCol) + move.to.col - move.from.topLeft.col;
         if (endRow < 0 || endRow >= Sheet::kMaxRows || endCol < 0 || endCol >= Sheet::kMaxCols)
-            return QStringLiteral("The picture would run past the end of the worksheet.");
+            return QStringLiteral("The drawing would run past the end of the worksheet.");
     }
     const auto hasObjects=[&](qint32 index,const CellRange &area) {
         const auto &sheet=book.sheetAt(index);
@@ -415,7 +416,7 @@ QString cellMoveRefusal(const Workbook &book, const CellMove &move, bool sourceI
             if(area.contains({qint32(it.key() & 0xffffffffu),qint32(it.key() >> 32)})) return true;
         for(const auto &comment:sheet.threadedComments().comments) if(area.contains(comment.cell)) return true;
         for(const auto &chart:book.charts) if(chart.sheet==index && area.contains({chart.anchorRow,chart.anchorCol})) return true;
-        for(const auto &image:book.images) if(image.sheet==index && area.contains({image.anchorRow,image.anchorCol})) return true;
+        for(const DrawingAnchor &image:drawingAnchors(book)) if(image.sheet==index && area.contains({image.anchorRow,image.anchorCol})) return true;
         return false;
     };
     const auto protectedObjects=[&](qint32 sheet,bool interfaceOnly) {

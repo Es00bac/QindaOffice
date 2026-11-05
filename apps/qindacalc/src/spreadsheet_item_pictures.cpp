@@ -3,6 +3,7 @@
 #include "spreadsheet_document.h"
 #include "image_geometry.h"
 #include "image_paint.h"
+#include "calc_drawing_gesture.h"
 #include <QPainter>
 #include <QBuffer>
 #include <QImageReader>
@@ -11,30 +12,13 @@
 #include <numbers>
 
 namespace QindaOffice::Apps::QindaCalc {
-namespace {
-QPointF corner(const QRectF &r, int h)
-{
-    switch (h) {
-    case 0: return r.topLeft(); case 1: return {r.center().x(), r.top()}; case 2: return r.topRight();
-    case 3: return {r.right(), r.center().y()}; case 4: return r.bottomRight();
-    case 5: return {r.center().x(), r.bottom()}; case 6: return r.bottomLeft();
-    case 8: return {r.center().x(), r.top() - 24};
-    default: return {r.left(), r.center().y()};
-    }
-}
-QTransform turn(const QRectF &r, qreal rotation)
-{
-    QTransform transform; transform.translate(r.center().x(), r.center().y()); transform.rotate(rotation);
-    transform.translate(-r.center().x(), -r.center().y()); return transform;
-}
-}
 
 void SpreadsheetItem::selectPicture(const QUuid &requested)
 {
     QUuid id = requested;
     const int index = m_document ? m_document->pictureIndex(id) : -1;
     if (index < 0 || m_document->workbook()->images.at(index).sheet != sheetIndex()) id = {};
-    if (!id.isNull()) selectChart(-1);
+    if (!id.isNull()) { selectChart(-1); selectShape({}); }
     if (m_selectedPicture == id) return;
     m_pictureDrag = {}; m_selectedPicture = id; emit selectedPictureChanged(); update();
 }
@@ -93,7 +77,7 @@ QPointF SpreadsheetItem::pictureHandle(int handle) const
     if (index < 0) return {};
     const auto frame = pictureItemRect(m_selectedPicture);
     const qreal rotation = m_pictureDrag.id == m_selectedPicture ? m_pictureDrag.rotation : m_document->workbook()->images.at(index).rotation;
-    return turn(frame, rotation).map(corner(frame, qBound(0, handle, 8)));
+    return drawingTurn(frame, rotation).map(drawingHandle(frame, qBound(0, handle, 8)));
 }
 
 void SpreadsheetItem::paintImages(QPainter &p)
@@ -114,11 +98,11 @@ void SpreadsheetItem::paintImages(QPainter &p)
             CalcEng::paintImage(p, painted, frame, cached->image);
         }
         if (spec.id != m_selectedPicture) continue;
-        p.save(); p.setWorldTransform(turn(frame, painted.rotation), true);
+        p.save(); p.setWorldTransform(drawingTurn(frame, painted.rotation), true);
         p.setBrush(Qt::NoBrush); p.setPen(QPen(m_cursorColor, 1.5)); p.drawRect(frame);
         p.setBrush(Qt::white); p.setPen(QPen(m_cursorColor, 1));
-        for (int h = 0; h < 8; ++h) { const auto at = corner(frame, h); p.drawRect(QRectF(at - QPointF(3, 3), QSizeF(6, 6))); }
-        p.drawLine(corner(frame, 1), corner(frame, 8)); p.drawEllipse(corner(frame, 8), 4, 4);
+        for (int h = 0; h < 8; ++h) { const auto at = drawingHandle(frame, h); p.drawRect(QRectF(at - QPointF(3, 3), QSizeF(6, 6))); }
+        p.drawLine(drawingHandle(frame, 1), drawingHandle(frame, 8)); p.drawEllipse(drawingHandle(frame, 8), 4, 4);
         p.restore();
     }
 }
@@ -131,16 +115,16 @@ QUuid SpreadsheetItem::pictureHit(const QPointF &pos, int *handle) const
     const int selected = m_document->pictureIndex(m_selectedPicture);
     if (selected >= 0 && images.at(selected).sheet == sheetIndex()) {
         const auto &spec = images.at(selected); const auto frame = pictureGridRect(spec);
-        const auto unturned = turn(frame, spec.rotation).inverted().map(pos);
+        const auto unturned = drawingTurn(frame, spec.rotation).inverted().map(pos);
         for (int h = 0; h < 9; ++h) {
-            const auto delta = unturned - corner(frame, h);
+            const auto delta = unturned - drawingHandle(frame, h);
             if (std::abs(delta.x()) <= 8 && std::abs(delta.y()) <= 8) { *handle = h; return spec.id; }
         }
     }
     for (auto it = images.crbegin(); it != images.crend(); ++it) {
         if (it->sheet != sheetIndex() || it->hidden || !it->isValid()) continue;
         const auto frame = pictureGridRect(*it);
-        if (frame.contains(turn(frame, it->rotation).inverted().map(pos))) return it->id;
+        if (frame.contains(drawingTurn(frame, it->rotation).inverted().map(pos))) return it->id;
     }
     return {};
 }
@@ -166,36 +150,8 @@ bool SpreadsheetItem::pictureMove(const QPointF &pos, Qt::KeyboardModifiers modi
 {
     if (m_pictureDrag.id.isNull()) return false;
     const auto &drag = m_pictureDrag;
-    const auto delta = pos - drag.origin; QRectF frame = drag.original;
-    if (drag.handle == 8) {
-        const QPointF start = drag.origin - frame.center(), end = pos - frame.center();
-        if (std::hypot(end.x(), end.y()) < 1) return true;
-        const qreal angle = (std::atan2(end.y(), end.x()) - std::atan2(start.y(), start.x())) * 180 / std::numbers::pi;
-        qreal rotation = drag.before.rotation + angle;
-        if (modifiers.testFlag(Qt::ShiftModifier)) rotation = std::round(rotation / 15) * 15;
-        m_pictureDrag.rotation = rotation;
-    } else if (drag.handle < 0) frame.translate(delta);
-    else {
-        QTransform inverse; inverse.rotate(-drag.before.rotation);
-        const auto local = inverse.map(delta);
-        const int h = drag.handle;
-        const bool left = h == 0 || h == 6 || h == 7, right = h == 2 || h == 3 || h == 4;
-        const bool top = h == 0 || h == 1 || h == 2, bottom = h == 4 || h == 5 || h == 6;
-        const bool centre = modifiers.testFlag(Qt::ControlModifier);
-        qreal w = qMax(m_zoom, frame.width() + (right ? local.x() : left ? -local.x() : 0) * (centre ? 2 : 1));
-        qreal height = qMax(m_zoom, frame.height() + (bottom ? local.y() : top ? -local.y() : 0) * (centre ? 2 : 1));
-        if (drag.before.lockAspect || modifiers.testFlag(Qt::ShiftModifier)) {
-            const qreal sx = w / frame.width(), sy = height / frame.height();
-            const qreal scale = left || right ? (top || bottom ? (std::abs(sx - 1) >= std::abs(sy - 1) ? sx : sy) : sx) : sy;
-            w = frame.width() * scale; height = frame.height() * scale;
-        }
-        QPointF shift;
-        if (!centre) shift = QPointF(left ? (frame.width() - w) / 2 : right ? (w - frame.width()) / 2 : 0,
-                                     top ? (frame.height() - height) / 2 : bottom ? (height - frame.height()) / 2 : 0);
-        QTransform rotation; rotation.rotate(drag.before.rotation); shift = rotation.map(shift);
-        frame = QRectF(frame.center() + shift - QPointF(w / 2, height / 2), QSizeF(w, height));
-    }
-    m_pictureDrag.live = frame; update(); return true;
+    const auto next = drawingGesture(drag.before, drag.original, drag.origin, pos, drag.handle, modifiers, m_zoom);
+    m_pictureDrag.live = next.frame; m_pictureDrag.rotation = next.rotation; update(); return true;
 }
 
 bool SpreadsheetItem::pictureRelease()

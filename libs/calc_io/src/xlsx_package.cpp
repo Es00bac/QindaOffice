@@ -6,6 +6,8 @@
 #include <QDir>
 #include <QRegularExpression>
 #include <QTemporaryDir>
+#include <QXmlStreamReader>
+#include <QSet>
 
 namespace QindaOffice::Calc::IO {
 
@@ -156,6 +158,43 @@ QString normalizedXlsxPackage(const QString &path, QTemporaryDir &scratch, QStri
         return {};
     }
     return outPath;
+}
+
+QString qxlsxCellPackage(const QString &path, QTemporaryDir &scratch, QString *error)
+{
+    KZip in(path);
+    const auto fail = [&](const QString &why) { if (error) *error = why; return QString(); };
+    if (!in.open(QIODevice::ReadOnly)) return fail(QStringLiteral("Cannot read workbook cells from %1.").arg(path));
+    const auto *entry = in.directory()->entry(QStringLiteral("[Content_Types].xml"));
+    if (!entry || !entry->isFile()) return fail(QStringLiteral("The workbook has no content-type declarations."));
+    QSet<QString> drawings;
+    QXmlStreamReader types(static_cast<const KArchiveFile *>(entry)->data());
+    while (!types.atEnd()) {
+        if (types.readNext() != QXmlStreamReader::StartElement || types.name() != u"Override") continue;
+        if (types.attributes().value(u"ContentType") != u"application/vnd.openxmlformats-officedocument.drawing+xml") continue;
+        auto name = types.attributes().value(u"PartName").toString();
+        if (name.startsWith(QLatin1Char('/'))) name.remove(0, 1);
+        drawings.insert(name.toLower());
+    }
+    if (drawings.isEmpty()) return path;
+    if (!scratch.isValid()) return fail(QStringLiteral("Cannot create the workbook cell-reader view."));
+    const auto output = scratch.filePath(QStringLiteral("cells.xlsx")); KZip out(output);
+    if (!out.open(QIODevice::WriteOnly)) return fail(QStringLiteral("Cannot write the workbook cell-reader view."));
+    out.setCompression(KZip::DeflateCompression);
+    QStringList files; collect(in.directory(), {}, files);
+    for (const auto &file : files) {
+        const auto *part = in.directory()->entry(file);
+        if (!part || !part->isFile()) continue;
+        // AGENT-CONTRACT: readXlsxFile uses this view ONLY for QXlsx. All
+        // native drawings, including unmodelled objects, retain their original
+        // XML/assets through readSheetDrawings and buildCarriedPackage.
+        const auto bytes = drawings.contains(file.toLower())
+            ? QByteArrayLiteral("<?xml version=\"1.0\"?><xdr:wsDr xmlns:xdr=\"http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing\"/>")
+            : static_cast<const KArchiveFile *>(part)->data();
+        if (!out.writeFile(file, bytes)) return fail(QStringLiteral("Cannot write the workbook cell-reader part %1.").arg(file));
+    }
+    if (!out.close()) return fail(QStringLiteral("Cannot finish the workbook cell-reader view."));
+    return output;
 }
 
 } // namespace QindaOffice::Calc::IO

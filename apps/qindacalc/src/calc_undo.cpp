@@ -87,6 +87,7 @@ WorkbookSnapshot takeSnapshot(const CalcEng::Workbook &workbook, qint32 activeSh
     snap.source = workbook.source;
     snap.charts = workbook.charts;
     snap.images = workbook.images;
+    snap.shapes = workbook.shapes;
     snap.protection = workbook.protection;
     snap.pivotCaches = workbook.pivotCaches;
     snap.customViews = workbook.customViews;
@@ -177,6 +178,7 @@ static void restoreSnapshotData(CalcEng::Workbook *workbook, const WorkbookSnaps
     CalcEng::IO::rehydrateSheetBackgrounds(fresh);
     fresh.charts = snapshot.charts;
     fresh.images = snapshot.images;
+    fresh.shapes = snapshot.shapes;
     fresh.protection = snapshot.protection;
     fresh.pivotCaches = snapshot.pivotCaches;
     fresh.customViews = snapshot.customViews;

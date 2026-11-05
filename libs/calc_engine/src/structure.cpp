@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+#include "drawing_objects.h"
 #include "structure.h"
 
 #include "chart_data.h"
@@ -258,13 +259,13 @@ void rewriteCharts(Workbook &book, const StructureEdit &edit)
     book.charts = kept;
 }
 
-// Picture placement determines which markers follow the grid. A removed
-// marker lands on the first surviving line; absolute pictures stay put.
+// Drawing placement determines which markers follow the grid. A removed
+// marker lands on the first surviving line; absolute objects stay put.
 void rewriteImages(Workbook &book, const StructureEdit &edit)
 {
     const Band band = bandOf(edit);
     const bool rows = editsRows(edit);
-    for (ImageSpec &spec : book.images) {
+    for (DrawingAnchor &spec : drawingAnchors(book)) {
         if (spec.sheet != edit.sheet || spec.placement == ImageSpec::Placement::Free) {
             continue;
         }

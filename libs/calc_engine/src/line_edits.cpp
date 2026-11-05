@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+#include "drawing_objects.h"
 #include "line_edits.h"
 #include "structure_internal.h"
 #include "workbook.h"
@@ -28,7 +29,7 @@ qint32 StructureMath::lastOccupiedLine(const Workbook &book, qint32 sheet, bool 
     for (const auto &chart : book.charts)
         if (chart.sheet == sheet)
             last = qMax(last, rows ? chart.anchorRow : chart.anchorCol);
-    for (const auto &image : book.images)
+    for (const DrawingAnchor &image : drawingAnchors(book))
         if (image.sheet == sheet && image.placement != ImageSpec::Placement::Free) {
             last = qMax(last, rows ? image.anchorRow : image.anchorCol);
             if (image.placement == ImageSpec::Placement::MoveAndSize)

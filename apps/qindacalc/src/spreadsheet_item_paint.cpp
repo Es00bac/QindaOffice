@@ -117,6 +117,7 @@ void SpreadsheetItem::paintGrid(QPainter &p)
             paintPivotPlaceholders(p); // an empty PivotTable (M74)
             paintImages(p);
             paintCharts(p); // M105 (D-122)
+            paintShapes(p);
             paintPageBreaks(p);     // Page Break Preview (M78)
             paintInvalidCircles(p); // Circle Invalid Data (M78)
             paintAuditOverlay(p, paneBands(rowPane, true), paneBands(colPane, false)); // indicators and arrows (M104)
@@ -124,7 +125,7 @@ void SpreadsheetItem::paintGrid(QPainter &p)
             // Cursor outline last, in GRID coordinates (see the file comment).
             p.setPen(QPen(m_cursorColor, 2));
             p.setBrush(Qt::NoBrush);
-            if (m_selectedPicture.isNull()) {
+            if (m_selectedPicture.isNull() && m_selectedShape.isNull()) {
                 p.drawRect(cellRect(m_cursor));
                 paintSelectionFrame(p);
             } // M106: the frame, the fill handle, the drag preview

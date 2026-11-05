@@ -40,7 +40,9 @@ add_library(calc_engine STATIC
     src/hyperlink.cpp
     src/hyperlink.h
     src/image_spec.cpp
-    src/drawing_anchor.h src/drawing_geometry.h
+    src/drawing_anchor.h src/drawing_objects.h src/drawing_geometry.h
+    src/shape_spec.h src/shape_spec.cpp
+    src/shape_paint.h src/shape_paint.cpp
     src/image_spec.h
     src/image_geometry.h src/image_geometry.cpp
     src/image_paint.h src/image_paint.cpp
@@ -278,7 +280,7 @@ target_include_directories(calc_engine
 )
 
 # M105 (D-122): a chart is its DrawingML tree (office_chart over office_ooxml).
-target_link_libraries(calc_engine PUBLIC Qt6::Core office_chart)
+target_link_libraries(calc_engine PUBLIC Qt6::Core office_chart office_drawing)
 
 # M101 (D-117): the statistical functions Excel has that QindaCalc lacked
 # (distributions and inverses, tests, regression, forecasting).

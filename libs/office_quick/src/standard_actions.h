@@ -479,7 +479,12 @@ inline const char kCalcChartFormatSelection[] = "calcChartFormatSelectionAction"
 inline const char kCalcChartResetStyle[] = "calcChartResetStyleAction";
 inline const char kCalcChartDelete[] = "calcChartDeleteAction";
 
-// M109: floating-picture tools (D-151).
+// M109: native shape tools (D-153) and floating-picture tools (D-151).
+inline const char kCalcInsertShape[] = "calcInsertShapeAction";
+inline const char kCalcInsertTextBox[] = "calcInsertTextBoxAction";
+inline const char kCalcShapeFormat[] = "calcShapeFormatAction";
+inline const char kCalcShapeEditText[] = "calcShapeEditTextAction";
+inline const char kCalcShapeDelete[] = "calcShapeDeleteAction";
 inline const char kCalcPictureFormat[] = "calcPictureFormatAction";
 inline const char kCalcPictureRotateLeft[] = "calcPictureRotateLeftAction";
 inline const char kCalcPictureRotateRight[] = "calcPictureRotateRightAction";

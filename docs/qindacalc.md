@@ -1905,6 +1905,23 @@ refused. Cell-specific Paste Special choices do not apply to pictures.
 Cell-range Paste Picture and Linked Picture are separate features and remain
 open. See [D-152](decisions.md#d-152-transfer-editable-pictures-without-carrying-unrelated-workbook-data).
 
+### Native shapes and text boxes (M109 in progress, D-153)
+
+Insert Shape and Text Box create editable DrawingML objects. Select an object
+to move, resize, rotate, nudge or delete it; double-click or choose Edit Shape
+Text to edit its rich text in place. The draft keeps its own Undo/Redo, commits
+as one workbook edit and is committed before Save. Native run formatting and
+theme references survive text changes. Format Shape provides geometry, fill,
+outline/arrows, text layout, placement, locking, printing and alt text.
+
+Shapes follow sheet/cell structural edits, duplicate with fresh identities,
+participate in recovery and accessibility, and render through the shared
+DrawingML renderer for the grid and PDF. Native connector IDs follow retained
+target identities across saves. See [native drawings](drawings.md) for the
+storage/transaction contracts and remaining features. Shape clipboard,
+multi-selection/arrange, complete presets/effects, WordArt/SmartArt and the
+other M109 tools are still open.
+
 ## Worksheet views and status statistics (M113, D-130)
 
 The View ribbon’s Worksheet Display group offers Gridlines, Headings, Formula Bar and Zero Values. The first,

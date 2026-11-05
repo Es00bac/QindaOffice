@@ -8,6 +8,7 @@
 // footers around them.
 
 #include "calc_print.h"
+#include "calc_drawing_theme.h"
 
 #include "calc_print_internal.h"
 #include "spreadsheet_document.h"
@@ -236,6 +237,7 @@ void paintPage(const Canvas &canvas, const PrintContext &ctx, const PrintLayout 
                    segments(cols, xs, titleColCount, page.titleCols, false, area));
     paintPagePictures(canvas, ctx, rows, cols, ys, xs, titleRowCount, titleColCount);
     paintPageCharts(canvas, ctx, page, rows, cols, ys, xs, titleRowCount, titleColCount);
+    paintPageShapes(canvas, ctx, rows, cols, ys, xs, titleRowCount, titleColCount);
     if (setup.cellComments == 2) paintDisplayedNotes(canvas, ctx, rows, cols, xs, ys, assets);
     p.restore();
 }
@@ -280,7 +282,9 @@ Quick::PrintRenderCallback sheetPrintRender(const SpreadsheetDocument *document,
         // Device coordinates start at the printable area; the layout's at
         // the paper's corner.
         canvas.origin = -printer->pageRect(QPrinter::DevicePixel).topLeft();
+        const auto theme = book.shapes.isEmpty() ? Drawing::IO::ThemeContext{} : drawingTheme(book.source);
         PrintContext ctx;
+        ctx.drawingTheme = &theme;
         ctx.book = &book;
         ctx.sheet = sheet;
         ctx.setup = &setup;

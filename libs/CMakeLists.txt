@@ -15,6 +15,7 @@ add_subdirectory(calc_io)
 add_subdirectory(office_core)
 # Office Open XML foundation (M60, D-068): packages, XML, themes.
 add_subdirectory(office_ooxml)
+add_subdirectory(office_drawing)
 # Word documents natively (M60, D-068).
 add_subdirectory(office_docx)
 # Office equations: OMML model, OpenType MATH layout, linear formats (M92, D-100).

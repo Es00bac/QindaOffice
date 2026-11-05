@@ -11,6 +11,7 @@
 #include "calc_recovery_values.h"
 #include "calc_recovery_formulas.h"
 #include "calc_recovery_charts.h"
+#include "calc_recovery_drawings.h"
 #include "calc_recovery_pivots.h"
 #include "calc_recovery_rules.h"
 #include "calc_recovery_views.h"
@@ -27,93 +28,6 @@ namespace CalcEng = QindaOffice::Calc;
 namespace QindaOffice::Apps::QindaCalc {
 
 namespace {
-
-// Pictures carry their encoded bytes base64'd. A crash payload is written
-// on a timer, so this is the one place the bytes are copied per save — the
-// alternative (a side-car directory) would leave the payload incomplete,
-// and a recovery file that cannot restore what was on screen is worse than
-// a larger one.
-QJsonObject imageToJson(const CalcEng::ImageSpec &image)
-{
-    return QJsonObject{
-        {QStringLiteral("bytes"), QString::fromLatin1(image.bytes->toBase64())},
-        {QStringLiteral("format"), image.format},
-        {QStringLiteral("sheet"), image.sheet},
-        {QStringLiteral("row"), image.anchorRow},
-        {QStringLiteral("col"), image.anchorCol},
-        {QStringLiteral("w"), image.widthPx},
-        {QStringLiteral("h"), image.heightPx},
-        {QStringLiteral("info"), CalcEng::drawingInfoToJson(image.info)},
-        {QStringLiteral("sourceSheet"), image.sourceSheet},
-        {QStringLiteral("sourceObject"), image.sourceObject},
-        {QStringLiteral("offsetX"), image.offsetX},
-        {QStringLiteral("offsetY"), image.offsetY},
-        {QStringLiteral("endOffsetX"), image.endOffsetX},
-        {QStringLiteral("endOffsetY"), image.endOffsetY},
-        {QStringLiteral("absoluteX"), image.absoluteX},
-        {QStringLiteral("absoluteY"), image.absoluteY},
-        {QStringLiteral("rotation"), image.rotation},
-        {QStringLiteral("cropLeft"), image.cropLeft},
-        {QStringLiteral("cropTop"), image.cropTop},
-        {QStringLiteral("cropRight"), image.cropRight},
-        {QStringLiteral("cropBottom"), image.cropBottom},
-        {QStringLiteral("endRow"), image.endRow},
-        {QStringLiteral("endCol"), image.endCol},
-        {QStringLiteral("flipH"), image.flipH},
-        {QStringLiteral("flipV"), image.flipV},
-        {QStringLiteral("lockAspect"), image.lockAspect},
-        {QStringLiteral("locked"), image.locked},
-        {QStringLiteral("printable"), image.printable},
-        {QStringLiteral("hidden"), image.hidden},
-        {QStringLiteral("id"), image.id.toString()},
-        {QStringLiteral("placement"), int(image.placement)},
-        {QStringLiteral("sourceFrame"), QJsonArray{image.sourceFrame.x(), image.sourceFrame.y(), image.sourceFrame.width(), image.sourceFrame.height()}},
-
-    };
-}
-
-CalcEng::ImageSpec imageFromJson(const QJsonObject &object)
-{
-    CalcEng::ImageSpec image;
-    image.bytes = QSharedPointer<const QByteArray>::create(QByteArray::fromBase64(
-        object.value(QStringLiteral("bytes")).toString().toLatin1()));
-    image.format = object.value(QStringLiteral("format")).toString(QStringLiteral("png"));
-    image.sheet = object.value(QStringLiteral("sheet")).toInt(0);
-    image.anchorRow = object.value(QStringLiteral("row")).toInt(0);
-    image.anchorCol = object.value(QStringLiteral("col")).toInt(0);
-    image.widthPx = object.value(QStringLiteral("w")).toDouble();
-    image.heightPx = object.value(QStringLiteral("h")).toDouble();
-    image.info = CalcEng::drawingInfoFromJson(object.value(QStringLiteral("info")).toObject());
-    image.sourceSheet = object.value(QStringLiteral("sourceSheet")).toString();
-    image.sourceObject = object.value(QStringLiteral("sourceObject")).toInt(-1);
-    image.offsetX = object.value(QStringLiteral("offsetX")).toDouble();
-    image.offsetY = object.value(QStringLiteral("offsetY")).toDouble();
-    image.endOffsetX = object.value(QStringLiteral("endOffsetX")).toDouble();
-    image.endOffsetY = object.value(QStringLiteral("endOffsetY")).toDouble();
-    image.absoluteX = object.value(QStringLiteral("absoluteX")).toDouble();
-    image.absoluteY = object.value(QStringLiteral("absoluteY")).toDouble();
-    image.rotation = object.value(QStringLiteral("rotation")).toDouble();
-    image.cropLeft = object.value(QStringLiteral("cropLeft")).toDouble();
-    image.cropTop = object.value(QStringLiteral("cropTop")).toDouble();
-    image.cropRight = object.value(QStringLiteral("cropRight")).toDouble();
-    image.cropBottom = object.value(QStringLiteral("cropBottom")).toDouble();
-    image.endRow = object.value(QStringLiteral("endRow")).toInt(-1);
-    image.endCol = object.value(QStringLiteral("endCol")).toInt(-1);
-    image.flipH = object.value(QStringLiteral("flipH")).toBool(false);
-    image.flipV = object.value(QStringLiteral("flipV")).toBool(false);
-    image.lockAspect = object.value(QStringLiteral("lockAspect")).toBool(true);
-    image.locked = object.value(QStringLiteral("locked")).toBool(true);
-    image.printable = object.value(QStringLiteral("printable")).toBool(true);
-    image.hidden = object.value(QStringLiteral("hidden")).toBool(false);
-    const QUuid id(object.value(QStringLiteral("id")).toString());
-    if (!id.isNull()) image.id = id;
-    const int placement = object.value(QStringLiteral("placement")).toInt();
-    if (placement >= 0 && placement <= 2) image.placement = CalcEng::ImageSpec::Placement(placement);
-    const auto frame = object.value(QStringLiteral("sourceFrame")).toArray();
-    if (frame.size() == 4) image.sourceFrame = QRectF(frame.at(0).toDouble(), frame.at(1).toDouble(), frame.at(2).toDouble(), frame.at(3).toDouble());
-    return image;
-}
-
 
 // --- Cells ------------------------------------------------------------
 QJsonObject cellToJson(quint64 key, const CalcEng::Cell &cell)
@@ -213,6 +127,9 @@ QByteArray snapshotToJson(const WorkbookSnapshot &snapshot)
         }
     }
     root.insert(QStringLiteral("images"), images);
+    QJsonArray shapes;
+    for (const auto &shape : snapshot.shapes) if (shape.isValid()) shapes.append(shapeToJson(shape));
+    root.insert(QStringLiteral("shapes"), shapes);
 
     QJsonArray sheets;
     for (const SheetSnapshot &sheet : snapshot.sheets) {
@@ -372,6 +289,14 @@ bool snapshotFromJson(const QByteArray &json, WorkbookSnapshot *out, QString *er
         if (image.isValid()) {
             snapshot.images.append(image);
         }
+    }
+    QSet<QUuid> drawingIdentities;
+    for (const auto &image : snapshot.images) drawingIdentities.insert(image.id);
+    for (const auto &entry : root.value(QStringLiteral("shapes")).toArray()) {
+        const auto shape = shapeFromJson(entry.toObject());
+        if (!shape || shape->sheet < 0 || shape->sheet >= sheetArray.size() || drawingIdentities.contains(shape->id))
+            return fail(QStringLiteral("recovery payload contains an invalid drawing"));
+        snapshot.shapes.append(*shape); drawingIdentities.insert(shape->id);
     }
     QSet<QUuid> sheetIdentities;
     for (const QJsonValue &value : sheetArray) {

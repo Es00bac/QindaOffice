@@ -9,6 +9,8 @@
 #include "xlsx_post_book.h"
 #include "xlsx_post_cells.h"
 #include "xlsx_post_images.h"
+#include "xlsx_drawing_ids.h"
+#include "xlsx_shapes.h"
 #include "xlsx_strings_write.h"
 #include "xlsx_styles_write.h"
 #include "xlsx_post_m78.h"
@@ -83,16 +85,6 @@ bool insertBeforeFirst(QByteArray *xml, const QStringList &candidates, const QBy
 }
 
 // The largest id="N" attribute value in a drawing part (+1 for the next one).
-int nextShapeId(const QByteArray &drawingXml)
-{
-    int maxId = 0;
-    static const QRegularExpression idAttr(QStringLiteral("id=\"(\\d+)\""));
-    auto it = idAttr.globalMatch(QString::fromUtf8(drawingXml));
-    while (it.hasNext()) {
-        maxId = qMax(maxId, it.next().captured(1).toInt());
-    }
-    return maxId + 1;
-}
 
 } // namespace
 
@@ -322,6 +314,7 @@ bool applyPatchManifest(QByteArray *package, const PatchManifest &manifest, QStr
     }
 
     QList<QPair<QString, QString>> chartSources; // newly generated chart -> original asset owner
+    DrawingIds drawingIds(manifest);
     for (const PatchManifest::ChartPatch &patch : manifest.charts) {
         if (!patch.generate) {
             // QXlsx wrote the chart but cannot say "stacked" (its grouping
@@ -377,7 +370,7 @@ bool applyPatchManifest(QByteArray *package, const PatchManifest &manifest, QStr
         parts.insert(drawingRelsPath, drawingRelsXml);
 
         QByteArray &drawingXml = parts[drawingPart];
-        const QByteArray frame = graphicFrameAnchorXml(chartRid, nextShapeId(drawingXml),
+        const QByteArray frame = graphicFrameAnchorXml(chartRid, int(drawingIds.take(patch.sheetPart, drawingXml)),
                                                        patch.spec.anchorCol, patch.spec.anchorRow,
                                                        patch.toCol, patch.toRow, patch.fromColOff, patch.fromRowOff,
                                                        patch.toColOff, patch.toRowOff, patch.spec.info, extended);
@@ -395,12 +388,13 @@ bool applyPatchManifest(QByteArray *package, const PatchManifest &manifest, QStr
             ++mediaCount;
         }
     }
-    if (!applyImagePatches(&parts, manifest.images, &drawingPartCount, &mediaCount, error)) {
+    if (!applyImagePatches(&parts, manifest.images, drawingIds, &drawingPartCount, &mediaCount, error)) {
         return false;
     }
 
     for (const auto &sheet : manifest.sheets)
         if (!writeSheetBackground(&parts, sheet.sheetPart, sheet.background, error)) return false;
+    if (!applyShapePatches(&parts, manifest.shapes, drawingIds, &drawingPartCount, &mediaCount, error)) return false;
 
     // M74 (D-083): PivotTables written from the model, before the carry
     // stage copies the source's untouched ones and merges their caches.
@@ -413,6 +407,7 @@ bool applyPatchManifest(QByteArray *package, const PatchManifest &manifest, QStr
         return false;
     }
     if (!applyThemeResources(&parts, manifest, error)) return false;
+    drawingIds.restoreOrder(&parts, manifest);
     if (!applyThreadedComments(&parts, manifest, error)) return false;
     // M114 (D-131): a VBA project whose code changed, written from the model
     // (the carry stage left the source's behind).

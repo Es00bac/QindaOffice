@@ -319,7 +319,8 @@ QtObject {
                 { action: "calcTableTotalRowAction", iconName: "sigma" }] },
             { id: "charts", label: qsTr("Charts"), items: [{ action: "insertChartAction", size: "large" }] },
             { id: "illustrations", label: qsTr("Illustrations"), items: [
-                { action: "insertImageAction", size: "large", iconName: "image" }] },
+                { action: "insertImageAction", size: "large", iconName: "image" },
+                { action: "calcInsertShapeAction", size: "large" }, { action: "calcInsertTextBoxAction", size: "large" }] },
             // M90 (D-098): Excel's Sparklines group.
             { id: "sparklines", label: qsTr("Sparklines"), items: [
                 { action: "calcInsertSparklineLineAction", label: qsTr("Line") },
@@ -616,6 +617,11 @@ QtObject {
                 [{ id: "chartHeight", component: chartHeightSlot }],
                 [{ id: "chartWidth", component: chartWidthSlot }]] },
             { id: "chartObject", label: qsTr("Chart"), items: [{ action: "calcChartDeleteAction", size: "large" }] }
+        ] },
+        { id: "shapeFormat", label: qsTr("Shape Format"), keyTip: "JS", contextId: "shape", groups: [
+            { id: "shapeProperties", label: qsTr("Shape"), items: [{ action: "calcShapeFormatAction", size: "large" }] },
+            { id: "shapeText", label: qsTr("Text"), items: [{ action: "calcShapeEditTextAction", size: "large" }] },
+            { id: "shapeObject", label: qsTr("Object"), items: [{ action: "calcShapeDeleteAction", size: "large" }] }
         ] },
         { id: "pictureFormat", label: qsTr("Picture Format"), keyTip: "JP", contextId: "picture", groups: [
             { id: "pictureProperties", label: qsTr("Picture"), items: [{ action: "calcPictureFormatAction", size: "large" }] },

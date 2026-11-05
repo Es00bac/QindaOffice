@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-#include "pptx_read_text.h"
+#include "drawing_text_read.h"
 
-namespace QindaOffice::Show::Pptx {
+namespace QindaOffice::Drawing::IO {
 
 namespace {
 
@@ -146,4 +146,4 @@ QList<TextParagraph> readTextBody(const PartContext &ctx, const Ooxml::XmlElemen
     return paragraphs;
 }
 
-} // namespace QindaOffice::Show::Pptx
+} // namespace QindaOffice::Drawing::IO

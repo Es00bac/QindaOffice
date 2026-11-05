@@ -195,6 +195,8 @@ QString CalcAccessibility::goTo()
         const auto at = item.object ? item.object->cell : item.issue ? item.issue->range.topLeft : CellAddr{};
         if (at.isValid() && !book.sheetAt(item.sheet).isChartSheet()) grid->setCursorCell(at);
         if (item.object && item.object->kind == IO::InventoryObject::Kind::Chart && item.object->modelIndex >= 0) grid->selectChart(item.object->modelIndex);
+        if (item.object && item.object->kind == IO::InventoryObject::Kind::Image && item.object->modelIndex >= 0) grid->selectPicture(book.images.at(item.object->modelIndex).id);
+        if (item.object && item.object->kind == IO::InventoryObject::Kind::Shape && item.object->modelIndex >= 0) grid->selectShape(book.shapes.at(item.object->modelIndex).id);
     }
     return {};
 }

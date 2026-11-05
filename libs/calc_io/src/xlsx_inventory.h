@@ -25,7 +25,7 @@ struct InventoryObject {
     QList<int> sourcePath;
     int sourceObject = -1;
     QString parentKey; // grouped children are separate inspection items, not top-level objects
-    int modelIndex = -1; // chart/image list index, or -1 for an opaque object
+    int modelIndex = -1; // chart/image/shape list index, or -1 for an opaque object
 };
 struct SheetInventory {
     bool chartSheet = false;

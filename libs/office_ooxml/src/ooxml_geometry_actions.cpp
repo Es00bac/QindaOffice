@@ -2,10 +2,10 @@
 // Action-button outlines are document geometry, shared by screen, print and
 // export. Keep their DrawingML preset names; a fallback rectangle would erase
 // the navigation symbol visually even though the saved action still worked.
-#include "preset_geometry_parts.h"
+#include "ooxml_geometry_p.h"
 #include <QTransform>
 
-namespace QindaOffice::Show::Geometry::Presets {
+namespace QindaOffice::Ooxml::Geometry::Presets {
 Outline actionButtonOutline(const QString &name, const QRectF &rect)
 {
     QPainterPath symbol;
@@ -71,4 +71,4 @@ Outline actionButtonOutline(const QString &name, const QRectF &rect)
     stroke.addPath(transform.map(symbol));
     return {border, stroke};
 }
-} // namespace QindaOffice::Show::Geometry::Presets
+} // namespace QindaOffice::Ooxml::Geometry::Presets

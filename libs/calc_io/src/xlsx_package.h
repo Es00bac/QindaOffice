@@ -24,6 +24,12 @@ namespace QindaOffice::Calc::IO {
 [[nodiscard]] QString normalizedXlsxPackage(const QString &path, QTemporaryDir &scratch,
                                             QString *error = nullptr);
 
+// QXlsx only supplies cells. Its incomplete drawing parser can assert on
+// valid connector transforms; give it empty drawing parts in a private view.
+// Native readers and carry MUST keep reading the original normalized path.
+[[nodiscard]] QString qxlsxCellPackage(const QString &path, QTemporaryDir &scratch,
+                                      QString *error = nullptr);
+
 // A relationship Target made relative to the directory of its source part
 // ("xl/worksheets" + "/xl/drawings/drawing1.xml" → "../drawings/drawing1.xml").
 // Relative and external targets come back unchanged.

@@ -277,6 +277,13 @@ struct PatchManifest {
     };
     QList<ImagePatch> images;
 
+    struct ShapePatch {
+        QString sheetPart;
+        ShapeSpec spec;
+        QRectF frame;
+    };
+    QList<ShapePatch> shapes;
+
     // ---- M114 (D-131): macros (xlsx_vba.h) ----
     // xl/vbaProject.bin written from the model because its code changed;
     // empty: the source's project is carried as read (or there is none).

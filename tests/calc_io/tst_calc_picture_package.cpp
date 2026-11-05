@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "picture_package.h"
+#include "xlsx_theme.h"
 #include "xlsx_bridge.h"
 #include "image_geometry.h"
 #include "picture_fixture.h"
@@ -52,6 +53,44 @@ private slots:
         QVERIFY(setImageFrame(prepared->image, target.sheetAt(0), QRectF(100, 100, 200, 100)));
         target.source = prepared->source; target.images.append(prepared->image);
         QVERIFY2(IO::writeXlsxFile(target, path, &error), qPrintable(error)); QQO_VERIFY_XLSX_SCHEMA(path);
+    }
+
+    void explicitThemeOwnerOverridesOldDrawingResources()
+    {
+        auto source = fixture();
+        const QString a = QString::fromUtf16(Ooxml::Ns::A), r = QString::fromUtf16(Ooxml::Ns::R);
+        const QString xdr = QStringLiteral("http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing");
+        auto tree = Ooxml::parseXml(source.parts[0].data); auto *pic = tree->children.first().element->child(xdr, u"pic");
+        auto *shape = pic->child(xdr, u"spPr");
+        for (const auto name : {u"solidFill", u"noFill", u"blipFill"}) shape->removeChildren(a, name);
+        auto &style = pic->appendElement(xdr, QStringLiteral("style"));
+        for (const auto name : {u"lnRef", u"fillRef", u"effectRef"})
+            style.appendElement(a, QString::fromUtf16(name)).setAttribute({}, QStringLiteral("idx"), QStringView(name) == u"fillRef" ? QStringLiteral("1") : QStringLiteral("0"))
+                .appendElement(a, QStringLiteral("schemeClr")).setAttribute({}, QStringLiteral("val"), QStringLiteral("accent1"));
+        style.appendElement(a, QStringLiteral("fontRef")).setAttribute({}, QStringLiteral("idx"), QStringLiteral("minor"))
+            .appendElement(a, QStringLiteral("schemeClr")).setAttribute({}, QStringLiteral("val"), QStringLiteral("dk1"));
+        source.parts[0].data = Ooxml::serializeDocument(*tree);
+        QTemporaryDir dir; const auto path = dir.filePath(QStringLiteral("picture.xlsx"));
+        QFile file(path); QVERIFY(file.open(QIODevice::WriteOnly)); file.write(source.build()); file.close();
+        Workbook book; QString error; QVERIFY2(IO::readXlsxFile(path, &book, &error), qPrintable(error));
+        const auto theme = Ooxml::parseXml(IO::defaultThemeXml());
+        auto *fills = theme->child(a, u"themeElements")->child(a, u"fmtScheme")->child(a, u"fillStyleLst");
+        auto fill = std::make_shared<Ooxml::XmlElement>(a, QStringLiteral("blipFill"));
+        fill->appendElement(a, QStringLiteral("blip")).setAttribute(r, QStringLiteral("embed"), QStringLiteral("photo"));
+        fill->appendElement(a, QStringLiteral("stretch")).appendElement(a, QStringLiteral("fillRect"));
+        fills->children[0].element = fill;
+        Ooxml::PackageWriter resources; const auto part = QStringLiteral("theme.xml");
+        resources.addXmlPart(part, *theme, QStringLiteral("application/vnd.openxmlformats-officedocument.theme+xml"));
+        const auto changed = picture(Qt::red); resources.addPart(QStringLiteral("texture.png"), changed, QStringLiteral("image/png"));
+        resources.addRelationshipWithId(part, QStringLiteral("photo"), officeRel("image"), QStringLiteral("texture.png"));
+        const auto package = Ooxml::Package::fromEntries(resources.entries()); QVERIFY(package);
+        QVERIFY2(IO::setDocumentTheme(book, Ooxml::serializeDocument(*theme), {package, part}, &error), qPrintable(error));
+        const auto bytes = IO::picturePackage(book, book.images.first(), &error); QVERIFY2(!bytes.isEmpty(), qPrintable(error));
+        const auto result = Ooxml::Package::fromData(bytes); QVERIFY(result);
+        const auto root = result->xml(QStringLiteral("picture.xml"));
+        const auto *paint = root->child(xdr, u"pic")->child(xdr, u"spPr")->child(a, u"blipFill"); QVERIFY(paint);
+        const auto relation = result->relationship(QStringLiteral("picture.xml"), paint->child(a, u"blip")->attribute(r, u"embed")); QVERIFY(relation);
+        QCOMPARE(result->data(result->targetPart(QStringLiteral("picture.xml"), *relation)), changed);
     }
 
     void selectedPictureOnlySurvivesAnotherWorkbook()

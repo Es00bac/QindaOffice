@@ -61,6 +61,13 @@ QQuickRootItem#CalcWindow
             ScrollBar#gridSplitVScroll [hidden]
             ScrollBar#gridVScroll
             SpreadsheetItem#calcGrid
+              ShapeTextEditor#shapeEditorLayer [hidden]
+                Notice#shapeTextProblem [hidden]
+                  IconButton#noticeDismiss [hidden]
+                  Label#noticeText [hidden]
+                  Label#noticeTitle [hidden]
+                  QQuickRectangle#boxFocusRing [hidden]
+                QQuickTextEdit#calcShapeTextEditor [hidden]
               TextField#cellEditor [hidden]
                 IconButton#fieldClear [hidden]
           QQuickItem#dockPanelContent_assistant [hidden]

@@ -28,7 +28,7 @@ foreach(name IN ITEMS tst_calc_window tst_calc_sample tst_calc_ui tst_calc_rules
                       tst_calc_formulas_audit_ui tst_calc_formulas_errors_ui tst_calc_formulas_calc_ui
                       tst_calc_format_dialog_ui tst_calc_styles_ui tst_calc_table_styles_ui
                       tst_calc_format_number_ui tst_calc_data_ui tst_calc_analysis_ui tst_calc_review_ui tst_calc_spelling_ui
-                      tst_calc_statistics_ui tst_calc_accessibility_ui tst_calc_accessibility_scan tst_calc_protected_ranges_ui tst_calc_range_permissions_ui tst_calc_sheet_protection_ui tst_calc_vba_areas_ui tst_calc_group_transactions tst_calc_group_transfers tst_calc_block_transactions tst_calc_group_formats tst_calc_painter_transactions tst_calc_pictures_ui tst_calc_picture_edit_ui tst_calc_picture_clipboard)
+                      tst_calc_statistics_ui tst_calc_accessibility_ui tst_calc_accessibility_scan tst_calc_protected_ranges_ui tst_calc_range_permissions_ui tst_calc_sheet_protection_ui tst_calc_vba_areas_ui tst_calc_group_transactions tst_calc_group_transfers tst_calc_block_transactions tst_calc_group_formats tst_calc_painter_transactions tst_calc_pictures_ui tst_calc_picture_edit_ui tst_calc_picture_clipboard tst_calc_shapes tst_calc_shape_edit_ui)
     add_executable(${name} ${name}.cpp calc_test_support.h calc_m78_support.h calc_format_support.h
                    calc_formulas_support.h)
     target_link_libraries(${name} PRIVATE qindacalc_app qindacalc_appplugin Qt6::Test)
@@ -127,3 +127,6 @@ target_link_libraries(tst_calc_picture_clipboard PRIVATE office_ooxml KF6::Archi
 target_link_libraries(tst_calc_display_ui PRIVATE office_ooxml KF6::Archive)
 
 target_link_libraries(tst_calc_workbook_ui PRIVATE office_ooxml KF6::Archive)
+# D-153 native shapes: XML inspection and schema-validated saves.
+target_link_libraries(tst_calc_shapes PRIVATE office_ooxml KF6::Archive)
+target_link_libraries(tst_calc_shape_edit_ui PRIVATE office_ooxml KF6::Archive)

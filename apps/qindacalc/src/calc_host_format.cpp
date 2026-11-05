@@ -135,6 +135,7 @@ QVariantList CalcHost::numberFormats() const
 
 QString CalcHost::cellFontFamily() const
 {
+    if (m_shapes && m_shapes->selected()) return (m_shapes->textEditing() ? m_shapes->textStyle() : m_shapes->state()).value(QStringLiteral("fontFamily")).toString();
     const CellStyle *style = m_document->workbook()->style(sheet().styleIdAt(cursor()));
     if (style != nullptr && !style->fontFamily.isEmpty()) {
         return style->fontFamily;
@@ -144,6 +145,7 @@ QString CalcHost::cellFontFamily() const
 
 QString CalcHost::cellFontSize() const
 {
+    if (m_shapes && m_shapes->selected()) return QString::number((m_shapes->textEditing() ? m_shapes->textStyle() : m_shapes->state()).value(QStringLiteral("fontSize")).toDouble());
     // AGENT-GUARD: show the size the cell is actually rendered at, never
     // an empty combo. A cell with no explicit style still has a size — the
     // grid's own font.
@@ -181,6 +183,7 @@ int CalcHost::cellNumberFormatIndex() const
 
 void CalcHost::applyPatch(const StylePatch &patch, const QString &undoText)
 {
+    if (m_shapes && m_shapes->applyCellPatch(patch)) return;
     // Every area of the selection (M106), whole rows / columns formatting their defaults (M107).
     m_document->restyleAreas(m_editing->areas(), patch, undoText, m_formatCells->lineKind());
     refreshGrid();
@@ -202,7 +205,7 @@ void CalcHost::applyFontSize(const QString &text)
 {
     bool ok = false;
     const qreal size = text.trimmed().toDouble(&ok);
-    if (!ok || size <= 0 || size > 400) {
+    if (!ok || size <= 0 || size > (m_shapes && m_shapes->selected() ? 4000 : 400)) {
         return;
     }
     StylePatch patch;

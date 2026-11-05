@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "xlsx_post_images.h"
+#include "xlsx_drawing_ids.h"
 
 #include "xlsx_xml.h"
 #include "xlsx_picture.h"
@@ -35,16 +36,6 @@ bool insertBeforeFirst(QByteArray *xml, const QStringList &candidates, const QBy
     return true;
 }
 
-int nextShapeId(const QByteArray &drawingXml)
-{
-    int maxId = 0;
-    static const QRegularExpression idAttr(QStringLiteral("id=\"(\\d+)\""));
-    auto it = idAttr.globalMatch(QString::fromUtf8(drawingXml));
-    while (it.hasNext()) {
-        maxId = qMax(maxId, it.next().captured(1).toInt());
-    }
-    return maxId + 1;
-}
 
 QString drawingPartFor(const QByteArray &sheetRelsXml)
 {
@@ -119,7 +110,7 @@ bool ensureDrawingPart(QHash<QString, QByteArray> *parts, const QString &sheetPa
 }
 
 bool applyImagePatches(QHash<QString, QByteArray> *parts,
-                       const QList<PatchManifest::ImagePatch> &images, int *drawingPartCount,
+                       const QList<PatchManifest::ImagePatch> &images, DrawingIds &ids, int *drawingPartCount,
                        int *mediaCount, QString *error)
 {
     for (const PatchManifest::ImagePatch &patch : images) {
@@ -161,7 +152,7 @@ bool applyImagePatches(QHash<QString, QByteArray> *parts,
 
         QByteArray &drawingXml = (*parts)[drawingPart];
         const QByteArray anchor =
-            pictureAnchorXml(rid, nextShapeId(drawingXml), patch.spec, patch.frame);
+            pictureAnchorXml(rid, int(ids.take(patch.sheetPart, drawingXml, patch.spec.sourceSheet, patch.spec.sourceObject)), patch.spec, patch.frame);
         if (!insertBeforeFirst(&drawingXml, {QStringLiteral("</xdr:wsDr>")}, anchor)) {
             if (error != nullptr) {
                 *error = QStringLiteral("post-pass: malformed drawing %1").arg(drawingPart);

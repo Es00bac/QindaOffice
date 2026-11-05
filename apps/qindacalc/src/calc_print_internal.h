@@ -8,6 +8,7 @@
 // borders, pictures). Internal to QindaCalc's printer.
 
 #include "page_layout.h"
+#include "drawing_context.h"
 #include "sheet.h"
 #include "workbook.h"
 
@@ -61,6 +62,7 @@ struct PrintContext {
     QFont base;
     QColor baseInk = Qt::black;
     qreal scale = 1;
+    const Drawing::IO::ThemeContext *drawingTheme = nullptr; // borrowed for one print job
 };
 
 // A run of printed columns or rows on a page — the Print Titles, or the
@@ -86,6 +88,10 @@ void paintPageCells(const Canvas &canvas, const PrintContext &ctx, const QList<S
 // call paintPrintChart directly for their one page.
 void paintPrintChart(const Canvas &canvas, const PrintContext &ctx, const CalcEng::ChartSpec &spec, const QRectF &points);
 void paintPagePictures(const Canvas &canvas, const PrintContext &ctx,
+                       const QList<Line> &rows, const QList<Line> &cols,
+                       const QList<qreal> &ys, const QList<qreal> &xs,
+                       qsizetype titleRows, qsizetype titleCols);
+void paintPageShapes(const Canvas &canvas, const PrintContext &ctx,
                        const QList<Line> &rows, const QList<Line> &cols,
                        const QList<qreal> &ys, const QList<qreal> &xs,
                        qsizetype titleRows, qsizetype titleCols);

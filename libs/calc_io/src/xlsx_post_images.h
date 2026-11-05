@@ -13,6 +13,7 @@
 #include "xlsx_manifest.h"
 
 namespace QindaOffice::Calc::IO {
+class DrawingIds;
 
 // Ensures the sheet has a drawing part, creating it (plus its content-type
 // override, its sheet relationship and the sheet's <drawing> element) when
@@ -25,6 +26,6 @@ namespace QindaOffice::Calc::IO {
 // `mediaCount` is the running media-part counter across the package.
 [[nodiscard]] bool applyImagePatches(QHash<QString, QByteArray> *parts,
                                      const QList<PatchManifest::ImagePatch> &images,
-                                     int *drawingPartCount, int *mediaCount, QString *error);
+                                     DrawingIds &, int *drawingPartCount, int *mediaCount, QString *error);
 
 } // namespace QindaOffice::Calc::IO

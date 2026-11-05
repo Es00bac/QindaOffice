@@ -2,6 +2,7 @@
 #include "calc_m78_support.h"
 #include "calc_recovery.h"
 #include "image_geometry.h"
+#include "drawing_doc.h"
 #include "page_layout.h"
 #include <QBuffer>
 #include <QPainter>
@@ -36,6 +37,55 @@ QImage pageImage(Poppler::Document &document, int index)
 class CalcPicturesUiTest : public QObject {
     Q_OBJECT
 private slots:
+    void nativeShapesPrintAcrossBreaksWithoutCoveringTitles()
+    {
+        Scene scene; QVERIFY2(scene.ready(), qPrintable(scene.error));
+        type(scene, 0, 0, QStringLiteral("Repeated title")); QString error;
+        const auto id = scene.doc->insertShape(QStringLiteral("rect"), false, 2, 1, &error); QVERIFY(!id.isNull());
+        QVERIFY2(scene.doc->updateShape(id, {{QStringLiteral("width"), 550}, {QStringLiteral("height"), 650},
+            {QStringLiteral("rotation"), 8}, {QStringLiteral("text"), QStringLiteral("Native shape label")},
+            // Installed Qt/Carlito loses its ti ligature in PDF ToUnicode even
+            // with plain QPainter::drawText (recorded in verification.md).
+            {QStringLiteral("fontFamily"), QStringLiteral("Sans Serif")},
+            {QStringLiteral("alignment"), int(Qt::AlignLeft)}, {QStringLiteral("verticalAlignment"), 0},
+            {QStringLiteral("fillColor"), QColor("#31a35d")}}, &error), qPrintable(error));
+        auto setup = scene.doc->workbook()->sheetAt(0).pageSetup(); setup.rowBreaks = {20}; setup.colBreaks = {4};
+        const auto settings = [&] {
+            scene.doc->setPrintSettings(0, setup, Calc::CellRange{{0, 0}, {39, 7}},
+                Calc::CellRange{{0, 0}, {0, Calc::Sheet::kMaxCols - 1}},
+                Calc::CellRange{{0, 0}, {Calc::Sheet::kMaxRows - 1, 0}}, QStringLiteral("Print settings"));
+        };
+        settings(); QTemporaryDir dir;
+        const auto colorPath = dir.filePath(QStringLiteral("shapes.pdf")); QVERIFY(scene.host.exportPdf(colorPath));
+        std::unique_ptr<Poppler::Document> color(Poppler::Document::load(colorPath)); QVERIFY(color); QCOMPARE(color->numPages(), 4);
+        scene.doc->workbook()->shapes[0].printable = false;
+        const auto plainPath = dir.filePath(QStringLiteral("plain.pdf")); QVERIFY(scene.host.exportPdf(plainPath));
+        std::unique_ptr<Poppler::Document> plain(Poppler::Document::load(plainPath)); QVERIFY(plain); QCOMPARE(plain->numPages(), 4);
+        const auto layout = Calc::layoutPrintPages(*scene.doc->workbook(), 0); QString allText;
+        for (int i = 0; i < 4; ++i) {
+            const auto image = pageImage(*color, i), baseline = pageImage(*plain, i); QVERIFY(image != baseline);
+            std::unique_ptr<Poppler::Page> page(color->page(i)); allText += page->text(QRectF(), Poppler::Page::RawOrderLayout);
+            const auto &area = layout.pages[i];
+            const int top = int((layout.contentTopPt + (area.titleRows ? 15 * layout.scale : 0)) * 96 / 72) - 1;
+            const int left = int((layout.contentLeftPt + (area.titleCols ? 72 * layout.scale : 0)) * 96 / 72) - 1;
+            QCOMPARE(image.copy(0, 0, image.width(), top), baseline.copy(0, 0, baseline.width(), top));
+            QCOMPARE(image.copy(0, 0, left, image.height()), baseline.copy(0, 0, left, baseline.height()));
+            const auto grabs = qEnvironmentVariable("QQO_GRAB_DIR");
+            if (!grabs.isEmpty()) { QDir().mkpath(grabs); QVERIFY(image.save(grabs + QStringLiteral("/D153-shape-print-%1.png").arg(i + 1))); }
+        }
+        QVERIFY2(allText.contains(QStringLiteral("Native shape label")), qPrintable(allText));
+        scene.doc->workbook()->shapes[0].printable = true; scene.doc->workbook()->shapes[0].hidden = true;
+        const auto hiddenPath = dir.filePath(QStringLiteral("hidden.pdf")); QVERIFY(scene.host.exportPdf(hiddenPath));
+        std::unique_ptr<Poppler::Document> hidden(Poppler::Document::load(hiddenPath)); QVERIFY(hidden);
+        QCOMPARE(pageImage(*hidden, 0), pageImage(*plain, 0));
+        scene.doc->workbook()->shapes[0].hidden = false; setup.blackAndWhite = true; settings();
+        const auto monoPath = dir.filePath(QStringLiteral("mono.pdf")); QVERIFY(scene.host.exportPdf(monoPath));
+        std::unique_ptr<Poppler::Document> mono(Poppler::Document::load(monoPath)); QVERIFY(mono);
+        const auto image = pageImage(*mono, 0);
+        for (int y = 0; y < image.height(); ++y) for (int x = 0; x < image.width(); ++x) {
+            const auto pixel = image.pixel(x, y); QCOMPARE(qRed(pixel), qGreen(pixel)); QCOMPARE(qRed(pixel), qBlue(pixel));
+        }
+    }
     void zoomCropRotationAndRecovery_data()
     {
         QTest::addColumn<int>("width"); QTest::newRow("wide") << 1280; QTest::newRow("narrow") << 520;

@@ -104,6 +104,7 @@ set(qindacalc_qml
     qml/ChartFormatSeries.qml
     qml/ChartMoveDialog.qml
     qml/PictureFormatDialog.qml
+        qml/ShapeInsertDialog.qml qml/ShapeFormatDialog.qml qml/ShapeTextEditor.qml
     qml/ChartSelectDataDialog.qml
     qml/ChartTypeDialog.qml
     # M107 (D-124): Format Cells, Cell Styles, Table Styles, Move or Copy, Default Width.
@@ -202,6 +203,12 @@ qt_add_qml_module(qindacalc_app
         src/calc_rules_ops.cpp
         src/calc_object_ops.cpp
         src/calc_picture_ops.cpp
+        src/calc_shape_ops.cpp
+        src/calc_shapes.h src/calc_shapes.cpp src/calc_shape_text.cpp
+        src/shape_preview_item.h src/shape_preview_item.cpp
+        src/calc_drawing_theme.h src/calc_drawing_theme.cpp
+        src/spreadsheet_item_shapes.cpp
+        src/calc_drawing_gesture.h src/calc_drawing_gesture.cpp
         src/calc_pictures.h src/calc_pictures.cpp
         src/calc_picture_clipboard.h src/calc_picture_clipboard.cpp
         src/calc_cell_ops.cpp
@@ -210,6 +217,7 @@ qt_add_qml_module(qindacalc_app
         src/calc_pivot_ops.cpp
         src/calc_recovery_pivots.cpp src/calc_recovery_pivots.h
         src/calc_recovery_charts.cpp src/calc_recovery_charts.h
+        src/calc_recovery_drawings.cpp src/calc_recovery_drawings.h
     src/calc_structure_ops.cpp
         src/calc_undo.cpp src/calc_undo.h
         src/chart_item.cpp src/chart_item.h
@@ -236,6 +244,7 @@ qt_add_qml_module(qindacalc_app
         src/calc_text_overflow.cpp src/calc_text_overflow.h
         src/calc_print_cells.cpp src/calc_print_charts.cpp
         src/calc_print_pictures.cpp
+        src/calc_print_shapes.cpp
     src/calc_print_notes.cpp src/calc_print_internal.h
         src/spreadsheet_item_cells.cpp src/spreadsheet_item_cells.h
         src/spreadsheet_item_text.cpp

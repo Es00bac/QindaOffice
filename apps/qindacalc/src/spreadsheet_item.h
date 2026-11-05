@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
+#include "calc_drawing_theme.h"
 
 // The QindaCalc grid as a QtQuick item (conversion plan §5.2): a
 // QQuickPaintedItem over the sparse engine, painting only the visible
@@ -106,6 +107,7 @@ class SpreadsheetItem : public QQuickPaintedItem {
     // workbook's charts), -1 when none.
     Q_PROPERTY(int selectedChart READ selectedChart NOTIFY selectedChartChanged)
     Q_PROPERTY(QUuid selectedPicture READ selectedPicture NOTIFY selectedPictureChanged)
+    Q_PROPERTY(QUuid selectedShape READ selectedShape NOTIFY selectedShapeChanged)
 public:
     // What the selection was made of (M66): Data ▸ Group groups the
     // columns of a selection made from the column headers, else rows.
@@ -154,6 +156,12 @@ public:
     Q_INVOKABLE QUuid pictureAt(qreal x, qreal y) const;
     Q_INVOKABLE QRectF pictureItemRect(const QUuid &id) const;
     Q_INVOKABLE QPointF pictureHandle(int handle) const;
+    QUuid selectedShape() const { return m_selectedShape; }
+    Q_INVOKABLE void selectShape(const QUuid &id);
+    Q_INVOKABLE QUuid shapeAt(qreal x, qreal y) const;
+    Q_INVOKABLE QRectF shapeItemRect(const QUuid &id) const;
+    Q_INVOKABLE QPointF shapeHandle(int handle) const;
+    void setEditingShape(const QUuid &id);
     // ---- M106 (D-123), spreadsheet_item_areas.cpp: several areas selected at once ----
     // Ctrl+click or Ctrl+drag adds an area; Shift+F8 (Add to Selection) makes plain clicks add.
     // The areas, those added first and the one being edited (anchor..cursor) last — one for an
@@ -389,6 +397,13 @@ signals:
     void pictureDeleteRequested(const QUuid &id);
     void pictureNudgeRequested(const QUuid &id, qreal dx, qreal dy);
     void pictureActivated(const QUuid &id);
+    void selectedShapeChanged();
+    void shapeGeometryRequested(const QUuid &id, const QRectF &frame);
+    void shapeRotationRequested(const QUuid &id, qreal rotation);
+    void shapeDeleteRequested(const QUuid &id);
+    void shapeNudgeRequested(const QUuid &id, qreal dx, qreal dy);
+    void shapeActivated(const QUuid &id);
+    void shapeTextRequested(const QUuid &id, const QString &initial);
     void chartGeometryRequested(int index, int row, int col, int offsetX, int offsetY, int widthPx, int heightPx);
     void chartDeleteRequested(int index);
     void chartActivated(int index); // a double click on the chart
@@ -482,6 +497,7 @@ private:
     void emitSelectionChanged();
     void paintHeaderBands(QPainter &p);
     void paintImages(QPainter &p);
+    void paintShapes(QPainter &p);
     QRectF pictureGridRect(const CalcEng::ImageSpec &image) const;
     QUuid pictureHit(const QPointF &gridPos, int *handle) const;
     bool picturePress(const QPointF &gridPos, Qt::MouseButton button);
@@ -498,6 +514,23 @@ private:
         QUuid sheetId;
         qreal rotation = 0;
     } m_pictureDrag;
+    QRectF shapeGridRect(const CalcEng::ShapeSpec &image) const;
+    QUuid shapeHit(const QPointF &gridPos, int *handle) const;
+    bool shapePress(const QPointF &gridPos, Qt::MouseButton button);
+    bool shapeMove(const QPointF &gridPos, Qt::KeyboardModifiers modifiers);
+    bool shapeRelease();
+    void invalidateShapes();
+    QUuid m_selectedShape;
+    struct ShapeDrag {
+        QUuid id;
+        CalcEng::ShapeSpec before;
+        int handle = -1;
+        QPointF origin;
+        QRectF original, live;
+        QUuid sheetId;
+        qreal rotation = 0;
+    } m_shapeDrag;
+    QUuid m_editingShape;
     // M105 (D-122): spreadsheet_item_charts.cpp.
     void paintCharts(QPainter &p);
     [[nodiscard]] QRectF chartGridRect(const CalcEng::ChartSpec &chart) const;
@@ -609,6 +642,7 @@ private:
     CalcEng::CellAddr m_anchor{0, 0};
     CalcEng::CellAddr m_cursor{0, 0};
     SelectionKind m_selectionKind = CellSelection;
+    DrawingThemeCache m_shapeTheme;
     qreal m_zoom = 1.0;
     qreal m_scrollX = 0;
     qreal m_scrollY = 0;

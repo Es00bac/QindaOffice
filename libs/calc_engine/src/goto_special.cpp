@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+#include "drawing_objects.h"
 #include "goto_special.h"
 
 #include "data_tools.h"
@@ -237,7 +238,7 @@ GoToResult goToSpecial(Workbook &book, qint32 sheetIndex, const QList<CellRange>
     case SelectKind::Objects: {
         // The picture and chart objects are not cells: their anchors are.
         QList<CellAddr> cells;
-        for (const ImageSpec &image : book.images) {
+        for (const DrawingAnchor &image : drawingAnchors(book)) {
             if (image.sheet == sheetIndex) {
                 cells.append({image.anchorRow, image.anchorCol});
             }

@@ -8,6 +8,12 @@
 # DrawingML themes and colours, units, and document properties. Qt Core/Gui
 # + KArchive; no Quick, no desktop archives (AGENTS.md rule 8).
 add_library(office_ooxml STATIC
+    src/ooxml_geometry.h
+    src/ooxml_geometry_p.h
+    src/ooxml_geometry_presets.cpp
+    src/ooxml_geometry_lines.cpp
+    src/ooxml_geometry_actions.cpp
+    src/ooxml_geometry_custom.cpp
     src/ooxml_copier.cpp
     src/ooxml_copier.h
     src/ooxml_namespaces.cpp
@@ -21,6 +27,7 @@ add_library(office_ooxml STATIC
     src/ooxml_units.h
     src/ooxml_xml.cpp
     src/ooxml_xml.h
+    src/ooxml_xml_text.h
     src/ooxml_xml_p.h
     src/ooxml_xml_write.cpp
 )

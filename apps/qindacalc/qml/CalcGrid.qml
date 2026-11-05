@@ -21,10 +21,10 @@ Item {
     property bool viewOnly: false
     property string viewSheet: ""
     readonly property SpreadsheetItem grid: sheet
-    readonly property bool editorActiveFocus: editor.activeFocus
-    function spellingDraft() { return { text: editor.text, from: editor.selectionStart, to: editor.selectionEnd } }
-    function applySpellingDraft(text) { editor.text = text }
-    function focusSpellingDraft() { editor.forceActiveFocus() }
+    readonly property bool editorActiveFocus: editor.activeFocus || shapeEditor.editorActiveFocus
+    function spellingDraft() { return root.host.shapeTools.textEditing ? shapeEditor.spellingDraft() : { text: editor.text, from: editor.selectionStart, to: editor.selectionEnd } }
+    function applySpellingDraft(text) { if (root.host.shapeTools.textEditing) shapeEditor.applySpellingDraft(text); else editor.text = text }
+    function focusSpellingDraft() { if (root.host.shapeTools.textEditing) shapeEditor.focusSpellingDraft(); else editor.forceActiveFocus() }
 
 
     // "=f" → "{=f}": the form an array formula takes (CalcHost::commitInput).
@@ -96,6 +96,15 @@ Item {
                 }
             }
             onActiveFocusChanged: if (!activeFocus && sheet.editing && !root.host.spelling.draftActive) sheet.commitEditor(editor.text, false)
+        }
+
+        ShapeTextEditor {
+            id: shapeEditor
+            objectName: "shapeEditorLayer"
+            host: root.host
+            grid: sheet
+            enabled: !root.viewOnly
+            width: sheet.width; height: sheet.height
         }
 
         Tk.ToolTip {

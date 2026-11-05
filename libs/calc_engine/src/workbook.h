@@ -4,6 +4,7 @@
 #include "calc_settings.h"
 #include "chart_spec.h"
 #include "image_spec.h"
+#include "shape_spec.h"
 #include "dependencies.h"
 #include "eval.h"
 #include "custom_view.h"
@@ -368,6 +369,7 @@ public:
 
     // Floating images (M39, D-040), encoded bytes as the file carried them.
     QList<ImageSpec> images;
+    QList<ShapeSpec> shapes;
 
     // M82 (D-091): Excel's Custom Views by name (custom_view.h); each
     // sheet holds its part of them (Sheet::customViews). Document state:

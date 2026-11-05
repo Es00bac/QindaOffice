@@ -151,7 +151,8 @@ private slots:
         QString error;
         QVERIFY2(readFixture(groupedBook(), dir.filePath(QStringLiteral("groups.xlsx")), &book, &error), qPrintable(error));
         QVERIFY(book.images.isEmpty()); // a group must not become its last picture
-        QVERIFY(book.sheetAt(0).source().modelledObjects.isEmpty());
+        QCOMPARE(book.shapes.size(), 1); // the separate connector is now editable
+        QCOMPARE(book.sheetAt(0).source().modelledObjects, QList<int>{2});
         const auto inventory = IO::workbookInventory(book);
         QCOMPARE(inventory.sheets.first().objects.value, 3); // group, one alternate, connector
         QCOMPARE(inventory.sheets.first().images.value, 3); // two grouped pictures plus one alternate
@@ -164,7 +165,15 @@ private slots:
         QCOMPARE(IO::workbookInventory(back).sheets.first().images.value, 3);
         QCOMPARE(IO::workbookInventory(back).sheets.first().objects.value, 3);
         applyStructureEdit(book, {StructureOp::RemoveRows, 0, 0, 20});
-        QCOMPARE(IO::workbookInventory(book).sheets.first().objects.value, 0);
+        // Opaque anchors disappear with their retained source range. The
+        // editable connector follows the shared native placement contract:
+        // both removed markers land on the first surviving row.
+        QCOMPARE(IO::workbookInventory(book).sheets.first().objects.value, 1);
+        QCOMPARE(book.shapes.first().anchorRow, 0); QCOMPARE(book.shapes.first().endRow, 0);
+        const auto collapsed = dir.filePath(QStringLiteral("collapsed.xlsx"));
+        QVERIFY2(IO::writeXlsxFile(book, collapsed, &error), qPrintable(error)); QQO_VERIFY_XLSX_SCHEMA(collapsed);
+        Workbook again; QVERIFY2(IO::readXlsxFile(collapsed, &again, &error), qPrintable(error));
+        QCOMPARE(IO::workbookInventory(again).sheets.first().objects.value, 1);
     }
     void connectionsFollowOwnershipAndTheCurrentModel()
     {

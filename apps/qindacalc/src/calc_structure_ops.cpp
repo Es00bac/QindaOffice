@@ -12,6 +12,7 @@
 #include "spreadsheet_document.h"
 
 #include "calc_undo.h"
+#include "chart_copy.h"
 #include "calc_edit_plan.h"
 #include "calc_format_plan.h"
 
@@ -262,7 +263,8 @@ void SpreadsheetDocument::duplicateSheet(qint32 index, const QString &name)
     }
     const WorkbookSnapshot before = takeSnapshot(m_workbook, m_activeSheet);
     const CalcEng::Sheet &source = m_workbook.sheetAt(index);
-    CalcEng::Sheet &copy = m_workbook.insertSheet(index + 1, name);
+    if (!CalcEng::insertSheetAt(m_workbook, index + 1, name)) return;
+    CalcEng::Sheet &copy = m_workbook.sheetAt(index + 1);
     copy.replaceContents(source.cells(), source.styleIds(), source.columnWidths(),
                          source.rowHeights(), source.merges());
     // Its tables come along under names of their own (Excel's Table1 copy
@@ -281,11 +283,15 @@ void SpreadsheetDocument::duplicateSheet(qint32 index, const QString &name)
     copy.setThreadedComments(CalcEng::duplicateCommentThreads(source.threadedComments()));
     // Its PivotTables come along on the same caches under names of their own
     // (Excel's Move or Copy); a read-only one stays with its sheet (M74).
+    QHash<QString, QString> copiedPivotNames;
     for (CalcEng::PivotTable pivot : source.pivots()) {
         if (pivot.modelled) {
+            const QString oldName = pivot.name;
             pivot.name = CalcEng::nextPivotName(m_workbook);
+            copiedPivotNames.insert(oldName, pivot.name);
             pivot.sourcePart.clear();
             pivot.readFingerprint.clear();
+            pivot.extensions.clear(); // copied pivots receive fresh extension identities
             pivot.customFormats = false; // Excel's formats stay with the source pivot
             copy.mutablePivots().append(pivot);
         }
@@ -311,6 +317,17 @@ void SpreadsheetDocument::duplicateSheet(qint32 index, const QString &name)
     copy.setColumnStyleIds(source.columnStyleIds());
     copy.setDefaultColumnWidth(source.defaultColumnWidth());
     copy.setTabColor(source.tabColor());
+    copy.setDisplay(source.display());
+    copy.setBackground(source.background());
+    const auto images = m_workbook.images;
+    for (auto image : images) if (image.sheet == index) {
+        image.id = QUuid::createUuid(); image.sheet = index + 1; m_workbook.images.append(image);
+    }
+    const auto shapes = m_workbook.shapes;
+    for (auto shape : shapes) if (shape.sheet == index) {
+        shape.id = QUuid::createUuid(); shape.sheet = index + 1; m_workbook.shapes.append(shape);
+    }
+    static_cast<void>(CalcEng::copySheetCharts(m_workbook, index, index + 1, copiedPivotNames));
     // The copied formulas' unqualified references now mean the NEW sheet,
     // which is what a duplicate should do; the index still has to be rebuilt
     // because a sheet was inserted in the middle of the list.

@@ -3,11 +3,11 @@
 // paragraph properties as optional values, list styles (defPPr then
 // lvl1pPr…lvl9pPr), their overlay order, and a:bodyPr.
 
-#include "pptx_context.h"
+#include "drawing_context.h"
 
 #include "ooxml_units.h"
 
-namespace QindaOffice::Show::Pptx {
+namespace QindaOffice::Drawing::IO {
 
 namespace {
 
@@ -279,4 +279,4 @@ void applyBodyProps(TextBodyStyle &style, const Ooxml::XmlElement *bodyPr)
     }
 }
 
-} // namespace QindaOffice::Show::Pptx
+} // namespace QindaOffice::Drawing::IO

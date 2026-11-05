@@ -7,12 +7,12 @@
 
 #include "ooxml_namespaces.h"
 #include "ooxml_xml.h"
-#include "preset_geometry.h"
+#include "ooxml_geometry.h"
 
 #include <QHash>
 #include <QtMath>
 
-namespace QindaOffice::Show::Geometry {
+namespace QindaOffice::Ooxml::Geometry {
 
 namespace {
 
@@ -208,4 +208,4 @@ Outline customOutline(const QString &fragment, const QRectF &rect)
     return outline;
 }
 
-} // namespace QindaOffice::Show::Geometry
+} // namespace QindaOffice::Ooxml::Geometry

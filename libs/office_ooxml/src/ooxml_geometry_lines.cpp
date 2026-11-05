@@ -2,9 +2,9 @@
 // Line-like presets (line, connectors, arc, brackets) and the callouts,
 // for the renderer (preset_geometry_parts.h).
 
-#include "preset_geometry_parts.h"
+#include "ooxml_geometry_p.h"
 
-namespace QindaOffice::Show::Geometry::Presets {
+namespace QindaOffice::Ooxml::Geometry::Presets {
 
 void addLinePresets(QHash<QString, Builder> &t)
 {
@@ -108,4 +108,4 @@ void addLinePresets(QHash<QString, Builder> &t)
     });
 }
 
-} // namespace QindaOffice::Show::Geometry::Presets
+} // namespace QindaOffice::Ooxml::Geometry::Presets

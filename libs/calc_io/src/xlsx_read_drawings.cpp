@@ -12,6 +12,7 @@
 #include "xlsx_parts.h"
 #include "xlsx_drawing_info.h"
 #include "xlsx_picture.h"
+#include "xlsx_shapes.h"
 #include <algorithm>
 
 #include "chart_data.h"
@@ -295,6 +296,17 @@ void readSheetDrawings(const QString &packagePath, Workbook *wb, qint32 sheetInd
     // in — its fallback picture would otherwise come back as a duplicate.
     // The positions of the objects taken in are recorded for the carry.
     QList<qint32> modelled;
+    std::shared_ptr<const Ooxml::Package> shapePackage;
+    for (int i = 0; i < drawingElements.size(); ++i) {
+        const auto &anchor = *drawingElements[i];
+        const QString xdr = QStringLiteral("http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing");
+        if (!anchor.child(xdr, u"sp") && !anchor.child(xdr, u"cxnSp")) continue;
+        if (!shapePackage) shapePackage = Ooxml::Package::load(packagePath);
+        ShapeSpec shape;
+        if (!shapePackage || !readShapeAnchor(anchor, sheet, *shapePackage, drawingPart, &shape)) continue;
+        shape.sheet = sheetIndex; shape.sourceSheet = sheetPart; shape.sourceObject = i;
+        wb->shapes.append(shape); modelled.append(i);
+    }
     for (int i = 0; i < drawingElements.size(); ++i) {
         if (drawingElements.at(i)->descendant(Chart::Ex::ns(), u"chart")) continue; // native ChartEx wins over its fallback picture
         ImageSpec image;

@@ -57,10 +57,10 @@ QPointF handlePoint(const QRectF &r, int handle)
 // here, or Delete would clear the cells under the cursor and leave the chart standing.
 bool SpreadsheetItem::event(QEvent *event)
 {
-    if (event->type() == QEvent::ShortcutOverride && (m_selectedChart >= 0 || !m_selectedPicture.isNull()) && !m_readOnly) {
+    if (event->type() == QEvent::ShortcutOverride && (m_selectedChart >= 0 || !m_selectedPicture.isNull() || !m_selectedShape.isNull()) && !m_readOnly) {
         const int key = static_cast<QKeyEvent *>(event)->key();
         if (key == Qt::Key_Delete || key == Qt::Key_Backspace || key == Qt::Key_Escape
-            || (!m_selectedPicture.isNull() && key >= Qt::Key_Left && key <= Qt::Key_Down)) {
+            || ((!m_selectedPicture.isNull() || !m_selectedShape.isNull()) && key >= Qt::Key_Left && key <= Qt::Key_Down)) {
             event->accept();
             return true;
         }
@@ -83,7 +83,7 @@ void SpreadsheetItem::invalidateCharts()
 
 void SpreadsheetItem::selectChart(int index)
 {
-    if (index >= 0) selectPicture({});
+    if (index >= 0) { selectPicture({}); selectShape({}); }
     if (m_document != nullptr) {
         const auto &charts = m_document->workbook()->charts;
         if (index >= charts.size() || (index >= 0 && charts.at(index).sheet != sheetIndex())) {

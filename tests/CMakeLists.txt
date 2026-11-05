@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 add_subdirectory(office_core)
 add_subdirectory(office_ooxml)
+add_subdirectory(office_drawing)
 # M105 (D-122): the DrawingML chart stack.
 add_subdirectory(office_chart)
 add_subdirectory(office_docx)

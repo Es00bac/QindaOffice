@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-#include "text_painter.h"
+#include "drawing_text_paint.h"
 
 #include <algorithm>
 
@@ -11,7 +11,7 @@
 #include <memory>
 #include <vector>
 
-namespace QindaOffice::Show::Render {
+namespace QindaOffice::Drawing::Render {
 
 namespace {
 
@@ -432,4 +432,5 @@ QString autoNumberLabel(const QString &scheme, int number)
     return body + QLatin1Char('.');
 }
 
-} // namespace QindaOffice::Show::Render
+QTextCharFormat richTextFormat(const TextRun &run) { return formatFor(run, 1.0); }
+} // namespace QindaOffice::Drawing::Render

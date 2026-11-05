@@ -75,6 +75,7 @@ CalcHost::CalcHost()
     });
     createChartActions();      // Chart Design and Format (M105)
     m_pictures = new CalcPictures(this); m_pictures->createActions();
+    m_shapes = new CalcShapes(this); m_shapes->createActions();
     m_formatCells = new CalcFormatCells(this);
     m_formatCells->createAll(actions()); // Format Cells, styles, Format Painter, the Format menu (M107)
     m_editing = new CalcEditing(this); // Paste Special, AutoFill, cells, Go To, Find, grouping (M106)
@@ -107,6 +108,7 @@ CalcHost::CalcHost()
     m_macros->insertMenus(menuTree());
     insertChartMenus();
     m_pictures->insertMenus();
+    m_shapes->insertMenus();
     m_formatCells->insertAllMenus(menuTree()); // M107
     m_editing->insertMenus(menuTree());
     wireEditCommands();
@@ -245,6 +247,7 @@ void CalcHost::wireGrid()
     wirePivotGrid(); // M74: a double click on a PivotTable value drills down
     m_formulas->gridAttached(m_grid); // M104: arrows, error indicators, range picking
     m_pictures->wireGrid();
+    m_shapes->wireGrid();
     wireChartGrid(); // M105: a chart selected, moved, resized, deleted on the sheet
     connect(m_grid, &SpreadsheetItem::outlineToggled, this, &CalcHost::toggleOutlineGroup);
 }
@@ -276,6 +279,7 @@ void CalcHost::syncFromCursor()
     m_editing->sync(actions()); // M106
     m_review->sync(actions()); // M111
     m_pictures->sync();
+    m_shapes->sync();
 }
 
 void CalcHost::commitInput(const CellAddr &addr, const QString &input)

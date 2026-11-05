@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+#include "drawing_objects.h"
 #include "image_geometry.h"
 #include "structure_cross_internal.h"
 #include "formula_names.h"
@@ -109,11 +110,11 @@ void rewriteWorkbook(Workbook &book,const CellMove &move)
         }
         if(placed!=old) { chart.geometryEdited=true; chart.sheet=placed; chart.anchorRow+=move.to.row-move.from.topLeft.row; chart.anchorCol+=move.to.col-move.from.topLeft.col; }
     }
-    for (auto &image : book.images) {
+    for (DrawingAnchor &image : drawingAnchors(book)) {
         if (image.sheet != move.sheet) continue;
-        ImageSpec placed = image;
+        DrawingAnchor placed = image;
         if (placed.placement == ImageSpec::Placement::Free)
-            setImageFrame(placed, book.sheetAt(move.sheet), imageFrame(placed, book.sheetAt(move.sheet)));
+            setDrawingFrame(placed, book.sheetAt(move.sheet), drawingFrame(placed, book.sheetAt(move.sheet)), {}, true);
         if (!move.from.contains({placed.anchorRow, placed.anchorCol})) continue;
         image = placed;
         const int dr = move.to.row - move.from.topLeft.row, dc = move.to.col - move.from.topLeft.col;

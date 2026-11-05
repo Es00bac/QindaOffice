@@ -260,7 +260,8 @@ OfficeWindow {
                 Tk.Flex.basis: 0
                 Tk.Flex.minHeight: 0
                 host: window.calc
-                contextMenuNode: window.calc.pictureTools.selected ? window.pictureContextNode
+                contextMenuNode: window.calc.shapeTools.selected ? window.shapeContextNode
+                                 : window.calc.pictureTools.selected ? window.pictureContextNode
                                  : window.calc.chartTools.current >= 0 && !window.calc.chartSheetActive ? window.chartContextNode
                                  : (window.calc.pivotActive ? window.pivotContextNode : window.contextNode)
             }
@@ -343,6 +344,10 @@ OfficeWindow {
         ]
     })
     // On a chart (M105): the Chart Design commands that act on it.
+    readonly property var shapeContextNode: ({ kind: "menu", id: "shapeContextMenu", title: "", children: [
+        { kind: "action", id: "calcShapeEditTextAction" }, { kind: "action", id: "calcShapeFormatAction" },
+        { kind: "action", id: "calcShapeDeleteAction" }
+    ] })
     readonly property var pictureContextNode: ({ kind: "menu", id: "pictureContextMenu", title: "", children: [
         { kind: "action", id: "calcPictureFormatAction" }, { kind: "action", id: "calcPictureRotateLeftAction" },
         { kind: "action", id: "calcPictureRotateRightAction" }, { kind: "action", id: "calcPictureFlipHorizontalAction" },
@@ -519,6 +524,13 @@ OfficeWindow {
     // M108 (D-125): Sort, the Custom AutoFilter and Top 10 dialogs.
     CalcReviewDialogs { host: window.calc; hostItem: window.contentItem; formulaField: formulaField; gridHost: gridHost }
     CalcDataDialogs { id: dataDialogs; host: window.calc; hostItem: window.contentItem }
+    ShapeInsertDialog { id: shapeInsert; host: window.calc; hostItem: window.contentItem }
+    ShapeFormatDialog { id: shapeFormat; host: window.calc; hostItem: window.contentItem }
+    Connections {
+        target: window.calc.shapeTools
+        function onInsertRequested() { shapeInsert.open() }
+        function onFormatRequested() { shapeFormat.load(); shapeFormat.open() }
+    }
     PictureFormatDialog { id: pictureFormat; host: window.calc; hostItem: window.contentItem }
     Connections {
         target: window.calc.pictureTools

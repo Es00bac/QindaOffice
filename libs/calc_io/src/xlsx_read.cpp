@@ -494,7 +494,9 @@ bool readXlsxFile(const QString &path, Workbook *out, QString *error, QStringLis
         return false;
     }
     const QXlsxNoiseFilter quiet;
-    QXlsx::Document doc(source);
+    const QString cells = qxlsxCellPackage(source, scratch, error);
+    if (cells.isEmpty()) return false;
+    QXlsx::Document doc(cells);
     if (!doc.load()) {
         if (error != nullptr) {
             *error = QStringLiteral("cannot open %1 as xlsx").arg(path);

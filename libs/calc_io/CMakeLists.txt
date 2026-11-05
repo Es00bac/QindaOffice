@@ -23,6 +23,9 @@ add_library(calc_io STATIC
     src/xlsx_protected_ranges.h src/xlsx_protected_ranges.cpp
     src/xlsx_drawing_info.h src/xlsx_drawing_info.cpp
     src/xlsx_picture.h src/xlsx_picture.cpp
+    src/xlsx_object_anchor.h src/xlsx_object_anchor.cpp
+    src/xlsx_drawing_ids.h src/xlsx_drawing_ids.cpp
+    src/xlsx_shapes.h src/xlsx_shapes.cpp
     src/picture_package.h src/picture_package.cpp
     src/xlsx_accessibility_edit.h src/xlsx_accessibility_edit.cpp
     src/xlsx_inventory.h src/xlsx_inventory.cpp src/xlsx_inventory_drawing.cpp src/xlsx_inventory_internal.h

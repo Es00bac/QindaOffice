@@ -4,6 +4,7 @@
 #include "xlsx_inventory.h"
 #include "xlsx_carry_xml.h"
 #include "ooxml_namespaces.h"
+#include "ooxml_xml_text.h"
 #include "ooxml_package.h"
 #include <KZip>
 #include <QBuffer>
@@ -16,16 +17,6 @@ using Ooxml::XmlElement;
 const QString xdr = QStringLiteral("http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing");
 const QString vml = QStringLiteral("urn:schemas-microsoft-com:vml");
 QString tr(const char *text) { return QCoreApplication::translate("CalcAccessibility", text); }
-bool validText(QStringView text)
-{
-    for (qsizetype i = 0; i < text.size(); ++i) {
-        const auto c = text.at(i);
-        if ((c.unicode() < 0x20 && c != QLatin1Char('\t') && c != QLatin1Char('\n') && c != QLatin1Char('\r'))
-            || c.unicode() == 0xfffe || c.unicode() == 0xffff || c.isLowSurrogate()) return false;
-        if (c.isHighSurrogate() && (++i >= text.size() || !text.at(i).isLowSurrogate())) return false;
-    }
-    return true;
-}
 bool object(const XmlElement &node)
 {
     return node.ns == xdr && (node.name == QLatin1String("pic") || node.name == QLatin1String("sp")
@@ -84,7 +75,7 @@ QString setObjectDrawingInfo(Workbook &book, qint32 sheet, const QString &key, D
     if (sheet < 0 || sheet >= book.sheetCount()) return tr("The worksheet no longer exists.");
     if (book.sheetAt(sheet).protection().isProtected() && book.sheetAt(sheet).protection().objects)
         return tr("Unprotect the sheet before changing object descriptions.");
-    if (!validText(info.title) || !validText(info.description)) return tr("Alt text contains characters that an XLSX file cannot store.");
+    if (!Ooxml::isXmlText(info.title) || !Ooxml::isXmlText(info.description)) return tr("Alt text contains characters that an XLSX file cannot store.");
     const auto inventory = workbookInventory(book);
     const auto &objects = inventory.sheets.at(sheet).drawingObjects;
     const auto found = std::find_if(objects.cbegin(), objects.cend(), [&](const auto &item) { return item.key == key; });
@@ -101,6 +92,12 @@ QString setObjectDrawingInfo(Workbook &book, qint32 sheet, const QString &key, D
         const auto &old = book.charts.at(found->modelIndex).info;
         if (old.initialized) info.name = old.name;
         book.charts[found->modelIndex].info = std::move(info);
+        return {};
+    }
+    if (found->modelIndex >= 0 && found->kind == InventoryObject::Kind::Shape) {
+        const auto &old = book.shapes.at(found->modelIndex).info;
+        if (old.initialized) info.name = old.name;
+        book.shapes[found->modelIndex].info = std::move(info);
         return {};
     }
     const auto package = Ooxml::Package::fromData(book.source.carried);

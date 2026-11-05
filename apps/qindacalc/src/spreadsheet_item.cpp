@@ -76,6 +76,7 @@ void SpreadsheetItem::refreshAll()
     syncSplitSheet(); // M82: the sheet on show may have changed
     updateScrollRanges();
     invalidatePictures();
+    invalidateShapes();
     invalidateCharts(); // M105: the charts re-read their cells, then update()
     if (m_editing) emit editorGeometryChanged();
     emit cursorChanged(); // the formula text may have changed under the cursor
@@ -123,6 +124,7 @@ void SpreadsheetItem::setCursorCell(const CellAddr &addr, bool extendSelection)
         selectChart(-1);
     }
     selectPicture({});
+    selectShape({});
     if (!m_fixedAreas.isEmpty()) {
         const auto primary = selectionRange();
         m_extraAreas = m_fixedAreas;

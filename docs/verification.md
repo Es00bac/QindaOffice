@@ -8422,3 +8422,57 @@ passed. The label test now checks that Hide keeps the editor selected and
 undo/redo updates the visible checkbox. Reviewed the 1280/520 label panes,
 box formatting, the six-layout visible/hidden contact sheet and corrected
 multiline treemap banner/full-circle sunburst output.
+
+## Native shape/text-box component (D-153)
+
+The component adds native `sp`/`cxnSp` storage/editing, shared DrawingML text
+and painting, mouse/keyboard editing, inline rich text, structural edits,
+Undo/recovery, accessibility metadata and printing. It does not finish M109.
+
+- `tst_drawing_doc`: immutable native edits, retained theme/run properties,
+  ranges, invalid XML text refusal, ordinary open shapes versus connectors,
+  missing imported text bodies and ECMA validation.
+- `tst_calc_io_shapes`: independent source XML, connector IDs across source
+  moves/deletion/new objects, relationships, repeat saves, structural remaps,
+  accessibility inventory and alt-text edit/reload/hydration.
+- `tst_calc_shapes`: atomic commands/refusals, native locks, Undo/recovery,
+  duplicate-sheet identity/remaps and text AutoFit in one edit.
+- `tst_calc_shape_edit_ui`: 1280/520 insertion, actual double-click editing,
+  range formatting/local Undo, Save while focused, stale draft/dialog guards,
+  soft breaks, move/resize/nudge/delete and all four Format Shape tabs.
+- `tst_calc_pictures_ui`: rotated native shapes across four printed pages,
+  repeated-title clipping, print/hidden flags, monochrome and PDF text.
+- Existing picture clipboard/editor, spelling, UI fixtures/menu export,
+  native picture/carry/ChartEx/accessibility/inventory and Show/PPTX suites
+  are the integration gates. The picture-package regression additionally
+  tests a theme asset ID colliding with the old drawing package's ID.
+
+The updated 1280/520 structural fixtures add the hidden native text editor.
+The input test waits for the insertion dialog to become invisible; `opened`
+becomes false before its modal closing transition has ended. A native
+connector now follows shared live placement after row deletion (both markers
+land on the first surviving row), while fully deleted opaque source anchors
+are removed by carry. Exact Excel full-anchor deletion semantics remain a
+conformance follow-up; the native save/reload gate verifies no duplication.
+
+### D-153 shared PDF text-extraction issue — open
+
+On installed Qt 6.11.1, requested Calibri resolves to Carlito. PDF glyphs paint
+correctly, but Poppler extracts `Native shape label` as `Na ve shape label`.
+This reproduces with plain `QPainter::drawText` and three independent
+`QTextLayout` configurations, without any Office library. The diagnostic is
+`tests/manual/qt_pdf_text_probe.cpp`; compile it against Qt6Gui/Qt6Core, pass an
+existing scratch directory, and inspect each PDF with `pdftotext -raw`.
+This remains unresolved, including for other apps using that Qt/font route.
+The print integration gate requests Sans Serif explicitly when asserting
+searchable PDF text; it does not count the Calibri-substitution defect as fixed.
+
+Final component validation passed all 20 named integration suites across the
+final runs (the corrected inventory case and explicit-font print case were
+rerun separately), with ECMA schemas enabled. The last 1280/520 dialog pass
+also covered the alt-description accessible label. Inspected insertion,
+inline text, rotation and all four Format Shape tabs at both widths; checked
+the updated base-window fixtures and printed clipping/repeated-title images.
+All build commands inherited the actual configured `-j24 -l24` equivalents;
+no live desktop window or software installation was used. The remaining
+`office_docx` consumer rebuild belongs to M110's upcoming Show/Write integration.

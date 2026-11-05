@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "xlsx_inventory_internal.h"
 #include "xlsx_drawing_info.h"
+#include "drawing_doc.h"
 #include "ooxml_namespaces.h"
 #include <QCoreApplication>
 #include <QSet>
@@ -81,6 +82,7 @@ struct Walker {
     QSet<QString> seenControls;
     QHash<int, int> chartAnchors; // source top-level anchor → native inventory index
     QHash<int, int> imageAnchors;
+    QHash<int, int> shapeAnchors;
     QSet<int> seenImages;
     QHash<QString, int> absoluteCharts; // a chart sheet's part → native inventory index
     QSet<QString> drawingIds, vmlIds;
@@ -181,6 +183,7 @@ struct Walker {
                 if (const auto rel = package.relationship(part, chart->attribute(Ooxml::Ns::R, u"id"))) chartPart = package.targetPart(part, *rel);
             }
             int native = item.kind == Kind::Chart ? chartAnchors.value(topIndex, absoluteCharts.value(chartPart, -1)) : -1;
+            if (item.kind == Kind::Shape && parent.isEmpty()) native = shapeAnchors.value(topIndex, -1);
             if (item.kind == Kind::Image && parent.isEmpty() && book.sheetAt(sheet).source().modelledObjects.contains(topIndex)) {
                 native = imageAnchors.value(topIndex, -1);
                 if (native < 0) { // older recovery payloads had no picture source identity
@@ -281,6 +284,7 @@ void inventoryDrawings(const Workbook &book, qint32 sheet, const Ooxml::Package 
     const auto &source = book.sheetAt(sheet).source();
     QHash<int, int> nativeCharts;
     QHash<int, int> nativeImages;
+    QHash<int, int> nativeShapes;
     QHash<QString, int> absoluteCharts;
     for (int i = 0; i < book.charts.size(); ++i) {
         const auto &chart = book.charts.at(i);
@@ -310,6 +314,18 @@ void inventoryDrawings(const Workbook &book, qint32 sheet, const Ooxml::Package 
         if (image.sourceSheet == source.part && image.sourceObject >= 0) nativeImages.insert(image.sourceObject, out->drawingObjects.size());
         out->drawingObjects.append(item);
     }
+    for (int i = 0; i < book.shapes.size(); ++i) {
+        const auto &shape = book.shapes.at(i);
+        if (shape.sheet != sheet || !shape.isValid()) continue;
+        InventoryObject item;
+        item.kind = Kind::Shape;
+        item.key = QStringLiteral("shape:") + shape.id.toString(QUuid::WithoutBraces);
+        item.cell = {shape.anchorRow, shape.anchorCol};
+        item.modelIndex = i;
+        metadata(shape.info.initialized ? shape.info : readDrawingInfo(*shape.part->tree), &item);
+        if (shape.sourceSheet == source.part && shape.sourceObject >= 0) nativeShapes.insert(shape.sourceObject, out->drawingObjects.size());
+        out->drawingObjects.append(item);
+    }
     bool incomplete = false;
     if (!source.part.isEmpty()) {
         const auto root = package ? package->xml(source.part) : nullptr;
@@ -318,6 +334,7 @@ void inventoryDrawings(const Workbook &book, qint32 sheet, const Ooxml::Package 
             Walker walk{book, sheet, *package, *out};
             walk.chartAnchors = nativeCharts;
             walk.imageAnchors = nativeImages;
+            walk.shapeAnchors = nativeShapes;
             walk.absoluteCharts = absoluteCharts;
             walk.sheetElements(*root);
             // DrawingML metadata takes precedence over a VML fallback.

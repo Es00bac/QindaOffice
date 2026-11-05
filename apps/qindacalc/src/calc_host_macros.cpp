@@ -13,7 +13,7 @@ namespace QindaOffice::Apps::QindaCalc {
 bool CalcHost::beforeSave(const QString &path, bool saveAs)
 {
     Q_UNUSED(path);
-    return m_macros->beforeSave(saveAs);
+    return (!m_shapes || m_shapes->finishText(true)) && m_macros->beforeSave(saveAs);
 }
 
 QString CalcHost::saveFormatQuestion(const QString &path) const
@@ -28,7 +28,7 @@ QString CalcHost::saveFormatQuestion(const QString &path) const
 
 bool CalcHost::beforeClose()
 {
-    return m_macros->beforeClose();
+    return (!m_shapes || m_shapes->finishText(true)) && m_macros->beforeClose();
 }
 
 } // namespace QindaOffice::Apps::QindaCalc

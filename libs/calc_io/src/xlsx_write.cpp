@@ -438,6 +438,16 @@ std::unique_ptr<QXlsx::Document> buildXlsx(const Workbook &wb, PatchManifest *ma
             patch.sheetPart = QStringLiteral("xl/worksheets/sheet%1.xml").arg(image.sheet + 1);
             manifest->images.append(patch);
         }
+        for (const auto &shape : wb.shapes) {
+            if (shape.sheet < 0 || shape.sheet >= wb.sheetCount() || !shape.isValid()) continue;
+            PatchManifest::ShapePatch patch;
+            patch.spec = shape;
+            patch.frame = drawingFrame(shape, wb.sheetAt(shape.sheet));
+            if (shape.placement == DrawingAnchor::Placement::MoveAndSize && (shape.endRow < 0 || shape.endCol < 0))
+                setDrawingFrame(patch.spec, wb.sheetAt(shape.sheet), patch.frame, {}, true);
+            patch.sheetPart = QStringLiteral("xl/worksheets/sheet%1.xml").arg(shape.sheet + 1);
+            manifest->shapes.append(patch);
+        }
         manifest->definedNames = definedNamesForFile(wb);
         manifest->definedNames += customViewNames(wb); // M82 (D-091): the views' names
         manifest->customWorkbookViewsXml = customWorkbookViewsXml(wb);

@@ -189,6 +189,10 @@ void SpreadsheetItem::mousePressEvent(QMouseEvent *event)
     m_activeColPane = paneIndexAt(gridPos.x(), false);
     // M105 (D-122): a chart on the sheet takes the click before the cells
     // under it; a click anywhere else lets go of the chart.
+    if (!m_readOnly && shapePress(gridPos, event->button())) {
+        if (event->button() == Qt::RightButton) emit contextMenuRequested(pos.x(), pos.y());
+        return;
+    }
     if (!m_readOnly && chartPress(gridPos, event->button())) {
         if (event->button() == Qt::RightButton) {
             emit contextMenuRequested(pos.x(), pos.y());
@@ -266,6 +270,7 @@ void SpreadsheetItem::mouseMoveEvent(QMouseEvent *event)
         }
         return;
     }
+    if (shapeMove(pos - QPointF(headerWidth(), headerHeight()), event->modifiers())) return;
     if (pictureMove(pos - QPointF(headerWidth(), headerHeight()), event->modifiers())) return;
     if (m_chartDrag.index >= 0) {
         chartMove(pos - QPointF(headerWidth(), headerHeight()));
@@ -313,6 +318,7 @@ void SpreadsheetItem::mouseReleaseEvent(QMouseEvent *event)
         }
         return;
     }
+    if (shapeRelease()) return;
     if (pictureRelease()) return;
     if (chartRelease()) {
         return;
@@ -371,6 +377,9 @@ void SpreadsheetItem::mouseDoubleClickEvent(QMouseEvent *event)
         if (!m_readOnly && m_selectedChart >= 0 && chartAt(pos.x(), pos.y()) == m_selectedChart) {
             emit chartActivated(m_selectedChart);
             return;
+        }
+        if (!m_readOnly && !m_selectedShape.isNull() && shapeAt(pos.x(), pos.y()) == m_selectedShape) {
+            m_shapeDrag = {}; emit shapeActivated(m_selectedShape); return;
         }
         if (!m_readOnly && !m_selectedPicture.isNull() && pictureAt(pos.x(), pos.y()) == m_selectedPicture) {
             m_pictureDrag = {}; emit pictureActivated(m_selectedPicture); return;
@@ -501,6 +510,31 @@ void SpreadsheetItem::keyPressEvent(QKeyEvent *event)
     const bool control = (event->modifiers() & Qt::ControlModifier) != 0;
     const CellRange used = usedRange();
     event->accept();
+    if (!m_selectedShape.isNull() && !m_readOnly) {
+        if (event->key() == Qt::Key_Delete || event->key() == Qt::Key_Backspace) { emit shapeDeleteRequested(m_selectedShape); return; }
+        if (event->key() == Qt::Key_Escape) { selectShape({}); cancelPendingCut(); emit escapePressed(); return; }
+        if (event->key() >= Qt::Key_Left && event->key() <= Qt::Key_Down) {
+            const int step = control ? 10 : 1;
+            const int dx = event->key() == Qt::Key_Left ? -step : event->key() == Qt::Key_Right ? step : 0;
+            const int dy = event->key() == Qt::Key_Up ? -step : event->key() == Qt::Key_Down ? step : 0;
+            emit shapeNudgeRequested(m_selectedShape, dx, dy); return;
+        }
+        if (event->key() == Qt::Key_Tab || event->key() == Qt::Key_Backtab) {
+            QList<QUuid> shapes;
+            for (const auto &image : m_document->workbook()->shapes)
+                if (image.sheet == sheetIndex() && !image.hidden && image.isValid()) shapes.append(image.id);
+            if (!shapes.isEmpty()) {
+                const int direction = extend || event->key() == Qt::Key_Backtab ? -1 : 1;
+                const int index = shapes.indexOf(m_selectedShape);
+                selectShape(shapes.at((index + direction + shapes.size()) % shapes.size()));
+            }
+            return;
+        }
+        if (event->key() == Qt::Key_F2 || (!control && !event->text().isEmpty() && event->text().at(0).isPrint())) {
+            emit shapeTextRequested(m_selectedShape, event->key() == Qt::Key_F2 ? QString() : event->text()); return;
+        }
+        event->ignore(); return;
+    }
     if (!m_selectedPicture.isNull() && !m_readOnly) {
         if (event->key() == Qt::Key_Delete || event->key() == Qt::Key_Backspace) { emit pictureDeleteRequested(m_selectedPicture); return; }
         if (event->key() == Qt::Key_Escape) { selectPicture({}); cancelPendingCut(); emit escapePressed(); return; }

@@ -32,10 +32,12 @@ void CalcHost::wireEditCommands()
     connect(m_document->undoStack(), &QUndoStack::canUndoChanged, undo, &ActionEntry::setEnabled);
     connect(m_document->undoStack(), &QUndoStack::canRedoChanged, redo, &ActionEntry::setEnabled);
     connect(undo, &ActionEntry::triggered, this, [this] {
+        if (m_shapes->textEditing()) { m_shapes->undoText(); return; }
         m_document->undoStack()->undo();
         refreshGrid();
     });
     connect(redo, &ActionEntry::triggered, this, [this] {
+        if (m_shapes->textEditing()) { m_shapes->undoText(true); return; }
         m_document->undoStack()->redo();
         refreshGrid();
     });

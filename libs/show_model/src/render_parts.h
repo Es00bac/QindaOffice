@@ -9,6 +9,7 @@
 //   text_painter.cpp   text bodies (text_painter.h)
 
 #include "presentation.h"
+#include "drawing_style_paint.h"
 
 #include <QPainterPath>
 #include <QPen>
@@ -21,10 +22,10 @@ namespace QindaOffice::Show::Render {
 void paintShape(QPainter *painter, const Shape &shape);
 
 // `path` filled with `style`, or with `plain` when the style is Plain.
-void paintFill(QPainter *painter, const QPainterPath &path, const QColor &plain, const FillStyle &style);
+using Drawing::Render::paintFill;
 
 // The pen an outline draws with; Qt::NoPen when it is invisible.
-[[nodiscard]] QPen outlinePen(const QColor &color, qreal width, const LineStyle &line);
+using Drawing::Render::outlinePen;
 
 void paintTable(QPainter *painter, const QRectF &rect, const Table &table);
 void paintChart(QPainter *painter, const QRectF &rect, const ChartData &chart);

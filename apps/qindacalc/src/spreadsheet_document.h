@@ -195,6 +195,12 @@ public:
     int pictureIndex(const QUuid &id) const;
     bool updatePicture(const QUuid &id, const QVariantMap &changes, QString *error = nullptr);
     bool deletePicture(const QUuid &id, QString *error = nullptr);
+    // Native DrawingML shapes/text boxes; one snapshot command per operation.
+    QUuid insertShape(const QString &geometry, bool textBox, int row, int col, QString *error = nullptr);
+    int shapeIndex(const QUuid &id) const;
+    bool updateShape(const QUuid &id, const QVariantMap &changes, QString *error = nullptr);
+    bool deleteShape(const QUuid &id, QString *error = nullptr);
+    bool replaceShapePart(const CalcEng::ShapeSpec &before, std::shared_ptr<const QindaOffice::Drawing::Part>, QString *error = nullptr);
     // Defines (or redefines) a named range over `target`, undoably. An
     // unqualified target is pinned to the active sheet first: a name is an
     // absolute address, so it must not follow whichever sheet the formula

@@ -5,9 +5,9 @@ Durable cross-cutting choices, newest first. Each entry: context, decision,
 consequences. For desktop-level architecture see
 `container-wm/docs/wiki/adr/`.
 
-## D-153: Share placement and identity across native drawing objects
+## D-153: Share placement, native shapes and drawing text across the suite
 
-**Date:** 2026-11-04 · **Status:** common placement prerequisite implemented; shape/text-box authoring and full M109 remain in progress.
+**Date:** 2026-11-04 · **Status:** native shape/text-box component implemented and verified; full M109 remains in progress.
 
 Pictures, shapes and charts must obey the same sparse worksheet geometry,
 placement modes, object identity and protection/provenance rules. Rebuilding
@@ -28,6 +28,20 @@ carry, native chart-sheet, PivotChart and ChartEx IO gates, plus native shape
 connector/structural cases in the ongoing drawing branch. The combined drawing
 and shared presentation regression run passed12/12 suites with schemas enabled.
 No chrome changed in this prerequisite.
+
+The following shape component extracts common text/style/paint code into
+Qt Core/Gui-only `office_drawing`, preserving Show's public adapters, and places
+geometry guides in `office_ooxml`. A Calc shape holds an immutable native tree
+and its own assets rather than reconstructing imported rich text from a simple
+caption. Inline text edits and placement changes have one document transaction;
+stale draft/dialog/drag guards compare identity and the captured source.
+
+Drawing IDs are reserved across generated and retained objects before writing,
+and connector endpoints map through source identity. QXlsx sees a private
+cell-only package while native drawing readers see the unmodified input. This
+separation handles a valid connector transform that the cell library previously
+asserted on. Theme assets retain their package owner. See
+[native drawings](drawings.md) for module contracts and the still-open scope.
 
 ## D-152: Transfer editable pictures without carrying unrelated workbook data
 

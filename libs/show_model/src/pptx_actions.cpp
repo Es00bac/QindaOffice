@@ -49,31 +49,15 @@ ShowAction actionFrom(const PartContext &ctx, const Ooxml::XmlElement *hlink)
     const QString id = hlink->attribute(nsR(), u"id");
     const QString verb = hlink->attr(u"action");
     QString external;
-    QString internal;
     if (!id.isEmpty() && ctx.package) {
         if (const std::optional<Ooxml::Relationship> rel = ctx.package->relationship(ctx.part, id)) {
             if (rel->external) {
                 external = rel->target;
-            } else {
-                internal = ctx.package->targetPart(ctx.part, *rel);
             }
         }
     }
-    const bool slideTarget = ctx.slideIds != nullptr && !internal.isEmpty() && ctx.slideIds->contains(internal);
-    if (slideTarget && (verb.isEmpty() || verb.startsWith(kSlideJump))) {
-        action.link = QLatin1Char('#') + ctx.slideIds->value(internal);
-    } else if (verb.startsWith(kSlideJump)) {
-        action.link.clear(); // a jump to a slide this package does not have
-    } else if (verb == kNoAction) {
-        action.link.clear(); // the same as no link (written back as noaction)
-    } else if (!verb.isEmpty()) {
-        action.link = verb;
-        if (namesExternalTarget(verb)) {
-            action.address = external;
-        }
-    } else {
-        action.link = external;
-    }
+    action.link = hyperlinkFrom(ctx, hlink);
+    if (namesExternalTarget(verb)) action.address = external;
     action.tooltip = hlink->attr(u"tooltip");
     action.highlight = Ooxml::Units::parseOnOff(hlink->attr(u"highlightClick"), false);
     action.stopSound = Ooxml::Units::parseOnOff(hlink->attr(u"endSnd"), false);

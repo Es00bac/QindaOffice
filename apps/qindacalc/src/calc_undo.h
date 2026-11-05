@@ -90,6 +90,7 @@ struct WorkbookSnapshot {
     CalcEng::WorkbookSource source;
     QList<CalcEng::ChartSpec> charts;
     QList<CalcEng::ImageSpec> images;
+    QList<CalcEng::ShapeSpec> shapes;
     CalcEng::WorkbookProtection protection; // M66 (D-075)
     QList<CalcEng::PivotCache> pivotCaches; // M74 (D-083)
     QList<CalcEng::CustomViewSpec> customViews; // M82 (D-091)

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "picture_package.h"
 #include "xlsx_picture.h"
+#include "xlsx_theme.h"
 #include "xlsx_drawing_info.h"
 #include "image_geometry.h"
 #include "ooxml_package.h"
@@ -189,12 +190,20 @@ QByteArray picturePackage(const Workbook &book, const ImageSpec &image, QString 
         blip->removeAttribute(r, u"embed");
         if (!pictureRelationships(*pic, *source, drawingPart, error)) return {};
         Ooxml::RelationshipCopier copier(source, &writer); copier.rewrite(*pic, drawingPart, picturePart);
-        const QString themePart = targetOf(*source, source->mainPart(), "theme");
-        // Older native import rejects themes with relationships for ordinary
-        // workbook rewriting. Their retained source still supplies the exact
-        // picture style, which this detached fragment can resolve safely.
-        const QByteArray themeXml = book.source.themeXml.isEmpty() ? source->data(themePart) : book.source.themeXml;
-        if (!concreteStyle(*pic, themeXml, *source, copier, themePart, error)) return {};
+        const auto resources = workbookThemeResources(book.source);
+        auto themeSource = resources.package;
+        if (!themeSource) {
+            // No owner means no theme assets. Never reinterpret ids against an
+            // old drawing package after an explicit theme has been replaced.
+            Ooxml::PackageWriter empty;
+            themeSource = Ooxml::Package::fromEntries(empty.entries(), error);
+            if (!themeSource) return {};
+        }
+        QByteArray themeXml = book.source.themeXml;
+        if (themeXml.isEmpty()) themeXml = themeSource->data(resources.themePart);
+        if (themeXml.isEmpty()) themeXml = defaultThemeXml();
+        Ooxml::RelationshipCopier themeCopier(themeSource, &writer);
+        if (!concreteStyle(*pic, themeXml, *themeSource, themeCopier, resources.themePart, error)) return {};
         blip->setAttribute(r, QStringLiteral("embed"), mediaId);
         for (auto &child : anchor->children) if (child.element && child.element->is(xdr, u"pic")) { child.element = pic; break; }
     }

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+#include "drawing_objects.h"
 // The references a block edit rewrites (structure_cells_internal.h): formulas
 // on every sheet, defined names and list sources, the formulas and rectangles
 // of conditional formats and validations, chart ranges and picture anchors.
@@ -387,13 +388,13 @@ void rewriteCharts(Workbook &book, const Map &map)
         kept.append(spec);
     }
     book.charts = kept;
-    for (ImageSpec &image : book.images) {
+    for (DrawingAnchor &image : drawingAnchors(book)) {
         if (image.sheet != map.sheet) continue;
         const auto &sheet = book.sheetAt(map.sheet);
-        ImageSpec placed = image;
+        DrawingAnchor placed = image;
         if (placed.placement == ImageSpec::Placement::Free) {
             if (!map.cutMove) continue;
-            setImageFrame(placed, sheet, imageFrame(placed, sheet));
+            setDrawingFrame(placed, sheet, drawingFrame(placed, sheet), {}, true);
         }
         const CellAddr start{placed.anchorRow, placed.anchorCol};
         if (map.cutMove) {

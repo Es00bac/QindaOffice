@@ -3,10 +3,10 @@
 // (presetShapeDefinitions.xml) for the shapes decks use most; regular
 // polygons and stars are fitted to the box.
 
-#include "preset_geometry.h"
-#include "preset_geometry_parts.h"
+#include "ooxml_geometry.h"
+#include "ooxml_geometry_p.h"
 
-namespace QindaOffice::Show::Geometry {
+namespace QindaOffice::Ooxml::Geometry {
 
 namespace {
 
@@ -270,6 +270,16 @@ const QHash<QString, Builder> &builders()
 
 } // namespace
 
+QStringList presetNames()
+{
+    auto names = builders().keys();
+    for (const auto suffix : {"BackPrevious", "Beginning", "Blank", "Document", "End", "ForwardNext",
+                              "Help", "Home", "Information", "Movie", "Return", "Sound"})
+        names.append(QStringLiteral("actionButton") + QString::fromLatin1(suffix));
+    names.removeDuplicates(); names.sort();
+    return names;
+}
+
 Outline presetOutline(const QString &name, const QRectF &rect, const Adjustments &adjust)
 {
     if (rect.isEmpty() && !isOpenPreset(name)) {
@@ -315,4 +325,4 @@ bool isOpenPreset(const QString &name)
         || name == u"leftBracket" || name == u"rightBracket";
 }
 
-} // namespace QindaOffice::Show::Geometry
+} // namespace QindaOffice::Ooxml::Geometry
