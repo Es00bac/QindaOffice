@@ -81,6 +81,7 @@ add_library(calc_engine STATIC
     src/functions/logical.cpp
     src/chart_copy.h src/chart_copy.cpp
     src/chart_data.cpp
+    src/chart_resolver.h src/chart_resolver.cpp
     src/chart_data.h
     src/chart_spec.cpp
     src/chart_spec.h

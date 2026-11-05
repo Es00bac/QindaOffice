@@ -10,6 +10,8 @@
 #include "spreadsheet_document.h"
 
 #include "chart_data.h"
+#include "chart_ex.h"
+#include "chart_resolver.h"
 #include "data_tools.h"
 #include "parser.h"
 #include "workbook.h"
@@ -47,20 +49,11 @@ bool parseDataRange(const Workbook &book, qint32 fallback, const QString &text, 
     return true;
 }
 
-// A reference (or a union of them) the series formulas may hold.
-bool validFormula(const Workbook &book, const QString &formula)
+// The same source expressions the renderer resolves, including defined names,
+// structured references and array formulas; ordinary ranges are not scanned.
+bool validFormula(const Workbook &book, const QString &formula, qint32 owner)
 {
-    QString text = formula.trimmed();
-    if (text.startsWith(QLatin1Char('(')) && text.endsWith(QLatin1Char(')'))) {
-        text = text.mid(1, text.size() - 2);
-    }
-    for (const QString &part : text.split(QLatin1Char(','))) {
-        const Chart::RangeText parsed = Chart::parseRange(part.trimmed());
-        if (!parsed.valid || (!parsed.sheet.isEmpty() && book.sheetIndex(parsed.sheet) < 0)) {
-            return false;
-        }
-    }
-    return !text.isEmpty();
+    return chartSourceAvailable(book, formula, owner);
 }
 
 QVariantMap seriesMap(const Chart::SeriesRef &ref, const QString &shownName)
@@ -268,14 +261,17 @@ QVariantMap CalcCharts::selectDataState() const
         return {};
     }
     const QList<Chart::SeriesRef> refs = Chart::seriesRefs(*tree);
-    QVariantList series;
+    QVariantList series; bool storedValues = false;
+    const bool native = Chart::isModern(model.plots.first().kind);
     for (qsizetype i = 0; i < refs.size(); ++i) {
-        series.append(seriesMap(refs.at(i), i < model.series.size() ? model.series.at(i).name : QString()));
+        auto entry = seriesMap(refs.at(i), i < model.series.size() ? model.series.at(i).name : QString());
+        const bool stored = native && refs[i].valueFormula.isEmpty();
+        entry.insert(QStringLiteral("storedValues"), stored); storedValues |= stored; series.append(entry);
     }
     const Chart::RangeText block = Chart::plottedBlock(refs);
     const bool xy = model.plots.first().kind == Chart::PlotKind::Scatter || model.plots.first().kind == Chart::PlotKind::Bubble;
     return {{QStringLiteral("series"), series},
-            {QStringLiteral("range"), block.valid ? Chart::formatRange(block) : QString()},
+            {QStringLiteral("range"), block.valid && !storedValues ? Chart::formatRange(block) : QString()},
             {QStringLiteral("xy"), xy},
             {QStringLiteral("classicCellOptions"), !Chart::isModern(model.plots.first().kind)},
             {QStringLiteral("visibleOnly"), model.plotVisibleOnly},
@@ -311,6 +307,14 @@ QVariantList CalcCharts::seriesForRange(const QString &range, bool seriesInColum
 QString CalcCharts::selectDataProblem(const QVariantMap &state, QList<Chart::SeriesRef> *out) const
 {
     const Workbook *book = m_host->spreadsheetDocument()->workbook();
+    const qint32 owner = current() >= 0 ? book->charts[current()].sheet : m_host->spreadsheetDocument()->activeSheet();
+    QSet<int> storedValues;
+    QHash<int, Chart::SeriesRef> originals;
+    if (current() >= 0) if (const auto tree = chartTree(book->charts[current()], *book))
+        for (const auto &ref : Chart::seriesRefs(*tree)) originals.insert(ref.index, ref);
+    const auto model = currentModel();
+    if (!model.plots.isEmpty() && Chart::isModern(model.plots.first().kind))
+        for (const auto &series : model.series) if (series.valueFormula.isEmpty()) storedValues.insert(series.index);
     QList<Chart::SeriesRef> refs;
     for (const QVariant &entry : state.value(QStringLiteral("series")).toList()) {
         const QVariantMap map = entry.toMap();
@@ -319,24 +323,30 @@ QString CalcCharts::selectDataProblem(const QVariantMap &state, QList<Chart::Ser
         const QString name = map.value(QStringLiteral("name")).toString().trimmed();
         // A name that is a reference is the series' name formula; anything else is typed text.
         if (name.startsWith(QLatin1Char('='))) {
-            if (!validFormula(*book, name.mid(1))) {
+            if (!(originals.contains(ref.index) && originals[ref.index].nameFormula == name.mid(1)) && !validFormula(*book, name.mid(1), owner)) {
                 return tr("The series name isn't valid: type text or a reference such as =Sheet1!$B$1.");
             }
             ref.nameFormula = name.mid(1);
-        } else if (!name.isEmpty() && name.contains(QLatin1Char('!')) && validFormula(*book, name)) {
+        } else if (!name.isEmpty() && name.contains(QLatin1Char('!')) && validFormula(*book, name, owner)) {
             ref.nameFormula = name;
         } else {
             ref.name = name;
         }
+        if (!ref.nameFormula.isEmpty() && originals.contains(ref.index) && originals[ref.index].nameFormula == ref.nameFormula)
+            ref.name = originals[ref.index].name; // a linked name's stored text is a cache, not a user edit
         ref.valueFormula = map.value(QStringLiteral("valueFormula")).toString().trimmed();
         ref.categoryFormula = map.value(QStringLiteral("categoryFormula")).toString().trimmed();
         ref.xFormula = map.value(QStringLiteral("xFormula")).toString().trimmed();
         ref.sizeFormula = map.value(QStringLiteral("sizeFormula")).toString().trimmed();
-        if (ref.valueFormula.isEmpty() || !validFormula(*book, ref.valueFormula)) {
-            return tr("A series' values must be a reference such as Sheet1!$B$2:$B$9.");
+        if ((ref.valueFormula.isEmpty() && !storedValues.contains(ref.index))
+            || (!ref.valueFormula.isEmpty() && !(originals.contains(ref.index) && originals[ref.index].valueFormula == ref.valueFormula)
+                && !validFormula(*book, ref.valueFormula, owner))) {
+            return tr("A series' values must be a valid range, defined name or array formula.");
         }
         for (const QString *formula : {&ref.categoryFormula, &ref.xFormula, &ref.sizeFormula}) {
-            if (!formula->isEmpty() && !validFormula(*book, *formula)) {
+            const auto old = originals.value(ref.index);
+            const QString previous = formula == &ref.categoryFormula ? old.categoryFormula : formula == &ref.xFormula ? old.xFormula : old.sizeFormula;
+            if (!formula->isEmpty() && !(originals.contains(ref.index) && *formula == previous) && !validFormula(*book, *formula, owner)) {
                 return tr("“%1” isn't a valid reference.").arg(*formula);
             }
         }
@@ -359,6 +369,9 @@ QString CalcCharts::applySelectData(const QVariantMap &state)
     }
     const QString blanks = state.value(QStringLiteral("blanks"), QStringLiteral("gap")).toString();
     const bool visibleOnly = state.value(QStringLiteral("visibleOnly"), true).toBool();
+    const auto *book = m_host->spreadsheetDocument()->workbook();
+    if (current() >= 0) if (const auto tree = chartTree(book->charts[current()], *book); tree && Chart::Ex::isChart(*tree)
+        && refs == Chart::seriesRefs(*tree) && blanks == u"gap" && visibleOnly) return {};
     const bool done = change([refs, blanks, visibleOnly](Chart::Doc &doc) {
         return doc.setSeries(refs) && doc.setBlanks(blanks) && doc.setPlotVisibleOnly(visibleOnly);
     }, tr("Select data"));

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "chart_ex.h"
+#include "chart_ex_series.h"
 #include <QHash>
 #include <QSet>
 #include <cmath>
@@ -124,7 +125,7 @@ XmlElement *series(XmlElement &root, int index)
     auto *r = region(root); if (!r) return nullptr;
     int i = 0;
     for (auto &c : r->children) if (c.element && c.element->is(ns(), u"series") && c.element->attr(u"layoutId") != u"paretoLine") {
-        if (c.element->attr(u"layoutId") == u"regionMap" || c.element->attr(u"hidden") == u"1" || c.element->attr(u"hidden") == u"true") continue;
+        if (!Detail::editable(*c.element)) continue;
         if (i++ == index) return c.element.get();
     }
     return nullptr;
@@ -159,7 +160,7 @@ bool setOptions(XmlElement &root, const ModernOptions &o, int seriesIndex)
     int index = 0;
     bool changed = false;
     for (auto &c : r->children) if (c.element && c.element->is(ns(), u"series") && c.element->attr(u"layoutId") != u"paretoLine") {
-        if (c.element->attr(u"layoutId") == u"regionMap" || c.element->attr(u"hidden") == u"1" || c.element->attr(u"hidden") == u"true") continue;
+        if (!Detail::editable(*c.element)) continue;
         if (seriesIndex >= 0 && index++ != seriesIndex) continue;
         const QString kind = c.element->attr(u"layoutId");
         const auto generated = layout(kind, o);
@@ -237,54 +238,5 @@ XmlElementPtr create(const NewChart &spec)
     }
     setTitle(*root, spec.title); setLegend(*root, spec.legendPosition);
     return root;
-}
-bool refresh(XmlElement &root, const Resolver &resolve)
-{
-    bool changed = false;
-    std::function<void(XmlElement &)> visit = [&](XmlElement &e) {
-        if (e.ns == ns() && (e.name == u"numDim" || e.name == u"strDim" || e.name == u"txData")) {
-            auto *f = e.child(ns(), u"f"); CellData d;
-            if (f && resolve(f->text(), true, &d)) {
-                const QByteArray before = Ooxml::serializeDocument(e);
-                if (e.name == u"txData") { put(e, QStringLiteral("v"), literal(QStringLiteral("v"), d.texts.join(u' '))); }
-                else {
-                    e.removeChildren(ns(), u"lvl");
-                    auto cached = level(e.name == u"numDim" ? numbers(d.rawNumbers.size() == d.numbers.size() ? d.rawNumbers : d.numbers) : d.texts, e.name == u"numDim" ? (d.formatCode.isEmpty() ? QStringLiteral("General") : d.formatCode) : QString());
-                    CellData name;
-                    if (const auto *nf = e.child(ns(), u"nf"); nf && resolve(nf->text(), true, &name)) attribute(*cached, QStringLiteral("name"), name.texts.join(u' '));
-                    e.appendElement(cached);
-                    if (e.name == u"strDim") for (const auto &outer : d.outer) e.appendElement(level(outer));
-                }
-                changed = changed || before != Ooxml::serializeDocument(e);
-            }
-            return;
-        }
-        for (auto &c : e.children) if (c.element) visit(*c.element);
-    };
-    visit(root); return changed;
-}
-bool setRefs(XmlElement &root, const QList<SeriesRef> &refs)
-{
-    auto *r = region(root); auto *cd = root.child(ns(), u"chartData");
-    if (!r || !cd || refs.isEmpty()) return false;
-    QList<XmlElementPtr> originals;
-    for (const auto &c : r->children) if (c.element && c.element->is(ns(), u"series") && c.element->attr(u"layoutId") != u"paretoLine") originals.append(c.element);
-    if (originals.isEmpty()) return false;
-    const auto plotKind = read(root, {}).plots.value(0).kind;
-    const bool pareto = plotKind == PlotKind::Pareto;
-    const bool hierarchy = plotKind == PlotKind::Treemap || plotKind == PlotKind::Sunburst;
-    r->removeChildren(ns(), u"series"); cd->removeChildren(ns(), u"data");
-    for (int i = 0; i < refs.size(); ++i) {
-        const auto &ref = refs[i]; NewSeries s; s.name = ref.name; s.nameFormula = ref.nameFormula; s.categoryFormula = ref.categoryFormula; s.valueFormula = ref.valueFormula;
-        cd->appendElement(data(s, i, hierarchy));
-        auto ser = originals.value(ref.index, originals.first())->clone();
-        put(*ser, QStringLiteral("tx"), tx(ref.name, ref.nameFormula)); put(*ser, QStringLiteral("dataId"), value(QStringLiteral("dataId"), QString::number(i)));
-        r->appendElement(ser);
-        if (pareto) {
-            auto line = element(QStringLiteral("series")); attribute(*line, QStringLiteral("layoutId"), QStringLiteral("paretoLine")); attribute(*line, QStringLiteral("ownerIdx"), QString::number(i * 2));
-            line->appendElement(value(QStringLiteral("dataId"), QString::number(i))); line->appendElement(literal(QStringLiteral("axisId"), QStringLiteral("0"))); line->appendElement(literal(QStringLiteral("axisId"), QStringLiteral("2"))); r->appendElement(line);
-        }
-    }
-    return true;
 }
 } // namespace QindaOffice::Chart::Ex

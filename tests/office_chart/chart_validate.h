@@ -36,7 +36,9 @@ inline QMap<QString, QString> validateCharts(const QMap<QString, Ooxml::XmlEleme
     for (auto it = parts.cbegin(); it != parts.cend(); ++it) {
         if (Chart::Ex::isChart(*it.value())) {
             if (QFileInfo::exists(ooxmlSchemaDir() + QStringLiteral("/chartEx.xsd"))) {
-                const QString error = validateXmlPart(Ooxml::serializeDocument(*it.value()), QStringLiteral("chartEx.xsd"));
+                auto copy = it.value()->clone();
+                detail::preprocess(*copy, {});
+                const QString error = validateXmlPart(Ooxml::serializeDocument(*copy), QStringLiteral("chartEx.xsd"));
                 if (!error.isEmpty()) failures.insert(it.key(), error);
             }
             continue;

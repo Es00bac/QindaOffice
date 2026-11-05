@@ -8632,3 +8632,31 @@ and the main window at 1280/520. Initial popover clipping was repaired and the
 final controls are contained; preview fills remain visible inside the selection
 frame. Runtime checks use offscreen/software rendering and configured OOXML
 schemas. No live-session application launch was used.
+
+### M110 native series/data editing
+
+`tst_chart_native_data` covers hidden/unmodelled entries, shared/literal data,
+series identity, no-op/invalid-request atomicity, styled Pareto companions,
+full unsigned data IDs, hierarchy size dimensions and cache metadata. Native
+chart schema validation now applies the same ECMA markup-compatibility
+preprocessing as classic chart validation. `storedSeriesDataRoundTrips` checks
+two XLSX saves/reopens without losing hidden series or literal observations.
+`tst_calc_chart_sources` covers scoped/chained names, dynamic ranges, array
+constants, cached external values, visibility and cacheless native dimensions.
+The cacheless `_xlchart` fixture follows the public LibreOffice chart2 native
+fixtures and verifies live values before and after a schema-valid XLSX save.
+The actual-window `nativeStoredDataEditing` rows at 1280/520 exercise the
+stored-values hint, name edits, replacement by a defined name and an array,
+no-op acceptance and undo/redo, with captures.
+This component does not complete the remaining M110 fallback and rendering work.
+
+Native-data checkpoint verified on 2026-11-05: seven shared/engine/IO suites
+passed with the ChartEx schemas enabled (`tst_chart_native_data`,
+`tst_chart_modern`, `tst_chart_modern_labels`, `tst_chart_doc`, `tst_chart_kinds`,
+`tst_calc_chart_sources`, `tst_calc_io_modern_charts`). The final two source/IO
+suites passed again after scalar-error validation. The focused real-window run
+passed both stored-series sizes plus the classic Select Data regression; the
+final placeholder polish passed both sizes again. The 1280/520 captures were
+inspected: every field/action remains visible and the stored-values hint fits
+at 520 pixels. A case-sensitive test assertion was corrected after the hint's
+capitalization changed; no production failure was hidden.

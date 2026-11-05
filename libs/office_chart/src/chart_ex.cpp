@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "chart_ex.h"
+#include "chart_ex_series.h"
 #include "chart_read_internal.h"
 #include <QHash>
+#include <QSet>
 #include <cmath>
 
 namespace QindaOffice::Chart::Ex {
@@ -22,7 +24,10 @@ QString titleText(const XmlElement *e, QString *formula = nullptr)
     const auto *tx = child(e, u"tx");
     const auto *data = child(tx, u"txData");
     if (data) { if (formula) *formula = text(child(data, u"f")); return text(child(data, u"v")); }
-    return text(child(tx, u"rich"));
+    const QString rich = text(child(tx, u"rich"));
+    if (!rich.isEmpty()) return rich;
+    // Some producers store the title's rich text in txPr without a tx node.
+    return e && e->name == u"title" ? text(child(e, u"txPr")) : QString();
 }
 ModernOptions optionsOf(const XmlElement *layout)
 {
@@ -119,24 +124,31 @@ QStringList strings(const XmlElement *level)
     }
     return out;
 }
-void dataOf(const XmlElement *data, Series &s)
+void dataOf(const XmlElement *data, Series &s, bool hierarchy)
 {
     if (!data) return;
+    const XmlElement *value = nullptr, *fallback = nullptr;
+    const QString wanted = hierarchy ? QStringLiteral("size") : QStringLiteral("val");
     for (const auto *dim : data->elements()) {
+        if (dim->ns != ns()) continue;
         const auto levels = dim->elements(ns(), u"lvl");
-        if (levels.isEmpty()) continue;
-        const QString f = text(child(dim, u"f"));
         if (dim->name == u"strDim" && dim->attr(u"type") == u"cat") {
-            s.categoryFormula = f;
-            s.categories = strings(levels.first());
+            s.categoryFormula = text(child(dim, u"f"));
+            s.categories = levels.isEmpty() ? QStringList() : strings(levels.first());
+            s.outerLevels.clear(); s.categoryNumbers.clear();
             for (qsizetype i = 1; i < levels.size(); ++i) s.outerLevels.append(strings(levels[i]));
+
         } else if (dim->name == u"numDim" && (dim->attr(u"type") == u"val" || dim->attr(u"type") == u"size")) {
-            s.valueFormula = f; s.valueFormat = levels.first()->attr(u"formatCode");
-            if (s.nameFormula.isEmpty() && s.name.isEmpty()) { s.nameFormula = text(child(dim, u"nf")); s.name = levels.first()->attr(u"name"); }
-            const auto values = strings(levels.first());
-            for (const auto &v : values) { bool ok = false; const double n = v.toDouble(&ok); s.values.append(ok && std::isfinite(n) ? n : kNaN); }
+            if (!fallback) fallback = dim;
+            if (dim->attr(u"type") == wanted && !value) value = dim;
         }
     }
+    if (!value) value = fallback;
+    if (!value) return;
+    const auto *level = value->child(ns(), u"lvl");
+    s.valueFormula = text(child(value, u"f")); s.valueFormat = attr(level, u"formatCode");
+    if (s.nameFormula.isEmpty() && s.name.isEmpty()) { s.nameFormula = text(child(value, u"nf")); s.name = attr(level, u"name"); }
+    for (const auto &v : strings(level)) { bool ok = false; const double n = v.toDouble(&ok); s.values.append(ok && std::isfinite(n) ? n : kNaN); }
 }
 }
 Model read(const XmlElement &root, const ReadOptions &options)
@@ -165,18 +177,18 @@ Model read(const XmlElement &root, const ReadOptions &options)
         m.legend.present = true; m.legend.position = attr(legend, u"pos", QStringLiteral("b")); m.legend.overlay = flag(legend, u"overlay", false);
         m.legend.shape = Read::shapeFormat(child(legend, u"spPr"), ctx); m.legend.text = Read::textStyle(child(legend, u"txPr"), ctx);
     }
-    QHash<int, const XmlElement *> data;
-    if (const auto *all = child(&root, u"chartData")) for (const auto *d : all->elements(ns(), u"data")) data.insert(d->attr(u"id").toInt(), d);
-    bool pareto = false;
-    for (const auto *ser : region->elements(ns(), u"series")) pareto = pareto || ser->attr(u"layoutId") == u"paretoLine";
-    for (const auto *ser : region->elements(ns(), u"series")) {
+    QHash<quint32, const XmlElement *> data;
+    if (const auto *all = child(&root, u"chartData")) for (const auto *d : all->elements(ns(), u"data"))
+        if (const auto id = Detail::id(d, u"id")) data.insert(*id, d);
+    const auto allSeries = region->elements(ns(), u"series"); QSet<int> pareto;
+    for (int i = 0; i < allSeries.size(); ++i) if (allSeries[i]->attr(u"layoutId") == u"paretoLine" && !Detail::hidden(*allSeries[i])) {
+        const int owner = Detail::owner(allSeries, i);
+        if (owner >= 0 && Detail::editable(*allSeries[owner]) && allSeries[owner]->attr(u"layoutId") == u"clusteredColumn") pareto.insert(owner);
+    }
+    for (int rawIndex = 0; rawIndex < allSeries.size(); ++rawIndex) {
+        const auto *ser = allSeries[rawIndex]; if (!Detail::editable(*ser)) continue;
         const QString layout = ser->attr(u"layoutId");
-        if (layout == u"paretoLine") {
-            if (!m.plots.isEmpty()) { m.plots.last().kind = PlotKind::Pareto; m.plots.last().element = QStringLiteral("paretoLine"); }
-            continue;
-        }
-        if (layout == u"regionMap" || flag(ser, u"hidden", false)) continue;
-        Plot p; p.kind = pareto && layout == u"clusteredColumn" ? PlotKind::Pareto : kind(layout); p.element = p.kind == PlotKind::Pareto ? QStringLiteral("paretoLine") : layout; p.modern = optionsOf(child(ser, u"layoutPr"));
+        Plot p; p.kind = pareto.contains(rawIndex) ? PlotKind::Pareto : kind(layout); p.element = p.kind == PlotKind::Pareto ? QStringLiteral("paretoLine") : layout; p.modern = optionsOf(child(ser, u"layoutPr"));
         for (const auto *id : ser->elements(ns(), u"axisId")) p.axisIds.append(id->text().toInt());
         int plot = -1;
         for (int i = 0; i < m.plots.size(); ++i) if (m.plots[i].kind == p.kind) { plot = i; break; }
@@ -188,7 +200,8 @@ Model read(const XmlElement &root, const ReadOptions &options)
             PointFormat f; f.index = pt->attr(u"idx").toInt(); f.shape = Read::shapeFormat(child(pt, u"spPr"), ctx); s.points.append(f);
         }
         s.labels = labelsOf(child(ser, u"dataLabels"), ctx, p.kind == PlotKind::Treemap || p.kind == PlotKind::Sunburst);
-        dataOf(data.value(attr(child(ser, u"dataId"), u"val").toInt()), s);
+        const auto dataId = Detail::dataId(*ser);
+        dataOf(dataId ? data.value(*dataId) : nullptr, s, p.kind == PlotKind::Treemap || p.kind == PlotKind::Sunburst);
         m.series.append(s);
     }
     int valueAxisCount = 0;

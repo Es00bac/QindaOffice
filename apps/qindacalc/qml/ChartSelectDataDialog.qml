@@ -165,6 +165,7 @@ Tk.Dialog {
                         objectName: "chartSeriesValues"
                         mono: true
                         text: dialog.entry.valueFormula || ""
+                        placeholderText: dialog.entry.storedValues === true ? qsTr("Stored values") : ""
                         onTextEdited: dialog.setField("valueFormula", text)
                     }
                 }

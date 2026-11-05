@@ -17,6 +17,8 @@ add_library(office_chart STATIC
     src/chart_ex.cpp
     src/chart_ex.h
     src/chart_ex_write.cpp
+    src/chart_ex_data.cpp
+    src/chart_ex_series.h
     src/chart_modern_stats.cpp
     src/chart_modern_stats.h
     src/chart_build.cpp

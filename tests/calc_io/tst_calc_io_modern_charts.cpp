@@ -6,6 +6,7 @@
 #include "workbook.h"
 #include "xl_chart_support.h"
 #include "calc_io_schema.h"
+#include "chart_anchor_fixture.h"
 #include <QGuiApplication>
 #include <QBuffer>
 #include <QTemporaryDir>
@@ -23,6 +24,8 @@ private slots:
     void statisticsIgnoreNonNumericCells();
     void perSeriesFormattingRoundTrip();
     void nativeLabelsRoundTrip();
+    void storedSeriesDataRoundTrips();
+    void cachelessNamedSource();
 };
 namespace {
 Workbook bookWithChart(const QString &kind)
@@ -45,6 +48,50 @@ QStringList chartParts(const Ooxml::Package &p)
     return out;
 }
 }
+void ModernChartIoTest::cachelessNamedSource()
+{
+    // Shape follows the public LibreOffice chartex regression fixtures: a
+    // hidden _xlchart name is the source and the dimension has no lvl cache.
+    auto source = ChartAnchorFixture::fixture();
+    source.definedNames = "<definedName name=\"_xlchart.v1.0\" hidden=\"1\">Data!$B$2:$B$4</definedName>";
+    source.sheets[0].sheetData = "<row r=\"2\"><c r=\"B2\"><v>2</v></c></row><row r=\"3\"><c r=\"B3\"><v>3</v></c></row><row r=\"4\"><c r=\"B4\"><v>4</v></c></row>";
+    auto tree = Ooxml::parseXml(source.parts[1].data); QVERIFY(tree);
+    auto *dimension = tree->child(Chart::Ex::ns(), u"chartData")->child(Chart::Ex::ns(), u"data")->child(Chart::Ex::ns(), u"numDim");
+    dimension->removeChildren(Chart::Ex::ns(), u"lvl"); auto formula = Chart::Ex::element(QStringLiteral("f")); formula->appendText(QStringLiteral("_xlchart.v1.0")); dimension->appendElement(formula);
+    source.parts[1].data = Ooxml::serializeDocument(*tree);
+    QTemporaryDir dir; const auto input = dir.filePath(QStringLiteral("names.xlsx")); QFile file(input); QVERIFY(file.open(QIODevice::WriteOnly)); file.write(source.build()); file.close();
+    QQO_VERIFY_XLSX_SCHEMA(input); Workbook book; QString error; QVERIFY2(IO::readXlsxFile(input, &book, &error), qPrintable(error));
+    QCOMPARE(book.charts.size(), 7); QCOMPARE(chartModel(book.charts[0], book).series[0].values, QList<double>({2, 3, 4}));
+    const auto output = dir.filePath(QStringLiteral("saved.xlsx")); QVERIFY2(IO::writeXlsxFile(book, output, &error), qPrintable(error)); QQO_VERIFY_XLSX_SCHEMA(output);
+    Workbook back; QVERIFY2(IO::readXlsxFile(output, &back, &error), qPrintable(error));
+    QCOMPARE(chartModel(back.charts[0], back).series[0].values, QList<double>({2, 3, 4}));
+    QCOMPARE(chartModel(back.charts[0], back).series[0].valueFormula, QStringLiteral("_xlchart.v1.0"));
+}
+
+void ModernChartIoTest::storedSeriesDataRoundTrips()
+{
+    auto book = bookWithChart(QStringLiteral("boxWhisker")); Chart::Doc edit(*book.charts[0].part->tree);
+    auto root = edit.tree(); auto *region = root->child(Chart::Ex::ns(), u"chart")->child(Chart::Ex::ns(), u"plotArea")->child(Chart::Ex::ns(), u"plotAreaRegion");
+    auto hidden = Chart::Ex::series(*root, 0)->clone(); hidden->setAttribute({}, QStringLiteral("hidden"), QStringLiteral("1")); region->children.prepend({hidden, {}});
+    auto *dimension = root->child(Chart::Ex::ns(), u"chartData")->child(Chart::Ex::ns(), u"data")->child(Chart::Ex::ns(), u"numDim");
+    dimension->removeChildren(Chart::Ex::ns(), u"f"); dimension->child(Chart::Ex::ns(), u"lvl")->setAttribute({}, QStringLiteral("name"), QStringLiteral("Stored amount"));
+    const auto stored = Ooxml::serializeDocument(*dimension);
+    auto refs = Chart::seriesRefs(*root); refs[0].name = QStringLiteral("Stored values"); refs[0].nameFormula.clear(); QVERIFY(edit.setSeries(refs));
+    setChartTree(book.charts[0], edit.tree());
+    QTemporaryDir dir; QString error;
+    for (int pass = 0; pass < 2; ++pass) {
+        const auto path = dir.filePath(QStringLiteral("stored-%1.xlsx").arg(pass));
+        QVERIFY2(IO::writeXlsxFile(book, path, &error), qPrintable(error)); QQO_VERIFY_XLSX_SCHEMA(path);
+        Workbook back; QVERIFY2(IO::readXlsxFile(path, &back, &error), qPrintable(error)); QCOMPARE(back.charts.size(), 1);
+        const auto model = chartModel(back.charts[0], back); QCOMPARE(model.series.size(), 1); QCOMPARE(model.series[0].name, QStringLiteral("Stored values"));
+        QCOMPARE(model.series[0].values, QList<double>({10, 20, 30, 40, 50, 60})); QVERIFY(model.series[0].valueFormula.isEmpty());
+        auto tree = back.charts[0].part->tree; const auto *area = tree->child(Chart::Ex::ns(), u"chart")->child(Chart::Ex::ns(), u"plotArea")->child(Chart::Ex::ns(), u"plotAreaRegion");
+        QCOMPARE(area->elements(Chart::Ex::ns(), u"series").size(), 2); QCOMPARE(area->elements(Chart::Ex::ns(), u"series")[0]->attr(u"hidden"), QStringLiteral("1"));
+        QCOMPARE(Ooxml::serializeDocument(*tree->child(Chart::Ex::ns(), u"chartData")->child(Chart::Ex::ns(), u"data")->child(Chart::Ex::ns(), u"numDim")), stored);
+        book = std::move(back);
+    }
+}
+
 void ModernChartIoTest::nativeLabelsRoundTrip()
 {
     auto wb = bookWithChart(QStringLiteral("treemap"));

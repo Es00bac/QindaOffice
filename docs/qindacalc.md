@@ -2063,7 +2063,16 @@ The existing fourteen Chart Styles and eleven Quick Layout commands also
 apply to native charts, using explicit DrawingML formatting and readable
 text on dark backgrounds. A fill/line edit preserves imported layout choices
 and extension markup; selecting the existing chart kind is a no-op.
-Select Data retains live workbook references. Native label collections keep
+Select Data retains live workbook references and stored literal values, even
+when hidden or unrelated native series precede them. Renaming/reordering a
+visible series keeps its caches and formatting; shared data is isolated before
+changes. Pareto companions retain their style and owner relationship. Stored
+values are identified in the dialog and can be replaced by a cell range.
+Cache refresh preserves level names and imported metadata, and unchanged
+numeric values retain their original spelling. Native dimensions without
+cached levels still retain their formulas; hidden `_xlchart` names, scoped
+names, dynamic/table ranges, array formulas and existing external-link caches
+resolve through the workbook engine. Native label collections keep
 per-point text/number formats, positions, explicit hides and extension markup.
 Histogram/Pareto/waterfall labels use derived counts/amounts and their selected
 inside/outside positions; hierarchy label visibility controls both leaf and

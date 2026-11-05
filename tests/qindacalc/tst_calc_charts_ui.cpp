@@ -403,6 +403,47 @@ private slots:
         QCOMPARE(modelOf(scene).series.size(), 3);
     }
 
+    void nativeStoredDataEditing_data() { modernChartControls_data(); }
+    void nativeStoredDataEditing()
+    {
+        QFETCH(int, width);
+        Scene scene(QSize(width, 800)); QVERIFY2(scene.ready(), qPrintable(scene.error)); QVERIFY(QTest::qWaitForWindowExposed(scene.window));
+        type(scene, 0, 0, QStringLiteral("First")); type(scene, 0, 1, QStringLiteral("Second"));
+        for (int row = 1; row <= 3; ++row) { type(scene, row, 0, QString::number(row)); type(scene, row, 1, QString::number(row * 10)); }
+        auto *tools = scene.host.chartTools();
+        QVERIFY(tools->insertChart({{QStringLiteral("kindId"), QStringLiteral("boxWhisker")}, {QStringLiteral("range"), QStringLiteral("A1:B4")}}).isEmpty());
+        QVERIFY(scene.doc->editChart(0, QStringLiteral("Imported stored series"), [](Chart::Doc &doc) {
+            auto root = doc.tree(); auto *region = root->child(Chart::Ex::ns(), u"chart")->child(Chart::Ex::ns(), u"plotArea")->child(Chart::Ex::ns(), u"plotAreaRegion");
+            auto hidden = Chart::Ex::series(*root, 0)->clone(); hidden->setAttribute({}, QStringLiteral("hidden"), QStringLiteral("1")); region->children.prepend({hidden, {}});
+            auto *dimension = root->child(Chart::Ex::ns(), u"chartData")->child(Chart::Ex::ns(), u"data")->child(Chart::Ex::ns(), u"numDim");
+            dimension->removeChildren(Chart::Ex::ns(), u"f"); return true;
+        }));
+        QCOMPARE(modelOf(scene).series.size(), 2); QCOMPARE(modelOf(scene).series[0].values, QList<double>({1, 2, 3}));
+        const auto before = Ooxml::serializeDocument(*scene.doc->workbook()->charts[0].part->tree);
+        const auto index = scene.doc->undoStack()->index();
+        trigger(scene, ActionId::kCalcChartSelectData); QVERIFY(dialogOpened(scene, "chartSelectDataDialog"));
+        const auto *values = waitItem(scene, "chartSeriesValues"); QVERIFY(values); QVERIFY(values->property("text").toString().isEmpty());
+        QVERIFY(values->property("placeholderText").toString().contains(QStringLiteral("stored"), Qt::CaseInsensitive));
+        QVERIFY(QMetaObject::invokeMethod(popup(scene, "chartSelectDataDialog"), "setField", Q_ARG(QVariant, QStringLiteral("name")), Q_ARG(QVariant, QStringLiteral("Stored sample"))));
+        grab(scene, QStringLiteral("qindacalc_m110_stored_series_%1").arg(width));
+        QVERIFY(answer(scene, "chartSelectDataDialog", true));
+        QCOMPARE(scene.doc->undoStack()->index(), index + 1); QCOMPARE(modelOf(scene).series[0].name, QStringLiteral("Stored sample"));
+        QCOMPARE(modelOf(scene).series[0].values, QList<double>({1, 2, 3})); QCOMPARE(modelOf(scene).series[1].values, QList<double>({10, 20, 30}));
+        const auto *region = scene.doc->workbook()->charts[0].part->tree->child(Chart::Ex::ns(), u"chart")->child(Chart::Ex::ns(), u"plotArea")->child(Chart::Ex::ns(), u"plotAreaRegion");
+        QCOMPARE(region->elements(Chart::Ex::ns(), u"series").size(), 3); QCOMPARE(region->elements(Chart::Ex::ns(), u"series")[0]->attr(u"hidden"), QStringLiteral("1"));
+        const auto count = scene.doc->undoStack()->index(); QVERIFY(tools->applySelectData(tools->selectDataState()).isEmpty()); QCOMPARE(scene.doc->undoStack()->index(), count);
+        scene.doc->undoStack()->undo(); QCOMPARE(Ooxml::serializeDocument(*scene.doc->workbook()->charts[0].part->tree), before);
+        scene.doc->undoStack()->redo(); QCOMPARE(modelOf(scene).series[0].name, QStringLiteral("Stored sample"));
+        Calc::RangeRef named; named.sheet = QStringLiteral("Sheet1"); named.range = {{1, 1}, {3, 1}};
+        scene.doc->workbook()->defineName(QStringLiteral("ChartValues"), named);
+        auto state = tools->selectDataState(); auto entries = state.value(QStringLiteral("series")).toList();
+        auto first = entries[0].toMap(); first[QStringLiteral("valueFormula")] = QStringLiteral("ChartValues"); entries[0] = first; state[QStringLiteral("series")] = entries;
+        QVERIFY(tools->applySelectData(state).isEmpty()); QCOMPARE(modelOf(scene).series[0].values, QList<double>({10, 20, 30}));
+        state = tools->selectDataState(); entries = state.value(QStringLiteral("series")).toList(); first = entries[0].toMap();
+        first[QStringLiteral("valueFormula")] = QStringLiteral("{3,7,11}"); entries[0] = first; state[QStringLiteral("series")] = entries;
+        QVERIFY(tools->applySelectData(state).isEmpty()); QCOMPARE(modelOf(scene).series[0].values, QList<double>({3, 7, 11}));
+    }
+
     void changeChartTypeAndCombo()
     {
         Scene scene(QSize(1280, 800));

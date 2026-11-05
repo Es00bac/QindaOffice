@@ -5,7 +5,7 @@
 # chart parts written the way Excel writes them; the trendline and
 # error-bar arithmetic; the edit operations (chart_doc.h) one by one, each
 # result schema-valid. Headless: QT_QPA_PLATFORM=offscreen.
-foreach(name IN ITEMS tst_chart_kinds tst_chart_doc tst_chart_modern tst_chart_modern_labels)
+foreach(name IN ITEMS tst_chart_kinds tst_chart_doc tst_chart_modern tst_chart_modern_labels tst_chart_native_data)
     add_executable(${name} ${name}.cpp)
     target_link_libraries(${name} PRIVATE office_chart office_ooxml Qt6::Test Qt6::Gui)
     target_include_directories(${name} PRIVATE ${PROJECT_SOURCE_DIR}/tests)

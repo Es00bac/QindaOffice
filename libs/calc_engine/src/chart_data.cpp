@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "chart_data.h"
+#include "chart_resolver.h"
 
 #include "chart_doc.h"
 
@@ -12,136 +13,6 @@
 #include <cmath>
 
 namespace QindaOffice::Calc {
-
-namespace {
-
-// Every plain reference of a formula (a union gives several), in order.
-void collectRefs(const NodePtr &node, QList<RangeRef> *out, bool *ok)
-{
-    if (!node) {
-        *ok = false;
-        return;
-    }
-    if (node->kind == Node::Kind::Ref) {
-        out->append(node->ref);
-    } else if (node->kind == Node::Kind::Binary && node->op == Op::Union) {
-        collectRefs(node->left, out, ok);
-        collectRefs(node->right, out, ok);
-    } else {
-        *ok = false;
-    }
-}
-
-QString displayText(const Workbook &book, qint32 sheet, const CellAddr &at, const Value &value, QString *format)
-{
-    const qint32 id = book.sheetAt(sheet).styleIdAt(at);
-    const CellStyle *style = book.style(id);
-    const QString code = style != nullptr ? style->numberFormat : QStringLiteral("General");
-    if (format != nullptr && format->isEmpty()) {
-        *format = code == u"General" ? QString() : code;
-    }
-    if (isBlank(value)) {
-        return {};
-    }
-    return formatWithCode(value, code).text;
-}
-
-} // namespace
-
-Chart::Resolver chartResolver(const Workbook &book)
-{
-    return [&book](const QString &formula, bool visibleOnly, Chart::CellData *out) -> bool {
-        const ParseResult parsed = parseFormula(formula);
-        QList<RangeRef> refs;
-        bool ok = true;
-        collectRefs(parsed.root, &refs, &ok);
-        if (!ok || refs.isEmpty()) {
-            return false;
-        }
-        Chart::CellData data;
-        data.allNumbers = true;
-        bool firstArea = true;
-        for (const RangeRef &ref : refs) {
-            const qint32 sheet = ref.sheet.isEmpty() ? 0 : book.sheetIndex(unquotedSheetName(ref.sheet));
-            if (sheet < 0 || sheet >= book.sheetCount() || !ref.range.isValid()) {
-                return false;
-            }
-            const Sheet &s = book.sheetAt(sheet);
-            const CellRange &r = ref.range;
-            const qint32 rows = r.bottomRight.row - r.topLeft.row + 1;
-            const qint32 cols = r.bottomRight.col - r.topLeft.col + 1;
-            if (qint64(rows) * cols > 2000000) {
-                return false;
-            }
-            // A multi-line category range reads as levels: the last column
-            // (row) of a vertical (horizontal) range is the innermost.
-            const bool vertical = rows >= cols;
-            const qint32 innerCols = vertical ? 1 : cols;
-            const qint32 innerRows = vertical ? rows : 1;
-            const qint32 levels = vertical ? cols : rows;
-            QList<QStringList> outer;
-            for (qint32 level = 0; level < levels - 1; ++level) {
-                outer.append(QStringList());
-            }
-            QStringList texts;
-            for (qint32 a = 0; a < (vertical ? innerRows : innerCols); ++a) {
-                // One point of the innermost level at position a.
-                const qint32 row = r.topLeft.row + (vertical ? a : levels - 1);
-                const qint32 col = r.topLeft.col + (vertical ? levels - 1 : a);
-                if (visibleOnly && (s.isRowHidden(row) || s.isColumnHidden(col))) {
-                    continue;
-                }
-                const CellAddr at{row, col};
-                const Value v = book.cellValue(sheet, row, col);
-                QString format;
-                texts.append(displayText(book, sheet, at, v, firstArea && data.formatCode.isEmpty() ? &format : nullptr));
-                if (firstArea && data.formatCode.isEmpty() && !format.isEmpty()) {
-                    data.formatCode = format;
-                }
-                double number = Chart::kNaN;
-                if (std::holds_alternative<double>(v)) {
-                    number = std::get<double>(v);
-                } else if (std::holds_alternative<bool>(v)) {
-                    number = std::get<bool>(v) ? 1.0 : 0.0;
-                } else if (std::holds_alternative<QString>(v)) {
-                    data.allNumbers = false;
-                    number = 0.0; // Excel plots text as zero
-                } else if (std::holds_alternative<Err>(v)) {
-                    data.allNumbers = false;
-                }
-                data.numbers.append(number);
-                data.rawNumbers.append(std::holds_alternative<double>(v) ? std::get<double>(v) : Chart::kNaN);
-                for (qint32 level = 0; level < levels - 1; ++level) {
-                    const qint32 orow = r.topLeft.row + (vertical ? a : level);
-                    const qint32 ocol = r.topLeft.col + (vertical ? level : a);
-                    outer[level].append(displayText(book, sheet, {orow, ocol}, book.cellValue(sheet, orow, ocol), nullptr));
-                }
-            }
-            if (!firstArea && !data.outer.isEmpty()) {
-                outer.clear();
-            }
-            if (firstArea) {
-                // Nearest level first: the column next to the innermost one.
-                QList<QStringList> nearestFirst;
-                for (qsizetype i = outer.size() - 1; i >= 0; --i) {
-                    nearestFirst.append(outer.at(i));
-                }
-                data.outer = nearestFirst;
-            }
-            data.texts += texts;
-            firstArea = false;
-            data.isSingleCell = refs.size() == 1 && rows == 1 && cols == 1;
-        }
-        // A blank cell is no number: a gap (or a zero, as the chart says).
-        for (qsizetype i = 0; i < data.numbers.size() && i < data.texts.size(); ++i) {
-            if (data.texts.at(i).isEmpty() && std::isfinite(data.numbers.at(i)) && data.numbers.at(i) == 0.0) {
-                data.numbers[i] = Chart::kNaN;
-            }
-        }
-        *out = data;
-        return true;
-    };
-}
 
 Ooxml::Theme workbookTheme(const Workbook &book)
 {
@@ -230,7 +101,7 @@ Ooxml::XmlElementPtr chartTree(const ChartSpec &spec, const Workbook &book)
     Chart::NewChart chart;
     chart.kindId = kindIdOfLegacy(spec.kind);
     chart.title = spec.title;
-    const Chart::Resolver resolve = chartResolver(book);
+    const Chart::Resolver resolve = chartResolver(book, spec.sheet);
     if (!spec.series.isEmpty()) {
         for (const ChartSeriesSpec &ser : spec.series) {
             Chart::NewSeries s;
@@ -270,7 +141,7 @@ Chart::Model chartModel(const ChartSpec &spec, const Workbook &book)
     Chart::ReadOptions options;
     options.theme = workbookTheme(book);
     Chart::Model model = Chart::readModel(*tree, options);
-    Chart::applyData(model, chartResolver(book));
+    Chart::applyData(model, chartResolver(book, spec.sheet));
     return model;
 }
 
@@ -406,7 +277,7 @@ ChartSpec makeChart(const Workbook &book, const QString &kindId, qint32 sheet, c
         return spec;
     }
     const QString sheetName = sheetNameOf(book, sheet);
-    const Chart::Resolver resolve = chartResolver(book);
+    const Chart::Resolver resolve = chartResolver(book, sheet);
     const qint32 r0 = range.topLeft.row;
     const qint32 c0 = range.topLeft.col;
     const qint32 r1 = range.bottomRight.row;

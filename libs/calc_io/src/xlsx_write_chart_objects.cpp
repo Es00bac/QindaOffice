@@ -16,6 +16,7 @@
 #include "chart_data.h"
 #include "chart_xml.h"
 #include "pivot_chart.h"
+#include "chart_resolver.h"
 #include "chart_paint.h"
 #include "number_format.h"
 
@@ -68,7 +69,7 @@ QByteArray chartBytes(const ChartSpec &chart, const Workbook &wb, const QString 
             Chart::Xml::setValued(*pivot, QStringLiteral("fmtId"), QStringLiteral("0"));
     }
     const bool importedPivot = !chart.pivotSource.isEmpty() && chart.part && !chart.part->sourcePart.isEmpty() && !chart.part->edited;
-    const bool stale = !importedPivot && Chart::refreshCaches(*copy, chartResolver(wb));
+    const bool stale = !importedPivot && Chart::refreshCaches(*copy, chartResolver(wb, chart.sheet));
     *untouched = chart.part && !chart.part->sourcePart.isEmpty() && !chart.part->edited && !stale && !sourceChanged;
     if (*untouched && !force) {
         return {};

@@ -281,6 +281,20 @@ shared renderer uses the collection for annotation content and placement.
 and [CT_DataLabel](https://learn.microsoft.com/en-us/openspecs/office_standards/ms-odrawxml/b35bbd84-1663-401d-addf-b1cabe61a54f)
 define the collection, individual overrides, hidden records and order.
 
+**Native data edits.** Select Data addresses visible series independently of
+their raw XML positions. Hidden/unmodelled series retain their datasets; an
+edited series sharing data with them receives its own data identifier. Pareto
+companions retain styling and follow the owning series through reorder/removal.
+Unchanged formulas keep literal caches and dimension metadata. Refresh patches
+owned cache values while preserving level names, extension attributes and
+unchanged numeric spellings. New series receive independent identities.
+Cacheless dimensions retain formulas independently of point caches. The chart
+resolver uses workbook names, structured/dynamic references and array values;
+its scoped overload preserves local-name context. Cached external sources are
+read without opening another workbook.
+The same [CT_Series contract](https://learn.microsoft.com/en-us/openspecs/office_standards/ms-odrawxml/86df19ea-8e94-49fc-9160-377c1b40b985)
+defines hidden layout entries, owner indices and unique series identifiers.
+
 **Worksheet anchors.** `ChartSpec` shares the `DrawingAnchor` placement and
 identity boundary introduced for pictures/native shapes (D-153). Cell-attached
 and absolute placement have one geometry implementation for screen, printing,

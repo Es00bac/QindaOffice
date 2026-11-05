@@ -22,6 +22,7 @@ qqo_add_calc_test(tst_calc_csv)
 qqo_add_calc_test(tst_calc_structure)
 qqo_add_calc_test(tst_calc_chart_copy)
 qqo_add_calc_test(tst_calc_chart_anchors)
+qqo_add_calc_test(tst_calc_chart_sources)
 qqo_add_calc_test(tst_calc_images)
 qqo_add_calc_test(tst_calc_rules)
 # M66 (D-075): dynamic arrays spill.
