@@ -5,6 +5,7 @@
 #include "xlsx_carry.h"
 
 #include "xlsx_carry_phases.h"
+#include "xlsx_carry_chart_assets.h"
 #include "xlsx_extlinks.h"
 #include "xlsx_queries.h"
 
@@ -23,23 +24,30 @@ bool writeNewChartSheets(QHash<QString, QByteArray> *parts, const PatchManifest 
     if (!empty) return false;
     Carry::Context context(parts, manifest, empty);
     QList<Carry::ChartSheetSwap> swaps;
-    Carry::carryChartSheets(context, &swaps);
+    if (!Carry::carryChartSheets(context, &swaps, error)) return false;
     return context.flush(error) && Carry::finishChartSheets(parts, swaps, error);
 }
 }
 
 bool applyCarry(QHash<QString, QByteArray> *parts, const PatchManifest &manifest,
-                const QList<QPair<QString, QString>> &tableSources, int *drawingPartCount, QString *error)
+                const QList<QPair<QString, QString>> &tableSources, int *drawingPartCount, QString *error, const QList<QPair<QString, QString>> &chartSources)
 {
+    const auto needsChartSource = [&] {
+        if (!chartSources.isEmpty()) return true;
+        for (const auto &sheet : manifest.sheets) if (sheet.chartSheetNew && !sheet.chartSheetSourcePart.isEmpty()) return true;
+        return false;
+    };
     // M103 (D-119): the external links are written last, from the model,
     // whether or not a package was carried (a link typed here has none).
     if (manifest.source.carried.isEmpty()) {
+        if (needsChartSource()) { if (error) *error = QObject::tr("The copied chart's original assets are unavailable."); return false; }
         return writeNewChartSheets(parts, manifest, error) && writeExternalLinks(parts, manifest, nullptr, error)
             && writeTextQueries(parts, manifest, nullptr, error);
     }
     QString loadError;
     const std::shared_ptr<const Ooxml::Package> source = Ooxml::Package::fromData(manifest.source.carried, &loadError);
     if (!source) {
+        if (needsChartSource()) { if (error) *error = QObject::tr("The copied chart's original assets could not be read: %1").arg(loadError); return false; }
         // The copy rides undo and recovery; one that cannot be read carries
         // nothing, and the save says so rather than failing.
         if (manifest.warnings != nullptr) {
@@ -51,6 +59,8 @@ bool applyCarry(QHash<QString, QByteArray> *parts, const PatchManifest &manifest
             && writeTextQueries(parts, manifest, nullptr, error);
     }
     Carry::Context ctx(parts, manifest, source);
+    for (const auto &[destination, origin] : chartSources)
+        if (!Carry::carryChartAssets(ctx, destination, origin, false, error)) return false;
     Carry::CarryState state;
     for (const auto &[written, from] : tableSources) {
         if (!from.isEmpty() && source->contains(from)) {
@@ -64,7 +74,7 @@ bool applyCarry(QHash<QString, QByteArray> *parts, const PatchManifest &manifest
         return false;
     }
     QList<Carry::ChartSheetSwap> chartSheets;
-    Carry::carryChartSheets(ctx, &chartSheets);
+    if (!Carry::carryChartSheets(ctx, &chartSheets, error)) return false;
     // The chart sheets' workbook relationships are re-pointed only once
     // flush has written every relationship part it owns (M69).
     return ctx.flush(error) && Carry::finishChartSheets(parts, chartSheets, error)

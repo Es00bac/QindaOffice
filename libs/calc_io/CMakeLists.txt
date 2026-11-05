@@ -42,6 +42,7 @@ add_library(calc_io STATIC
     src/xlsx_carry_read.cpp
     src/xlsx_carry_sheet.cpp
     src/xlsx_carry_types.h
+    src/xlsx_carry_chart_assets.h src/xlsx_carry_chart_assets.cpp
     src/xlsx_carry_write.cpp
     src/xlsx_carry_xml.cpp
     src/xlsx_carry_xml.h

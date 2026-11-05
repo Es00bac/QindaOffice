@@ -142,7 +142,8 @@ void writeCharts(QXlsx::Document *doc, const Workbook &wb, PatchManifest *manife
                 // A chart sheet made here has no part to carry from: it gets its own.
                 sheetPatch.chartSheetNew = sheet.source().part.isEmpty();
                 sheetPatch.chartSheetInfo = chart.info;
-                sheetPatch.chartSheetPartXml = chartBytes(chart, wb, manifest->outputFileName, sheetPatch.chartSheetNew, sheetPatch.chartSheetNew, &untouched);
+                sheetPatch.chartSheetSourcePart = chart.part ? chart.part->sourcePart : QString();
+                sheetPatch.chartSheetPartXml = chartBytes(chart, wb, manifest->outputFileName, sheetPatch.chartSheetNew && sheetPatch.chartSheetSourcePart.isEmpty(), sheetPatch.chartSheetNew, &untouched);
                 continue;
             }
             const bool onSourceSheet = sameVocabulary && chart.part && chart.part->sourceObject >= 0 && !chart.part->sourceSheet.isEmpty()
@@ -172,7 +173,7 @@ void writeCharts(QXlsx::Document *doc, const Workbook &wb, PatchManifest *manife
             PatchManifest::ChartPatch patch;
             patch.generate = true;
             patch.spec = chart;
-            patch.partXml = chartBytes(chart, wb, manifest->outputFileName, true, true, &untouched);
+            patch.partXml = chartBytes(chart, wb, manifest->outputFileName, !chart.part || chart.part->sourcePart.isEmpty(), true, &untouched);
             patch.sheetPart = QStringLiteral("xl/worksheets/sheet%1.xml").arg(chart.sheet + 1);
             const Corner far = farCorner(sheet, chart);
             patch.toCol = far.toCol;

@@ -319,6 +319,7 @@ bool applyPatchManifest(QByteArray *package, const PatchManifest &manifest, QStr
         }
     }
 
+    QList<QPair<QString, QString>> chartSources; // newly generated chart -> original asset owner
     for (const PatchManifest::ChartPatch &patch : manifest.charts) {
         if (!patch.generate) {
             // QXlsx wrote the chart but cannot say "stacked" (its grouping
@@ -347,6 +348,7 @@ bool applyPatchManifest(QByteArray *package, const PatchManifest &manifest, QStr
         // anchor merged into the sheet's drawing (created when absent).
         const QString chartPart = QStringLiteral("xl/charts/chart%1.xml").arg(++chartPartCount);
         parts.insert(chartPart, patch.partXml.isEmpty() ? chartPartXml(patch.spec) : patch.partXml);
+        if (patch.spec.part && !patch.spec.part->sourcePart.isEmpty()) chartSources.append({chartPart, patch.spec.part->sourcePart});
         const auto chartTree = Ooxml::parseXml(parts.value(chartPart));
         const bool extended = chartTree && Chart::Ex::isChart(*chartTree);
         appendContentTypeOverride(
@@ -402,7 +404,7 @@ bool applyPatchManifest(QByteArray *package, const PatchManifest &manifest, QStr
     }
     // M66 (D-075, D-068 rule 2): the parts the engine does not model, from
     // the package the workbook came from, wired to the parts written above.
-    if (!applyCarry(&parts, manifest, tableSources, &drawingPartCount, error)) {
+    if (!applyCarry(&parts, manifest, tableSources, &drawingPartCount, error, chartSources)) {
         return false;
     }
     if (!applyThreadedComments(&parts, manifest, error)) return false;

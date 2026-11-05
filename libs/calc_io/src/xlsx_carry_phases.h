@@ -42,7 +42,7 @@ struct ChartSheetSwap {
     QString chartSheet;  // the copied chartsheet part
     QString relId;       // the workbook relationship that names the sheet
 };
-void carryChartSheets(Context &ctx, QList<ChartSheetSwap> *swaps);
+bool carryChartSheets(Context &ctx, QList<ChartSheetSwap> *swaps, QString *error = nullptr);
 // A chart part's bytes with every data reference (<c:f>) moved through the
 // edits since the load; the bytes themselves when nothing moved. M105 (D-122):
 // a chart carried on a worksheet follows its data the same way.

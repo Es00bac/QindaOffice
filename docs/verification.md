@@ -8319,3 +8319,16 @@ Format panes at 1280/520. Automatic category numbering, explicit-axis clipping,
 raw observation filtering and chart-sheet picture retention have regressions.
 No initial-window fixture changed. This verifies the checkpoint, not the
 remaining M110 capabilities listed in `qindacalc.md`.
+
+
+### Chart copies and related assets (D-127)
+
+- `tst_calc_chart_copy` checks classic and native independent trees, quoted
+  sheet names and unions, unqualified references, external references,
+  untouched source charts, copied/noncopied PivotChart bindings and source
+  anchor ownership.
+- `tst_calc_io_chart_copy` saves and reopens copied classic/native charts on
+  worksheets and newly created chart sheets. Both source and copy retain a
+  linked PNG and implicit chart-style part byte for byte; every relationship
+  resolves, package schemas validate, and only the copied source cells change
+  the duplicate's live values.
