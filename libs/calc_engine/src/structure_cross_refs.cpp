@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+#include "image_geometry.h"
 #include "structure_cross_internal.h"
 #include "formula_names.h"
 #include "range_math.h"
@@ -108,8 +109,22 @@ void rewriteWorkbook(Workbook &book,const CellMove &move)
         }
         if(placed!=old) { chart.geometryEdited=true; chart.sheet=placed; chart.anchorRow+=move.to.row-move.from.topLeft.row; chart.anchorCol+=move.to.col-move.from.topLeft.col; }
     }
-    for(auto &image:book.images) if(image.sheet==move.sheet && move.from.contains({image.anchorRow,image.anchorCol})) {
-        image.sheet=move.targetSheet; image.anchorRow+=move.to.row-move.from.topLeft.row; image.anchorCol+=move.to.col-move.from.topLeft.col;
+    for (auto &image : book.images) {
+        if (image.sheet != move.sheet) continue;
+        ImageSpec placed = image;
+        if (placed.placement == ImageSpec::Placement::Free)
+            setImageFrame(placed, book.sheetAt(move.sheet), imageFrame(placed, book.sheetAt(move.sheet)));
+        if (!move.from.contains({placed.anchorRow, placed.anchorCol})) continue;
+        image = placed;
+        const int dr = move.to.row - move.from.topLeft.row, dc = move.to.col - move.from.topLeft.col;
+        image.sheet=move.targetSheet; image.anchorRow+=dr; image.anchorCol+=dc;
+        if (image.endRow >= 0) image.endRow += dr;
+        if (image.endCol >= 0) image.endCol += dc;
+        if (image.placement == ImageSpec::Placement::Free) {
+            const auto &target = book.sheetAt(move.targetSheet);
+            image.absoluteX = imageAxisPosition(target, image.anchorCol, false) + image.offsetX;
+            image.absoluteY = imageAxisPosition(target, image.anchorRow, true) + image.offsetY;
+        }
     }
 }
 } // namespace QindaOffice::Calc::CrossMove

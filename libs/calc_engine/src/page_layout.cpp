@@ -8,6 +8,10 @@
 // the Breaks commands are page_setup.cpp's.
 
 #include "page_layout.h"
+#include "image_geometry.h"
+#include "image_paint.h"
+#include <QBuffer>
+#include <QImageReader>
 
 #include "workbook.h"
 
@@ -256,8 +260,23 @@ CellRange printUsedRange(const Workbook &book, qint32 sheetIndex)
         }
     }
     for (const ImageSpec &image : book.images) {
-        if (image.sheet == sheetIndex && image.anchorRow >= 0 && image.anchorCol >= 0) {
-            takeObject(image.anchorRow, image.anchorCol, image.widthPx, image.heightPx);
+        if (image.sheet == sheetIndex && !image.hidden && image.printable && image.isValid()) {
+            const auto filtered = sheet.filteredOutRows();
+            QSize natural;
+            if ((image.widthPx <= 0 || image.heightPx <= 0) && image.placement != ImageSpec::Placement::MoveAndSize) {
+                QBuffer buffer; buffer.setData(*image.bytes); buffer.open(QIODevice::ReadOnly);
+                natural = QImageReader(&buffer).size();
+            }
+            const QRectF bounds = imagePaintBounds(image, imageFrame(image, sheet, natural, filtered));
+            const QRectF grid(0, 0, imageAxisPosition(sheet, Sheet::kMaxCols, false, filtered),
+                              imageAxisPosition(sheet, Sheet::kMaxRows, true, filtered));
+            ImageSpec markers;
+            if (setImageFrame(markers, sheet, bounds.intersected(grid), filtered)) {
+                take({markers.anchorRow, markers.anchorCol});
+                // An edge exactly on the next line does not print an extra blank page.
+                take({markers.endRow - (markers.endOffsetY == 0 && markers.endRow > markers.anchorRow ? 1 : 0),
+                      markers.endCol - (markers.endOffsetX == 0 && markers.endCol > markers.anchorCol ? 1 : 0)});
+            }
         }
     }
     if (bottom < 0) {

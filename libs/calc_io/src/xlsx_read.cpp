@@ -269,7 +269,7 @@ bool readXlsxImpl(QXlsx::Document &doc, Workbook *out, const ThemePalette &palet
             for (int col = qMax(1, span.first); col <= qMin(span.last, int(Sheet::kMaxCols)); ++col)
                 sheet.setColumnStyleId(col - 1, id);
         }
-        if (scan.defaultColumnWidthGiven) {
+        if (package.has_value() && !sheetParts.value(sheetIndex).isEmpty()) {
             sheet.setDefaultColumnWidth(charWidthToPx(scan.defaultColumnWidth));
         }
         QElapsedTimer sheetTimer;
@@ -386,10 +386,17 @@ bool readXlsxImpl(QXlsx::Document &doc, Workbook *out, const ThemePalette &palet
         // Excel stopped fitting those rows to their text — a height for
         // every row of the used range. Only rows with ht get one now.
         const bool scanned = package.has_value() && !sheetParts.value(sheetIndex).isEmpty();
-        for (int col = qMax(1, dim.firstColumn()); col <= dim.lastColumn(); ++col) {
-            const qreal width = scanned ? scannedColumnWidth(scan, col) : worksheet->columnWidth(col);
-            if (width > 0) {
-                sheet.setColumnWidth(col - 1, charWidthToPx(width));
+        if (scanned) {
+            // Only explicit width spans become overrides, including spans past
+            // the last populated cell. Defaults belong to the entire sheet.
+            for (const auto &span : scan.columnWidths)
+                if (span.width > 0)
+                    for (int col = qMax(1, span.first); col <= qMin(int(Sheet::kMaxCols), span.last); ++col)
+                        sheet.setColumnWidth(col - 1, charWidthToPx(span.width));
+        } else {
+            for (int col = qMax(1, dim.firstColumn()); col <= dim.lastColumn(); ++col) {
+                const qreal width = worksheet->columnWidth(col);
+                if (width > 0) sheet.setColumnWidth(col - 1, charWidthToPx(width));
             }
         }
         if (scanned) {

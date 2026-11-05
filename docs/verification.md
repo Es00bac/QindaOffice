@@ -8038,3 +8038,62 @@ opaque conditional rules, rich-run font propagation, exact mixed-kind/grouped
 source behavior, width rounding/zero-width behavior and native comparison of
 validation/comment treatment remain in the parity tracker. Other milestone
 follow-ups remain required work.
+
+
+## M109 Picture fidelity gates (D-150)
+
+On qinda, 2026-11-04, `feat/xl-review`. The configured `MAKEOPTS` was read as
+`-j24 -l24`; direct builds used plain `cmake --build --preset dev --target ...`.
+CTest used `-j24 --test-load 24`, offscreen Qt and software Quick. No model
+workers, installations or live-session application launches ran.
+
+`/tmp/qindacalc-picture-native-gates.log`: **11/11 suites passed**:
+
+- `tst_calc_images`: sparse position arithmetic through hidden/filter rows;
+  fixed, moving and resizing placement; finite/bounds validation; whole-line
+  and block edits, deletion of an endpoint, same-sheet and cross-sheet Cut,
+  and endpoint-overflow refusals; crop, flips, rotation and transparent source
+  extension checked against known pixels.
+- `tst_calc_io_pictures`: handcrafted packages use arbitrary namespace prefixes
+  and part paths, all three anchors and every `editAs`, fractional EMU offsets,
+  crops, rotation/flips, locks and print flags. Two save/read cycles retain
+  effects, other picture locks, extension content, hyperlink targets and exact
+  media bytes. Geometry edits update the transform. Moved, deleted and new
+  pictures retain order and independent media even when the source shares a
+  media part. Changed column widths exercise all placement modes. A default
+  width and an explicit XFD override round-trip without expanding defaults
+  into per-column overrides.
+- `tst_calc_cells`, `tst_calc_cross_move`, `tst_calc_line_edits`: existing block,
+  cross-sheet and whole-line structural behavior.
+- `tst_calc_io_images`, `tst_calc_io_accessibility`, `tst_calc_io_inventory`,
+  `tst_calc_io_styles_m107`, `tst_calc_io_sparse`, `tst_calc_io_package`: previous
+  picture/chart coexistence, metadata, opaque-object inventory, styles and
+  sparse package regressions.
+
+Packages used `QQO_OOXML_SCHEMA_DIR=/home/cabewse/scratch/qqo/ecma-xsd` and
+passed the ECMA-376 schema checks. The new picture fixture validates both its
+input package and the saved outputs.
+
+The real-window and PDF gates also passed, for **13/13 suites across the
+final runs**. `tst_calc_print_ui` passed in
+`/tmp/qindacalc-picture-ui-gates.log`; `tst_calc_pictures_ui` passed in
+`/tmp/qindacalc-picture-recovery-final.log` after correcting its legacy-payload
+fixture to use the JSON serializer rather than interpreting the compressed
+recovery envelope as JSON. No production changes followed the print-suite run.
+The new window case checks offset/crop/flip/rotation pixels at 150% zoom in
+1280- and 520-pixel windows, then recovery of picture geometry and identity,
+including defaults for older payloads. The PDF case checks all four pages of
+a rotated picture spanning row and column page breaks, repeated-title clipping,
+print/hidden flags, grayscale pixels and retained transparency. The previous
+print suite covers charts, chart sheets and Page Setup controls.
+
+Inspected `M109-picture-{1280,520}.png` and `M109-picture-print-{1,4}.png` in
+`/home/cabewse/scratch/qqo/xl/review`: the cropped blue/yellow picture is rotated
+and zoomed, the narrow strip wraps, and the picture continues on the far PDF
+page without painting over repeated title strips. No QML controls, menu ids
+or structural fixtures changed in this component.
+
+This starts M109; it does not close it. Picture selection/editing controls,
+advanced effect/custom-geometry rendering, mixed-object stacking, drawing
+sheet copies, linked pictures and the other drawing/ink/in-cell features
+remain open. Native Excel is not a required gate (D-120).

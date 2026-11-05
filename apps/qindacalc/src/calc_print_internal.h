@@ -24,9 +24,14 @@ namespace QindaOffice::Apps::QindaCalc::PrintDetail {
 namespace CalcEng = QindaOffice::Calc;
 
 inline constexpr qreal kPxToPt = 0.75; // the engine's sizes are pixels at 96 dpi
-inline const QColor kInk(0x20, 0x20, 0x28);
-inline const QColor kPrintGrid(0xb8, 0xb8, 0xbc);
-inline const QColor kHeadingFill(0xf0, 0xf0, 0xf2);
+// Paper defaults are neutral, independent of chrome (D-004). A tinted
+// almost-black here also leaked colour into Black and White output.
+inline const QColor kInk(Qt::black);
+inline const QColor kPrintGrid(0xb8, 0xb8, 0xb8);
+inline const QColor kHeadingFill(0xf0, 0xf0, 0xf0);
+
+// Shared by floating and header/footer pictures; preserves transparent pixels.
+QImage monochromePicture(QImage image);
 
 // Points → the printer's device pixels, from the paper's corner. A world
 // transform would scale the fonts a second time (QFont point sizes already
@@ -79,6 +84,10 @@ void paintPageCells(const Canvas &canvas, const PrintContext &ctx, const QList<S
 // Floating charts are clipped to the body, excluding repeated titles. Chart sheets
 // call paintPrintChart directly for their one page.
 void paintPrintChart(const Canvas &canvas, const PrintContext &ctx, const CalcEng::ChartSpec &spec, const QRectF &points);
+void paintPagePictures(const Canvas &canvas, const PrintContext &ctx,
+                       const QList<Line> &rows, const QList<Line> &cols,
+                       const QList<qreal> &ys, const QList<qreal> &xs,
+                       qsizetype titleRows, qsizetype titleCols);
 void paintPageCharts(const Canvas &canvas, const PrintContext &ctx, const CalcEng::PrintPage &page,
                      const QList<Line> &rows, const QList<Line> &cols,
                      const QList<qreal> &ys, const QList<qreal> &xs,

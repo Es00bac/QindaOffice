@@ -41,6 +41,8 @@ add_library(calc_engine STATIC
     src/hyperlink.h
     src/image_spec.cpp
     src/image_spec.h
+    src/image_geometry.h src/image_geometry.cpp
+    src/image_paint.h src/image_paint.cpp
     src/functions/array_more.cpp
     src/functions/array_shape.cpp
     src/functions/criteria.cpp

@@ -15,6 +15,9 @@
 // atomically, so a failed save never leaves a half-written file.
 
 #include "xlsx_bridge.h"
+#include "image_geometry.h"
+#include <QBuffer>
+#include <QImageReader>
 
 #include "xlsx_formula.h"
 #include "xlsx_formulas.h"
@@ -354,7 +357,9 @@ std::unique_ptr<QXlsx::Document> buildXlsx(const Workbook &wb, PatchManifest *ma
             const auto id = sheet.rowStyleId(row);
             worksheet->setRowFormat(row + 1, row + 1, formatFor(id == 0 ? kExplicitDefaultFormat : id));
         }
-        patch.defaultColWidth = sheet.defaultColumnWidth() > 0 ? pxToCharWidth(sheet.defaultColumnWidth()) : 0.0;
+        // The engine's implicit default is also geometry. Leaving it to
+        // QXlsx's different default moves drawings and changes pagination.
+        patch.defaultColWidth = pxToCharWidth(sheet.standardColumnWidth());
         if (manifest == nullptr) {
             // No post-pass: QXlsx's own model is all there is.
             writeValidations(worksheet, wb, sheet, &lists);
@@ -419,6 +424,14 @@ std::unique_ptr<QXlsx::Document> buildXlsx(const Workbook &wb, PatchManifest *ma
             }
             PatchManifest::ImagePatch patch;
             patch.spec = image;
+            QSize natural;
+            if ((image.widthPx <= 0 || image.heightPx <= 0) && image.placement != ImageSpec::Placement::MoveAndSize) {
+                QBuffer buffer; buffer.setData(*image.bytes); buffer.open(QIODevice::ReadOnly);
+                natural = QImageReader(&buffer).size();
+            }
+            patch.frame = imageFrame(image, wb.sheetAt(image.sheet), natural);
+            if (patch.spec.placement == ImageSpec::Placement::MoveAndSize && (image.endRow < 0 || image.endCol < 0))
+                setImageFrame(patch.spec, wb.sheetAt(image.sheet), patch.frame);
             patch.sheetPart = QStringLiteral("xl/worksheets/sheet%1.xml").arg(image.sheet + 1);
             manifest->images.append(patch);
         }

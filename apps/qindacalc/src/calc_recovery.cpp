@@ -46,6 +46,29 @@ QJsonObject imageToJson(const CalcEng::ImageSpec &image)
         {QStringLiteral("info"), CalcEng::drawingInfoToJson(image.info)},
         {QStringLiteral("sourceSheet"), image.sourceSheet},
         {QStringLiteral("sourceObject"), image.sourceObject},
+        {QStringLiteral("offsetX"), image.offsetX},
+        {QStringLiteral("offsetY"), image.offsetY},
+        {QStringLiteral("endOffsetX"), image.endOffsetX},
+        {QStringLiteral("endOffsetY"), image.endOffsetY},
+        {QStringLiteral("absoluteX"), image.absoluteX},
+        {QStringLiteral("absoluteY"), image.absoluteY},
+        {QStringLiteral("rotation"), image.rotation},
+        {QStringLiteral("cropLeft"), image.cropLeft},
+        {QStringLiteral("cropTop"), image.cropTop},
+        {QStringLiteral("cropRight"), image.cropRight},
+        {QStringLiteral("cropBottom"), image.cropBottom},
+        {QStringLiteral("endRow"), image.endRow},
+        {QStringLiteral("endCol"), image.endCol},
+        {QStringLiteral("flipH"), image.flipH},
+        {QStringLiteral("flipV"), image.flipV},
+        {QStringLiteral("lockAspect"), image.lockAspect},
+        {QStringLiteral("locked"), image.locked},
+        {QStringLiteral("printable"), image.printable},
+        {QStringLiteral("hidden"), image.hidden},
+        {QStringLiteral("id"), image.id.toString()},
+        {QStringLiteral("placement"), int(image.placement)},
+        {QStringLiteral("sourceFrame"), QJsonArray{image.sourceFrame.x(), image.sourceFrame.y(), image.sourceFrame.width(), image.sourceFrame.height()}},
+
     };
 }
 
@@ -58,11 +81,36 @@ CalcEng::ImageSpec imageFromJson(const QJsonObject &object)
     image.sheet = object.value(QStringLiteral("sheet")).toInt(0);
     image.anchorRow = object.value(QStringLiteral("row")).toInt(0);
     image.anchorCol = object.value(QStringLiteral("col")).toInt(0);
-    image.widthPx = object.value(QStringLiteral("w")).toInt(0);
-    image.heightPx = object.value(QStringLiteral("h")).toInt(0);
+    image.widthPx = object.value(QStringLiteral("w")).toDouble();
+    image.heightPx = object.value(QStringLiteral("h")).toDouble();
     image.info = CalcEng::drawingInfoFromJson(object.value(QStringLiteral("info")).toObject());
     image.sourceSheet = object.value(QStringLiteral("sourceSheet")).toString();
     image.sourceObject = object.value(QStringLiteral("sourceObject")).toInt(-1);
+    image.offsetX = object.value(QStringLiteral("offsetX")).toDouble();
+    image.offsetY = object.value(QStringLiteral("offsetY")).toDouble();
+    image.endOffsetX = object.value(QStringLiteral("endOffsetX")).toDouble();
+    image.endOffsetY = object.value(QStringLiteral("endOffsetY")).toDouble();
+    image.absoluteX = object.value(QStringLiteral("absoluteX")).toDouble();
+    image.absoluteY = object.value(QStringLiteral("absoluteY")).toDouble();
+    image.rotation = object.value(QStringLiteral("rotation")).toDouble();
+    image.cropLeft = object.value(QStringLiteral("cropLeft")).toDouble();
+    image.cropTop = object.value(QStringLiteral("cropTop")).toDouble();
+    image.cropRight = object.value(QStringLiteral("cropRight")).toDouble();
+    image.cropBottom = object.value(QStringLiteral("cropBottom")).toDouble();
+    image.endRow = object.value(QStringLiteral("endRow")).toInt(-1);
+    image.endCol = object.value(QStringLiteral("endCol")).toInt(-1);
+    image.flipH = object.value(QStringLiteral("flipH")).toBool(false);
+    image.flipV = object.value(QStringLiteral("flipV")).toBool(false);
+    image.lockAspect = object.value(QStringLiteral("lockAspect")).toBool(true);
+    image.locked = object.value(QStringLiteral("locked")).toBool(true);
+    image.printable = object.value(QStringLiteral("printable")).toBool(true);
+    image.hidden = object.value(QStringLiteral("hidden")).toBool(false);
+    const QUuid id(object.value(QStringLiteral("id")).toString());
+    if (!id.isNull()) image.id = id;
+    const int placement = object.value(QStringLiteral("placement")).toInt();
+    if (placement >= 0 && placement <= 2) image.placement = CalcEng::ImageSpec::Placement(placement);
+    const auto frame = object.value(QStringLiteral("sourceFrame")).toArray();
+    if (frame.size() == 4) image.sourceFrame = QRectF(frame.at(0).toDouble(), frame.at(1).toDouble(), frame.at(2).toDouble(), frame.at(3).toDouble());
     return image;
 }
 

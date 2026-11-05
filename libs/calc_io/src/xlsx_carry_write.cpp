@@ -41,6 +41,7 @@ bool applyCarry(QHash<QString, QByteArray> *parts, const PatchManifest &manifest
     }
     Carry::carryPivotTables(ctx, state);
     Carry::carryWorkbookParts(ctx, state);
+    if (!Carry::carryPictureProperties(ctx, error)) return false;
     if (!Carry::carrySheets(ctx, state, drawingPartCount, error)) {
         return false;
     }

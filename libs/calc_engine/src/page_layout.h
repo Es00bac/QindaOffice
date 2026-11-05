@@ -7,8 +7,8 @@
 // Fit to, as in Excel), hidden rows and columns, the margins, the row and
 // column headings, centring and the page order. Print, Export PDF and Page
 // Break Preview all ask this one function, so the paper, the PDF and the
-// preview cannot disagree. Pure arithmetic over the sheet's geometry; Qt
-// Core only.
+// preview cannot disagree. Geometry over the sheet and its floating objects;
+// Qt Core/Gui only.
 //
 // Units: the engine's row heights and column widths are pixels at 96 dpi;
 // paper and margins are points (1/72 inch) here. One pixel is 0.75 pt. A

@@ -2,7 +2,7 @@
 #include "xlsx_post_images.h"
 
 #include "xlsx_xml.h"
-#include "xlsx_drawing_info.h"
+#include "xlsx_picture.h"
 
 #include <QDir>
 #include <QRegularExpression>
@@ -11,8 +11,6 @@
 namespace QindaOffice::Calc::IO {
 
 namespace {
-
-constexpr int kEmuPerPx = 9525;
 
 QString relsPathFor(const QString &part)
 {
@@ -64,73 +62,6 @@ QString drawingPartFor(const QByteArray &sheetRelsXml)
         }
     }
     return {};
-}
-
-// A oneCellAnchor holding a picture: position from the anchor cell, size in
-// EMU from the spec (the author's extent, not the image's own DPI).
-QByteArray pictureAnchorXml(const QString &rid, int shapeId, const ImageSpec &spec)
-{
-    QByteArray xml;
-    QXmlStreamWriter writer(&xml);
-    writer.writeStartElement(QStringLiteral("xdr:oneCellAnchor"));
-    // AGENT-GUARD: the anchor declares the a: and r: prefixes it uses. The
-    // drawing it lands in may be QXlsx's (a dialog chart's), whose root
-    // declares xdr and a but not r — r:embed there made the whole drawing
-    // malformed XML, and Excel dropped every object in it (M61, D-069).
-    writer.writeAttribute(QStringLiteral("xmlns:a"),
-                          QStringLiteral("http://schemas.openxmlformats.org/drawingml/2006/main"));
-    writer.writeAttribute(QStringLiteral("xmlns:r"),
-                          QStringLiteral("http://schemas.openxmlformats.org/officeDocument/2006/relationships"));
-    writer.writeStartElement(QStringLiteral("xdr:from"));
-    writer.writeTextElement(QStringLiteral("xdr:col"), QString::number(spec.anchorCol));
-    writer.writeTextElement(QStringLiteral("xdr:colOff"), QStringLiteral("0"));
-    writer.writeTextElement(QStringLiteral("xdr:row"), QString::number(spec.anchorRow));
-    writer.writeTextElement(QStringLiteral("xdr:rowOff"), QStringLiteral("0"));
-    writer.writeEndElement(); // from
-    writer.writeEmptyElement(QStringLiteral("xdr:ext"));
-    writer.writeAttribute(QStringLiteral("cx"),
-                          QString::number(qint64(qMax(spec.widthPx, 1)) * kEmuPerPx));
-    writer.writeAttribute(QStringLiteral("cy"),
-                          QString::number(qint64(qMax(spec.heightPx, 1)) * kEmuPerPx));
-
-    writer.writeStartElement(QStringLiteral("xdr:pic"));
-    writer.writeStartElement(QStringLiteral("xdr:nvPicPr"));
-    writeDrawingInfo(writer, shapeId, QStringLiteral("Picture %1").arg(shapeId), spec.info);
-    writer.writeStartElement(QStringLiteral("xdr:cNvPicPr"));
-    writer.writeEmptyElement(QStringLiteral("a:picLocks"));
-    writer.writeAttribute(QStringLiteral("noChangeAspect"), QStringLiteral("1"));
-    writer.writeEndElement(); // cNvPicPr
-    writer.writeEndElement(); // nvPicPr
-
-    writer.writeStartElement(QStringLiteral("xdr:blipFill"));
-    writer.writeEmptyElement(QStringLiteral("a:blip"));
-    writer.writeAttribute(QStringLiteral("r:embed"), rid);
-    writer.writeStartElement(QStringLiteral("a:stretch"));
-    writer.writeEmptyElement(QStringLiteral("a:fillRect"));
-    writer.writeEndElement(); // stretch
-    writer.writeEndElement(); // blipFill
-
-    writer.writeStartElement(QStringLiteral("xdr:spPr"));
-    writer.writeStartElement(QStringLiteral("a:xfrm"));
-    writer.writeEmptyElement(QStringLiteral("a:off"));
-    writer.writeAttribute(QStringLiteral("x"), QStringLiteral("0"));
-    writer.writeAttribute(QStringLiteral("y"), QStringLiteral("0"));
-    writer.writeEmptyElement(QStringLiteral("a:ext"));
-    writer.writeAttribute(QStringLiteral("cx"),
-                          QString::number(qint64(qMax(spec.widthPx, 1)) * kEmuPerPx));
-    writer.writeAttribute(QStringLiteral("cy"),
-                          QString::number(qint64(qMax(spec.heightPx, 1)) * kEmuPerPx));
-    writer.writeEndElement(); // xfrm
-    writer.writeStartElement(QStringLiteral("a:prstGeom"));
-    writer.writeAttribute(QStringLiteral("prst"), QStringLiteral("rect"));
-    writer.writeEmptyElement(QStringLiteral("a:avLst"));
-    writer.writeEndElement(); // prstGeom
-    writer.writeEndElement(); // spPr
-    writer.writeEndElement(); // pic
-
-    writer.writeEmptyElement(QStringLiteral("xdr:clientData"));
-    writer.writeEndElement(); // oneCellAnchor
-    return xml;
 }
 
 } // namespace
@@ -230,7 +161,7 @@ bool applyImagePatches(QHash<QString, QByteArray> *parts,
 
         QByteArray &drawingXml = (*parts)[drawingPart];
         const QByteArray anchor =
-            pictureAnchorXml(rid, nextShapeId(drawingXml), patch.spec);
+            pictureAnchorXml(rid, nextShapeId(drawingXml), patch.spec, patch.frame);
         if (!insertBeforeFirst(&drawingXml, {QStringLiteral("</xdr:wsDr>")}, anchor)) {
             if (error != nullptr) {
                 *error = QStringLiteral("post-pass: malformed drawing %1").arg(drawingPart);

@@ -5,6 +5,65 @@ Durable cross-cutting choices, newest first. Each entry: context, decision,
 consequences. For desktop-level architecture see
 `container-wm/docs/wiki/adr/`.
 
+## D-150: Preserve floating-picture geometry and DrawingML details
+
+**Date:** 2026-11-04 · **Status:** picture fidelity foundation implemented; M109 remains in progress.
+
+**Context.** The picture importer discarded cell offsets, cropping, rotation,
+flips and placement mode. Saving rebuilt a plain one-cell picture, losing
+source effects and hyperlinks. The screen ignored zoom for picture extents;
+printing omitted portions on pages that did not contain the anchor cell.
+Tests also exposed different default column widths before and after saving.
+
+**Decision.** `ImageSpec` owns fractional worksheet geometry, move/resize/free
+placement, crop, rotation, flips, aspect lock, object lock, print and hidden
+flags. Two-cell placement retains both markers. A runtime UUID and these fields
+ride snapshots and recovery; old recovery payloads retain the prior defaults.
+`image_geometry` resolves sparse dimensions and hidden lines without scanning
+empty worksheet cells. Whole-line edits and block shifts update the relevant
+markers, while Cut translates both corners of a picture moved as a whole.
+Preflight refuses a two-cell endpoint pushed beyond the worksheet.
+
+`xlsx_picture` reads only direct top-level pictures using namespace-aware XML.
+Groups, AlternateContent, linked-only pictures and malformed anchors remain
+carried objects. One-cell, two-cell (including each `editAs`) and absolute
+anchors become their equivalent placement modes. The writer emits canonical
+anchors and retains the original encoded bytes. A carry phase replaces each
+generated picture subtree in place with the source subtree, overlays modeled
+properties, remaps its relationships and keeps effects, geometry, hyperlinks
+and extensions. Its main media relation points to newly written bytes; shared
+source media is never modified. Unchanged source transforms survive; changed
+geometry receives the current frame. Imported and new pictures retain their
+relative picture order, including after cross-sheet moves and deletion.
+
+One `paintImage` implementation serves the grid and print/PDF, with crop,
+transparent source extension, rotation and flips. The grid scales position
+and size with zoom. Printing clips each picture to every intersecting page
+body, protects repeated-title strips, and honors hidden, print, draft and
+monochrome flags. Grayscale conversion keeps alpha for floating and
+header/footer pictures, and the printer's default ink/grid/heading colors are
+neutral rather than tinted. Print used-range includes rotated picture bounds.
+
+Worksheet default width is written even when it was implicit in the model.
+The reader applies source defaults sheet-wide and stores only explicit width
+spans, including columns beyond the used-cell rectangle. The existing
+character-to-pixel approximation is unchanged.
+
+**Sources.** Microsoft documents the three [anchor editing modes](https://learn.microsoft.com/en-us/dotnet/api/documentformat.openxml.drawing.spreadsheet.editasvalues)
+and [source-rectangle percentage offsets](https://learn.microsoft.com/en-us/dotnet/api/documentformat.openxml.drawing.sourcerectangle).
+Verification uses ECMA schemas, handcrafted source packages and headless pixel
+and PDF checks under D-120; native Excel is not a prerequisite.
+
+**Consequences and remaining work.** This fixes preservation and rendering of
+floating pictures, not M109 as a whole. Selection, move/resize/delete commands,
+the picture-format UI, shape/text-box authoring, WordArt, SmartArt, icons,
+equations, Draw, in-cell pictures and checkboxes, and IMAGE remain open.
+Advanced retained effects, custom picture-shape clipping and tiling are not
+yet rendered; interleaved stacking with charts/opaque objects, drawing copies
+with sheets, linked pictures and exact font-dependent width metrics remain
+follow-ups. Verification evidence is recorded in
+[the D-150 gates](verification.md#m109-picture-fidelity-gates-d-150).
+
 ## D-149: Prepare sparse Format Painter strokes and grouped default widths
 
 **Date:** 2026-11-04 · **Status:** implemented painter/default-width component; full parity remains open.

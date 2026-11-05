@@ -25,6 +25,9 @@ namespace QindaOffice::Calc::CellRemap {
 
 struct Map {
     qint32 sheet = 0; // the edited sheet
+    bool cutMove = false; // drawings move as a whole when their first marker is cut
+    // A deleted drawing marker collapses onto the first surviving line.
+    std::function<CellAddr(const CellAddr &)> drawingCell;
     // A cell of the edited sheet: where it lands; nullopt when it is gone.
     std::function<std::optional<CellAddr>(const CellAddr &)> cell;
     // A reference into the edited sheet as Excel rewrites it; nullopt: #REF!.

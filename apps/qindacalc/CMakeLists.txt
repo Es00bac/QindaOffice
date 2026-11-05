@@ -226,6 +226,7 @@ qt_add_qml_module(qindacalc_app
         # M82 (D-091): Excel's text overflow on screen and paper, panes and Split
         src/calc_text_overflow.cpp src/calc_text_overflow.h
         src/calc_print_cells.cpp src/calc_print_charts.cpp
+        src/calc_print_pictures.cpp
     src/calc_print_notes.cpp src/calc_print_internal.h
         src/spreadsheet_item_cells.cpp src/spreadsheet_item_cells.h
         src/spreadsheet_item_text.cpp

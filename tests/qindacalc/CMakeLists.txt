@@ -28,7 +28,7 @@ foreach(name IN ITEMS tst_calc_window tst_calc_sample tst_calc_ui tst_calc_rules
                       tst_calc_formulas_audit_ui tst_calc_formulas_errors_ui tst_calc_formulas_calc_ui
                       tst_calc_format_dialog_ui tst_calc_styles_ui tst_calc_table_styles_ui
                       tst_calc_format_number_ui tst_calc_data_ui tst_calc_analysis_ui tst_calc_review_ui tst_calc_spelling_ui
-                      tst_calc_statistics_ui tst_calc_accessibility_ui tst_calc_accessibility_scan tst_calc_protected_ranges_ui tst_calc_range_permissions_ui tst_calc_sheet_protection_ui tst_calc_vba_areas_ui tst_calc_group_transactions tst_calc_group_transfers tst_calc_block_transactions tst_calc_group_formats tst_calc_painter_transactions)
+                      tst_calc_statistics_ui tst_calc_accessibility_ui tst_calc_accessibility_scan tst_calc_protected_ranges_ui tst_calc_range_permissions_ui tst_calc_sheet_protection_ui tst_calc_vba_areas_ui tst_calc_group_transactions tst_calc_group_transfers tst_calc_block_transactions tst_calc_group_formats tst_calc_painter_transactions tst_calc_pictures_ui)
     add_executable(${name} ${name}.cpp calc_test_support.h calc_m78_support.h calc_format_support.h
                    calc_formulas_support.h)
     target_link_libraries(${name} PRIVATE qindacalc_app qindacalc_appplugin Qt6::Test)
@@ -61,7 +61,7 @@ target_link_libraries(tst_calc_pivot_ui PRIVATE office_ooxml KF6::Archive)
 
 # The print-path gates in tst_calc_window and tst_calc_print_ui (M78) and
 # the overflow on paper (tst_calc_overflow_ui, M82) read the produced PDF back.
-foreach(name IN ITEMS tst_calc_window tst_calc_print_ui tst_calc_overflow_ui tst_calc_m90_ui tst_calc_format_data_ui)
+foreach(name IN ITEMS tst_calc_window tst_calc_print_ui tst_calc_overflow_ui tst_calc_m90_ui tst_calc_format_data_ui tst_calc_pictures_ui)
     target_link_libraries(${name} PRIVATE ${POPPLER_QT6_LIBRARIES})
     target_include_directories(${name} PRIVATE ${POPPLER_QT6_INCLUDE_DIRS})
     target_compile_options(${name} PRIVATE ${POPPLER_QT6_CFLAGS_OTHER})

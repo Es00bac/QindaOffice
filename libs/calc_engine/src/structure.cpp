@@ -257,16 +257,19 @@ void rewriteCharts(Workbook &book, const StructureEdit &edit)
     book.charts = kept;
 }
 
-// Images have no data source, so an edit only ever moves their anchor: a
-// picture whose anchor cell is removed lands on the cell that took its
-// place, the way a chart's does.
+// Picture placement determines which markers follow the grid. A removed
+// marker lands on the first surviving line; absolute pictures stay put.
 void rewriteImages(Workbook &book, const StructureEdit &edit)
 {
     const Band band = bandOf(edit);
     const bool rows = editsRows(edit);
     for (ImageSpec &spec : book.images) {
-        if (spec.sheet != edit.sheet) {
+        if (spec.sheet != edit.sheet || spec.placement == ImageSpec::Placement::Free) {
             continue;
+        }
+        if (spec.placement == ImageSpec::Placement::MoveAndSize) {
+            qint32 &end = rows ? spec.endRow : spec.endCol;
+            if (end >= 0) { const qint32 moved = movedIndex(end, band); end = moved < 0 ? band.at : moved; }
         }
         qint32 &anchor = rows ? spec.anchorRow : spec.anchorCol;
         const qint32 moved = movedIndex(anchor, band);

@@ -11,6 +11,8 @@
 
 #include "xlsx_parts.h"
 #include "xlsx_drawing_info.h"
+#include "xlsx_picture.h"
+#include <algorithm>
 
 #include "chart_data.h"
 #include "chart_xml.h"
@@ -290,6 +292,20 @@ void readSheetDrawings(const QString &packagePath, Workbook *wb, qint32 sheetInd
     // in — its fallback picture would otherwise come back as a duplicate.
     // The positions of the objects taken in are recorded for the carry.
     QList<qint32> modelled;
+    for (int i = 0; i < drawingElements.size(); ++i) {
+        ImageSpec image;
+        const QString rid = readPictureAnchor(*drawingElements.at(i), sheet, &image);
+        if (rid.isEmpty()) continue;
+        const QString mediaPart = resolveTarget(drawingDir, drawingRels.value(rid).second);
+        const QByteArray bytes = zip.fileData(mediaPart);
+        if (bytes.isEmpty()) continue; // leave dangling/unsupported pictures in the carry path
+        image.bytes = QSharedPointer<const QByteArray>::create(bytes);
+        const int dot = mediaPart.lastIndexOf(QLatin1Char('.'));
+        if (dot > 0) image.format = mediaPart.mid(dot + 1).toLower();
+        image.sheet = sheetIndex;
+        image.sourceSheet = sheetPart; image.sourceObject = i;
+        wb->images.append(image); modelled.append(i);
+    }
     int depth = 0;
     int topIndex = -1;
     QXmlStreamReader reader(drawingXml);
@@ -314,6 +330,10 @@ void readSheetDrawings(const QString &packagePath, Workbook *wb, qint32 sheetInd
             }
             continue;
         }
+        if (topIndex >= 0 && topIndex < drawingElements.size() && drawingElements.at(topIndex)->child(
+                QStringLiteral("http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing"), u"pic")) {
+            reader.skipCurrentElement(); --depth; continue;
+        }
         const QLatin1String kind = name == QLatin1String("twoCellAnchor")
             ? QLatin1String("twoCellAnchor")
             : QLatin1String("oneCellAnchor");
@@ -322,31 +342,6 @@ void readSheetDrawings(const QString &packagePath, Workbook *wb, qint32 sheetInd
         if (!anchor.supported) continue; // the carry stage owns the whole group
         const DrawingInfo info = topIndex >= 0 && topIndex < drawingElements.size() ? readDrawingInfo(*drawingElements.at(topIndex)) : DrawingInfo{};
         QSize size = anchorSize(anchor, sheet);
-        if (!anchor.picRid.isEmpty()) {
-            const QString mediaPart =
-                resolveTarget(drawingDir, drawingRels.value(anchor.picRid).second);
-            const QByteArray bytes = zip.fileData(mediaPart);
-            if (bytes.isEmpty()) {
-                continue; // a blip pointing at nothing: not our data to invent
-            }
-            ImageSpec image;
-            image.bytes = QSharedPointer<const QByteArray>::create(bytes);
-            const int dot = mediaPart.lastIndexOf(QLatin1Char('.'));
-            if (dot > 0) {
-                image.format = mediaPart.mid(dot + 1).toLower();
-            }
-            image.sheet = sheetIndex;
-            image.anchorRow = anchor.fromRow;
-            image.anchorCol = anchor.fromCol;
-            image.widthPx = size.width();
-            image.heightPx = size.height();
-            image.info = info;
-            image.sourceSheet = sheetPart;
-            image.sourceObject = topIndex;
-            wb->images.append(image);
-            modelled.append(topIndex);
-            continue;
-        }
         const QString chartPart = resolveTarget(drawingDir, drawingRels.value(anchor.chartRid).second);
         const QByteArray chartXml = zip.fileData(chartPart);
         if (anchor.chartRid.isEmpty() || chartXml.isEmpty()) {
@@ -390,6 +385,7 @@ void readSheetDrawings(const QString &packagePath, Workbook *wb, qint32 sheetInd
         }
     }
     SheetSource source = sheet.source();
+    std::sort(modelled.begin(), modelled.end());
     source.modelledObjects = modelled;
     wb->sheetAt(sheetIndex).setSource(source);
 }

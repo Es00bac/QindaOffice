@@ -269,6 +269,7 @@ struct PatchManifest {
     struct ImagePatch {
         QString sheetPart;
         ImageSpec spec;
+        QRectF frame;
     };
     QList<ImagePatch> images;
 

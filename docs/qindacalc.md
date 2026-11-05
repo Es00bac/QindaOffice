@@ -1832,3 +1832,28 @@ Both commands retain one Undo/Redo step and file persistence. D-149 closes the
 active-only paths identified in D-148; complex painter selections, opaque rules,
 rich-run fonts, native comparison of validation/comment behavior and the broader
 Excel parity plan remain open.
+
+
+### Floating-picture fidelity (M109 in progress, D-150)
+
+Imported pictures retain fractional offsets, cropping, rotation, flips,
+move-with-cells / move-and-size-with-cells / absolute placement, aspect and
+object locks, and print/hidden flags. Source media bytes, hyperlinks, effects
+and unsupported styling survive XLSX saves through relationship-aware carry.
+Cropped and rotated pictures now render at the sheet's zoom, and Print/PDF
+continues pictures across page breaks with repeated-title clipping and
+monochrome output. Recovery retains the new picture state. Two-cell pictures
+follow both markers through line and block edits; a Cut carries the entire
+picture with its first marker, subject to worksheet bounds.
+
+The underlying column geometry also round-trips consistently: an implicit
+model default is written explicitly, and source width overrides beyond used
+cells are read without materializing defaults across all used columns.
+
+Picture selection and editing controls are the next component. M109 is not
+complete: general shapes, text boxes, WordArt, SmartArt, icons, equations,
+Draw, in-cell objects and IMAGE remain. Advanced source effects and custom
+picture shapes are preserved but not yet drawn; mixed-object stacking,
+linked pictures, sheet-copy drawing support and exact font-dependent width
+conversion also remain open. See [D-150](decisions.md#d-150-preserve-floating-picture-geometry-and-drawingml-details)
+and [verification](verification.md#m109-picture-fidelity-gates-d-150).

@@ -91,6 +91,10 @@ Map shiftMap(const CellShiftEdit &e)
         }
         return a;
     };
+    map.drawingCell = [cell = map.cell, b, horizontal](const CellAddr &a) {
+        if (const auto result = cell(a)) return *result;
+        return horizontal ? CellAddr{a.row, b.topLeft.col} : CellAddr{b.topLeft.row, a.col};
+    };
     map.pieces = [=](const CellRange &r) {
         QList<std::pair<CellRange, CellRange>> out;
         QList<CellRange> outside{r};
@@ -128,6 +132,7 @@ Map moveMap(const CellMove &m)
     const QList<CellRange> dead = subtractRange(dest, from); // overwritten, and not themselves moved
     Map map;
     map.sheet = m.sheet;
+    map.cutMove = true;
     map.moved.append(from);
     map.zone = {from, dest};
     map.gone = dead;
@@ -198,6 +203,13 @@ QString commonRefusal(const Workbook &book, const Map &map, bool pushesOffSheet)
         return QStringLiteral("A chart sheet has no cells.");
     }
     if (pushesOffSheet) {
+        for (const auto &image : book.images) {
+            if (image.sheet != map.sheet || image.placement == ImageSpec::Placement::Free) continue;
+            if (!map.cell({image.anchorRow, image.anchorCol})
+                || (image.placement == ImageSpec::Placement::MoveAndSize && image.endRow >= 0 && image.endCol >= 0
+                    && !map.cell({image.endRow, image.endCol})))
+                return QStringLiteral("Cannot shift a picture off of the worksheet.");
+        }
         for (const auto &[packed, cell] : sheet.cells().asKeyValueRange()) {
             const CellAddr addr{qint32(packed & 0xffffffffu), qint32(packed >> 32)};
             if ((cell.hasFormula() || !isBlank(cell.value)) && !map.cell(addr).has_value() && !insideAny(map.gone, {addr, addr})) {
@@ -389,6 +401,14 @@ QString cellMoveRefusal(const Workbook &book, const CellMove &move, bool sourceI
        || qint64(move.to.col)+move.from.bottomRight.col-move.from.topLeft.col>=Sheet::kMaxCols)
         return QStringLiteral("The cells would run past the end of the worksheet.");
     const auto dest=translatedRange(move.from,move.to.row-move.from.topLeft.row,move.to.col-move.from.topLeft.col);
+    for (const auto &image : book.images) {
+        if (image.sheet != move.sheet || image.placement != ImageSpec::Placement::MoveAndSize
+            || !move.from.contains({image.anchorRow, image.anchorCol}) || image.endRow < 0 || image.endCol < 0) continue;
+        const qint64 endRow = qint64(image.endRow) + move.to.row - move.from.topLeft.row;
+        const qint64 endCol = qint64(image.endCol) + move.to.col - move.from.topLeft.col;
+        if (endRow < 0 || endRow >= Sheet::kMaxRows || endCol < 0 || endCol >= Sheet::kMaxCols)
+            return QStringLiteral("The picture would run past the end of the worksheet.");
+    }
     const auto hasObjects=[&](qint32 index,const CellRange &area) {
         const auto &sheet=book.sheetAt(index);
         for(auto it=sheet.comments().cbegin();it!=sheet.comments().cend();++it)

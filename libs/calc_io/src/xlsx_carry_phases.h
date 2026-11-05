@@ -52,6 +52,7 @@ void carryChartSheets(Context &ctx, QList<ChartSheetSwap> *swaps);
 
 void carryPivotTables(Context &ctx, CarryState &state);
 void carryWorkbookParts(Context &ctx, CarryState &state);
+[[nodiscard]] bool carryPictureProperties(Context &ctx, QString *error);
 [[nodiscard]] bool carrySheets(Context &ctx, CarryState &state, int *drawingPartCount, QString *error);
 
 // xlsx_carry_drawing.cpp, called by carrySheets for one sheet: the drawing

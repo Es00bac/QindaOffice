@@ -8,6 +8,7 @@
 #include "chart_spec.h"
 #include "chart_data.h"
 #include "image_spec.h"
+#include "image_geometry.h"
 #include "sheet.h"
 #include "structure_internal.h"
 #include "workbook.h"
@@ -387,10 +388,32 @@ void rewriteCharts(Workbook &book, const Map &map)
     }
     book.charts = kept;
     for (ImageSpec &image : book.images) {
-        if (image.sheet == map.sheet) {
-            if (const auto moved = map.cell({image.anchorRow, image.anchorCol})) {
-                image.anchorRow = moved->row;
-                image.anchorCol = moved->col;
+        if (image.sheet != map.sheet) continue;
+        const auto &sheet = book.sheetAt(map.sheet);
+        ImageSpec placed = image;
+        if (placed.placement == ImageSpec::Placement::Free) {
+            if (!map.cutMove) continue;
+            setImageFrame(placed, sheet, imageFrame(placed, sheet));
+        }
+        const CellAddr start{placed.anchorRow, placed.anchorCol};
+        if (map.cutMove) {
+            if (const auto moved = map.cell(start); moved && *moved != start) {
+                const int dr = moved->row - start.row, dc = moved->col - start.col;
+                placed.anchorRow = moved->row; placed.anchorCol = moved->col;
+                if (placed.endRow >= 0) placed.endRow += dr;
+                if (placed.endCol >= 0) placed.endCol += dc;
+                if (placed.placement == ImageSpec::Placement::Free) {
+                    placed.absoluteX = imageAxisPosition(sheet, placed.anchorCol, false) + placed.offsetX;
+                    placed.absoluteY = imageAxisPosition(sheet, placed.anchorRow, true) + placed.offsetY;
+                }
+                image = placed;
+            }
+        } else if (map.drawingCell) {
+            const auto moved = map.drawingCell(start);
+            image.anchorRow = moved.row; image.anchorCol = moved.col;
+            if (image.placement == ImageSpec::Placement::MoveAndSize && image.endRow >= 0 && image.endCol >= 0) {
+                const auto end = map.drawingCell({image.endRow, image.endCol});
+                image.endRow = end.row; image.endCol = end.col;
             }
         }
     }

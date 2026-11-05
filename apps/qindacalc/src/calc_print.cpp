@@ -83,7 +83,7 @@ void paintHeaderFooter(const Canvas &canvas, const QString &code, bool header, c
                         image = image.copy(QRectF(image.width() * crop.left(), image.height() * crop.top(),
                                                  image.width() * (1 - crop.left() - crop.right()),
                                                  image.height() * (1 - crop.top() - crop.bottom())).toRect());
-                    if (setup.blackAndWhite) image = image.convertToFormat(QImage::Format_Grayscale8);
+                    if (setup.blackAndWhite) image = monochromePicture(std::move(image));
                     const QSizeF size = picture.points.isEmpty() ? QSizeF(image.size()) * 0.75 : picture.points;
                     lines.last().append(Piece{{}, font, colour, image, size * scale});
                 }
@@ -234,23 +234,9 @@ void paintPage(const Canvas &canvas, const PrintContext &ctx, const PrintLayout 
     };
     paintPageCells(canvas, ctx, segments(rows, ys, titleRowCount, page.titleRows, true, area),
                    segments(cols, xs, titleColCount, page.titleCols, false, area));
+    paintPagePictures(canvas, ctx, rows, cols, ys, xs, titleRowCount, titleColCount);
     paintPageCharts(canvas, ctx, page, rows, cols, ys, xs, titleRowCount, titleColCount);
     if (setup.cellComments == 2) paintDisplayedNotes(canvas, ctx, rows, cols, xs, ys, assets);
-    // Pictures anchored on the page's cells (not in draft quality).
-    for (const ImageSpec &image : ctx.book->images) {
-        if (setup.draft || image.sheet != ctx.sheet || !image.isValid()) {
-            continue;
-        }
-        const qsizetype r = std::find_if(rows.cbegin(), rows.cend(), [&](const Line &l) { return l.index == image.anchorRow; }) - rows.cbegin();
-        const qsizetype c = std::find_if(cols.cbegin(), cols.cend(), [&](const Line &l) { return l.index == image.anchorCol; }) - cols.cbegin();
-        if (r >= rows.size() || c >= cols.size()) {
-            continue;
-        }
-        const QImage picture = QImage::fromData(*image.bytes);
-        const QSizeF size(image.widthPx > 0 ? image.widthPx : picture.width(), image.heightPx > 0 ? image.heightPx : picture.height());
-        p.drawImage(canvas.rect(QRectF(xs.at(c), ys.at(r), size.width() * kPxToPt * ctx.scale, size.height() * kPxToPt * ctx.scale)),
-                    picture);
-    }
     p.restore();
 }
 

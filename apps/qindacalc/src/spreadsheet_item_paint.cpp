@@ -16,6 +16,8 @@
 #include "spreadsheet_document.h"
 
 #include "sheet.h"
+#include "image_geometry.h"
+#include "image_paint.h"
 
 #include <QPainter>
 
@@ -169,10 +171,14 @@ void SpreadsheetItem::paintImages(QPainter &p)
         if (image.isNull()) {
             continue; // a format this build cannot decode: leave the cells alone
         }
-        const QRectF anchor = cellRect({spec.anchorRow, spec.anchorCol});
-        const QSizeF size(spec.widthPx > 0 ? spec.widthPx : image.width(),
-                          spec.heightPx > 0 ? spec.heightPx : image.height());
-        p.drawImage(QRectF(anchor.topLeft(), size), image);
+        const auto &sheet = book->sheetAt(active);
+        const auto filtered = sheet.filteredOutRows();
+        const QRectF frame = imageFrame(spec, sheet, image.size(), filtered);
+        const QPointF anchor = cellRect({spec.anchorRow, spec.anchorCol}).topLeft();
+        const QPointF sheetAnchor(imageAxisPosition(sheet, spec.anchorCol, false, filtered),
+                                  imageAxisPosition(sheet, spec.anchorRow, true, filtered));
+        const QRectF shown(anchor + (frame.topLeft() - sheetAnchor) * m_zoom, frame.size() * m_zoom);
+        paintImage(p, spec, shown, image);
     }
 }
 
