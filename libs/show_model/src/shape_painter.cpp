@@ -242,13 +242,12 @@ void paintShape(QPainter *painter, const Shape &shape)
     case ShapeKind::AutoShape: {
         const Geometry::Outline outline = outlineOf(shape, rect);
         const QTransform flip = mirror(shape, rect);
-        paintFill(painter, flip.map(outline.fill), shape.fill, shape.fillStyle);
         const bool stroked = shape.kind != ShapeKind::TextBox || shape.framed;
         const QPen pen = outlinePen(shape.stroke, shape.strokeWidth, shape.line);
-        if (stroked && pen.style() != Qt::NoPen) {
-            painter->strokePath(flip.map(outline.stroke), pen);
-        }
-        const QRectF textBox = shape.kind == ShapeKind::TextBox ? rect : Geometry::textRect(geometryName(shape), rect, shape.adjust);
+        painter->save(); painter->setWorldTransform(flip, true);
+        Drawing::Render::paintOutline(painter, outline, rect, shape.fill, shape.fillStyle, stroked ? pen : QPen(Qt::NoPen));
+        painter->restore();
+        const QRectF textBox = shape.kind == ShapeKind::TextBox ? rect : outline.textBounds.value_or(rect);
         paintText(painter, textBox, shape.paragraphs, shape.textBody);
         break;
     }

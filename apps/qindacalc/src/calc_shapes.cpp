@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "calc_shapes.h"
+#include "calc_shape_clipboard.h"
 #include "calc_host.h"
 #include "calc_drawing_theme.h"
 #include "drawing_geometry.h"
@@ -101,6 +102,7 @@ void CalcShapes::insertMenus()
 void CalcShapes::wireGrid()
 {
     auto *grid = m_host->m_grid.data();
+    connect(grid, &SpreadsheetItem::escapePressed, this, [] { cancelPendingShapeCut(); });
     connect(grid, &SpreadsheetItem::selectedShapeChanged, this, [this] {
         if (textEditing() && current() != m_textId) finishText(true);
         m_host->syncFromCursor(); emit m_host->cursorChanged();
@@ -144,9 +146,12 @@ void CalcShapes::sync()
     }
     m_host->actions()->setEnabled(key(Id::kEditUndo), textEditing() ? !m_textUndo.isEmpty() : m_host->m_document->undoStack()->canUndo());
     m_host->actions()->setEnabled(key(Id::kEditRedo), textEditing() ? !m_textRedo.isEmpty() : m_host->m_document->undoStack()->canRedo());
-    // Shape clipboard is a separate native fragment command. Until it is wired,
-    // a selected shape must never copy/cut the latent cell selection beneath it.
-    if (selected && !textEditing()) for (const auto id : {Id::kEditCopy, Id::kEditCut}) m_host->actions()->setEnabled(key(id), false);
+    if (selected || textEditing()) {
+        const bool copyable = textEditing() ? m_textStart != m_textEnd : selected;
+        m_host->actions()->setEnabled(key(Id::kEditCopy), copyable);
+        m_host->actions()->setEnabled(key(Id::kEditCut), copyable && editable
+            && (textEditing() || !Drawing::Doc(book->shapes[index].part).hasLock(u"noMove")));
+    }
     emit changed();
 }
 }

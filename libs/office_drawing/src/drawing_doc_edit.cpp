@@ -66,7 +66,7 @@ bool Doc::apply(const QVariantMap &requested, const IO::ThemeContext *, QString 
             if (!Ooxml::defaultOfficeTheme().colors.contains(it->toString())) return fail(tr("Choose a valid theme color."));
         } else if (key == u"geometry") {
             if (!Ooxml::Geometry::presetNames().contains(it->toString())) return fail(tr("This shape geometry is not available."));
-            if (m_part->tree->name == u"cxnSp" && it->toString() != u"line" && !it->toString().contains(QStringLiteral("Connector")))
+            if (m_part->tree->name == u"cxnSp" && it->toString() != u"line" && it->toString() != u"lineInv" && !it->toString().contains(QStringLiteral("Connector")))
                 return fail(tr("A connector and a closed shape use different geometry types."));
         } else if (key == u"strokeDash") {
             if (!dashes.contains(it->toString())) return fail(tr("Choose a valid outline dash."));

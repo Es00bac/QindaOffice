@@ -7,6 +7,7 @@
 
 #include "calc_clipboard.h"
 #include "calc_picture_clipboard.h"
+#include "calc_shape_clipboard.h"
 #include "calc_host.h"
 #include "spreadsheet_document.h"
 #include "spreadsheet_item.h"
@@ -131,7 +132,7 @@ void CalcEditing::watchUndo()
 void CalcEditing::syncPaste(Quick::ActionModel *model)
 {
     const QMimeData *mime = QGuiApplication::clipboard()->mimeData();
-    const bool picture = clipboardHasPicture(mime);
+    const bool picture = clipboardHasShape(mime) || clipboardHasPicture(mime);
     const bool anything = !m_host->m_shapes->selected() && !picture && mime != nullptr
         && (mime->hasText() || mime->hasHtml() || mime->hasFormat(QString::fromLatin1(richCellsMimeType())));
     model->setEnabled(QString::fromLatin1(ActionId::kCalcPasteSpecial), anything);
@@ -156,6 +157,15 @@ void CalcEditing::paste()
 QString CalcEditing::pasteWith(const PasteOptions &options)
 {
     SpreadsheetDocument *doc = m_host->m_document;
+    if (clipboardHasShape(QGuiApplication::clipboard()->mimeData())) {
+        if (options != PasteOptions{}) return tr("Use Paste to insert this shape. Cell Paste Special options do not apply to shapes.");
+        if (!m_host->m_shapes->finishText(true)) return m_host->m_shapes->problem();
+        QString error; const auto id = pasteShapeFromClipboard(doc, m_host->selection().topLeft, &error);
+        if (id.isNull()) return error;
+        m_lastPaste.reset(); m_host->refreshGrid();
+        if (m_host->m_grid) m_host->m_grid->selectShape(id);
+        emit floatingChanged(); m_host->syncFromCursor(); return {};
+    }
     if (clipboardHasPicture(QGuiApplication::clipboard()->mimeData())) {
         if (options != PasteOptions{}) return tr("Use Paste to insert this picture. Cell Paste Special options do not apply to pictures.");
         QString error;

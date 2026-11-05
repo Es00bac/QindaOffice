@@ -12,23 +12,40 @@
 #include <QRectF>
 #include <QString>
 #include <QStringList>
+#include <optional>
 
 namespace QindaOffice::Ooxml::Geometry {
 
 using Adjustments = QList<QPair<QString, qint64>>;
 [[nodiscard]] QStringList presetNames();
 
+enum class PathFill { None, Normal, Lighten, LightenLess, Darken, DarkenLess };
+struct PathLayer {
+    QPainterPath path;
+    PathFill fill = PathFill::Normal;
+    bool stroke = true;
+};
+
 struct Outline {
     QPainterPath fill;   // the filled area (empty for stroke-only presets)
     QPainterPath stroke; // what the outline pen draws
+    // Ordered native paths. Combined fill/stroke remain hit-test boundaries.
+    QList<PathLayer> layers{};
+    std::optional<QRectF> textBounds{};
     [[nodiscard]] bool isEmpty() const { return fill.isEmpty() && stroke.isEmpty(); }
 };
 
-// The outline of preset `name` inside `rect`. Empty when unknown.
+// Coordinates are points (72 dpi). Internal guide coordinates are EMUs or a
+// path's explicit w/h space, mapped to rect. Empty for unknown geometry.
 [[nodiscard]] Outline presetOutline(const QString &name, const QRectF &rect, const Adjustments &adjust = {});
 
 // An a:custGeom fragment (Ooxml::serializeFragment) drawn into `rect`.
 [[nodiscard]] Outline customOutline(const QString &fragment, const QRectF &rect);
+[[nodiscard]] QRectF customTextRect(const QString &fragment, const QRectF &rect);
+
+// Defaults use native guide units (angles: 1/60000 degree). User adjustments
+// replace defaults before dependent guides are evaluated.
+[[nodiscard]] Adjustments presetDefaults(const QString &name);
 
 // Where a preset puts its text (an ellipse's inscribed box, …); `rect`
 // itself for most shapes.

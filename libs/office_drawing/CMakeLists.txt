@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # DrawingML styles/text and native drawing editing shared across office apps.
 add_library(office_drawing STATIC
-    src/drawing_doc.h src/drawing_doc.cpp src/drawing_doc_edit.cpp src/drawing_doc_paint.cpp
+    src/drawing_doc.h src/drawing_doc.cpp src/drawing_doc_edit.cpp src/drawing_doc_paint.h src/drawing_doc_paint.cpp
     src/drawing_text_edit.h src/drawing_text_edit.cpp
     src/drawing_write.h src/drawing_write.cpp
     src/drawing_context.cpp

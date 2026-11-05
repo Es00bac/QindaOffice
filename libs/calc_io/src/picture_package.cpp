@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "picture_package.h"
+#include "drawing_fragment_style.h"
 #include "xlsx_picture.h"
 #include "xlsx_theme.h"
 #include "xlsx_drawing_info.h"
@@ -28,117 +29,6 @@ QString targetOf(const Ooxml::Package &package, const QString &owner, const char
 {
     const auto rel = package.firstOfType(owner, relType(kind));
     return rel ? package.targetPart(owner, *rel) : QString();
-}
-
-// A clipboard fragment may follow picture media and hyperlinks, never a
-// workbook/worksheet/cache relationship. Validate before using the generic
-// OPC copier, which correctly follows ALL relationships for ordinary saves.
-bool pictureRelationships(const Ooxml::XmlElement &element, const Ooxml::Package &source,
-                           const QString &owner, QString *error)
-{
-    for (const auto &attribute : element.attributes) {
-        if (!Ooxml::isRelationshipIdAttribute(attribute) || attribute.value.isEmpty()) continue;
-        const auto rel = source.relationship(owner, attribute.value);
-        if (!rel) { if (error) *error = QStringLiteral("A picture relationship is missing."); return false; }
-        if (rel->external && rel->type == relType("hyperlink")) continue;
-        const QString target = source.targetPart(owner, *rel);
-        if (rel->external || rel->type != relType("image") || !source.contentType(target).startsWith(u"image/")
-            || !source.contains(target) || !source.relationships(target).isEmpty()) {
-            if (error) *error = QStringLiteral("This picture refers to a document part that cannot be copied independently.");
-            return false;
-        }
-    }
-    for (const auto &child : element.children)
-        if (child.element && !pictureRelationships(*child.element, source, owner, error)) return false;
-    return true;
-}
-
-// Make theme colours explicit before crossing workbooks. Style references
-// are expanded from the source matrix, retaining unknown effect markup.
-void concreteColors(Ooxml::XmlElement &element, const Ooxml::Theme &theme, const QColor &placeholder = {})
-{
-    if (element.is(a, u"schemeClr")) {
-        const QColor color = Ooxml::resolveColor(&element, theme, {}, placeholder);
-        if (color.isValid()) {
-            element.name = QStringLiteral("srgbClr"); element.attributes.clear(); element.children.clear();
-            element.setAttribute({}, QStringLiteral("val"), color.name(QColor::HexRgb).mid(1).toUpper());
-            if (color.alpha() != 255)
-                element.appendElement(a, QStringLiteral("alpha")).setAttribute({}, QStringLiteral("val"), QString::number(qRound(color.alphaF() * 100000)));
-        }
-    }
-    for (auto &child : element.children) if (child.element) concreteColors(*child.element, theme, placeholder);
-}
-
-bool concreteStyle(Ooxml::XmlElement &pic, const QByteArray &themeXml,
-                   const Ooxml::Package &source, Ooxml::RelationshipCopier &copier,
-                   const QString &themePart, QString *error)
-{
-    const auto root = Ooxml::parseXml(themeXml);
-    const auto theme = root ? Ooxml::parseTheme(*root) : Ooxml::defaultOfficeTheme();
-    auto *shape = pic.child(xdr, u"spPr");
-    const auto *style = pic.child(xdr, u"style");
-    const auto *elements = root ? root->child(a, u"themeElements") : nullptr;
-    const auto *matrix = elements ? elements->child(a, u"fmtScheme") : nullptr;
-    bool valid = true;
-    if (shape && style && matrix) {
-        const auto inherited = [&](const char16_t *refName, const char16_t *listName) -> Ooxml::XmlElementPtr {
-            const auto *ref = style->child(a, refName);
-            int index = ref ? ref->attr(u"idx").toInt() - 1 : -1;
-            const auto *list = matrix->child(a, listName);
-            if (QStringView(refName) == u"fillRef" && index >= 1000) {
-                list = matrix->child(a, u"bgFillStyleLst"); index -= 1000;
-            }
-            const auto entries = list ? list->elements() : QList<const Ooxml::XmlElement *>{};
-            if (index < 0 || index >= entries.size()) return {};
-            auto value = entries.at(index)->clone();
-            concreteColors(*value, theme, Ooxml::resolveChildColor(ref, theme));
-            // Matrix assets belong to the theme part, not the drawing. Drawing
-            // relationships were copied before this expansion so ids cannot collide.
-            if (!pictureRelationships(*value, source, themePart, error)) { valid = false; return {}; }
-            copier.rewrite(*value, themePart, picturePart);
-            return value;
-        };
-        const auto hasAny = [](const Ooxml::XmlElement &element, const QList<QStringView> &names) {
-            for (const auto name : names) if (element.child(a, name)) return true;
-            return false;
-        };
-        const QList<QStringView> fills{u"noFill", u"solidFill", u"gradFill", u"blipFill", u"pattFill", u"grpFill"};
-        if (!hasAny(*shape, fills)) {
-            if (auto fill = inherited(u"fillRef", u"fillStyleLst"))
-                shape->insertElementBefore(fill, {u"ln", u"effectLst", u"effectDag", u"scene3d", u"sp3d", u"extLst"});
-        }
-        if (auto line = inherited(u"lnRef", u"lnStyleLst")) {
-            if (auto *own = shape->child(a, u"ln")) {
-                for (const auto &attribute : line->attributes)
-                    if (!own->hasAttribute(attribute.ns, attribute.name)) own->setAttribute(attribute.ns, attribute.name, attribute.value);
-                const QList<QStringView> dashes{u"prstDash", u"custDash"}, joins{u"round", u"bevel", u"miter"};
-                for (const auto *child : line->elements()) {
-                    if (own->child(child->ns, child->name)) continue;
-                    if (fills.contains(child->name) && hasAny(*own, fills)) continue;
-                    if (dashes.contains(child->name) && hasAny(*own, dashes)) continue;
-                    if (joins.contains(child->name) && hasAny(*own, joins)) continue;
-                    QList<QStringView> before;
-                    if (fills.contains(child->name)) before = {u"prstDash", u"custDash", u"round", u"bevel", u"miter", u"headEnd", u"tailEnd", u"extLst"};
-                    else if (dashes.contains(child->name)) before = {u"round", u"bevel", u"miter", u"headEnd", u"tailEnd", u"extLst"};
-                    else if (joins.contains(child->name)) before = {u"headEnd", u"tailEnd", u"extLst"};
-                    else if (child->name == u"headEnd") before = {u"tailEnd", u"extLst"};
-                    else if (child->name == u"tailEnd") before = {u"extLst"};
-                    own->insertElementBefore(child->clone(), before);
-                }
-            } else shape->insertElementBefore(line, {u"effectLst", u"effectDag", u"scene3d", u"sp3d", u"extLst"});
-        }
-        if (auto effects = inherited(u"effectRef", u"effectStyleLst")) {
-            for (const auto *effect : effects->elements()) {
-                if (shape->child(effect->ns, effect->name)) continue;
-                if ((effect->name == u"effectLst" || effect->name == u"effectDag") && hasAny(*shape, {u"effectLst", u"effectDag"})) continue;
-                const QList<QStringView> before = effect->name == u"scene3d" ? QList<QStringView>{u"sp3d", u"extLst"}
-                    : effect->name == u"sp3d" ? QList<QStringView>{u"extLst"} : QList<QStringView>{u"scene3d", u"sp3d", u"extLst"};
-                shape->insertElementBefore(effect->clone(), before);
-            }
-        }
-    }
-    concreteColors(pic, theme);
-    return valid;
 }
 
 bool seed(Ooxml::PackageWriter &writer, const QByteArray &bytes, QString *error)
@@ -188,22 +78,9 @@ QByteArray picturePackage(const Workbook &book, const ImageSpec &image, QString 
         auto *blip = fill ? fill->child(a, u"blip") : nullptr;
         if (!blip) return fail(QStringLiteral("The original picture has no media reference."));
         blip->removeAttribute(r, u"embed");
-        if (!pictureRelationships(*pic, *source, drawingPart, error)) return {};
+        if (!drawingFragmentRelationships(*pic, *source, drawingPart, error)) return {};
         Ooxml::RelationshipCopier copier(source, &writer); copier.rewrite(*pic, drawingPart, picturePart);
-        const auto resources = workbookThemeResources(book.source);
-        auto themeSource = resources.package;
-        if (!themeSource) {
-            // No owner means no theme assets. Never reinterpret ids against an
-            // old drawing package after an explicit theme has been replaced.
-            Ooxml::PackageWriter empty;
-            themeSource = Ooxml::Package::fromEntries(empty.entries(), error);
-            if (!themeSource) return {};
-        }
-        QByteArray themeXml = book.source.themeXml;
-        if (themeXml.isEmpty()) themeXml = themeSource->data(resources.themePart);
-        if (themeXml.isEmpty()) themeXml = defaultThemeXml();
-        Ooxml::RelationshipCopier themeCopier(themeSource, &writer);
-        if (!concreteStyle(*pic, themeXml, *themeSource, themeCopier, resources.themePart, error)) return {};
+        if (!freezeDrawingTheme(*pic, book.source, writer, picturePart, error)) return {};
         blip->setAttribute(r, QStringLiteral("embed"), mediaId);
         for (auto &child : anchor->children) if (child.element && child.element->is(xdr, u"pic")) { child.element = pic; break; }
     }
@@ -220,7 +97,7 @@ std::optional<PreparedPictureImport> preparePictureImport(const QByteArray &byte
     const int placement = meta.value(QStringLiteral("placement")).toInt(-1);
     if (meta.value(QStringLiteral("version")).toInt() != 1 || placement < 0 || placement > 2) return fail(QStringLiteral("This picture clipboard format is not supported."));
     auto anchor = package->xml(picturePart); if (!anchor) return fail(QStringLiteral("The picture drawing is missing."));
-    if (!pictureRelationships(*anchor, *package, picturePart, error)) return std::nullopt;
+    if (!drawingFragmentRelationships(*anchor, *package, picturePart, error)) return std::nullopt;
     PreparedPictureImport out; Sheet sheet(QStringLiteral("Picture"));
     const auto rid = readPictureAnchor(*anchor, sheet, &out.image);
     const auto rel = package->relationship(picturePart, rid);

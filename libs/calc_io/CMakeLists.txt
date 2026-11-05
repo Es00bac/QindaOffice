@@ -27,6 +27,8 @@ add_library(calc_io STATIC
     src/xlsx_drawing_ids.h src/xlsx_drawing_ids.cpp
     src/xlsx_shapes.h src/xlsx_shapes.cpp
     src/picture_package.h src/picture_package.cpp
+    src/drawing_fragment_style.h src/drawing_fragment_style.cpp
+    src/shape_package.h src/shape_package.cpp
     src/xlsx_drawing_anchor.h src/xlsx_drawing_anchor.cpp
     src/xlsx_chart_anchor.h src/xlsx_chart_anchor.cpp
     src/xlsx_accessibility_edit.h src/xlsx_accessibility_edit.cpp

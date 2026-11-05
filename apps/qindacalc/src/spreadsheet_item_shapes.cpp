@@ -117,18 +117,20 @@ QUuid SpreadsheetItem::shapeHit(const QPointF &pos, int *handle) const
     for (auto it = shapes.crbegin(); it != shapes.crend(); ++it) {
         if (it->sheet != sheetIndex() || it->hidden || !it->isValid()) continue;
         const auto frame = shapeGridRect(*it);
-        const auto *locks = it->part->tree->descendant(Ooxml::Ns::A, it->part->tree->name == u"cxnSp" ? u"cxnSpLocks" : u"spLocks");
-        if (locks && Ooxml::Units::parseOnOff(locks->attr(u"noSelect"))) continue;
+        if (Drawing::Doc(it->part).hasLock(u"noSelect")) continue;
         auto local = drawingTurn(frame, it->rotation).inverted().map(pos);
         if (it->flipH) local.setX(2 * frame.center().x() - local.x());
         if (it->flipV) local.setY(2 * frame.center().y() - local.y());
         const auto look = Drawing::Doc(it->part).read();
         if (look.textBox && frame.contains(local)) return it->id;
-        const auto outline = look.customGeometry.isEmpty() ? Ooxml::Geometry::presetOutline(look.geometry, frame, look.adjustments)
-                                                         : Ooxml::Geometry::customOutline(look.customGeometry, frame);
-        QPainterPathStroker stroke; stroke.setWidth(qMax<qreal>(8, look.line.width * m_zoom * 96.0 / 72));
+        const qreal unit = m_zoom * 96.0 / 72;
+        local = (local - frame.topLeft()) / unit;
+        const QRectF points(QPointF(), frame.size() / unit);
+        const auto outline = look.customGeometry.isEmpty() ? Ooxml::Geometry::presetOutline(look.geometry, points, look.adjustments)
+                                                         : Ooxml::Geometry::customOutline(look.customGeometry, points);
+        QPainterPathStroker stroke; stroke.setWidth(qMax<qreal>(8 / unit, look.line.width));
         if (outline.fill.contains(local) || stroke.createStroke(outline.stroke).contains(local)
-            || (outline.isEmpty() && frame.contains(local))) return it->id;
+            || (outline.isEmpty() && points.contains(local))) return it->id;
     }
     return {};
 }

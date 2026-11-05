@@ -1,11 +1,24 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "drawing_style_paint.h"
+#include "ooxml_theme.h"
 #include <QPainter>
 #include <QImage>
 #include <QtMath>
 namespace QindaOffice::Drawing::Render {
 namespace {
-QBrush gradientBrush(const FillStyle &style, const QRectF &bounds)
+QColor pathColor(const QColor &color, Ooxml::Geometry::PathFill modifier)
+{
+    // MS-OI29500 2.1.1320: 20%/40% black or white; use the existing
+    // DrawingML linear-light tint/shade arithmetic and retain source alpha.
+    using Mode = Ooxml::Geometry::PathFill;
+    if (!color.isValid()) return color;
+    if (modifier == Mode::Lighten) return Ooxml::applyTint(color, .6);
+    if (modifier == Mode::LightenLess) return Ooxml::applyTint(color, .8);
+    if (modifier == Mode::Darken) return Ooxml::applyShade(color, .6);
+    if (modifier == Mode::DarkenLess) return Ooxml::applyShade(color, .8);
+    return color;
+}
+QBrush gradientBrush(const FillStyle &style, const QRectF &bounds, Ooxml::Geometry::PathFill modifier)
 {
     QGradient gradient;
     if (style.path.isEmpty()) {
@@ -17,7 +30,7 @@ QBrush gradientBrush(const FillStyle &style, const QRectF &bounds)
         gradient = QRadialGradient(bounds.center(), std::hypot(bounds.width(), bounds.height()) / 2.0);
     }
     for (const GradientStop &stop : style.stops) {
-        gradient.setColorAt(qBound(0.0, stop.position, 1.0), stop.color);
+        gradient.setColorAt(qBound(0.0, stop.position, 1.0), pathColor(stop.color, modifier));
     }
     return QBrush(gradient);
 }
@@ -139,19 +152,21 @@ QPen outlinePen(const QColor &color, qreal width, const LineStyle &line)
     return pen;
 }
 
-void paintFill(QPainter *painter, const QPainterPath &path, const QColor &plain, const FillStyle &style)
+void paintFill(QPainter *painter, const QPainterPath &path, const QColor &plain, const FillStyle &style,
+               const QRectF &bounds, Ooxml::Geometry::PathFill modifier)
 {
-    if (path.isEmpty()) {
+    if (path.isEmpty() || modifier == Ooxml::Geometry::PathFill::None) {
         return;
     }
+    const auto fillBounds = bounds.isNull() ? path.boundingRect() : bounds;
     switch (style.kind) {
     case FillKind::Plain:
         if (plain.isValid() && plain.alpha() > 0) {
-            painter->fillPath(path, plain);
+            painter->fillPath(path, pathColor(plain, modifier));
         }
         return;
     case FillKind::Gradient:
-        painter->fillPath(path, gradientBrush(style, path.boundingRect()));
+        painter->fillPath(path, gradientBrush(style, fillBounds, modifier));
         return;
     case FillKind::Picture: {
         QImage image;
@@ -160,6 +175,13 @@ void paintFill(QPainter *painter, const QPainterPath &path, const QColor &plain,
             painter->fillPath(path, QColor(230, 230, 230));
             return;
         }
+        if (modifier != Ooxml::Geometry::PathFill::Normal) {
+            image = image.convertToFormat(QImage::Format_ARGB32);
+            for (int y = 0; y < image.height(); ++y) {
+                auto *pixels = reinterpret_cast<QRgb *>(image.scanLine(y));
+                for (int x = 0; x < image.width(); ++x) pixels[x] = pathColor(QColor::fromRgba(pixels[x]), modifier).rgba();
+            }
+        }
         painter->save();
         painter->setClipPath(path, Qt::IntersectClip);
         painter->setOpacity(painter->opacity() * qBound(0.0, style.imageAlpha, 1.0));
@@ -167,18 +189,36 @@ void paintFill(QPainter *painter, const QPainterPath &path, const QColor &plain,
             painter->fillPath(path, QBrush(image));
         } else {
             painter->setRenderHint(QPainter::SmoothPixmapTransform);
-            painter->drawImage(path.boundingRect(), image);
+            painter->drawImage(fillBounds, image);
         }
         painter->restore();
         return;
     }
     case FillKind::Pattern:
         if (style.background.isValid()) {
-            painter->fillPath(path, style.background);
+            painter->fillPath(path, pathColor(style.background, modifier));
         }
-        painter->fillPath(path, QBrush(style.foreground.isValid() ? style.foreground : QColor(Qt::black),
+        painter->fillPath(path, QBrush(pathColor(style.foreground.isValid() ? style.foreground : QColor(Qt::black), modifier),
                                        patternStyle(style.pattern)));
         return;
+    }
+}
+
+void paintOutline(QPainter *painter, const Ooxml::Geometry::Outline &outline, const QRectF &bounds,
+                  const QColor &fill, const FillStyle &style, const QPen &pen)
+{
+    if (outline.layers.isEmpty()) {
+        paintFill(painter, outline.fill, fill, style, bounds);
+        painter->strokePath(outline.stroke, pen);
+        return;
+    }
+    // Native fills are composited first, then the outlines. chartPlus/chartX
+    // intentionally list their strokes before their filled background path.
+    // A shared brush frame prevents each shaded panel restarting a gradient.
+    for (const auto &layer : outline.layers)
+        paintFill(painter, layer.path, fill, style, bounds, layer.fill);
+    for (const auto &layer : outline.layers) {
+        if (layer.stroke) painter->strokePath(layer.path, pen);
     }
 }
 

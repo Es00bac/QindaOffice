@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "drawing_doc.h"
+#include "drawing_doc_paint.h"
 #include "drawing_style_paint.h"
 #include "drawing_text_paint.h"
 #include <QPainter>
@@ -22,9 +23,8 @@ void Doc::paint(QPainter *painter, const QRectF &rect, const IO::ThemeContext *t
         painter->setBrush(Qt::NoBrush); painter->drawRect(rect);
         painter->drawText(rect, Qt::AlignCenter | Qt::TextWordWrap, look.geometry);
     } else {
-        Render::paintFill(painter, outline.fill, look.fill.plain, look.fill.style);
         const auto pen = Render::outlinePen(look.line.color, look.line.width, look.line.style);
-        painter->setPen(pen); painter->setBrush(Qt::NoBrush); painter->drawPath(outline.stroke);
+        Render::paintOutline(painter, outline, rect, look.fill.plain, look.fill.style, pen);
         if (!outline.stroke.isEmpty()) {
             const auto &path = outline.stroke;
             const QPointF start = path.pointAtPercent(0), end = path.pointAtPercent(1);
@@ -34,8 +34,13 @@ void Doc::paint(QPainter *painter, const QRectF &rect, const IO::ThemeContext *t
             Render::paintLineEnd(painter, look.line.style.tail, end, before, pen);
         }
     }
-    if (!drawText) { painter->restore(); return; }
-    const auto textRect = Ooxml::Geometry::textRect(look.geometry, rect, look.adjustments);
+    if (drawText) paintNativeText(painter, outline.textBounds.value_or(rect), look);
+    painter->restore();
+}
+
+void paintNativeText(QPainter *painter, const QRectF &textRect, const Look &look)
+{
+    if (!painter) return;
     auto body = look.body;
     if (body.autoFit == AutoFit::Normal && textRect.height() > 0 && !look.text.isEmpty()
         && Render::textHeight(look.text, textRect.width(), body) > textRect.height()) {
@@ -48,7 +53,6 @@ void Doc::paint(QPainter *painter, const QRectF &rect, const IO::ThemeContext *t
         body.fontScale = low;
     }
     Render::paintText(painter, textRect, look.text, body);
-    painter->restore();
 }
 
 QString Doc::html(const IO::ThemeContext *theme) const

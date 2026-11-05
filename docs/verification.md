@@ -8460,6 +8460,41 @@ undo/redo updates the visible checkbox. Reviewed the 1280/520 label panes,
 box formatting, the six-layout visible/hidden contact sheet and corrected
 multiline treemap banner/full-circle sunburst output.
 
+## Preset geometry and shape transfer (D-154/D-155)
+
+- `tst_ooxml_geometry`: all 187 presets at three aspect ratios; independent
+  coordinate/arc endpoints, adjustment defaults, text bounds, holes, layer
+  flags and invalid-guide fallback.
+- `tst_drawing_doc`: schema-valid native presets, four rendered contact sheets,
+  literal tint/shade colors, shared gradient coordinates and strokes above
+  later background fills. Both shared geometry suites passed after the final
+  stroke-order fix. All four contact sheets were inspected; marker details
+  on chartPlus/chartStar/chartX were rechecked after that fix.
+- `tst_calc_shape_package`: native rich-text/locks/language/assets, no unrelated
+  workbook content, legacy alt text, source font/color defaults and alpha,
+  connector detachment, malformed-fragment refusal and repeated XLSX schemas.
+- `tst_calc_shape_clipboard`: copy/move UUIDs, source/destination Undo with an
+  observer edit, protected/out-of-bounds/stale/forged cuts, cancellation and
+  source destruction, native noMove, raster-preview precedence and actual
+  1280/520 menu/text/ribbon interaction. Pixel comparisons verify that horizontal,
+  vertical and combined flips preserve native text direction at two rotations.
+- Picture package/clipboard regression gates cover the shared theme-fragment
+  and cross-window history extraction. Calc anchor, shape/editor, template,
+  Quick Analysis and pivot-item gates cover the integrated checkpoint;
+  Show/PPTX and Word drawing gates cover shared-library consumers.
+
+The combined pass found omitted native lock attributes were being read as true;
+the shared default is now false and independent flags are tested directly.
+Visual review then caught mirrored native text after a shape flip; geometry and
+text transforms are now separate. All 24 named suites passed across the combined
+and final affected reruns with ECMA schemas enabled. The final four-suite pass
+covered the native drawing renderer, shape clipboard, shape editor and drawing
+printing; all passed in 42.33 seconds. Reviewed all four catalogue contact
+sheets, readable flipped text at 1280/520, narrow rich-text editing, template
+gallery and Quick Analysis, shared Word drawing output and first/last clipped
+print pages. No live desktop launch or installation occurred. These entries do
+not describe a completed M109 milestone.
+
 ## Native shape/text-box component (D-153)
 
 The component adds native `sp`/`cxnSp` storage/editing, shared DrawingML text
@@ -8503,6 +8538,11 @@ existing scratch directory, and inspect each PDF with `pdftotext -raw`.
 This remains unresolved, including for other apps using that Qt/font route.
 The print integration gate requests Sans Serif explicitly when asserting
 searchable PDF text; it does not count the Calibri-substitution defect as fixed.
+
+The November 5 follow-up diagnostic reproduces all four failures with default
+font features and extracts the full text in all four modes when optional
+`liga`/`clig` features are disabled. This isolates a ligature-to-Unicode issue;
+no production font-policy workaround has been applied or counted as a fix.
 
 Final component validation passed all 20 named integration suites across the
 final runs (the corrected inventory case and explicit-font print case were

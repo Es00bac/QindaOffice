@@ -13,16 +13,16 @@ namespace QindaOffice::Apps::QindaCalc {
 namespace {
 bool nativeLock(const CalcEng::ShapeSpec &shape, const char16_t *name)
 {
-    const auto *locks = shape.part && shape.part->tree
-        ? shape.part->tree->descendant(Ooxml::Ns::A, shape.part->tree->name == u"cxnSp" ? u"cxnSpLocks" : u"spLocks") : nullptr;
-    return locks && Ooxml::Units::parseOnOff(locks->attr(name));
+    return Drawing::Doc(shape.part).hasLock(name);
 }
 QRectF textFittedFrame(const CalcEng::ShapeSpec &shape, const Drawing::Doc &doc,
                      const Drawing::IO::ThemeContext &theme, QRectF frame)
 {
     const auto look = doc.read(&theme);
     if (look.body.autoFit != Drawing::AutoFit::Shape || nativeLock(shape, u"noResize")) return frame;
-    const auto content = Ooxml::Geometry::textRect(look.geometry, QRectF(0, 0, frame.width() * .75, frame.height() * .75), look.adjustments);
+    const QRectF points(0, 0, frame.width() * .75, frame.height() * .75);
+    const auto content = look.customGeometry.isEmpty() ? Ooxml::Geometry::textRect(look.geometry, points, look.adjustments)
+                                                     : Ooxml::Geometry::customTextRect(look.customGeometry, points);
     if (content.height() <= 0) return frame;
     const qreal wanted = Drawing::Render::textHeight(look.text, content.width(), look.body) * frame.height() / content.height();
     if (std::isfinite(wanted) && wanted > frame.height()) frame.setHeight(wanted);

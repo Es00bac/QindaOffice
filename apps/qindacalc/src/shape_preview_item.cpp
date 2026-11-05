@@ -19,7 +19,12 @@ void ShapePreviewItem::paint(QPainter *painter)
     if (!m_host || width() <= 16 || height() <= 16) return;
     const auto &theme = m_theme.get(m_host->spreadsheetDocument()->workbook()->source);
     painter->save(); painter->scale(96.0 / 72, 96.0 / 72);
-    Drawing::Doc::create(m_geometry).paint(painter, QRectF(6, 6, width() * .75 - 12, height() * .75 - 12), &theme);
+    const QRectF box(0, 0, width() * .75 - 12, height() * .75 - 12);
+    const auto outline = Ooxml::Geometry::presetOutline(m_geometry, box);
+    const auto bounds = box.united(outline.fill.boundingRect()).united(outline.stroke.boundingRect());
+    const qreal fit = qMin(box.width() / bounds.width(), box.height() / bounds.height());
+    painter->translate(width() * .75 / 2, height() * .75 / 2); painter->scale(fit, fit); painter->translate(-bounds.center());
+    Drawing::Doc::create(m_geometry).paint(painter, box, &theme);
     painter->restore();
 }
 }

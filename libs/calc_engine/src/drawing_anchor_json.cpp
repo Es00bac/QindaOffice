@@ -30,6 +30,7 @@ DrawingAnchor drawingAnchorFromJson(const QJsonObject &object, const DrawingAnch
     anchor.widthPx = object.value(QStringLiteral("w")).toDouble(defaults.widthPx);
     anchor.heightPx = object.value(QStringLiteral("h")).toDouble(defaults.heightPx);
     if (object.contains(QStringLiteral("info"))) anchor.info = drawingInfoFromJson(object.value(QStringLiteral("info")).toObject());
+    else anchor.info.initialized = false; // old recovery records need native-source metadata hydration
     anchor.sourceSheet = object.value(QStringLiteral("sourceSheet")).toString(defaults.sourceSheet);
     anchor.sourceObject = object.value(QStringLiteral("sourceObject")).toInt(defaults.sourceObject);
     anchor.offsetX = object.value(QStringLiteral("offsetX")).toDouble(defaults.offsetX);

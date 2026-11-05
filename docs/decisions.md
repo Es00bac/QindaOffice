@@ -5,6 +5,51 @@ Durable cross-cutting choices, newest first. Each entry: context, decision,
 consequences. For desktop-level architecture see
 `container-wm/docs/wiki/adr/`.
 
+## D-155: Transfer native shapes with owned assets and independent Undo
+
+**Date:** 2026-11-05 · **Status:** native transfer component implemented and verified; M109 remains in progress.
+
+Copying a shape as a bitmap loses editable text and geometry. Copying its whole
+source workbook leaks unrelated content and couples pasted assets to an
+unrelated package. The shape clipboard therefore owns one native drawing and
+only its referenced assets. Shared drawing-fragment code expands the source
+theme's style matrix and text defaults before transfer. The original native
+tree remains immutable, and isolated connector endpoints are disconnected.
+
+Cut is deferred until paste validation succeeds. Its token captures source
+identity, geometry and payload; stale source edits demote the transfer to a
+copy. Same-workbook moves preserve UUIDs. Cross-window moves snapshot both
+histories before synchronous observers run, using the same helper as pictures.
+Each ordinary document window retains independent Undo/Redo. Native shape data
+takes precedence over its PNG preview in the receiving app. Text-editor
+Copy/Cut use the selected text, and menu/ribbon focus does not commit the draft.
+
+See [native drawings](drawings.md) for remaining scope and
+[verification](verification.md) for transfer, schema and UI gates.
+
+## D-154: Evaluate the complete DrawingML preset geometry catalogue
+
+**Date:** 2026-11-05 · **Status:** geometry catalogue and combined consumers verified; M109 remains in progress.
+
+A hand-written subset of preset paths cannot represent imported Office shapes
+reliably. The shared geometry library embeds the 187 native preset definitions
+from pinned Apache POI data, with its upstream license and notice. Our evaluator
+uses the same guide/path interpreter for presets and custom geometry. Unknown
+or invalid guides are refused and rendered through the visible fallback.
+
+Path coordinates are either explicitly declared by the path or absolute EMUs;
+the public geometry boundary remains points. Arc endpoints are evaluated in
+the original coordinate space before stretching. Each path retains its fill
+modifier and stroke flag; painting fills first and strokes second preserves
+internal marker lines. Brush coordinates span the full shape, and bounds
+include callout paths outside the nominal frame. Text layout and hit testing
+use the same native text rectangle and point conversion.
+
+All presets have finite-path and schema gates at several aspect ratios, plus
+independent arc-coordinate, text-bound, hole, tint/shade and layered-paint
+assertions. Interactive adjustment handles and broader native effect/text
+rendering remain separate unfinished parts of M109.
+
 ## D-153: Share placement, native shapes and drawing text across the suite
 
 **Date:** 2026-11-04 · **Status:** native shape/text-box component implemented and verified; full M109 remains in progress.

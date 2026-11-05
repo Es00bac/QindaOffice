@@ -37,6 +37,7 @@ public:
     explicit Doc(std::shared_ptr<const Part> part = {}) : m_part(std::move(part)) {}
     static Doc create(const QString &geometry, bool textBox = false);
     bool isValid() const;
+    bool hasLock(QStringView name) const;
     std::shared_ptr<const Part> part() const { return m_part; }
     IO::PartContext context(const IO::ThemeContext *theme) const;
     Look read(const IO::ThemeContext *theme = nullptr) const;

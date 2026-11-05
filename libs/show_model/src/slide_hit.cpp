@@ -77,7 +77,8 @@ QString textLinkAt(const Shape &shape, const QPointF &p)
         return {};
     }
     const QRectF rect = shape.rect.normalized();
-    const QRectF box = shape.kind == ShapeKind::TextBox ? rect : Geometry::textRect(presetName(shape), rect, shape.adjust);
+    const QRectF box = shape.kind == ShapeKind::TextBox ? rect : shape.customGeometry.isEmpty()
+        ? Geometry::textRect(presetName(shape), rect, shape.adjust) : Geometry::customTextRect(shape.customGeometry, rect);
     return Render::hyperlinkAt(box, shape.paragraphs, shape.textBody, p);
 }
 

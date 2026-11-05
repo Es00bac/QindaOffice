@@ -9,10 +9,8 @@
 # + KArchive; no Quick, no desktop archives (AGENTS.md rule 8).
 add_library(office_ooxml STATIC
     src/ooxml_geometry.h
-    src/ooxml_geometry_p.h
+    src/ooxml_geometry_definition.h
     src/ooxml_geometry_presets.cpp
-    src/ooxml_geometry_lines.cpp
-    src/ooxml_geometry_actions.cpp
     src/ooxml_geometry_custom.cpp
     src/ooxml_copier.cpp
     src/ooxml_copier.h
@@ -31,6 +29,13 @@ add_library(office_ooxml STATIC
     src/ooxml_xml_p.h
     src/ooxml_xml_write.cpp
 )
+qt_add_resources(office_ooxml office_shape_catalogue
+    PREFIX /qindaoffice/drawings
+    BASE ../../third_party/poi-drawingml
+    FILES ../../third_party/poi-drawingml/presetShapeDefinitions.xml
+)
+install(FILES ../../third_party/poi-drawingml/LICENSE ../../third_party/poi-drawingml/NOTICE
+    DESTINATION ${CMAKE_INSTALL_DATADIR}/licenses/QindaOffice/poi-drawingml)
 
 target_include_directories(office_ooxml
     PUBLIC

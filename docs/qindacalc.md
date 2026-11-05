@@ -1918,9 +1918,13 @@ Shapes follow sheet/cell structural edits, duplicate with fresh identities,
 participate in recovery and accessibility, and render through the shared
 DrawingML renderer for the grid and PDF. Native connector IDs follow retained
 target identities across saves. See [native drawings](drawings.md) for the
-storage/transaction contracts and remaining features. Shape clipboard,
-multi-selection/arrange, complete presets/effects, WordArt/SmartArt and the
-other M109 tools are still open.
+storage/transaction contracts and remaining features. D-154 replaces the
+partial preset table with all 187 native DrawingML definitions and layered
+geometry. D-155 adds editable shape Copy/Cut/Paste, retaining source appearance
+across workbook themes and preserving both documents' Undo on a move. Combined
+geometry, native-file, app, print and shared-consumer gates pass. Multi-selection/arrange,
+adjustment handles, advanced effects, WordArt/SmartArt and the other M109 tools
+remain open.
 
 ## Worksheet views and status statistics (M113, D-130)
 

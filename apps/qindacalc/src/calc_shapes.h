@@ -47,6 +47,7 @@ public:
     Q_INVOKABLE void textSelection(int start, int end);
     Q_INVOKABLE bool finishText(bool commit);
     Q_INVOKABLE bool undoText(bool redo = false);
+    void copyText(bool cut) { if (textEditing()) emit textCopyRequested(cut); }
 signals:
     void changed();
     void insertRequested();
@@ -54,6 +55,7 @@ signals:
     void textEditingChanged();
     void textReloadRequested(int start, int end);
     void textTypingFormatRequested(const QVariantMap &changes);
+    void textCopyRequested(bool cut);
 private:
     bool currentTextSource() const;
     void rememberText();

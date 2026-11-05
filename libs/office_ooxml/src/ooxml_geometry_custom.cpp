@@ -7,7 +7,7 @@
 
 #include "ooxml_namespaces.h"
 #include "ooxml_xml.h"
-#include "ooxml_geometry.h"
+#include "ooxml_geometry_definition.h"
 
 #include <QHash>
 #include <QtMath>
@@ -55,13 +55,16 @@ public:
         if (found != m_values.constEnd()) {
             return found.value();
         }
-        return token.toDouble();
+        bool ok = false; const qreal number = token.toDouble(&ok);
+        if (!ok || !std::isfinite(number)) m_valid = false;
+        return ok && std::isfinite(number) ? number : 0;
     }
 
     void define(const QString &name, const QString &formula)
     {
         const QStringList parts = formula.split(QLatin1Char(' '), Qt::SkipEmptyParts);
         if (parts.isEmpty()) {
+            m_valid = false;
             return;
         }
         auto arg = [&](int i) { return i < parts.size() ? value(parts.at(i)) : 0.0; };
@@ -99,17 +102,20 @@ public:
         } else if (op == u"min") {
             result = qMin(x, y);
         } else if (op == u"mod") {
-            result = std::sqrt(x * x + y * y + z * z);
+            result = std::hypot(x, y, z);
         } else if (op == u"pin") {
             result = y < x ? x : (y > z ? z : y);
         } else if (op == u"sqrt") {
             result = std::sqrt(qMax(0.0, x));
-        }
+        } else m_valid = false;
+        if (!std::isfinite(result)) { m_valid = false; result = 0; }
         m_values.insert(name, result);
     }
+    bool valid() const { return m_valid; }
 
 private:
     QHash<QString, qreal> m_values;
+    mutable bool m_valid = true;
 };
 
 // The point on an ellipse of radii (rx, ry) at the VISUAL angle `angle`
@@ -121,23 +127,37 @@ qreal parametric(qreal rx, qreal ry, qreal angleRadians)
 
 } // namespace
 
-Outline customOutline(const QString &fragment, const QRectF &rect)
+Outline definitionOutline(const XmlElement &root, const QRectF &rect, const Adjustments &adjust)
 {
-    const Ooxml::XmlElementPtr root = Ooxml::parseFragment(fragment);
-    if (!root) {
-        return {};
-    }
+    if (!std::isfinite(rect.x()) || !std::isfinite(rect.y()) || !std::isfinite(rect.width()) || !std::isfinite(rect.height())) return {};
     const QRectF box = rect.normalized();
-    Guides shapeGuides(box.width(), box.height());
-    for (const char16_t *list : {u"avLst", u"gdLst"}) {
-        if (const Ooxml::XmlElement *guides = root->child(kA, list)) {
-            for (const Ooxml::XmlElement *gd : guides->elements(kA, u"gd")) {
-                shapeGuides.define(gd->attr(u"name"), gd->attr(u"fmla"));
+    constexpr qreal emuPerPoint = 12700;
+    QHash<QString, qint64> overrides;
+    for (const auto &[name, value] : adjust) overrides.insert(name, value);
+    const auto context = [&](qreal width, qreal height) {
+        Guides values(width, height);
+        for (const char16_t *list : {u"avLst", u"gdLst"}) {
+            if (const Ooxml::XmlElement *guides = root.child(kA, list)) {
+                for (const Ooxml::XmlElement *gd : guides->elements(kA, u"gd")) {
+                    const auto name = gd->attr(u"name");
+                    values.define(name, QStringView(list) == u"avLst" && overrides.contains(name)
+                        ? QStringLiteral("val %1").arg(overrides.value(name)) : gd->attr(u"fmla"));
+                }
             }
         }
-    }
+        return values;
+    };
+    const auto shapeGuides = context(box.width() * emuPerPoint, box.height() * emuPerPoint);
     Outline outline;
-    const Ooxml::XmlElement *pathList = root->child(kA, u"pathLst");
+    if (!shapeGuides.valid()) return {};
+    if (const auto *text = root.child(kA, u"rect")) {
+        const qreal l = shapeGuides.value(text->attr(u"l")), t = shapeGuides.value(text->attr(u"t"));
+        const qreal r = shapeGuides.value(text->attr(u"r")), b = shapeGuides.value(text->attr(u"b"));
+        if (std::isfinite(l) && std::isfinite(t) && std::isfinite(r) && std::isfinite(b))
+            outline.textBounds = QRectF(box.left() + l / emuPerPoint, box.top() + t / emuPerPoint,
+                qMax<qreal>(0, r - l) / emuPerPoint, qMax<qreal>(0, b - t) / emuPerPoint);
+    }
+    const Ooxml::XmlElement *pathList = root.child(kA, u"pathLst");
     if (pathList == nullptr) {
         return outline;
     }
@@ -145,13 +165,17 @@ Outline customOutline(const QString &fragment, const QRectF &rect)
         // A path's own coordinate space; 0 = the shape's.
         const qreal pw = pathElement->attr(u"w").toDouble();
         const qreal ph = pathElement->attr(u"h").toDouble();
-        const qreal sx = pw > 0 ? box.width() / pw : 1.0;
-        const qreal sy = ph > 0 ? box.height() / ph : 1.0;
-        const Guides &g = shapeGuides;
+        const qreal sx = pw > 0 ? box.width() / pw : 1.0 / emuPerPoint;
+        const qreal sy = ph > 0 ? box.height() / ph : 1.0 / emuPerPoint;
+        // A fixed-coordinate path gets its own guide context. An unscaled
+        // native path uses EMUs, including absolute numeric coordinates.
+        const auto g = context(pw > 0 ? pw : box.width() * emuPerPoint, ph > 0 ? ph : box.height() * emuPerPoint);
+        if (!g.valid()) return {};
         const auto point = [&](const Ooxml::XmlElement *pt) {
             return QPointF(box.left() + g.value(pt->attr(u"x")) * sx, box.top() + g.value(pt->attr(u"y")) * sy);
         };
         QPainterPath path;
+        path.setFillRule(Qt::WindingFill);
         QPointF current = box.topLeft();
         for (const Ooxml::XmlElement *command : pathElement->elements()) {
             const QList<const Ooxml::XmlElement *> pts = command->elements(kA, u"pt");
@@ -168,15 +192,17 @@ Outline customOutline(const QString &fragment, const QRectF &rect)
                 current = point(pts.at(2));
                 path.cubicTo(point(pts.at(0)), point(pts.at(1)), current);
             } else if (command->name == u"arcTo") {
-                const qreal rx = g.value(command->attr(u"wR")) * sx;
-                const qreal ry = g.value(command->attr(u"hR")) * sy;
+                const qreal rawX = g.value(command->attr(u"wR")), rawY = g.value(command->attr(u"hR"));
+                const qreal rx = rawX * sx, ry = rawY * sy;
                 const qreal start = toRadians(g.value(command->attr(u"stAng")));
                 const qreal sweep = toRadians(g.value(command->attr(u"swAng")));
                 if (rx <= 0 || ry <= 0) {
                     continue;
                 }
-                const qreal from = parametric(rx, ry, start);
-                const qreal to = parametric(rx, ry, start + sweep);
+                // Angles belong to the path's coordinate space. Stretching a
+                // fixed-size preset path must not change its arc endpoints.
+                const qreal from = parametric(rawX, rawY, start);
+                const qreal to = parametric(rawX, rawY, start + sweep);
                 qreal span = to - from;
                 // Keep the sweep's direction and size beyond ±180°.
                 while (sweep > 0 && span < 0) {
@@ -194,18 +220,34 @@ Outline customOutline(const QString &fragment, const QRectF &rect)
                 current = path.currentPosition();
             } else if (command->name == u"close") {
                 path.closeSubpath();
+                current = path.currentPosition();
             }
         }
-        const bool filledPath = pathElement->attr(u"fill") != u"none";
+        if (!g.valid()) return {};
+        const auto mode = pathElement->attr(u"fill");
+        const PathFill fill = mode == u"none" ? PathFill::None : mode == u"lighten" ? PathFill::Lighten
+            : mode == u"lightenLess" ? PathFill::LightenLess : mode == u"darken" ? PathFill::Darken
+            : mode == u"darkenLess" ? PathFill::DarkenLess : PathFill::Normal;
         const bool stroked = pathElement->attr(u"stroke") != u"0" && pathElement->attr(u"stroke") != u"false";
-        if (filledPath) {
-            outline.fill.addPath(path);
+        outline.layers.append({path, fill, stroked});
+        if (fill != PathFill::None) {
+            outline.fill = outline.fill.isEmpty() ? path : outline.fill.united(path);
         }
         if (stroked) {
             outline.stroke.addPath(path);
         }
     }
-    return outline;
+    return shapeGuides.valid() ? outline : Outline{};
+}
+
+Outline customOutline(const QString &fragment, const QRectF &rect)
+{
+    const auto root = parseFragment(fragment);
+    return root ? definitionOutline(*root, rect) : Outline{};
+}
+QRectF customTextRect(const QString &fragment, const QRectF &rect)
+{
+    return customOutline(fragment, rect).textBounds.value_or(rect.normalized());
 }
 
 } // namespace QindaOffice::Ooxml::Geometry

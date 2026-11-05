@@ -21,12 +21,24 @@ bool Doc::isValid() const
         && m_part->tree->child(m_part->tree->ns, u"spPr");
 }
 
+bool Doc::hasLock(QStringView name) const
+{
+    if (!isValid()) return false;
+    const auto &root = *m_part->tree; const bool connector = root.name == u"cxnSp";
+    const auto *nv = root.child(root.ns, connector ? u"nvCxnSpPr" : u"nvSpPr");
+    const auto *control = nv ? nv->child(root.ns, connector ? u"cNvCxnSpPr" : u"cNvSpPr") : nullptr;
+    const auto *locks = control ? control->child(a, connector ? u"cxnSpLocks" : u"spLocks") : nullptr;
+    // DrawingML lock attributes default false; they are not Word's optional
+    // on/off elements, for which parseOnOff's default-true mode is intended.
+    return locks && Ooxml::Units::parseOnOff(locks->attr(name), false);
+}
+
 Doc Doc::create(const QString &geometry, bool textBox)
 {
     if (!Ooxml::Geometry::presetNames().contains(geometry)) return Doc{};
     auto part = std::make_shared<Part>();
     const bool open = Ooxml::Geometry::isOpenPreset(geometry);
-    const bool line = !textBox && (geometry == u"line" || geometry.contains(QStringLiteral("Connector")));
+    const bool line = !textBox && (geometry == u"line" || geometry == u"lineInv" || geometry.contains(QStringLiteral("Connector")));
     part->tree = std::make_shared<Ooxml::XmlElement>(xdr, line ? QStringLiteral("cxnSp") : QStringLiteral("sp"));
     auto &root = *part->tree;
     auto &nv = root.appendElement(xdr, line ? QStringLiteral("nvCxnSpPr") : QStringLiteral("nvSpPr"));
@@ -44,7 +56,8 @@ Doc Doc::create(const QString &geometry, bool textBox)
     auto &outline = shape.appendElement(a, QStringLiteral("ln"));
     outline.setAttribute({}, QStringLiteral("w"), QStringLiteral("12700"));
     if (textBox) outline.appendElement(a, QStringLiteral("noFill"));
-    else scheme(outline, QStringLiteral("accent1"));
+    else scheme(outline, QStringLiteral("accent1")).appendElement(a, QStringLiteral("shade"))
+        .setAttribute({}, QStringLiteral("val"), QStringLiteral("50000"));
     if (!line) {
         auto &body = root.appendElement(xdr, QStringLiteral("txBody"));
         auto &bodyPr = body.appendElement(a, QStringLiteral("bodyPr"));
@@ -117,7 +130,7 @@ Look Doc::read(const IO::ThemeContext *theme) const
     }
     const auto *nv = root.child(root.ns, u"nvSpPr");
     const auto *nonVisual = nv ? nv->child(root.ns, u"cNvSpPr") : nullptr;
-    out.textBox = nonVisual && Ooxml::Units::parseOnOff(nonVisual->attr(u"txBox"));
+    out.textBox = nonVisual && Ooxml::Units::parseOnOff(nonVisual->attr(u"txBox"), false);
     const auto *body = root.child(root.ns, u"txBody");
     out.body = IO::officeBodyDefaults();
     IO::applyBodyProps(out.body, body ? body->child(a, u"bodyPr") : nullptr);

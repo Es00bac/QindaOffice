@@ -5,6 +5,8 @@
 #include "support/ooxml_schema.h"
 #include <QGuiApplication>
 #include <QPainter>
+#include <QDir>
+#include "drawing_style_paint.h"
 #include <QtTest>
 using namespace QindaOffice;
 namespace {
@@ -25,6 +27,78 @@ QString schemaErrors(const Drawing::Doc &doc)
 class DrawingDocTest : public QObject {
     Q_OBJECT
 private slots:
+    void omittedDrawingFlagsAreFalse()
+    {
+        const auto shape = Drawing::Doc::create(QStringLiteral("rect")); QVERIFY(!shape.read().textBox);
+        QVERIFY(Drawing::Doc::create(QStringLiteral("rect"), true).read().textBox);
+        for (const auto preset : {QStringLiteral("rect"), QStringLiteral("line")}) {
+            auto native = Drawing::Doc::create(preset); auto part = std::make_shared<Drawing::Part>(*native.part());
+            part->tree = part->tree->clone(); const bool connector = preset == u"line";
+            auto *control = part->tree->child(xdr, connector ? u"nvCxnSpPr" : u"nvSpPr")
+                ->child(xdr, connector ? u"cNvCxnSpPr" : u"cNvSpPr");
+            auto &locks = control->appendElement(a, connector ? QStringLiteral("cxnSpLocks") : QStringLiteral("spLocks"));
+            locks.setAttribute({}, QStringLiteral("noMove"), QStringLiteral("1"));
+            locks.setAttribute({}, QStringLiteral("noResize"), QStringLiteral("0"));
+            const Drawing::Doc locked(part);
+            QVERIFY(locked.hasLock(u"noMove")); QVERIFY(!locked.hasLock(u"noResize"));
+            QVERIFY(!locked.hasLock(u"noTextEdit")); QVERIFY(!locked.hasLock(u"noSelect"));
+        }
+    }
+    void catalogueAndLayeredFills()
+    {
+        const auto names = Ooxml::Geometry::presetNames(); QCOMPARE(names.size(), 187);
+        const auto directory = qEnvironmentVariable("QQO_GRAB_DIR");
+        for (int page = 0; page * 48 < names.size(); ++page) {
+            QImage image(1280, 840, QImage::Format_ARGB32_Premultiplied); image.fill(Qt::white); QPainter painter(&image);
+            for (int n = page * 48; n < qMin((page + 1) * 48, int(names.size())); ++n) {
+                auto doc = Drawing::Doc::create(names[n]); QVERIFY2(doc.isValid(), qPrintable(names[n]));
+                QVERIFY2(schemaErrors(doc).isEmpty(), qPrintable(names[n] + schemaErrors(doc)));
+                const QRectF tile((n % 8) * 160, ((n % 48) / 8) * 140, 160, 140);
+                const QRectF frame(0, 0, 125, 85);
+                const auto outline = Ooxml::Geometry::presetOutline(names[n], frame);
+                const auto bounds = frame.united(outline.fill.boundingRect()).united(outline.stroke.boundingRect());
+                const qreal scale = qMin(135 / bounds.width(), 100 / bounds.height());
+                painter.save(); painter.translate(tile.center().x(), tile.top() + 55); painter.scale(scale, scale); painter.translate(-bounds.center());
+                doc.paint(&painter, frame); painter.restore(); painter.setPen(Qt::black);
+                QFont caption = painter.font(); caption.setPointSizeF(8); painter.setFont(caption);
+                painter.drawText(QRectF(tile.left(), tile.top() + 110, tile.width(), 25), Qt::AlignCenter, names[n]);
+            }
+            painter.end();
+            if (!directory.isEmpty()) { QDir().mkpath(directory); QVERIFY(image.save(directory + QStringLiteral("/D154-catalogue-%1.png").arg(page + 1))); }
+        }
+        auto cube = Drawing::Doc::create(QStringLiteral("cube")); QString error;
+        QVERIFY(cube.apply({{QStringLiteral("fillColor"), QColor("#4080c0")}, {QStringLiteral("strokeWidth"), 0}}, nullptr, &error));
+        QImage image(100, 100, QImage::Format_ARGB32_Premultiplied); image.fill(Qt::transparent);
+        { QPainter painter(&image); cube.paint(&painter, QRectF(0, 0, 100, 100)); }
+        QCOMPARE(image.pixelColor(30, 60), QColor(64, 128, 192));
+        QCOMPARE(image.pixelColor(90, 50), QColor(57, 115, 174));
+        QCOMPARE(image.pixelColor(50, 10), QColor(135, 164, 207));
+    }
+    void layeredGradientsUseOneShapeCoordinateSpace()
+    {
+        Ooxml::Geometry::Outline outline;
+        for (int x : {0, 50}) {
+            QPainterPath part; part.addRect(QRectF(x, 0, 50, 20));
+            outline.layers.append({part, Ooxml::Geometry::PathFill::Normal, false});
+        }
+        Drawing::FillStyle fill; fill.kind = Drawing::FillKind::Gradient;
+        fill.stops = {{0, QColor(Qt::red)}, {1, QColor(Qt::blue)}};
+        QImage image(100, 20, QImage::Format_ARGB32_Premultiplied); image.fill(Qt::transparent);
+        { QPainter painter(&image); Drawing::Render::paintOutline(&painter, outline, QRectF(0, 0, 100, 20), {}, fill, Qt::NoPen); }
+        QVERIFY(image.pixelColor(25, 10).red() > image.pixelColor(25, 10).blue());
+        QVERIFY(image.pixelColor(75, 10).blue() > image.pixelColor(75, 10).red());
+        QVERIFY(qAbs(image.pixelColor(49, 10).red() - image.pixelColor(51, 10).red()) < 10);
+    }
+    void outlinesRemainAboveLaterBackgroundPaths()
+    {
+        auto plus = Drawing::Doc::create(QStringLiteral("chartPlus")); QString error;
+        QVERIFY(plus.apply({{QStringLiteral("fillColor"), QColor("#4080c0")},
+            {QStringLiteral("strokeColor"), QColor(Qt::black)}, {QStringLiteral("strokeWidth"), 2}}, nullptr, &error));
+        QImage image(100, 100, QImage::Format_ARGB32_Premultiplied); image.fill(Qt::white);
+        { QPainter painter(&image); plus.paint(&painter, QRectF(0, 0, 100, 100)); }
+        QCOMPARE(image.pixelColor(50, 25), QColor(Qt::black));
+        QCOMPARE(image.pixelColor(25, 25), QColor("#4080c0"));
+    }
     void textEditsRetainNativeFormattingAndThemeReferences()
     {
         auto doc = Drawing::Doc::create(QStringLiteral("rect")); QVERIFY(doc.isValid());

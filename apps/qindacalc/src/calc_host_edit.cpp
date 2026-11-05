@@ -8,6 +8,7 @@
 
 #include "calc_clipboard.h"
 #include "calc_picture_clipboard.h"
+#include "calc_shape_clipboard.h"
 #include "spreadsheet_item.h"
 #include "standard_actions.h"
 
@@ -59,6 +60,12 @@ void CalcHost::wireEditCommands()
         return false;
     };
     connect(action(QString::fromLatin1(ActionId::kEditCut)), &ActionEntry::triggered, this, [this, shapeOfSelection, severalAreas] {
+        if (m_shapes->textEditing()) { m_shapes->copyText(true); return; }
+        if (m_shapes->selected()) {
+            QString error; copyShapeToClipboard(m_document, m_shapes->current(), true, &error);
+            if (!error.isEmpty()) showStatusMessage(error, 8000);
+            return;
+        }
         if (m_pictures->selected()) {
             QString error; copyPictureToClipboard(m_document, m_pictures->current(), true, &error);
             if (!error.isEmpty()) showStatusMessage(error, 8000);
@@ -72,6 +79,12 @@ void CalcHost::wireEditCommands()
     });
     connect(action(QString::fromLatin1(ActionId::kEditCopy)), &ActionEntry::triggered, this, [this, shapeOfSelection] {
         QString error;
+        if (m_shapes->textEditing()) { m_shapes->copyText(false); return; }
+        if (m_shapes->selected()) {
+            copyShapeToClipboard(m_document, m_shapes->current(), false, &error);
+            if (!error.isEmpty()) showStatusMessage(error, 8000);
+            return;
+        }
         if (m_pictures->selected()) {
             copyPictureToClipboard(m_document, m_pictures->current(), false, &error);
             if (!error.isEmpty()) showStatusMessage(error, 8000);
@@ -86,7 +99,7 @@ void CalcHost::wireEditCommands()
         const QMimeData *mime = QGuiApplication::clipboard()->mimeData();
         paste->setEnabled(mime != nullptr
                           && (mime->hasText() || mime->hasHtml()
-                              || mime->hasFormat(QString::fromLatin1(richCellsMimeType())) || clipboardHasPicture(mime)));
+                              || mime->hasFormat(QString::fromLatin1(richCellsMimeType())) || clipboardHasShape(mime) || clipboardHasPicture(mime)));
     };
     updatePaste();
     connect(QGuiApplication::clipboard(), &QClipboard::dataChanged, this, updatePaste);

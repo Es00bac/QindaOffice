@@ -21,9 +21,8 @@ bool CalcShapes::beginText(const QString &initial)
     if (textEditing()) return true;
     auto *doc = m_host->m_document; const int index = doc->shapeIndex(current()); if (index < 0) return false;
     const auto &shape = doc->workbook()->shapes[index]; const auto &sheet = doc->workbook()->sheetAt(shape.sheet);
-    const auto *locks = shape.part->tree->descendant(Ooxml::Ns::A, u"spLocks");
     if (shape.part->tree->name == u"cxnSp" || (shape.locked && sheet.protection().objects)
-        || (locks && Ooxml::Units::parseOnOff(locks->attr(u"noTextEdit")))) {
+        || Drawing::Doc(shape.part).hasLock(u"noTextEdit")) {
         m_problem = tr("This shape's text cannot be edited."); emit changed(); return false;
     }
     m_textBefore = shape; m_textId = shape.id; m_textSheet = sheet.identity();
@@ -59,8 +58,10 @@ QVariantMap CalcShapes::textStyle() const
         ++offset;
     }
     if (m_textStart == m_textEnd) for (auto i = m_typingFormat.cbegin(); i != m_typingFormat.cend(); ++i) out.insert(i.key(), i.value());
-    const QRectF frame(0, 0, m_textFrame.width(), m_textFrame.height());
-    auto rect = Ooxml::Geometry::textRect(look.geometry, frame, look.adjustments);
+    const QRectF frame(0, 0, m_textFrame.width() * .75, m_textFrame.height() * .75);
+    auto rect = look.customGeometry.isEmpty() ? Ooxml::Geometry::textRect(look.geometry, frame, look.adjustments)
+                                             : Ooxml::Geometry::customTextRect(look.customGeometry, frame);
+    rect = QRectF(rect.topLeft() / .75, rect.size() / .75);
     rect.adjust(look.body.insetLeft * 96.0 / 72, look.body.insetTop * 96.0 / 72,
                 -look.body.insetRight * 96.0 / 72, -look.body.insetBottom * 96.0 / 72);
     out.insert(QStringLiteral("rect"), rect); out.insert(QStringLiteral("id"), m_textId);

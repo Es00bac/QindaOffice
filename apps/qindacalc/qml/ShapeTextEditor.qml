@@ -30,6 +30,7 @@ Item {
     }
     Connections {
         target: layer.tools
+        function onTextCopyRequested(cut) { if (cut) editor.cut(); else editor.copy() }
         function onTextEditingChanged() {
             if (layer.tools.textEditing) {
                 layer.loading = true
@@ -79,12 +80,8 @@ Item {
             onTextChanged: if (!layer.loading && layer.tools.textEditing) layer.tools.updateEditor(editor)
             onSelectionStartChanged: if (!layer.loading) layer.tools.textSelection(selectionStart, selectionEnd)
             onSelectionEndChanged: if (!layer.loading) layer.tools.textSelection(selectionStart, selectionEnd)
-            onActiveFocusChanged: {
-                if (!activeFocus && layer.tools.textEditing && !layer.loading && !layer.host.spelling.draftActive) {
-                    layer.tools.updateEditor(editor)
-                    if (!layer.tools.finishText(true)) Qt.callLater(function() { editor.forceActiveFocus() })
-                }
-            }
+            // Ribbon/menu focus must retain the native selection. The host
+            // commits on object/cell selection changes and before output/close.
             Keys.onShortcutOverride: function(event) {
                 if ((event.modifiers & Qt.ControlModifier) && [Qt.Key_B, Qt.Key_I, Qt.Key_U, Qt.Key_Z, Qt.Key_Y].indexOf(event.key) >= 0) event.accepted = true
             }

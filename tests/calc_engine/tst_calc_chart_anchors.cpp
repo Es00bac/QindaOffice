@@ -83,6 +83,8 @@ private slots:
         const auto back = drawingAnchorFromJson(drawingAnchorToJson(chart)); QCOMPARE(back, static_cast<const DrawingAnchor &>(chart));
         const auto old = drawingAnchorFromJson({{QStringLiteral("row"), 9}}, ChartSpec());
         QCOMPARE(old.widthPx, 480.0); QCOMPARE(old.heightPx, 320.0); QCOMPARE(old.anchorRow, 9); QVERIFY(!old.lockAspect);
+        QVERIFY(!old.info.initialized);
+        QVERIFY(!drawingAnchorFromJson({{QStringLiteral("row"), 2}}).info.initialized);
         ImageSpec picture; const auto pictureBack = drawingAnchorFromJson(drawingAnchorToJson(picture)); QCOMPARE(pictureBack, static_cast<const DrawingAnchor &>(picture));
     }
 };
