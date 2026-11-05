@@ -41,6 +41,8 @@ DrawingIds::DrawingIds(const PatchManifest &manifest)
     QSet<QString> owners;
     for (const auto &patch : manifest.images) owners.insert(patch.spec.sourceSheet);
     for (const auto &patch : manifest.shapes) owners.insert(patch.spec.sourceSheet);
+    for (const auto &patch : manifest.charts) owners.insert(patch.spec.sourceSheet);
+    for (const auto &sheet : manifest.sheets) if (sheet.chartSheet) owners.insert(sheet.chartSheetAnchor.sourceSheet);
     for (const auto &owner : owners) {
         if (owner.isEmpty() || m_original.contains(owner)) continue;
         for (const auto &rel : source->relationships(owner)) {

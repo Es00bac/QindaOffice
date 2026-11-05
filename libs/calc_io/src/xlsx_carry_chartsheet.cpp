@@ -21,6 +21,9 @@
 #include "xlsx_carry_xml.h"
 #include "xlsx_xml.h"
 #include "xlsx_drawing_info.h"
+#include "xlsx_drawing_anchor.h"
+#include "xlsx_chart_anchor.h"
+#include "xlsx_write_charts.h"
 
 #include "lexer.h"
 #include "parser.h"
@@ -202,54 +205,38 @@ QString makeChartSheet(Context &ctx, const DestSheet &dest, const QByteArray &ch
         if (error) *error = QObject::tr("The chart sheet's prepared drawing cannot be read.");
         return {};
     }
-    QSet<int> usedIds;
+    QSet<quint32> usedIds;
     const auto collect = [&](auto &&self, const Ooxml::XmlElement &element) -> void {
-        if (element.name == u"cNvPr") usedIds.insert(element.attr(u"id").toInt());
+        if (element.name == u"cNvPr") usedIds.insert(element.attr(u"id").toUInt());
         for (const auto &child : element.children) if (child.element) self(self, *child.element);
     };
     if (existing) collect(collect, *existing);
-    int objectId = 2;
-    while (usedIds.contains(objectId)) ++objectId;
+    quint32 objectId = dest.patch ? dest.patch->chartSheetObjectId : 0;
+    if (objectId && usedIds.contains(objectId)) {
+        if (error) *error = QObject::tr("The chart sheet's reserved object ID is already used.");
+        return {};
+    }
+    // Direct applyCarry callers may have no post-pass allocator. Preserve
+    // that boundary, but the normal save always reserves the primary first.
+    if (!objectId) { objectId = 2; while (usedIds.contains(objectId)) ++objectId; }
     const QString chart = ctx.addNewPart(QStringLiteral("xl/charts/chart"), QStringLiteral(".xml"), chartXml,
                                          extended ? QStringLiteral("application/vnd.ms-office.chartex+xml") : QStringLiteral("application/vnd.openxmlformats-officedocument.drawingml.chart+xml"));
     if (!reuse) drawing = ctx.addNewPart(QStringLiteral("xl/drawings/drawing"), QStringLiteral(".xml"), QByteArray(),
                                        QStringLiteral("application/vnd.openxmlformats-officedocument.drawing+xml"));
     if (!carryChartAssets(ctx, chart, dest.patch ? dest.patch->chartSheetSourcePart : QString(), true, error)) return {};
     const QString chartRid = ctx.addRelationship(drawing, extended ? QStringLiteral("http://schemas.microsoft.com/office/2014/relationships/chartEx") : QStringLiteral("http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart"), chart);
-    // 9334500 × 6076950 EMU: the size Excel gives a chart sheet's frame.
-    QByteArray drawingXml = QByteArrayLiteral("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n"
-                                                    "<xdr:wsDr xmlns:xdr=\"http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing\""
-                                                    " xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\">"
-                                                    "<xdr:absoluteAnchor><xdr:pos x=\"0\" y=\"0\"/><xdr:ext cx=\"9334500\" cy=\"6076950\"/>"
-                                                    "<xdr:graphicFrame macro=\"\"><xdr:nvGraphicFramePr>")
-        + drawingInfoXml(objectId, QStringLiteral("Chart 1"), info)
-        + QByteArrayLiteral("<xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr><xdr:xfrm><a:off x=\"0\" y=\"0\"/>"
-                                                    "<a:ext cx=\"0\" cy=\"0\"/></xdr:xfrm><a:graphic>"
-                                                    "<a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/chart\">"
-                                                    "<c:chart xmlns:c=\"http://schemas.openxmlformats.org/drawingml/2006/chart\""
-                                                    " xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" r:id=\"")
-        + chartRid.toUtf8()
-        + QByteArrayLiteral("\"/></a:graphicData></a:graphic></xdr:graphicFrame><xdr:clientData/></xdr:absoluteAnchor></xdr:wsDr>");
-    if (extended) {
-        drawingXml.replace("http://schemas.openxmlformats.org/drawingml/2006/chart", Chart::Ex::ns().toUtf8());
-        drawingXml.replace("c:chart", "cx:chart").replace("xmlns:c=", "xmlns:cx=");
-        // The anchor may be transplanted into a prepared drawing. Put the
-        // compatibility declaration on it so it travels with the native chart.
-        drawingXml.replace("<xdr:absoluteAnchor>", QByteArray("<xdr:absoluteAnchor xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\" xmlns:cx=\"")
-            + Chart::Ex::ns().toUtf8() + QByteArray("\" mc:Ignorable=\"cx\">"));
-    }
-    if (existing) {
-        const auto generated = parse(drawingXml);
-        const auto *anchor = generated ? generated->child(QString::fromLatin1(kDrawingNs), u"absoluteAnchor") : nullptr;
-        if (!anchor) {
-            if (error) *error = QObject::tr("The chart sheet's chart frame cannot be written.");
-            return {};
-        }
-        // Retain every authored picture/shape and its relationship IDs.
-        // The chart is the background; existing objects keep their z-order.
-        existing->children.prepend({anchor->clone(), {}});
-        ctx.setPart(drawing, Ooxml::serializeDocument(*existing));
-    } else ctx.replaceCopied(drawing, drawingXml);
+    DrawingAnchor placement = dest.patch ? dest.patch->chartSheetAnchor : DrawingAnchor{};
+    placement.info = info;
+    placement.placement = DrawingAnchor::Placement::Free;
+    const QRectF frame = dest.patch ? dest.patch->chartSheetFrame : QRectF(0, 0, 980, 638);
+    const auto anchor = parse(graphicFrameAnchorXml(chartRid, objectId, placement, frame, extended));
+    if (!anchor || !copyChartFrameProperties(ctx, *anchor, placement, drawing, error)) return {};
+    auto drawingTree = existing ? existing : std::make_shared<Ooxml::XmlElement>(QString::fromLatin1(kDrawingNs), QStringLiteral("wsDr"));
+    // The primary chart is the background of a newly created chart sheet.
+    // Existing authored objects and their relationship IDs remain in order.
+    drawingTree->children.prepend({anchor, {}});
+    if (reuse) ctx.setPart(drawing, Ooxml::serializeDocument(*drawingTree));
+    else ctx.replaceCopied(drawing, Ooxml::serializeDocument(*drawingTree));
     const QString sheet = ctx.addNewPart(QStringLiteral("xl/chartsheets/sheet"), QStringLiteral(".xml"), QByteArray(),
                                          QStringLiteral("application/vnd.openxmlformats-officedocument.spreadsheetml.chartsheet+xml"));
     const QString drawingRid = ctx.addRelationship(sheet, QStringLiteral("http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing"), drawing);
@@ -294,9 +281,13 @@ bool carryChartSheets(Context &ctx, QList<ChartSheetSwap> *swaps, QString *error
             const auto frame = drawingTree ? primaryChartFrame(*drawingTree) : ChartFrame{};
             const QString primary = frame.reference ? ctx.relatedPart(destDrawing, frame.reference->attribute(QString::fromUtf16(Ooxml::Ns::R), u"id")) : QString();
             bool drawingChanged = false;
-            if (drawingTree && dest.patch->chartSheetInfo.edited) {
-                applyObjectDrawingInfo(*drawingTree, dest.patch->chartSheetInfo);
-                drawingChanged = true;
+            if (drawingTree) for (auto &child : drawingTree->children) {
+                if (!child.element || !findChartAnchor(*child.element)) continue;
+                const auto before = Ooxml::serializeDocument(*child.element);
+                updateDrawingAnchorFlags(*child.element, dest.patch->chartSheetAnchor);
+                updateChartAnchorProperties(*child.element, dest.patch->chartSheetAnchor);
+                drawingChanged |= before != Ooxml::serializeDocument(*child.element);
+                break; // secondary charts and unrelated objects keep their flags
             }
             for (const QString &chart : sourceTargets(ctx.source(), drawing, QStringLiteral("chart")) + sourceTargets(ctx.source(), drawing, QStringLiteral("chartEx"))) {
                 const QString destChart = ctx.copyPart(chart);

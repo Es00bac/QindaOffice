@@ -9,6 +9,8 @@ namespace QindaOffice::Calc::IO {
 bool readDrawingAnchor(const Ooxml::XmlElement &xml, const Sheet &sheet, DrawingAnchor *target, bool allowLine = false);
 // Geometry/client-data shell. Callers insert one drawing object before clientData.
 Ooxml::XmlElementPtr drawingAnchorShell(const DrawingAnchor &anchor, const QRectF &frame);
+// Update only protection/printing, preserving marker geometry and unknown flags.
+void updateDrawingAnchorFlags(Ooxml::XmlElement &xml, const DrawingAnchor &anchor);
 // Replace geometry through MC branches, retaining their objects and attributes.
 void updateDrawingAnchor(Ooxml::XmlElement &xml, const DrawingAnchor &anchor, const QRectF &frame);
 }

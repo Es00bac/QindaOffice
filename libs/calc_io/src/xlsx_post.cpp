@@ -88,8 +88,11 @@ bool insertBeforeFirst(QByteArray *xml, const QStringList &candidates, const QBy
 
 } // namespace
 
-bool applyPatchManifest(QByteArray *package, const PatchManifest &manifest, QString *error)
+bool applyPatchManifest(QByteArray *package, const PatchManifest &requested, QString *error)
 {
+    // The carry phase consumes primary chart-sheet IDs allocated here, before
+    // shapes map their connector endpoints. All other manifest data is shared.
+    PatchManifest manifest = requested;
     QHash<QString, QByteArray> parts;
     {
         QBuffer in(package);
@@ -315,6 +318,12 @@ bool applyPatchManifest(QByteArray *package, const PatchManifest &manifest, QStr
 
     QList<QPair<QString, QString>> chartSources; // newly generated chart -> original asset owner
     DrawingIds drawingIds(manifest);
+    for (auto &sheet : manifest.sheets) if (sheet.chartSheetNew && !sheet.chartSheetPartXml.isEmpty()) {
+        QString drawing;
+        if (!ensureDrawingPart(&parts, sheet.sheetPart, &drawingPartCount, &drawing, error)) return false;
+        sheet.chartSheetObjectId = drawingIds.take(sheet.sheetPart, parts.value(drawing),
+            sheet.chartSheetAnchor.sourceSheet, sheet.chartSheetAnchor.sourceObject);
+    }
     for (const PatchManifest::ChartPatch &patch : manifest.charts) {
         if (!patch.generate) {
             // QXlsx wrote the chart but cannot say "stacked" (its grouping
@@ -370,8 +379,8 @@ bool applyPatchManifest(QByteArray *package, const PatchManifest &manifest, QStr
         parts.insert(drawingRelsPath, drawingRelsXml);
 
         QByteArray &drawingXml = parts[drawingPart];
-        const QByteArray frame = graphicFrameAnchorXml(chartRid, int(drawingIds.take(patch.sheetPart, drawingXml,
-            patch.spec.sourceSheet, patch.spec.sourceObject)), patch.spec, patch.frame, extended);
+        const QByteArray frame = graphicFrameAnchorXml(chartRid, drawingIds.take(patch.sheetPart, drawingXml,
+            patch.spec.sourceSheet, patch.spec.sourceObject), patch.spec, patch.frame, extended);
         if (!insertBeforeFirst(&drawingXml, {QStringLiteral("</xdr:wsDr>")}, frame)) {
             if (error != nullptr) {
                 *error = QStringLiteral("post-pass: malformed drawing %1").arg(drawingPart);

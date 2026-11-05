@@ -46,14 +46,18 @@ void updateChartAnchorProperties(Ooxml::XmlElement &element, const DrawingAnchor
         if (!nv) return;
         if (auto *props = nv->child(xdr, u"cNvPr")) {
             if (anchor.info.edited) applyDrawingInfo(*props, anchor.info);
-            props->removeAttribute({}, u"hidden");
-            if (anchor.hidden) props->setAttribute({}, QStringLiteral("hidden"), QStringLiteral("1"));
+            if (flag(props, u"hidden") != anchor.hidden) {
+                props->removeAttribute({}, u"hidden");
+                if (anchor.hidden) props->setAttribute({}, QStringLiteral("hidden"), QStringLiteral("1"));
+            }
         }
         if (auto *props = nv->child(xdr, picture ? u"cNvPicPr" : u"cNvGraphicFramePr")) {
             const QString name = picture ? QStringLiteral("picLocks") : QStringLiteral("graphicFrameLocks");
             auto *locks = props->child(a, name);
-            if (!locks) locks = &props->insertElementBefore(std::make_shared<Ooxml::XmlElement>(a, name), {u"extLst"});
-            locks->setAttribute({}, QStringLiteral("noChangeAspect"), anchor.lockAspect ? QStringLiteral("1") : QStringLiteral("0"));
+            if (flag(locks, u"noChangeAspect") != anchor.lockAspect) {
+                if (!locks) locks = &props->insertElementBefore(std::make_shared<Ooxml::XmlElement>(a, name), {u"extLst"});
+                locks->setAttribute({}, QStringLiteral("noChangeAspect"), anchor.lockAspect ? QStringLiteral("1") : QStringLiteral("0"));
+            }
         }
         return;
     }

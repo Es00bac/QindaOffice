@@ -8667,3 +8667,21 @@ shared drawing source. Its callback probe verifies zero enabled UDF calls
 through direct expressions, names, named lambdas, live chart models and cache
 refresh. Direct/named/lambda RAND-family expressions leave the global RNG
 unchanged; cached worksheet results remain available.
+
+### M110 chart-sheet primary identity and flags
+
+The source-shaped `chartSheetPrimaryFlagsLinksAndConnector` case removes the
+old worksheet's provenance, moves a native chart to a new chart sheet, and
+writes a connector targeting its original unsigned drawing ID. It checks the
+new primary ID, uniqueness, remapped connector endpoint, hyperlink and unknown
+lock retention, fractional frame and visibility/protection/printing/aspect
+flags through two saves. The second save changes flags on the imported
+primary without changing its geometry. The shared writer also accepts the
+full unsigned cNvPr ID range.
+
+Verified on 2026-11-05: all six complete IO suites passed with ECMA/ChartEx
+schemas (`tst_calc_io_chart_anchors`, `tst_calc_io_new_chartsheets`,
+`tst_calc_io_modern_charts`, `tst_calc_io_shapes`, `tst_calc_io_xlcharts`,
+`tst_calc_io_chart_copy`), including the headless LibreOffice chart gate.
+No UI controls changed in this component. Fallback images and shared Show/Write
+modern-chart editing remain active M110 work.

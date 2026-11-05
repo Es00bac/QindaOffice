@@ -54,6 +54,10 @@ void carryPivotTables(Context &ctx, CarryState &state);
 void carryWorkbookParts(Context &ctx, CarryState &state);
 [[nodiscard]] bool carryPictureProperties(Context &ctx, QString *error);
 [[nodiscard]] bool carryChartFrameProperties(Context &ctx, QString *error);
+// Copy source frame links/locks/extensions onto an already-generated chart
+// anchor without replacing its allocated object ID or chart relationship.
+[[nodiscard]] bool copyChartFrameProperties(Context &ctx, Ooxml::XmlElement &destination,
+                                             const DrawingAnchor &anchor, const QString &destDrawing, QString *error);
 [[nodiscard]] bool carrySheets(Context &ctx, CarryState &state, int *drawingPartCount, QString *error);
 
 // xlsx_carry_drawing.cpp, called by carrySheets for one sheet: the drawing

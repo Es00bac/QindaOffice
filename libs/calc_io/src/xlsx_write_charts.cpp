@@ -178,7 +178,7 @@ QByteArray chartPartXml(const ChartSpec &spec)
     return xml;
 }
 
-QByteArray graphicFrameAnchorXml(const QString &rid, int cNvPrId, const DrawingAnchor &anchor, const QRectF &frame, bool extended)
+QByteArray graphicFrameAnchorXml(const QString &rid, quint32 cNvPrId, const DrawingAnchor &anchor, const QRectF &frame, bool extended)
 {
     const QString xdr = QStringLiteral("http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing");
     const QString a = QString::fromUtf16(Ooxml::Ns::A), r = QString::fromUtf16(Ooxml::Ns::R);
@@ -206,7 +206,7 @@ QByteArray graphicFrameAnchorXml(const QString &rid, int cNvPrId, const DrawingA
     return Ooxml::serializeFragment(*xml).toUtf8();
 }
 
-QByteArray graphicFrameAnchorXml(const QString &rid, int cNvPrId,
+QByteArray graphicFrameAnchorXml(const QString &rid, quint32 cNvPrId,
                                  int fromCol, int fromRow, int toCol, int toRow,
                                  int fromColOff, int fromRowOff, int toColOff, int toRowOff, const DrawingInfo &info, bool extended)
 {

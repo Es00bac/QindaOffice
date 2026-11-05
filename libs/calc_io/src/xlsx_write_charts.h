@@ -31,12 +31,12 @@ void writeCharts(QXlsx::Document *doc, const Workbook &wb, PatchManifest *manife
 [[nodiscard]] QByteArray chartPartXml(const ChartSpec &spec);
 
 // A graphicFrame with placement, protection and visibility from the model.
-[[nodiscard]] QByteArray graphicFrameAnchorXml(const QString &rid, int cNvPrId,
+[[nodiscard]] QByteArray graphicFrameAnchorXml(const QString &rid, quint32 cNvPrId,
                                                const DrawingAnchor &anchor, const QRectF &frame, bool extended = false);
 
 // Compatibility overload for explicit two-cell corners.
 // The corners' offsets (EMU) into their cells are 0 unless given (M105).
-[[nodiscard]] QByteArray graphicFrameAnchorXml(const QString &rid, int cNvPrId,
+[[nodiscard]] QByteArray graphicFrameAnchorXml(const QString &rid, quint32 cNvPrId,
                                                int fromCol, int fromRow, int toCol, int toRow,
                                                int fromColOff = 0, int fromRowOff = 0, int toColOff = 0, int toRowOff = 0,
                                                const DrawingInfo &info = {}, bool extended = false);

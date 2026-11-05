@@ -2094,11 +2094,13 @@ XLSX reads one-cell, two-cell (including `editAs`) and absolute anchors with
 nonstandard namespace prefixes. Native charts in MC alternatives remain
 editable without importing their fallback pictures as extra objects. Source
 frame hyperlinks/extension relationships and unknown locks survive copying;
-newly written worksheet anchors retain protection, visibility and print settings.
+newly written worksheet and chart-sheet anchors retain protection, visibility
+and print settings. Chart-sheet primary IDs are reserved before connectors
+are mapped; copied source frame links and unknown locks survive the move.
 
 This is an implementation checkpoint, not a declaration of complete M110
 parity. Remaining checks and work include richer native ChartEx elements,
-object-flag propagation onto newly created chart sheets, Excel-equivalent hierarchy packing/label placement, comprehensive
+Excel-equivalent hierarchy packing/label placement, comprehensive
 fallback images for older consumers, and modern-chart editing through Show
 and Write's table projections. The shared native reader/painter is available
 there, but those apps' complete import/edit/export integration remains open.

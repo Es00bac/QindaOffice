@@ -106,6 +106,9 @@ void writeCharts(QXlsx::Document *doc, const Workbook &wb, PatchManifest *manife
                 // A chart sheet made here has no part to carry from: it gets its own.
                 sheetPatch.chartSheetNew = sheet.source().part.isEmpty();
                 sheetPatch.chartSheetInfo = chart.info;
+                sheetPatch.chartSheetAnchor = chart;
+                sheetPatch.chartSheetAnchor.placement = DrawingAnchor::Placement::Free;
+                sheetPatch.chartSheetFrame = drawingFrame(chart, sheet);
                 sheetPatch.chartSheetSourcePart = chart.part ? chart.part->sourcePart : QString();
                 sheetPatch.chartSheetPartXml = chartBytes(chart, wb, manifest->outputFileName, sheetPatch.chartSheetNew && sheetPatch.chartSheetSourcePart.isEmpty(), sheetPatch.chartSheetNew, &untouched);
                 continue;

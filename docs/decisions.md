@@ -330,6 +330,14 @@ lambda bodies) keep existing chart caches instead of advancing global random
 state during paint, validation or save. A chart referring to a worksheet cell
 with a UDF/RAND formula still reads that cell's ordinary calculated cache.
 
+Chart-sheet primary frames use the same native anchor writer as floating
+charts. The post-pass reserves the primary object ID before writing other
+objects, then passes the ID and complete anchor through the carry manifest.
+Source owners include charts whose original sheet no longer survives, so
+copied connectors can still follow them. Source frame hyperlinks and unknown
+locks travel through the same validated relationship-copy path. Imported
+primary flags update in place without rewriting geometry or secondary objects.
+
 ## D-151: Edit pictures through stable identities and one document command path
 
 **Date:** 2026-11-04 · **Status:** implemented picture-editing component; M109 and full parity remain open.

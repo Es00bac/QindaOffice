@@ -95,6 +95,19 @@ Ooxml::XmlElementPtr drawingAnchorShell(const DrawingAnchor &anchor, const QRect
         .setAttribute({}, QStringLiteral("fPrintsWithSheet"), anchor.printable ? QStringLiteral("1") : QStringLiteral("0"));
     return xml;
 }
+void updateDrawingAnchorFlags(Ooxml::XmlElement &xml, const DrawingAnchor &anchor)
+{
+    if (isAnchor(xml)) {
+        auto *client = xml.child(xdr, u"clientData");
+        if (!client) client = &xml.appendElement(xdr, QStringLiteral("clientData"));
+        if (flag(client, u"fLocksWithSheet") != anchor.locked)
+            client->setAttribute({}, QStringLiteral("fLocksWithSheet"), anchor.locked ? QStringLiteral("1") : QStringLiteral("0"));
+        if (flag(client, u"fPrintsWithSheet") != anchor.printable)
+            client->setAttribute({}, QStringLiteral("fPrintsWithSheet"), anchor.printable ? QStringLiteral("1") : QStringLiteral("0"));
+        return;
+    }
+    if (xml.ns == mc) for (auto &child : xml.children) if (child.element) updateDrawingAnchorFlags(*child.element, anchor);
+}
 void updateDrawingAnchor(Ooxml::XmlElement &xml, const DrawingAnchor &anchor, const QRectF &frame)
 {
     if (isAnchor(xml)) {
@@ -106,10 +119,7 @@ void updateDrawingAnchor(Ooxml::XmlElement &xml, const DrawingAnchor &anchor, co
         xml.children.clear();
         for (const auto *child : shell->elements()) if (child->name != u"clientData") xml.appendElement(child->clone());
         xml.children.append(oldChildren);
-        if (auto *client = xml.child(xdr, u"clientData")) {
-            client->setAttribute({}, QStringLiteral("fLocksWithSheet"), anchor.locked ? QStringLiteral("1") : QStringLiteral("0"));
-            client->setAttribute({}, QStringLiteral("fPrintsWithSheet"), anchor.printable ? QStringLiteral("1") : QStringLiteral("0"));
-        } else xml.appendElement(shell->child(xdr, u"clientData")->clone());
+        updateDrawingAnchorFlags(xml, anchor);
         return;
     }
     if (xml.ns == mc) for (auto &child : xml.children) if (child.element) updateDrawingAnchor(*child.element, anchor, frame);

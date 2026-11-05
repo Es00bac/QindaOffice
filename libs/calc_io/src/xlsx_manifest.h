@@ -159,6 +159,9 @@ struct PatchManifest {
         QString chartSheetSourcePart; // source chart asset graph for a newly generated chart sheet
         QByteArray chartSheetPartXml;
         DrawingInfo chartSheetInfo;
+        DrawingAnchor chartSheetAnchor;
+        QRectF chartSheetFrame{0, 0, 980, 638};
+        quint32 chartSheetObjectId = 0; // reserved before connector endpoints are written
         bool chartSheetNew = false;
     };
     QList<SheetPatch> sheets;
