@@ -227,7 +227,9 @@ QVariantList CalcCharts::buildElements(const Chart::Model &model) const
         const Chart::Series &series = model.series.at(i);
         const QString name = series.name.isEmpty() ? tr("Series %1").arg(i + 1) : series.name;
         add(QStringLiteral("series:%1").arg(i), tr("Series “%1”").arg(name));
-        if (series.labels.anyShown()) {
+        // Native visibility hides annotations without removing their stored
+        // formatting. Keep the editor available so Show can reverse Hide.
+        if (series.labels.anyShown() || (series.labels.present && Chart::isModern(model.plots.value(series.plot).kind))) {
             add(QStringLiteral("labels:%1").arg(i), tr("Series “%1” Data Labels").arg(name));
         }
         if (!series.trendlines.isEmpty()) {
@@ -293,6 +295,9 @@ bool CalcCharts::sync(Quick::ActionModel *model)
         emit currentChanged();
     }
     syncElements(model, chart);
+    // Undo/redo and workbook edits also change formatting without changing
+    // the element inventory. The pane must reread those restored values.
+    if (on) emit formatChanged();
     return on;
 }
 

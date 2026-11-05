@@ -246,6 +246,7 @@ QVariantMap CalcCharts::formatState(const QString &element) const
             QStringList totals; for (int point : o.totals) totals.append(QString::number(point + 1));
             out.insert(QStringLiteral("totals"), totals.join(QStringLiteral(", ")));
         } else if (kind == u"labels") {
+            out.insert(QStringLiteral("modern"), Chart::isModern(plot.kind));
             const Chart::LabelFormat &format = series.labels.format;
             out.insert(QStringLiteral("show"), series.labels.anyShown());
             out.insert(QStringLiteral("value"), format.showValue);
@@ -476,8 +477,9 @@ QString CalcCharts::applyFormat(const QString &element, const QVariantMap &chang
                 Chart::DataLabelOptions options;
                 const Chart::LabelFormat &format = series.labels.format;
                 const bool shown = series.labels.anyShown();
-                options.value = has("value") ? flag("value") : (shown ? format.showValue : true);
-                options.category = has("category") ? flag("category") : (shown && format.showCategory);
+                const bool hierarchy = plot.kind == Chart::PlotKind::Treemap || plot.kind == Chart::PlotKind::Sunburst;
+                options.value = has("value") ? flag("value") : (shown ? format.showValue : !hierarchy);
+                options.category = has("category") ? flag("category") : (shown ? format.showCategory : hierarchy);
                 options.series = has("series") ? flag("series") : (shown && format.showSeries);
                 options.percent = has("percent") ? flag("percent") : (shown && format.showPercent);
                 options.bubbleSize = has("bubbleSize") ? flag("bubbleSize") : (shown && format.showBubbleSize);

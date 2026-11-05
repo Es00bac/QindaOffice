@@ -285,6 +285,32 @@ private slots:
         scene.doc->undoStack()->redo(); QVERIFY(!modelOf(scene).series[1].modern->showMean);
     }
 
+    void nativeLabelControls_data() { modernChartControls_data(); }
+    void nativeLabelControls()
+    {
+        QFETCH(int, width);
+        Scene scene(QSize(width, 800)); QVERIFY2(scene.ready(), qPrintable(scene.error));
+        QVERIFY(QTest::qWaitForWindowExposed(scene.window));
+        type(scene, 0, 0, QStringLiteral("Category")); type(scene, 0, 1, QStringLiteral("Amount"));
+        for (int row = 1; row <= 3; ++row) { type(scene, row, 0, QStringLiteral("Region %1").arg(row)); type(scene, row, 1, QString::number(row * 4)); }
+        auto *tools = scene.host.chartTools();
+        QVERIFY(tools->insertChart({{QStringLiteral("kindId"), QStringLiteral("treemap")}, {QStringLiteral("range"), QStringLiteral("A1:B4")}}).isEmpty());
+        tools->selectElement(QStringLiteral("labels:0")); trigger(scene, ActionId::kCalcChartFormatSelection);
+        auto *show = waitItem(scene, "chartLabelsShow"); QVERIFY(show); QVERIFY(show->property("checked").toBool());
+        click(scene, show); QTRY_VERIFY(!modelOf(scene).series[0].labels.anyShown());
+        QCOMPARE(tools->element(), QStringLiteral("labels:0"));
+        scene.doc->undoStack()->undo(); QTRY_VERIFY(modelOf(scene).series[0].labels.anyShown()); QTRY_VERIFY(show->property("checked").toBool());
+        scene.doc->undoStack()->redo(); QTRY_VERIFY(!modelOf(scene).series[0].labels.anyShown());
+        show = waitItem(scene, "chartLabelsShow"); QVERIFY(show); QTRY_VERIFY(!show->property("checked").toBool());
+        click(scene, show); QTRY_VERIFY(modelOf(scene).series[0].labels.format.showCategory);
+        QVERIFY(tools->applyFormat(QStringLiteral("labels:0"), {{QStringLiteral("value"), true}, {QStringLiteral("separator"), QStringLiteral("\n")}, {QStringLiteral("numberFormat"), QStringLiteral("0.00")}}).isEmpty());
+        QVERIFY(waitItem(scene, "chartLabelValue"));
+        const auto *key = scene.item(QStringLiteral("chartLabelKey")); QVERIFY(key); QVERIFY(!key->isVisible());
+        grab(scene, QStringLiteral("qindacalc_m110_native_labels_%1").arg(width));
+        const auto errors = QindaOffice::Test::validateCharts({{QStringLiteral("labels"), Calc::chartTree(scene.doc->workbook()->charts[0], *scene.doc->workbook())}});
+        QVERIFY2(errors.isEmpty(), qPrintable(errors.values().join(u'\n')));
+    }
+
     void selectDataChangesTheSeries()
     {
         Scene scene(QSize(1280, 800));

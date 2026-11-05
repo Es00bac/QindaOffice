@@ -435,6 +435,11 @@ bool Doc::applyStyle(int styleNumber)
                     fill = solid(base->clone());
                     break;
                 }
+                if (native && ser.attr(u"layoutId") == u"boxWhisker" && outline->child(nsA(), u"noFill")) {
+                    // Whiskers, median and mean markers need a stroke even
+                    // in gallery styles whose ordinary bars have no outline.
+                    outline = line(s.lineWidthEmu > 0 ? s.lineWidthEmu : 12700, solid(base->clone()), true, true);
+                }
                 spPr->insertElementBefore(fill, {u"effectLst", u"effectDag", u"scene3d", u"sp3d", u"extLst"});
                 spPr->insertElementBefore(outline, {u"effectLst", u"effectDag", u"scene3d", u"sp3d", u"extLst"});
             }

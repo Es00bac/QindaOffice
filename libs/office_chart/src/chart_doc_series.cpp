@@ -14,23 +14,37 @@ using namespace Build;
 bool Doc::setDataLabels(int series, const std::optional<DataLabelOptions> &options)
 {
     if (Ex::isChart(*m_root)) {
-        const int count = int(model().series.size()); if (series >= count) return false;
+        const int count = int(model().series.size()); if (series < -1 || series >= count) return false;
+        const QStringList positions{QStringLiteral("bestFit"), QStringLiteral("b"), QStringLiteral("ctr"), QStringLiteral("inBase"), QStringLiteral("inEnd"), QStringLiteral("l"), QStringLiteral("outEnd"), QStringLiteral("r"), QStringLiteral("t")};
+        if (options && (options->percent || options->bubbleSize || options->legendKey || options->leaderLines
+            || (!options->position.isEmpty() && !positions.contains(options->position)))) return false;
         for (int i = 0; i < count; ++i) {
             if (series >= 0 && series != i) continue;
             auto *s = Ex::series(*m_root, i); if (!s) continue;
-            if (!options) { Ex::put(*s, QStringLiteral("dataLabels"), nullptr); continue; }
-            auto labels = Ex::element(QStringLiteral("dataLabels"));
-            if (!options->position.isEmpty()) labels->setAttribute({}, QStringLiteral("pos"), options->position);
-            if (!options->numberFormat.isEmpty()) {
-                auto fmt = Ex::element(QStringLiteral("numFmt")); fmt->setAttribute({}, QStringLiteral("formatCode"), options->numberFormat);
-                fmt->setAttribute({}, QStringLiteral("sourceLinked"), QStringLiteral("0")); labels->appendElement(fmt);
+            auto labels = s->child(Ex::ns(), u"dataLabels") ? s->child(Ex::ns(), u"dataLabels")->clone() : Ex::element(QStringLiteral("dataLabels"));
+            if (options) {
+                if (!options->position.isEmpty()) labels->setAttribute({}, QStringLiteral("pos"), options->position); else labels->removeAttribute({}, u"pos");
+                if (!options->numberFormat.isEmpty()) {
+                    const auto *old = labels->child(Ex::ns(), u"numFmt");
+                    auto fmt = old ? old->clone() : Ex::element(QStringLiteral("numFmt"));
+                    if (!old || old->attr(u"formatCode") != options->numberFormat) fmt->setAttribute({}, QStringLiteral("sourceLinked"), QStringLiteral("0"));
+                    fmt->setAttribute({}, QStringLiteral("formatCode"), options->numberFormat); Ex::put(*labels, QStringLiteral("numFmt"), fmt);
+                } else Ex::put(*labels, QStringLiteral("numFmt"), nullptr);
+                auto separator = Ex::element(QStringLiteral("separator")); separator->appendText(options->separator);
+                Ex::put(*labels, QStringLiteral("separator"), options->separator.isEmpty() ? nullptr : separator);
             }
-            auto visible = Ex::element(QStringLiteral("visibility"));
-            visible->setAttribute({}, QStringLiteral("value"), options->value ? QStringLiteral("1") : QStringLiteral("0"));
-            visible->setAttribute({}, QStringLiteral("categoryName"), options->category ? QStringLiteral("1") : QStringLiteral("0"));
-            visible->setAttribute({}, QStringLiteral("seriesName"), options->series ? QStringLiteral("1") : QStringLiteral("0"));
-            labels->appendElement(visible);
-            if (!options->separator.isEmpty()) { auto separator = Ex::element(QStringLiteral("separator")); separator->appendText(options->separator); labels->appendElement(separator); }
+            const auto visibility = [&] {
+                auto visible = Ex::element(QStringLiteral("visibility"));
+                visible->setAttribute({}, QStringLiteral("value"), options && options->value ? QStringLiteral("1") : QStringLiteral("0"));
+                visible->setAttribute({}, QStringLiteral("categoryName"), options && options->category ? QStringLiteral("1") : QStringLiteral("0"));
+                visible->setAttribute({}, QStringLiteral("seriesName"), options && options->series ? QStringLiteral("1") : QStringLiteral("0"));
+                return visible;
+            };
+            Ex::put(*labels, QStringLiteral("visibility"), visibility());
+            // A series-level label command changes what all its labels show,
+            // but keeps point shapes/text/number formats and explicit hides.
+            for (auto &child : labels->children) if (child.element && child.element->is(Ex::ns(), u"dataLabel"))
+                Ex::put(*child.element, QStringLiteral("visibility"), visibility());
             Ex::put(*s, QStringLiteral("dataLabels"), labels);
         }
         return true;
