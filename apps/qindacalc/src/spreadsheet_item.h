@@ -65,7 +65,7 @@ class SpreadsheetItem : public QQuickPaintedItem {
     Q_PROPERTY(QString selectionText READ selectionText NOTIFY cursorChanged)
     Q_PROPERTY(QString formulaText READ formulaText NOTIFY cursorChanged)
     Q_PROPERTY(qreal zoom READ zoom WRITE setZoom NOTIFY zoomChanged)
-    Q_PROPERTY(bool pageLayout READ pageLayout WRITE setPageLayout NOTIFY pageViewChanged)
+    Q_PROPERTY(bool pageLayout READ pageLayout WRITE setPageLayout NOTIFY pageLayoutChanged)
     Q_PROPERTY(qreal renderZoom READ renderZoom NOTIFY pageViewChanged)
     Q_PROPERTY(qreal pageGap READ pageGap WRITE setPageGap NOTIFY pageViewChanged)
     Q_PROPERTY(QVariantMap pageMetrics READ pageMetrics NOTIFY pageViewChanged)
@@ -427,6 +427,9 @@ signals:
     void chartDeleteRequested(int index);
     void chartActivated(int index); // a double click on the chart
     void zoomChanged();
+    // Ruler visibility changes grid geometry. Mode notification must not share
+    // the geometry signal, or anchor updates reenter the visibility binding.
+    void pageLayoutChanged();
     void pageViewChanged();
     void pageHeaderFooterRequested();
     void formulaEditRequested(const QString &text, bool selectAll);

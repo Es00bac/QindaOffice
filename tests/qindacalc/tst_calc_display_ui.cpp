@@ -7,6 +7,7 @@
 #include "xlsx_bridge.h"
 #include "calc_io/calc_io_schema.h"
 #include <QPainter>
+#include <QRegularExpression>
 #include <QUndoStack>
 using namespace CalcTest;
 using namespace CalcTest::M78;
@@ -115,6 +116,39 @@ private slots:
         scene.host.viewTools()->setPageMargin(QStringLiteral("left"), margin + 0.1);
         QCOMPARE(scene.doc->workbook()->sheetAt(0).pageSetup().marginLeft, margin + 0.1);
         scene.doc->undoStack()->undo(); QCOMPARE(scene.doc->workbook()->sheetAt(0).pageSetup().marginLeft, margin);
+    }
+    void pageLayoutRulersDoNotReenterVisibilityBindings_data()
+    {
+        QTest::addColumn<int>("width");
+        QTest::newRow("wide") << 1280;
+        QTest::newRow("narrow") << 520;
+    }
+    void pageLayoutRulersDoNotReenterVisibilityBindings()
+    {
+        QFETCH(int, width);
+        QTest::failOnWarning(QRegularExpression(QStringLiteral(".*Binding loop detected.*")));
+        Scene scene(QSize(width, 900)); QVERIFY2(scene.ready(), qPrintable(scene.error));
+        QVERIFY(QTest::qWaitForWindowExposed(scene.window));
+        auto *horizontal = scene.item(QStringLiteral("pageHorizontalRuler"));
+        auto *vertical = scene.item(QStringLiteral("pageVerticalRuler"));
+        QVERIFY(horizontal && vertical);
+        const QPointF normalOffset(scene.grid->x(), scene.grid->y());
+        for (int pass = 0; pass < 3; ++pass) {
+            trigger(scene, ActionId::kCalcViewPageLayout);
+            QTRY_VERIFY(horizontal->isVisible() && vertical->isVisible());
+            QVERIFY(scene.grid->x() > normalOffset.x());
+            QVERIFY(scene.grid->y() > normalOffset.y());
+            scene.grid->setCursorCell(pass * 20, pass * 3);
+            scene.grid->setZoom(0.6 + pass * 0.1);
+            trigger(scene, ActionId::kCalcViewRuler);
+            QTRY_VERIFY(!horizontal->isVisible() && !vertical->isVisible());
+            QCOMPARE(QPointF(scene.grid->x(), scene.grid->y()), normalOffset);
+            trigger(scene, ActionId::kCalcViewRuler);
+            QTRY_VERIFY(horizontal->isVisible() && vertical->isVisible());
+            trigger(scene, ActionId::kCalcViewNormal);
+            QTRY_VERIFY(!horizontal->isVisible() && !vertical->isVisible());
+            QCOMPARE(QPointF(scene.grid->x(), scene.grid->y()), normalOffset);
+        }
     }
     void nativeWindowAndModeSettingsReopenAndRecover()
     {

@@ -285,6 +285,10 @@ pictures; note positions remain per-print-job data because they depend on
 structural edits. Scrolling/zoom/cell edits do not repeatedly unzip the source,
 and source replacement invalidates the cached assets.
 
+The Page Layout mode has a dedicated grid notification, separate from page
+geometry. Ruler visibility changes the grid's anchor margins; geometry updates
+must not reenter that visibility binding while it is being evaluated.
+
 **Sources.** Microsoft [SheetView attributes](https://learn.microsoft.com/en-us/dotnet/api/documentformat.openxml.linq.x.sheetview)
 and [Custom Views](https://support.microsoft.com/en-us/excel/create-apply-or-delete-a-custom-view);
 Microsoft's [worksheet backgrounds](https://support.microsoft.com/en-us/excel/add-or-remove-a-sheet-background),

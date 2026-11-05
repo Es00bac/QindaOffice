@@ -8806,3 +8806,10 @@ eight dark/light Spelling images at 1280/520 were inspected under
 capture runs supersede the earlier Options NumberField-reopen failure, and
 the menu run supersedes the initial duplicate action/ribbon and spelling
 expectation failures. No live-session launch or software install occurred.
+
+Integration follow-up: the selector Page Layout gate exposed ruler visibility
+binding loops during grid geometry updates. `pageLayoutRulersDoNotReenterVisibilityBindings`
+now fails on binding-loop warnings and repeatedly changes mode, ruler visibility,
+cursor and zoom at 1280/520, checking both rulers and restored normal margins.
+Its dedicated mode notification repair is queued for the root combined build;
+this follow-up has not been built or run in the M113 worktree.

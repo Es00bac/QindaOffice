@@ -19,7 +19,7 @@ void SpreadsheetItem::setPageLayout(bool enabled)
     m_pageLayout = enabled;
     m_scrollX = 0; m_scrollY = 0;
     updateScrollRanges(); scrollIntoView(m_cursor); update();
-    emit splitChanged(); emit pageViewChanged(); emit editorGeometryChanged();
+    emit splitChanged(); emit pageLayoutChanged(); emit pageViewChanged(); emit editorGeometryChanged();
 }
 void SpreadsheetItem::setPageGap(qreal gap)
 {
