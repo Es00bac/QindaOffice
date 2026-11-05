@@ -5,6 +5,7 @@
 #include "calc_print_internal.h"
 
 #include "chart_data.h"
+#include "drawing_geometry.h"
 #include "chart_paint.h"
 #include "number_format.h"
 
@@ -14,6 +15,7 @@ namespace QindaOffice::Apps::QindaCalc::PrintDetail {
 
 void paintPrintChart(const Canvas &canvas, const PrintContext &ctx, const CalcEng::ChartSpec &spec, const QRectF &points)
 {
+    if (spec.hidden || !spec.printable) return;
     const auto model = CalcEng::chartModel(spec, *ctx.book);
     Chart::PaintOptions options;
     options.surface = Qt::white;
@@ -50,27 +52,10 @@ void paintPageCharts(const Canvas &canvas, const PrintContext &ctx, const CalcEn
         return;
     }
     const auto &sheet = ctx.book->sheetAt(ctx.sheet);
-    // Geometry includes hidden and explicitly sized lines exactly as pagination does.
-    const auto distance = [&](qint32 from, qint32 to, bool vertical) {
-        const qint32 low = qMin(from, to);
-        const qint32 high = qMax(from, to);
-        const auto &sizes = vertical ? sheet.rowHeights() : sheet.columnWidths();
-        const auto &hidden = vertical ? sheet.outline().rows : sheet.outline().cols;
-        // A negative index has no explicit size and therefore returns the default.
-        const qreal defaultSize = vertical ? sheet.rowHeight(-1) : sheet.columnWidth(-1);
-        qreal pixels = (high - low) * defaultSize;
-        for (const auto &[line, size] : sizes.asKeyValueRange()) {
-            if (line >= low && line < high) {
-                pixels += size - defaultSize;
-            }
-        }
-        for (auto it = hidden.lowerBound(low); it != hidden.cend() && it.key() < high; ++it) {
-            if (it->hidden) {
-                pixels -= sizes.value(it.key(), defaultSize);
-            }
-        }
-        return pixels * (from <= to ? 1 : -1) * kPxToPt * ctx.scale;
-    };
+    const auto filtered = sheet.filteredOutRows();
+    const qreal scale = kPxToPt * ctx.scale;
+    const QPointF pageStart(CalcEng::imageAxisPosition(sheet, cols.at(titleCols).index, false, filtered),
+                            CalcEng::imageAxisPosition(sheet, rows.at(titleRows).index, true, filtered));
     const QRectF body(xs.at(titleCols), ys.at(titleRows),
                       xs.last() + cols.last().sizePt - xs.at(titleCols),
                       ys.last() + rows.last().sizePt - ys.at(titleRows));
@@ -78,14 +63,9 @@ void paintPageCharts(const Canvas &canvas, const PrintContext &ctx, const CalcEn
     canvas.p->save();
     canvas.p->setClipRect(canvas.rect(body), Qt::IntersectClip);
     for (const auto &chart : ctx.book->charts) {
-        if (chart.sheet != ctx.sheet || chart.widthPx <= 0 || chart.heightPx <= 0) {
-            continue;
-        }
-        const qreal x = body.left() + distance(cols.at(titleCols).index, chart.anchorCol, false)
-            + chart.offsetX * kPxToPt * ctx.scale;
-        const qreal y = body.top() + distance(rows.at(titleRows).index, chart.anchorRow, true)
-            + chart.offsetY * kPxToPt * ctx.scale;
-        const QRectF frame(x, y, chart.widthPx * kPxToPt * ctx.scale, chart.heightPx * kPxToPt * ctx.scale);
+        if (chart.sheet != ctx.sheet || chart.hidden || !chart.printable) continue;
+        const QRectF pixels = CalcEng::drawingFrame(chart, sheet, {}, filtered);
+        const QRectF frame(body.topLeft() + (pixels.topLeft() - pageStart) * scale, pixels.size() * scale);
         if (frame.intersects(body)) {
             paintPrintChart(canvas, ctx, chart, frame);
         }

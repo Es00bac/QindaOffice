@@ -65,6 +65,7 @@ public:
     [[nodiscard]] QVariantMap geometry() const { return m_geometry; }
     // Resizes the chart in play (one undo step; it keeps its corner).
     Q_INVOKABLE void setSize(int widthPx, int heightPx);
+    Q_INVOKABLE void setPlacement(const QVariantMap &options);
 
     // ---- Insert Chart (calc_charts_dialogs.cpp) ----
     // [{id, label, kinds: [{id, label, icon}]}], in the dialog's order.

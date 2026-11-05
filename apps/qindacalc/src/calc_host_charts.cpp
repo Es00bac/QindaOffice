@@ -48,6 +48,9 @@ void CalcHost::syncChartsFromCursor()
 void CalcHost::wireChartGrid()
 {
     connect(m_grid, &SpreadsheetItem::selectedChartChanged, this, [this] { syncFromCursor(); });
+    connect(m_grid, &SpreadsheetItem::chartFrameRequested, this, [this](int index, const QRectF &frame) {
+        static_cast<void>(m_document->setChartFrame(index, frame)); refreshGrid();
+    });
     connect(m_grid, &SpreadsheetItem::chartGeometryRequested, this,
             [this](int index, int row, int col, int offsetX, int offsetY, int widthPx, int heightPx) {
                 static_cast<void>(m_document->setChartGeometry(index, row, col, offsetX, offsetY, widthPx, heightPx));

@@ -4,6 +4,7 @@
 #include "calc_recovery_charts.h"
 
 #include "ooxml_xml.h"
+#include "drawing_anchor_json.h"
 
 #include <QJsonArray>
 
@@ -18,24 +19,18 @@ QJsonObject chartToJson(const CalcEng::ChartSpec &chart)
                                   {QStringLiteral("cat"), ser.catRange},
                                   {QStringLiteral("val"), ser.valRange}});
     }
-    QJsonObject object{
+    QJsonObject object = CalcEng::drawingAnchorToJson(chart);
+    const QJsonObject content{
         {QStringLiteral("kind"), int(chart.kind)},
         {QStringLiteral("title"), chart.title},
         {QStringLiteral("range"), chart.rangeText},
         {QStringLiteral("headerH"), chart.headerH},
         {QStringLiteral("headerV"), chart.headerV},
         {QStringLiteral("series"), series},
-        {QStringLiteral("sheet"), chart.sheet},
-        {QStringLiteral("row"), chart.anchorRow},
-        {QStringLiteral("col"), chart.anchorCol},
-        {QStringLiteral("w"), chart.widthPx},
-        {QStringLiteral("h"), chart.heightPx},
         {QStringLiteral("pivotSource"), chart.pivotSource}, // M112: linked editable PivotChart
-        {QStringLiteral("offsetX"), chart.offsetX},         // M105 (D-122): the DrawingML chart and where it sits
-        {QStringLiteral("offsetY"), chart.offsetY},
         {QStringLiteral("geometryEdited"), chart.geometryEdited},
-        {QStringLiteral("info"), CalcEng::drawingInfoToJson(chart.info)},
     };
+    for (auto it = content.constBegin(); it != content.constEnd(); ++it) object.insert(it.key(), it.value());
     if (chart.part && chart.part->tree) {
         // The tree is the chart: recovered as written (an edit's undo history
         // is not recovered, the document is).
@@ -51,6 +46,7 @@ QJsonObject chartToJson(const CalcEng::ChartSpec &chart)
 CalcEng::ChartSpec chartFromJson(const QJsonObject &object)
 {
     CalcEng::ChartSpec chart;
+    static_cast<CalcEng::DrawingAnchor &>(chart) = CalcEng::drawingAnchorFromJson(object, chart);
     chart.kind = CalcEng::ChartSpec::Kind(
         qBound(0, object.value(QStringLiteral("kind")).toInt(0), int(CalcEng::ChartSpec::Kind::Scatter)));
     chart.title = object.value(QStringLiteral("title")).toString();
@@ -64,16 +60,8 @@ CalcEng::ChartSpec chartFromJson(const QJsonObject &object)
             ser.value(QStringLiteral("cat")).toString(),
             ser.value(QStringLiteral("val")).toString()});
     }
-    chart.sheet = object.value(QStringLiteral("sheet")).toInt(0);
-    chart.anchorRow = object.value(QStringLiteral("row")).toInt(0);
-    chart.anchorCol = object.value(QStringLiteral("col")).toInt(0);
-    chart.widthPx = object.value(QStringLiteral("w")).toInt(480);
-    chart.heightPx = object.value(QStringLiteral("h")).toInt(320);
     chart.pivotSource = object.value(QStringLiteral("pivotSource")).toString();
-    chart.offsetX = object.value(QStringLiteral("offsetX")).toInt(0);
-    chart.offsetY = object.value(QStringLiteral("offsetY")).toInt(0);
     chart.geometryEdited = object.value(QStringLiteral("geometryEdited")).toBool(false);
-    chart.info = CalcEng::drawingInfoFromJson(object.value(QStringLiteral("info")).toObject());
     if (object.contains(QStringLiteral("part"))) {
         CalcEng::ChartPart part;
         part.tree = Ooxml::parseFragment(object.value(QStringLiteral("part")).toString());
@@ -83,6 +71,7 @@ CalcEng::ChartSpec chartFromJson(const QJsonObject &object)
             part.sourceObject = qint32(object.value(QStringLiteral("partObject")).toInt(-1));
             part.edited = object.value(QStringLiteral("partEdited")).toBool(false);
             chart.part = std::make_shared<const CalcEng::ChartPart>(part);
+            if (chart.sourceSheet.isEmpty()) { chart.sourceSheet = part.sourceSheet; chart.sourceObject = part.sourceObject; }
         }
     }
     return chart;

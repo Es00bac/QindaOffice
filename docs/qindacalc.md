@@ -2070,9 +2070,22 @@ Hiding native labels keeps their Format editor available, and restored
 formatting refreshes the pane during undo/redo. Each UI change uses the
 existing one-step chart undo command and chart sheet workflow.
 
+Chart Format exposes move-with-cells, move-and-size-with-cells and fixed
+worksheet placement, aspect ratio, worksheet protection and printing flags.
+The grid, print renderer and structural edits use the shared drawing frame;
+cell cuts move both markers exactly once. Absolute charts remain fixed when
+the grid changes, and resizing keeps fractional positions. Selection follows
+a chart UUID when earlier charts are removed. Recovery retains every placement
+field and accepts older payloads with the original 480×320 chart defaults.
+XLSX reads one-cell, two-cell (including `editAs`) and absolute anchors with
+nonstandard namespace prefixes. Native charts in MC alternatives remain
+editable without importing their fallback pictures as extra objects. Source
+frame hyperlinks/extension relationships and unknown locks survive copying;
+newly written worksheet anchors retain protection, visibility and print settings.
+
 This is an implementation checkpoint, not a declaration of complete M110
 parity. Remaining checks and work include richer native ChartEx elements,
-all imported anchor variants, Excel-equivalent hierarchy packing/label placement, comprehensive
+object-flag propagation onto newly created chart sheets, Excel-equivalent hierarchy packing/label placement, comprehensive
 fallback images for older consumers, and modern-chart editing through Show
 and Write's table projections. The shared native reader/painter is available
 there, but those apps' complete import/edit/export integration remains open.

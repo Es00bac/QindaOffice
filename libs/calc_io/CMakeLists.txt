@@ -27,6 +27,8 @@ add_library(calc_io STATIC
     src/xlsx_drawing_ids.h src/xlsx_drawing_ids.cpp
     src/xlsx_shapes.h src/xlsx_shapes.cpp
     src/picture_package.h src/picture_package.cpp
+    src/xlsx_drawing_anchor.h src/xlsx_drawing_anchor.cpp
+    src/xlsx_chart_anchor.h src/xlsx_chart_anchor.cpp
     src/xlsx_accessibility_edit.h src/xlsx_accessibility_edit.cpp
     src/xlsx_inventory.h src/xlsx_inventory.cpp src/xlsx_inventory_drawing.cpp src/xlsx_inventory_internal.h
     src/xlsx_bridge.h
@@ -43,6 +45,7 @@ add_library(calc_io STATIC
     src/xlsx_carry_context.h
     src/xlsx_carry_drawing.cpp
     src/xlsx_carry_pictures.cpp
+    src/xlsx_carry_chart_anchors.cpp
     src/xlsx_vml_parts.h src/xlsx_vml_parts.cpp
     src/xlsx_carry_phases.h
     src/xlsx_carry_read.cpp

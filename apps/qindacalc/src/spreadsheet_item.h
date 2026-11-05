@@ -404,6 +404,7 @@ signals:
     void shapeNudgeRequested(const QUuid &id, qreal dx, qreal dy);
     void shapeActivated(const QUuid &id);
     void shapeTextRequested(const QUuid &id, const QString &initial);
+    void chartFrameRequested(int index, const QRectF &frame);
     void chartGeometryRequested(int index, int row, int col, int offsetX, int offsetY, int widthPx, int heightPx);
     void chartDeleteRequested(int index);
     void chartActivated(int index); // a double click on the chart
@@ -545,9 +546,12 @@ private:
         QPointF origin;      // the press, grid coordinates
         QRectF original;     // the frame then
         QRectF live;         // the frame now
+        CalcEng::ChartSpec before;
+        QUuid sheetId;
     };
     ChartDrag m_chartDrag;
     int m_selectedChart = -1;
+    QUuid m_selectedChartId;
     mutable QHash<int, QindaOffice::Chart::Model> m_chartModels;
     // spreadsheet_item_outline.cpp (M66): the gutter, the link look and
     // the spill border, and stepping over hidden rows and columns.

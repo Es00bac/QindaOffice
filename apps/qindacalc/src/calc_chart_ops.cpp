@@ -10,6 +10,7 @@
 
 #include "calc_undo.h"
 #include "chart_data.h"
+#include "drawing_geometry.h"
 #include "chart_doc.h"
 #include "structure.h"
 #include "workbook.h"
@@ -24,7 +25,7 @@ bool SpreadsheetDocument::editChart(int index, const QString &undoText, const st
         return false;
     }
     const CalcEng::ChartSpec &shown = m_workbook.charts.at(index);
-    if (shown.sheet >= 0 && shown.sheet < m_workbook.sheetCount()
+    if (shown.locked && shown.sheet >= 0 && shown.sheet < m_workbook.sheetCount()
         && m_workbook.sheetAt(shown.sheet).protection().isProtected() && m_workbook.sheetAt(shown.sheet).protection().objects) {
         emit editRefused(tr("“%1” is protected: you cannot change its charts there. Unprotect the sheet (Review ▸ Unprotect Sheet) first.")
                              .arg(m_workbook.sheetName(shown.sheet)));
@@ -61,27 +62,67 @@ bool SpreadsheetDocument::setChartGeometry(int index, int row, int col, int offs
     heightPx = qBound(40, heightPx, 4000);
     offsetX = qMax(0, offsetX);
     offsetY = qMax(0, offsetY);
-    if (shown.anchorRow == row && shown.anchorCol == col && shown.offsetX == offsetX && shown.offsetY == offsetY && shown.widthPx == widthPx
-        && shown.heightPx == heightPx) {
-        return false;
-    }
-    if (shown.sheet >= 0 && shown.sheet < m_workbook.sheetCount() && m_workbook.sheetAt(shown.sheet).protection().isProtected()
+    if (shown.sheet < 0 || shown.sheet >= m_workbook.sheetCount()) return false;
+    const auto &sheet = m_workbook.sheetAt(shown.sheet);
+    const auto filtered = sheet.filteredOutRows();
+    const QRectF frame(CalcEng::imageAxisPosition(sheet, col, false, filtered) + offsetX,
+                       CalcEng::imageAxisPosition(sheet, row, true, filtered) + offsetY, widthPx, heightPx);
+    return setChartFrame(index, frame);
+}
+
+bool SpreadsheetDocument::setChartFrame(int index, const QRectF &frame)
+{
+    if (index < 0 || index >= m_workbook.charts.size()) return false;
+    const auto &shown = m_workbook.charts.at(index);
+    if (shown.sheet < 0 || shown.sheet >= m_workbook.sheetCount() || frame.width() < 60 || frame.height() < 40
+        || frame.width() > 4000 || frame.height() > 4000) return false;
+    const auto &sheet = m_workbook.sheetAt(shown.sheet);
+    const auto filtered = sheet.filteredOutRows();
+    const QRectF previous = CalcEng::drawingFrame(shown, sheet, {}, filtered);
+    CalcEng::ChartSpec changed = shown;
+    if (previous == frame || !CalcEng::setDrawingFrame(changed, sheet, frame, filtered)) return false;
+    if (shown.locked && shown.sheet >= 0 && shown.sheet < m_workbook.sheetCount() && m_workbook.sheetAt(shown.sheet).protection().isProtected()
         && m_workbook.sheetAt(shown.sheet).protection().objects) {
         emit editRefused(tr("“%1” is protected: you cannot move or resize its charts there.").arg(m_workbook.sheetName(shown.sheet)));
         return false;
     }
-    const bool moved = shown.anchorRow != row || shown.anchorCol != col || shown.offsetX != offsetX || shown.offsetY != offsetY;
+    const bool moved = previous.topLeft() != frame.topLeft();
     const WorkbookSnapshot before = takeSnapshot(m_workbook, m_activeSheet);
     CalcEng::ChartSpec &chart = m_workbook.charts[index]; // after the snapshot: see editChart
-    chart.anchorRow = row;
-    chart.anchorCol = col;
-    chart.offsetX = offsetX;
-    chart.offsetY = offsetY;
-    chart.widthPx = widthPx;
-    chart.heightPx = heightPx;
+    chart = changed;
     chart.geometryEdited = true;
     pushUndo(before, moved ? tr("Move chart") : tr("Resize chart"));
     setDirty(true);
+    return true;
+}
+
+bool SpreadsheetDocument::setChartPlacement(int index, const QVariantMap &options)
+{
+    if (index < 0 || index >= m_workbook.charts.size()) return false;
+    const auto shown = m_workbook.charts.at(index);
+    if (shown.sheet < 0 || shown.sheet >= m_workbook.sheetCount()) return false;
+    const auto &sheet = m_workbook.sheetAt(shown.sheet);
+    if (sheet.isChartSheet()) return false;
+    if (shown.locked && sheet.protection().isProtected() && sheet.protection().objects) {
+        emit editRefused(tr("“%1” is protected: you cannot change its chart placement.").arg(m_workbook.sheetName(shown.sheet)));
+        return false;
+    }
+    auto changed = shown;
+    const int placement = options.value(QStringLiteral("placement"), int(shown.placement)).toInt();
+    if (placement < 0 || placement > 2) return false;
+    if (options.contains(QStringLiteral("lockAspect"))) changed.lockAspect = options.value(QStringLiteral("lockAspect")).toBool();
+    if (options.contains(QStringLiteral("locked"))) changed.locked = options.value(QStringLiteral("locked")).toBool();
+    if (options.contains(QStringLiteral("printable"))) changed.printable = options.value(QStringLiteral("printable")).toBool();
+    changed.placement = CalcEng::DrawingAnchor::Placement(placement);
+    if (changed.placement != shown.placement) {
+        const auto filtered = sheet.filteredOutRows();
+        if (!CalcEng::setDrawingFrame(changed, sheet, CalcEng::drawingFrame(shown, sheet, {}, filtered), filtered)) return false;
+    }
+    if (changed == shown) return false;
+    changed.geometryEdited = true;
+    const auto before = takeSnapshot(m_workbook, m_activeSheet);
+    m_workbook.charts[index] = changed;
+    pushUndo(before, tr("Chart placement")); setDirty(true);
     return true;
 }
 
@@ -95,7 +136,7 @@ bool SpreadsheetDocument::deleteChart(int index)
         emit editRefused(tr("A chart sheet holds its chart: delete the sheet instead."));
         return false;
     }
-    if (chart.sheet >= 0 && chart.sheet < m_workbook.sheetCount() && m_workbook.sheetAt(chart.sheet).protection().isProtected()
+    if (chart.locked && chart.sheet >= 0 && chart.sheet < m_workbook.sheetCount() && m_workbook.sheetAt(chart.sheet).protection().isProtected()
         && m_workbook.sheetAt(chart.sheet).protection().objects) {
         emit editRefused(tr("“%1” is protected: you cannot delete its charts there.").arg(m_workbook.sheetName(chart.sheet)));
         return false;
@@ -133,6 +174,14 @@ bool SpreadsheetDocument::moveChart(int index, bool toNewChartSheet, const QStri
         return false;
     }
     const qint32 from = m_workbook.charts.at(index).sheet;
+    const auto lockedObjects = [&](qint32 sheet) {
+        return sheet >= 0 && sheet < m_workbook.sheetCount() && m_workbook.sheetAt(sheet).protection().isProtected()
+            && m_workbook.sheetAt(sheet).protection().objects;
+    };
+    if ((m_workbook.charts.at(index).locked && lockedObjects(from)) || (!toNewChartSheet && lockedObjects(targetSheet))) {
+        emit editRefused(tr("Unprotect the worksheet's objects before moving this chart."));
+        return false;
+    }
     const bool onChartSheet = from >= 0 && from < m_workbook.sheetCount() && m_workbook.sheetAt(from).isChartSheet();
     if (toNewChartSheet) {
         if (onChartSheet || !sheetNameProblem(name).isEmpty()) {
@@ -149,8 +198,8 @@ bool SpreadsheetDocument::moveChart(int index, bool toNewChartSheet, const QStri
         m_workbook.sheetAt(created).setChartSheet(true);
         CalcEng::ChartSpec &chart = m_workbook.charts[index];
         chart.sheet = created;
-        chart.anchorRow = 0;
-        chart.anchorCol = 0;
+        chart.placement = CalcEng::DrawingAnchor::Placement::Free;
+        CalcEng::setDrawingFrame(chart, m_workbook.sheetAt(created), QRectF(0, 0, chart.widthPx, chart.heightPx));
         chart.geometryEdited = false;
         m_activeSheet = created;
         m_workbook.setActiveTab(created);
@@ -164,10 +213,8 @@ bool SpreadsheetDocument::moveChart(int index, bool toNewChartSheet, const QStri
     } else {
         CalcEng::ChartSpec &chart = m_workbook.charts[index];
         chart.sheet = targetSheet;
-        chart.anchorRow = 0;
-        chart.anchorCol = 0;
-        chart.widthPx = 480;
-        chart.heightPx = 288;
+        chart.placement = CalcEng::DrawingAnchor::Placement::Move;
+        CalcEng::setDrawingFrame(chart, m_workbook.sheetAt(targetSheet), QRectF(0, 0, 480, 288));
         chart.geometryEdited = true;
         // The chart sheet goes: removeSheet drops charts on it (this one has
         // left) and renumbers the sheets after it; the worksheet the chart

@@ -193,8 +193,22 @@ shared renderer uses the collection for annotation content and placement.
 and [CT_DataLabel](https://learn.microsoft.com/en-us/openspecs/office_standards/ms-odrawxml/b35bbd84-1663-401d-addf-b1cabe61a54f)
 define the collection, individual overrides, hidden records and order.
 
-**Copy contract.** A duplicated chart clears its source drawing-anchor
+**Worksheet anchors.** `ChartSpec` shares the `DrawingAnchor` placement and
+identity boundary introduced for pictures/native shapes (D-153). Cell-attached
+and absolute placement have one geometry implementation for screen, printing,
+structural edits, recovery and XLSX. Geometry remaps run once for each drawing;
+chart formula remaps remain separate. Imports read direct namespace-qualified
+anchor geometry, never a nested graphic-frame transform. MC alternatives
+produce one editable native chart; fallback pictures and grouped children do
+not become duplicate top-level objects. The source anchor's root-child index
+remains its carry identity. [Microsoft's EditAsValues reference](https://learn.microsoft.com/en-us/dotnet/api/documentformat.openxml.drawing.spreadsheet.editasvalues)
+and [ClientData reference](https://learn.microsoft.com/en-us/dotnet/api/documentformat.openxml.drawing.spreadsheet.clientdata)
+define grid placement and worksheet protection/printing flags.
+
+**Copy contract.** A duplicated chart clears only its `ChartPart` carry
 ownership while retaining its source part as the origin of linked assets.
+Its base drawing provenance remains available for source frame relationships
+and connector identity mapping, and the duplicate receives a fresh runtime UUID.
 New chart parts and new chart-sheet parts carry that graph through the
 shared relationship copier, including implicit style/color relationships;
 self-sheet references and copied PivotChart names are rewritten independently.
@@ -203,8 +217,8 @@ See [Copying charts with sheets](chart-copy.md).
 **Status.** Native creation and editing for all seven families is implemented
 as an M110 checkpoint; do not equate the presence of a catalogue entry with
 complete Excel compatibility. The remaining scope is recorded in
-[the M110 page](qindacalc.md#m110-modern-charts-d-127-in-progress). No classic chart behavior
-or public action identity is replaced.
+[the M110 page](qindacalc.md#m110-modern-charts-d-127-in-progress). Existing public
+action identities are unchanged.
 
 
 ## D-151: Edit pictures through stable identities and one document command path

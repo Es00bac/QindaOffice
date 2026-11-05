@@ -8513,3 +8513,35 @@ the updated base-window fixtures and printed clipping/repeated-title images.
 All build commands inherited the actual configured `-j24 -l24` equivalents;
 no live desktop window or software installation was used. The remaining
 `office_docx` consumer rebuild belongs to M110's upcoming Show/Write integration.
+
+### M110 chart placement and drawing identity
+
+- `tst_calc_chart_anchors`: moving, resizing and absolute placement, one-pass
+  row/block/cross-sheet geometry remaps, end-marker overflow refusal, absolute
+  cut positions after grid changes, unlocked-object protection, copied UUIDs
+  and complete/legacy flattened anchor JSON.
+- `tst_calc_io_chart_anchors`: producer-shaped one/two/absolute anchors,
+  `editAs`, fractional EMU offsets, unusual namespace prefixes, nested zero
+  graphic transforms, top-level and inner MC choices, no fallback duplicates,
+  changed dimensions and row insertion, two saves/reopens, native creation,
+  copied frame hyperlinks/unknown locks, schema and relationship validation,
+  inherited drawing-root compatibility declarations, and atomic save refusal
+  for missing frame relationships or nested assets.
+- `tst_calc_charts_ui::chartPlacementControls` at 1280 and 520: real placement
+  controls, one-step undo/redo, dynamic and fixed grid frames, ratio-preserving
+  resize, protected edits and recovery. `tst_calc_charts_sheet` additionally
+  verifies stable selection after preceding/selected chart deletion.
+- `tst_calc_print_ui::chartPrintingHonorsObjectFlags` checks PDF text for a
+  printable chart and its absence when hidden or excluded from printing.
+
+The checkpoint also reruns picture placement/carry, chart copying, classic and
+native chart IO, chart sheets, chart mouse gestures and menu/export gates.
+Verified on 2026-11-05: seven engine suites and thirteen IO/window targets
+passed across the final runs, including ECMA/ChartEx schemas and the headless
+LibreOffice chart gate. The initial run caught a lost inherited compatibility
+declaration; its repair passed the new source-shaped IO gate. Two test fixtures
+were corrected to choose explicit cell placement and a valid one-column
+histogram, then their complete suites passed. Baseline structural fixtures and
+menu export stayed green. Both 1280/520 placement captures were inspected;
+controls are visible/readable at the narrow width. Native fallback-image
+generation and the wider M110 scope remain open.

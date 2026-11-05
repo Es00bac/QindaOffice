@@ -3,6 +3,8 @@
 #include "line_edits.h"
 #include "structure_internal.h"
 #include "workbook.h"
+#include "drawing_objects.h"
+#include "drawing_geometry.h"
 #include <algorithm>
 namespace QindaOffice::Calc
 {
@@ -26,13 +28,10 @@ qint32 StructureMath::lastOccupiedLine(const Workbook &book, qint32 sheet, bool 
     const auto &sizes = rows ? target.rowHeights() : target.columnWidths();
     for (auto it = sizes.cbegin(); it != sizes.cend(); ++it)
         last = qMax(last, it.key());
-    for (const auto &chart : book.charts)
-        if (chart.sheet == sheet)
-            last = qMax(last, rows ? chart.anchorRow : chart.anchorCol);
     for (const DrawingAnchor &image : drawingAnchors(book))
-        if (image.sheet == sheet && image.placement != ImageSpec::Placement::Free) {
+        if (image.sheet == sheet && image.placement != DrawingAnchor::Placement::Free) {
             last = qMax(last, rows ? image.anchorRow : image.anchorCol);
-            if (image.placement == ImageSpec::Placement::MoveAndSize)
+            if (image.placement == DrawingAnchor::Placement::MoveAndSize)
                 last = qMax(last, rows ? image.endRow : image.endCol);
         }
     return last;

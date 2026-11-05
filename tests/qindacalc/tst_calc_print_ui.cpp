@@ -58,6 +58,22 @@ class CalcPrintUiTest : public QObject {
     }
 
 private slots:
+    void chartPrintingHonorsObjectFlags()
+    {
+        Scene scene; QVERIFY2(scene.ready(), qPrintable(scene.error)); fillRows(scene, 6);
+        auto chart = Calc::makeChart(*scene.doc->workbook(), QStringLiteral("histogram"), 0,
+                                     {{0, 2}, {6, 2}}, {true, true, false}, QStringLiteral("Distribution print flag"), 2, 2);
+        QVERIFY(chart.part); QCOMPARE(chart.title, QStringLiteral("Distribution print flag"));
+        chart.printable = false; scene.doc->addChart(chart);
+        scene.doc->setPrintSettings(0, setup(scene), Calc::CellRange{{0, 0}, {25, 10}}, {}, {}, QStringLiteral("Print area"));
+        QTemporaryDir dir; const QString path = dir.filePath(QStringLiteral("print-flags.pdf"));
+        QVERIFY(scene.host.exportPdf(path)); QVERIFY(!pdfPages(path).join(u' ').contains(chart.title));
+        QVERIFY(scene.doc->setChartPlacement(0, {{QStringLiteral("printable"), true}}));
+        QVERIFY(scene.host.exportPdf(path)); QVERIFY(pdfPages(path).join(u' ').contains(chart.title));
+        scene.doc->workbook()->charts[0].hidden = true;
+        QVERIFY(scene.host.exportPdf(path)); QVERIFY(!pdfPages(path).join(u' ').contains(chart.title));
+    }
+
     void chartsPrintAcrossPageBreaksAndOnChartSheets()
     {
         Scene scene;

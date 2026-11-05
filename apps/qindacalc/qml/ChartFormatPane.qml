@@ -67,6 +67,14 @@ Tk.Flex {
             // with the window — the pane lives in every Calc window's dock, hidden,
             // and its pages are a few hundred items.
             Loader {
+                active: pane.kind === "chartArea" && pane.tools.geometry.chartSheet !== true
+                visible: active
+                sourceComponent: ChartPlacementEditor {
+                    geometry: pane.tools.geometry
+                    onEdited: function(change) { pane.tools.setPlacement(change) }
+                }
+            }
+            Loader {
                 active: pane.areaKinds.indexOf(pane.kind) >= 0
                 visible: active
                 sourceComponent: ChartFormatArea {

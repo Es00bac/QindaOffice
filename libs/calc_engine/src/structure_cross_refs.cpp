@@ -7,6 +7,8 @@
 #include "structure_internal.h"
 #include "chart_data.h"
 #include "workbook.h"
+#include "drawing_objects.h"
+#include "drawing_geometry.h"
 namespace QindaOffice::Calc::CrossMove {
 NodePtr formula(const Workbook &book, const CellMove &move, const NodePtr &node, qint32 owner, qint32 newOwner)
 {
@@ -94,7 +96,10 @@ void rewriteWorkbook(Workbook &book,const CellMove &move)
     }
     for(auto &chart:book.charts) {
         const qint32 old=chart.sheet;
-        const CellAddr at{chart.anchorRow,chart.anchorCol};
+        DrawingAnchor normalized = chart;
+        if (normalized.placement == DrawingAnchor::Placement::Free)
+            setDrawingFrame(normalized, book.sheetAt(old), drawingFrame(normalized, book.sheetAt(old)));
+        const CellAddr at{normalized.anchorRow,normalized.anchorCol};
         const qint32 placed=old==move.sheet && move.from.contains(at) ? move.targetSheet : old;
         for(auto &series:chart.series) for(auto *text:{&series.catRange,&series.valRange,&series.name}) {
             const auto parsed=parseFormula(*text);
@@ -108,12 +113,11 @@ void rewriteWorkbook(Workbook &book,const CellMove &move)
                 chart.rangeText=addrText(mapped->ref.range.topLeft)+QLatin1Char(':')+addrText(mapped->ref.range.bottomRight);
             else chart.rangeText.clear();
         }
-        if(placed!=old) { chart.geometryEdited=true; chart.sheet=placed; chart.anchorRow+=move.to.row-move.from.topLeft.row; chart.anchorCol+=move.to.col-move.from.topLeft.col; }
     }
     for (DrawingAnchor &image : drawingAnchors(book)) {
         if (image.sheet != move.sheet) continue;
         DrawingAnchor placed = image;
-        if (placed.placement == ImageSpec::Placement::Free)
+        if (placed.placement == DrawingAnchor::Placement::Free)
             setDrawingFrame(placed, book.sheetAt(move.sheet), drawingFrame(placed, book.sheetAt(move.sheet)), {}, true);
         if (!move.from.contains({placed.anchorRow, placed.anchorCol})) continue;
         image = placed;
@@ -121,7 +125,7 @@ void rewriteWorkbook(Workbook &book,const CellMove &move)
         image.sheet=move.targetSheet; image.anchorRow+=dr; image.anchorCol+=dc;
         if (image.endRow >= 0) image.endRow += dr;
         if (image.endCol >= 0) image.endCol += dc;
-        if (image.placement == ImageSpec::Placement::Free) {
+        if (image.placement == DrawingAnchor::Placement::Free) {
             const auto &target = book.sheetAt(move.targetSheet);
             image.absoluteX = imageAxisPosition(target, image.anchorCol, false) + image.offsetX;
             image.absoluteY = imageAxisPosition(target, image.anchorRow, true) + image.offsetY;

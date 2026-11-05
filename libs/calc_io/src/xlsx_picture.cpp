@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "xlsx_picture.h"
+#include "xlsx_drawing_anchor.h"
 #include "xlsx_drawing_info.h"
 #include "image_geometry.h"
 #include "sheet.h"
@@ -11,7 +12,6 @@ namespace QindaOffice::Calc::IO {
 namespace {
 const QString xdr = QStringLiteral("http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing");
 const QString a = QString::fromUtf16(Ooxml::Ns::A), r = QString::fromUtf16(Ooxml::Ns::R);
-qreal emu(const Ooxml::XmlElement *e, const char16_t *name) { return e ? e->attr(name).toDouble() / 9525.0 : 0; }
 bool flag(const Ooxml::XmlElement *e, const char16_t *name, bool fallback = false)
 {
     if (!e || !e->hasAttribute({}, name)) return fallback;
@@ -36,37 +36,8 @@ QString readPictureAnchor(const Ooxml::XmlElement &anchor, const Sheet &sheet, I
     const auto *blip = fill ? fill->child(a, u"blip") : nullptr;
     const QString rid = blip ? blip->attribute(r, u"embed") : QString();
     if (rid.isEmpty()) return {};
+    if (!readDrawingAnchor(anchor, sheet, image)) return {};
     bool valid = true;
-    const auto marker = [&](const char16_t *name, int *row, int *col, qreal *x, qreal *y) {
-        const auto *e = anchor.child(xdr, name);
-        const auto number = [&](const char16_t *n) { const auto *c = e ? e->child(xdr, n) : nullptr; return c ? c->text().toDouble() : 0.0; };
-        const auto index = [&](const char16_t *n, int limit) {
-            const auto *c = e ? e->child(xdr, n) : nullptr;
-            bool ok = false; const int result = c ? c->text().toInt(&ok) : 0;
-            if (!ok || result < 0 || result >= limit) valid = false;
-            return result;
-        };
-        *row = index(u"row", Sheet::kMaxRows); *col = index(u"col", Sheet::kMaxCols);
-        *x = number(u"colOff") / 9525; *y = number(u"rowOff") / 9525;
-    };
-    if (anchor.name != u"absoluteAnchor") marker(u"from", &image->anchorRow, &image->anchorCol, &image->offsetX, &image->offsetY);
-    const auto *extent = anchor.child(xdr, u"ext");
-    image->widthPx = emu(extent, u"cx"); image->heightPx = emu(extent, u"cy");
-    if (anchor.name == u"twoCellAnchor") {
-        marker(u"to", &image->endRow, &image->endCol, &image->endOffsetX, &image->endOffsetY);
-        image->placement = ImageSpec::Placement::MoveAndSize;
-        const QRectF frame = imageFrame(*image, sheet);
-        image->widthPx = frame.width(); image->heightPx = frame.height();
-        if (anchor.attr(u"editAs") == u"oneCell") image->placement = ImageSpec::Placement::Move;
-        if (anchor.attr(u"editAs") == u"absolute") {
-            image->placement = ImageSpec::Placement::Free;
-            image->absoluteX = frame.x(); image->absoluteY = frame.y();
-        }
-    } else if (anchor.name == u"absoluteAnchor") {
-        image->placement = ImageSpec::Placement::Free;
-        const auto *pos = anchor.child(xdr, u"pos");
-        image->absoluteX = emu(pos, u"x"); image->absoluteY = emu(pos, u"y");
-    }
     const auto *shape = pic->child(xdr, u"spPr");
     const auto *transform = shape ? shape->child(a, u"xfrm") : nullptr;
     image->rotation = transform ? transform->attr(u"rot").toDouble() / 60000 : 0;

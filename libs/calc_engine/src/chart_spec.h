@@ -1,15 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
-// ChartSpec (plan section 7.2): a chart anchored on a sheet as a floating
-// object. The spec is plain data in the workbook so xlsx export flows
-// through the model; the app renders live previews with Qt Charts when
-// QQO_WITH_CHARTS is enabled. QXlsx has no public chart-read API, so
-// loading a file with charts drops them with a warning (documented
-// limitation, plan section 7.2).
+// A worksheet/chart-sheet chart: shared DrawingAnchor placement plus the
+// canonical DrawingML chart part. Calc's data adapter binds series formulas
+// to live cells; office_chart supplies the shared reader/editor/painter.
 
 #include "value.h"
-#include "drawing_info.h"
+#include "drawing_anchor.h"
 
 #include "ooxml_xml.h"
 
@@ -46,13 +43,16 @@ struct ChartSeriesSpec {
 struct ChartPart {
     Ooxml::XmlElementPtr tree;       // the c:chartSpace
     QString sourcePart;              // the part it was read from; empty: made here
+    // Carry ownership of this particular source anchor. Copies clear these
+    // fields but keep DrawingAnchor provenance for connector/ID remapping.
     QString sourceSheet;             // the worksheet part whose drawing held it (a chart sheet: its part)
     qint32 sourceObject = -1;        // its anchor's position among the source drawing's children
     bool edited = false;             // changed by a chart command since it was read
     bool operator==(const ChartPart &) const = default;
 };
 
-struct ChartSpec {
+struct ChartSpec : DrawingAnchor {
+    ChartSpec() { widthPx = 480; heightPx = 320; lockAspect = false; }
     enum class Kind { Bar, StackedBar, Line, Area, Pie, Scatter };
     Kind kind = Kind::Bar;
     QString title;
@@ -62,13 +62,6 @@ struct ChartSpec {
     // A non-empty series list wins for rendering and export; rangeText +
     // headerH/V remains the UI authoring path (ChartDialog).
     QList<ChartSeriesSpec> series;
-    qint32 sheet = 0;
-    int anchorRow = 0; // floating-object anchor cell
-    int anchorCol = 0;
-    int offsetX = 0;   // M105: pixels into the anchor cell (Excel's colOff / rowOff)
-    int offsetY = 0;
-    int widthPx = 480;
-    int heightPx = 320;
     // A PivotChart's PivotTable as Excel names it ("[Book1.xlsx]Pivot!
     // PivotTable1", c:pivotSource). M112: pivot_chart regenerates its series
     // after a pivot edit; the DrawingML document retains its formatting.
@@ -79,7 +72,6 @@ struct ChartSpec {
     std::shared_ptr<const ChartPart> part;
     // Moved or resized here: a save rewrites the anchor's corners.
     bool geometryEdited = false;
-    DrawingInfo info;
 
     bool operator==(const ChartSpec &) const = default;
 };

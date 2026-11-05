@@ -7,6 +7,7 @@
 #include "calc_m78_support.h"
 
 #include "chart_data.h"
+#include "drawing_geometry.h"
 #include "chart_doc.h"
 #include "chart_ex.h"
 #include "chart_paint.h"
@@ -309,6 +310,48 @@ private slots:
         grab(scene, QStringLiteral("qindacalc_m110_native_labels_%1").arg(width));
         const auto errors = QindaOffice::Test::validateCharts({{QStringLiteral("labels"), Calc::chartTree(scene.doc->workbook()->charts[0], *scene.doc->workbook())}});
         QVERIFY2(errors.isEmpty(), qPrintable(errors.values().join(u'\n')));
+    }
+
+    void chartPlacementControls_data() { modernChartControls_data(); }
+    void chartPlacementControls()
+    {
+        QFETCH(int, width);
+        Scene scene(QSize(width, 800)); QVERIFY2(scene.ready(), qPrintable(scene.error));
+        QVERIFY(QTest::qWaitForWindowExposed(scene.window));
+        for (int row = 0; row < 8; ++row) type(scene, row, 0, QString::number(row + 1));
+        auto *tools = scene.host.chartTools();
+        QVERIFY(tools->insertChart({{QStringLiteral("kindId"), QStringLiteral("histogram")}, {QStringLiteral("range"), QStringLiteral("A1:A8")}}).isEmpty());
+        QVERIFY(scene.doc->setChartGeometry(0, 3, 1, 5, 7, 300, 200));
+        tools->selectElement(QStringLiteral("chartArea")); trigger(scene, ActionId::kCalcChartFormatSelection);
+        auto *mode = waitItem(scene, "chartPlacementMode"); QVERIFY(mode);
+        auto *aspect = waitItem(scene, "chartLockAspect"); QVERIFY(aspect); QVERIFY(!aspect->property("checked").toBool());
+        click(scene, aspect); QTRY_VERIFY(scene.doc->workbook()->charts[0].lockAspect);
+        tools->setSize(450, 200); QCOMPARE(scene.doc->workbook()->charts[0].heightPx, 300.0);
+        const auto before = scene.grid->chartItemRect(0);
+        const auto steps = scene.doc->undoStack()->index();
+        QVERIFY(QMetaObject::invokeMethod(mode, "activated", Q_ARG(int, 1)));
+        QTRY_COMPARE(scene.doc->workbook()->charts[0].placement, Calc::DrawingAnchor::Placement::MoveAndSize);
+        QCOMPARE(scene.doc->undoStack()->index(), steps + 1); QCOMPARE(scene.grid->chartItemRect(0), before);
+        scene.doc->undoStack()->undo(); QTRY_COMPARE(mode->property("currentIndex").toInt(), 0);
+        scene.doc->undoStack()->redo(); QTRY_COMPARE(mode->property("currentIndex").toInt(), 1);
+        scene.doc->setColumnWidths({2}, scene.doc->workbook()->sheetAt(0).columnWidth(2) + 30);
+        QCOMPARE(scene.grid->chartItemRect(0).width(), before.width() + 30);
+        tools->setPlacement({{QStringLiteral("placement"), 2}, {QStringLiteral("locked"), false}, {QStringLiteral("printable"), false}});
+        const auto fixed = scene.grid->chartItemRect(0);
+        scene.doc->setColumnWidths({0}, scene.doc->workbook()->sheetAt(0).columnWidth(0) + 40);
+        QCOMPARE(scene.grid->chartItemRect(0), fixed);
+        SpreadsheetDocument restored; QString error;
+        QVERIFY2(restored.loadRecovery(scene.doc->recoverySnapshot(), &error), qPrintable(error));
+        const auto saved = scene.doc->workbook()->charts[0]; const auto recovered = restored.workbook()->charts[0];
+        QCOMPARE(static_cast<const Calc::DrawingAnchor &>(recovered), static_cast<const Calc::DrawingAnchor &>(saved));
+        auto protection = scene.doc->workbook()->sheetAt(0).protection(); protection.enabled = true; protection.objects = true;
+        scene.doc->protectSheet(protection, {});
+        QVERIFY(scene.doc->editChart(0, QStringLiteral("Unlocked edit"), [](Chart::Doc &doc) { return doc.setChartTitle(Chart::TitleMode::Above, QStringLiteral("Unlocked chart")); }));
+        QVERIFY(scene.doc->setChartPlacement(0, {{QStringLiteral("locked"), true}}));
+        QVERIFY(!scene.doc->setChartGeometry(0, 3, 2, 0, 0, 300, 200));
+        QVERIFY(!scene.doc->setChartPlacement(0, {{QStringLiteral("locked"), false}}));
+        QVERIFY(scene.doc->unprotectSheet({}));
+        grab(scene, QStringLiteral("qindacalc_m110_placement_%1").arg(width));
     }
 
     void selectDataChangesTheSeries()

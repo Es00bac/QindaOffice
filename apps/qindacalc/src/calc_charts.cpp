@@ -10,6 +10,7 @@
 #include "standard_actions.h"
 
 #include "chart_data.h"
+#include "drawing_geometry.h"
 #include "workbook.h"
 
 namespace QindaOffice::Apps::QindaCalc {
@@ -94,10 +95,23 @@ void CalcCharts::setSize(int widthPx, int heightPx)
     if (index < 0 || index >= book->charts.size() || book->sheetAt(book->charts.at(index).sheet).isChartSheet()) {
         return;
     }
-    const ChartSpec &chart = book->charts.at(index);
-    static_cast<void>(m_host->spreadsheetDocument()->setChartGeometry(index, chart.anchorRow, chart.anchorCol, chart.offsetX, chart.offsetY,
-                                                                       widthPx, heightPx));
+    ChartSpec chart = book->charts.at(index);
+    const auto &sheet = book->sheetAt(chart.sheet);
+    const auto filtered = sheet.filteredOutRows();
+    setDrawingFrame(chart, sheet, drawingFrame(chart, sheet, {}, filtered), filtered);
+    if (chart.lockAspect && chart.widthPx > 0 && chart.heightPx > 0) {
+        if (widthPx != qRound(chart.widthPx)) heightPx = qRound(chart.heightPx * widthPx / chart.widthPx);
+        else if (heightPx != qRound(chart.heightPx)) widthPx = qRound(chart.widthPx * heightPx / chart.heightPx);
+    }
+    QRectF frame = drawingFrame(chart, sheet, {}, filtered);
+    frame.setSize(QSizeF(qBound(60, widthPx, 4000), qBound(40, heightPx, 4000)));
+    static_cast<void>(m_host->spreadsheetDocument()->setChartFrame(index, frame));
     m_host->refreshGrid();
+}
+
+void CalcCharts::setPlacement(const QVariantMap &options)
+{
+    if (m_host->spreadsheetDocument()->setChartPlacement(current(), options)) m_host->refreshGrid();
 }
 
 void CalcCharts::selectElement(const QString &element)
@@ -277,7 +291,12 @@ bool CalcCharts::sync(Quick::ActionModel *model)
     QVariantMap geometry;
     if (on) {
         const ChartSpec &spec = book->charts.at(index);
-        geometry = {{QStringLiteral("widthPx"), spec.widthPx}, {QStringLiteral("heightPx"), spec.heightPx}};
+        const auto &sheet = book->sheetAt(spec.sheet);
+        const auto frame = drawingFrame(spec, sheet, {}, sheet.filteredOutRows());
+        geometry = {{QStringLiteral("widthPx"), frame.width()}, {QStringLiteral("heightPx"), frame.height()},
+                    {QStringLiteral("placement"), int(spec.placement)}, {QStringLiteral("locked"), spec.locked},
+                    {QStringLiteral("printable"), spec.printable}, {QStringLiteral("lockAspect"), spec.lockAspect},
+                    {QStringLiteral("chartSheet"), sheet.isChartSheet()}};
     }
     if (geometry != m_geometry) {
         m_geometry = geometry;

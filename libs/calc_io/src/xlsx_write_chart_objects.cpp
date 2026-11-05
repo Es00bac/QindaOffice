@@ -5,10 +5,12 @@
 // geometry.
 
 #include "chart_ex.h"
+#include "drawing_geometry.h"
 #include "ooxml_package.h"
 #include "xlsx_write_charts.h"
 
 #include "xlsx_manifest.h"
+#include "xlsx_chart_anchor.h"
 #include "xlsx_post.h"
 
 #include "chart_data.h"
@@ -28,47 +30,10 @@ namespace QindaOffice::Calc::IO {
 
 namespace {
 
-// M105 (D-122): charts are written from their DrawingML trees. A chart
-// read from a file and not changed since is carried byte for byte (the
-// carry stage copies its part and anchor from the source package); one a
-// chart command changed, or whose cached values the cells have moved on
-// from, is written from its tree with refreshed caches; one made here is a
-// new part. The anchor's far corner comes from the pixel size against the
-// sheet's actual geometry.
-struct Corner {
-    int toCol = 0, toRow = 0;
-    int toColOff = 0, toRowOff = 0; // EMU into the far corner's cell
-};
-
-Corner farCorner(const Sheet &sheet, const ChartSpec &chart)
-{
-    Corner corner;
-    const int wantX = chart.offsetX + chart.widthPx;
-    int width = 0;
-    int col = chart.anchorCol;
-    while (col < Sheet::kMaxCols && width + int(sheet.columnWidth(col)) <= wantX) {
-        width += int(sheet.columnWidth(col));
-        ++col;
-    }
-    const int wantY = chart.offsetY + chart.heightPx;
-    int height = 0;
-    int row = chart.anchorRow;
-    while (row < Sheet::kMaxRows && height + int(sheet.rowHeight(row)) <= wantY) {
-        height += int(sheet.rowHeight(row));
-        ++row;
-    }
-    corner.toCol = col;
-    corner.toRow = row;
-    corner.toColOff = (wantX - width) * 9525;
-    corner.toRowOff = (wantY - height) * 9525;
-    return corner;
-}
-
 // The chart part's bytes with the caches the live cells say. Empty when the
-// source part stands as it is (`untouched`), unless `force`d. `detach`: the
-// part will not be written with its source's relationships (a chart made
-// here, moved to another sheet or onto a chart sheet of its own), so the
-// ids it names are taken out.
+// source part stands as it is (`untouched`), unless `force`d. `detach` is
+// only for a new part without retained source assets. A moved/copied imported
+// chart keeps sourcePart, and the carry stage copies its relationship graph.
 QByteArray chartBytes(const ChartSpec &chart, const Workbook &wb, const QString &fileName, bool detach, bool force, bool *untouched)
 {
     QString source = chart.pivotSource;
@@ -113,16 +78,14 @@ QByteArray chartBytes(const ChartSpec &chart, const Workbook &wb, const QString 
 
 } // namespace
 
-// Floating charts (plan section 7.2). Charts with an explicit series list
-// (imported, usually multi-range) cannot go through QXlsx's single-range
-// chart API — they travel in the manifest and the post-pass generates their
-// parts and drawing anchors. rangeText charts keep the QXlsx path;
-// StackedBar gets its grouping in the post-pass (QXlsx's grouping
-// serialization is commented out upstream).
+// The normal manifest path writes canonical chart parts and shared drawing
+// placement. The no-manifest compatibility path below still uses QXlsx for
+// legacy single-range charts.
 void writeCharts(QXlsx::Document *doc, const Workbook &wb, PatchManifest *manifest)
 {
     if (manifest != nullptr) {
         const auto sourcePackage = wb.source.carried.isEmpty() ? nullptr : Ooxml::Package::fromData(wb.source.carried);
+        QHash<QString, Ooxml::XmlElementPtr> sourceDrawings;
         for (const ChartSpec &chart : wb.charts) {
             if (chart.sheet < 0 || chart.sheet >= wb.sheetCount() || !chartHasSeries(chart)) {
                 continue;
@@ -152,20 +115,26 @@ void writeCharts(QXlsx::Document *doc, const Workbook &wb, PatchManifest *manife
                 PatchManifest::SheetPatch::ChartCarry carry;
                 carry.info = chart.info;
                 carry.partXml = chartBytes(chart, wb, manifest->outputFileName, false, false, &untouched);
-                carry.geometry = chart.geometryEdited;
-                if (carry.geometry) {
-                    const Corner far = farCorner(sheet, chart);
-                    carry.fromCol = chart.anchorCol;
-                    carry.fromRow = chart.anchorRow;
-                    carry.fromColOff = chart.offsetX * 9525;
-                    carry.fromRowOff = chart.offsetY * 9525;
-                    carry.toCol = far.toCol;
-                    carry.toRow = far.toRow;
-                    carry.toColOff = far.toColOff;
-                    carry.toRowOff = far.toRowOff;
-                    carry.widthPx = chart.widthPx;
-                    carry.heightPx = chart.heightPx;
+                carry.anchor = chart;
+                carry.frame = drawingFrame(chart, sheet);
+                carry.geometry = chart.geometryEdited || !sheet.source().steps.isEmpty() || carry.frame != chart.sourceFrame;
+                // editAs=absolute/oneCell still stores two cell markers. If
+                // dimensions changed, replaying those old markers would move
+                // or resize a fixed frame when the workbook is reopened.
+                if (!carry.geometry && sourcePackage) {
+                    const auto owner = chart.part->sourceSheet;
+                    if (!sourceDrawings.contains(owner)) {
+                        const auto rel = sourcePackage->firstOfType(owner, QStringLiteral("http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing"));
+                        sourceDrawings.insert(owner, rel ? sourcePackage->xml(sourcePackage->targetPart(owner, *rel)) : nullptr);
+                    }
+                    const auto original = sourceDrawings.value(owner);
+                    if (original && chart.part->sourceObject < original->elements().size()) {
+                        ChartSpec sourcePlacement;
+                        if (!readChartAnchor(*original->elements()[chart.part->sourceObject], sheet, &sourcePlacement).isEmpty())
+                            carry.geometry = drawingFrame(sourcePlacement, sheet) != carry.frame;
+                    }
                 }
+                if (carry.geometry) setDrawingFrame(carry.anchor, sheet, carry.frame);
                 sheetPatch.chartCarries.insert(chart.part->sourceObject, carry);
                 continue;
             }
@@ -175,13 +144,8 @@ void writeCharts(QXlsx::Document *doc, const Workbook &wb, PatchManifest *manife
             patch.spec = chart;
             patch.partXml = chartBytes(chart, wb, manifest->outputFileName, !chart.part || chart.part->sourcePart.isEmpty(), true, &untouched);
             patch.sheetPart = QStringLiteral("xl/worksheets/sheet%1.xml").arg(chart.sheet + 1);
-            const Corner far = farCorner(sheet, chart);
-            patch.toCol = far.toCol;
-            patch.toRow = far.toRow;
-            patch.fromColOff = chart.offsetX * 9525;
-            patch.fromRowOff = chart.offsetY * 9525;
-            patch.toColOff = far.toColOff;
-            patch.toRowOff = far.toRowOff;
+            patch.frame = drawingFrame(chart, sheet);
+            setDrawingFrame(patch.spec, sheet, patch.frame);
             manifest->charts.append(patch);
         }
         return;

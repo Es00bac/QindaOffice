@@ -69,7 +69,13 @@ int copySheetCharts(Workbook &book, qint32 sourceSheet, qint32 targetSheet, cons
             return result;
         });
         ChartSpec copy = source;
+        copy.id = QUuid::createUuid();
         copy.sheet = targetSheet; copy.pivotSource = binding;
+        // Old recovery payloads stored anchor provenance only in ChartPart.
+        // Keep it in the drawing base for copied connector endpoint mapping.
+        if (copy.sourceSheet.isEmpty() && source.part) {
+            copy.sourceSheet = source.part->sourceSheet; copy.sourceObject = source.part->sourceObject;
+        }
         if (!pivot.isEmpty()) {
             copy.pivotSource = quotedSheetName(to) + QLatin1Char('!') + pivot;
             if (auto *binding = tree->child(Chart::Xml::nsC(), u"pivotSource")) {

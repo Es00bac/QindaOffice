@@ -18,6 +18,8 @@
 #include "structure_internal.h"
 #include "table_refs.h"
 #include "workbook.h"
+#include "drawing_objects.h"
+#include "drawing_geometry.h"
 
 #include <algorithm>
 
@@ -295,7 +297,7 @@ bool moveSheet(Workbook &book, qint32 from, qint32 to)
     if (!book.moveSheetTo(from, to)) {
         return false;
     }
-    // Charts store a sheet INDEX; remap the ones the move displaced.
+    // Drawing objects store a sheet INDEX; remap the ones the move displaced.
     const auto remap = [from, to](qint32 sheet) {
         if (sheet == from) {
             return to;
@@ -308,13 +310,6 @@ bool moveSheet(Workbook &book, qint32 from, qint32 to)
         }
         return sheet;
     };
-    QList<ChartSpec> charts;
-    charts.reserve(book.charts.size());
-    for (ChartSpec spec : std::as_const(book.charts)) {
-        spec.sheet = remap(spec.sheet);
-        charts.append(spec);
-    }
-    book.charts = charts;
     for (DrawingAnchor &spec : drawingAnchors(book)) {
         spec.sheet = remap(spec.sheet);
     }

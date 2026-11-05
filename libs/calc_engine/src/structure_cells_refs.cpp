@@ -13,6 +13,8 @@
 #include "sheet.h"
 #include "structure_internal.h"
 #include "workbook.h"
+#include "drawing_objects.h"
+#include "drawing_geometry.h"
 
 #include <algorithm>
 
@@ -379,12 +381,6 @@ void rewriteCharts(Workbook &book, const Map &map)
         if (!parseChartRange(spec.rangeText).isValid() && spec.series.isEmpty() && !chartSheet) {
             continue; // no data source left
         }
-        if (onEdited) {
-            if (const auto moved = map.cell({spec.anchorRow, spec.anchorCol})) {
-                spec.anchorRow = moved->row;
-                spec.anchorCol = moved->col;
-            }
-        }
         kept.append(spec);
     }
     book.charts = kept;
@@ -392,7 +388,7 @@ void rewriteCharts(Workbook &book, const Map &map)
         if (image.sheet != map.sheet) continue;
         const auto &sheet = book.sheetAt(map.sheet);
         DrawingAnchor placed = image;
-        if (placed.placement == ImageSpec::Placement::Free) {
+        if (placed.placement == DrawingAnchor::Placement::Free) {
             if (!map.cutMove) continue;
             setDrawingFrame(placed, sheet, drawingFrame(placed, sheet), {}, true);
         }
@@ -403,7 +399,7 @@ void rewriteCharts(Workbook &book, const Map &map)
                 placed.anchorRow = moved->row; placed.anchorCol = moved->col;
                 if (placed.endRow >= 0) placed.endRow += dr;
                 if (placed.endCol >= 0) placed.endCol += dc;
-                if (placed.placement == ImageSpec::Placement::Free) {
+                if (placed.placement == DrawingAnchor::Placement::Free) {
                     placed.absoluteX = imageAxisPosition(sheet, placed.anchorCol, false) + placed.offsetX;
                     placed.absoluteY = imageAxisPosition(sheet, placed.anchorRow, true) + placed.offsetY;
                 }
@@ -412,7 +408,7 @@ void rewriteCharts(Workbook &book, const Map &map)
         } else if (map.drawingCell) {
             const auto moved = map.drawingCell(start);
             image.anchorRow = moved.row; image.anchorCol = moved.col;
-            if (image.placement == ImageSpec::Placement::MoveAndSize && image.endRow >= 0 && image.endCol >= 0) {
+            if (image.placement == DrawingAnchor::Placement::MoveAndSize && image.endRow >= 0 && image.endCol >= 0) {
                 const auto end = map.drawingCell({image.endRow, image.endCol});
                 image.endRow = end.row; image.endCol = end.col;
             }

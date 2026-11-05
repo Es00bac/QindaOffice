@@ -148,10 +148,9 @@ struct PatchManifest {
         struct ChartCarry {
             QByteArray partXml;
             DrawingInfo info;
-            bool geometry = false; // moved or resized here: the corners below are the model's
-            int fromCol = 0, fromRow = 0, toCol = 0, toRow = 0;
-            int fromColOff = 0, fromRowOff = 0, toColOff = 0, toRowOff = 0; // EMU into the corner cells
-            int widthPx = 0, heightPx = 0; // a oneCellAnchor's extent
+            bool geometry = false; // replace source geometry; no second journal remap
+            DrawingAnchor anchor;
+            QRectF frame;
         };
         QHash<qint32, ChartCarry> chartCarries;
         // A chart sheet's chart, written from its tree: the part's bytes (empty:
@@ -258,9 +257,7 @@ struct PatchManifest {
         bool stacked = false;
         bool generate = false;  // true → generate part + anchor from `spec`
         ChartSpec spec;
-        int toCol = 0;          // anchor's bottom-right, computed from the
-        int toRow = 0;          // sheet's geometry while the model is in hand
-        int fromColOff = 0, fromRowOff = 0, toColOff = 0, toRowOff = 0; // EMU into the corner cells (M105)
+        QRectF frame; // evaluated while the workbook geometry is available
         // M105 (D-122): the chart part's bytes — the chart's tree with caches
         // from the live cells. Empty: chartPartXml(spec), the older path.
         QByteArray partXml;

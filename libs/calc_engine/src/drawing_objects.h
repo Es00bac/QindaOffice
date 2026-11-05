@@ -3,21 +3,24 @@
 #include "workbook.h"
 #include <functional>
 namespace QindaOffice::Calc {
-// Borrowed references are valid only until either object list is mutated.
-// Structural operations share placement logic without copying image bytes
-// or reaching into native shape trees.
+// Borrowed references are valid only until an object list is mutated.
+// Placement is shared; chart formulas are rewritten separately.
 inline QList<std::reference_wrapper<DrawingAnchor>> drawingAnchors(Workbook &book)
 {
-    QList<std::reference_wrapper<DrawingAnchor>> out; out.reserve(book.images.size() + book.shapes.size());
+    QList<std::reference_wrapper<DrawingAnchor>> out;
+    out.reserve(book.images.size() + book.shapes.size() + book.charts.size());
     for (auto &image : book.images) out.append(image);
     for (auto &shape : book.shapes) out.append(shape);
+    for (auto &chart : book.charts) out.append(chart);
     return out;
 }
 inline QList<std::reference_wrapper<const DrawingAnchor>> drawingAnchors(const Workbook &book)
 {
-    QList<std::reference_wrapper<const DrawingAnchor>> out; out.reserve(book.images.size() + book.shapes.size());
+    QList<std::reference_wrapper<const DrawingAnchor>> out;
+    out.reserve(book.images.size() + book.shapes.size() + book.charts.size());
     for (const auto &image : book.images) out.append(image);
     for (const auto &shape : book.shapes) out.append(shape);
+    for (const auto &chart : book.charts) out.append(chart);
     return out;
 }
 }

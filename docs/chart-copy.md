@@ -13,8 +13,11 @@ whose pivot was copied links to the new pivot; otherwise it retains its
 original pivot and source cells. Pivot caches remain owned by the existing
 pivot-copy operation, which shares them in the same workbook.
 
-Source **anchor** ownership is cleared: the duplicate cannot claim or
-overwrite the original drawing frame. Source **part** provenance remains,
+`ChartPart` source **anchor** ownership is cleared: the duplicate cannot
+claim or overwrite the original drawing frame. `DrawingAnchor` provenance
+retains the source owner/object for copying frame hyperlinks and extension
+relationships, and for connector endpoint mapping. A fresh runtime UUID keeps
+selection and undo identity distinct. Source **part** provenance remains,
 because a chart can depend on image fills, style/color parts, embedded data
 and further related resources. The XLSX post-pass records each generated
 chart's source part, and the carry phase copies the complete relationship
@@ -27,7 +30,9 @@ strip formatting.
 The helper operates on modelled charts. Copying unrelated opaque drawing
 objects belongs to the drawing-copy path. Invalid or identical source and
 destination indices leave the workbook unchanged. The caller owns the
-single undo snapshot and any pivot refresh after copying.
+single undo snapshot and any pivot refresh after copying. Generated worksheet
+frames retain unknown source locks and related resources while taking the new
+object ID and the model's placement/protection/visibility properties.
 
 Verification lives in `tst_calc_chart_copy` (independent XML, formula targets,
 provenance, PivotChart names) and `tst_calc_io_chart_copy` (classic/ChartEx,

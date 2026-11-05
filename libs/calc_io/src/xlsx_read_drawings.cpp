@@ -13,6 +13,7 @@
 #include "xlsx_drawing_info.h"
 #include "xlsx_picture.h"
 #include "xlsx_shapes.h"
+#include "xlsx_chart_anchor.h"
 #include <algorithm>
 
 #include "chart_data.h"
@@ -35,98 +36,6 @@ QString relsPathFor(const QString &part)
     const int slash = part.lastIndexOf(QLatin1Char('/'));
     return part.left(slash) + QStringLiteral("/_rels") + part.mid(slash)
         + QStringLiteral(".rels");
-}
-
-struct Anchor {
-    int fromCol = 0;
-    int fromRow = 0;
-    int fromColOff = 0; // EMU into the cell (M105: kept so a chart sits where it was)
-    int fromRowOff = 0;
-    int toCol = -1; // -1 with ext: oneCellAnchor (size from ext)
-    int toRow = -1;
-    int toColOff = 0;
-    int toRowOff = 0;
-    int widthPx = 0;
-    int heightPx = 0;
-    bool supported = true; // a group is one opaque object, never its last picture
-    QString chartRid;
-    QString picRid; // a:blip r:embed — set when the anchor holds a picture
-};
-
-// One twoCellAnchor/oneCellAnchor element; the reader must be positioned at
-// its start and is left past its end. `kind` must be a compile-time literal
-// — a QStringView captured from the reader dangles once it advances.
-Anchor readAnchor(QXmlStreamReader &reader, const QLatin1String &kind)
-{
-    Anchor anchor;
-    enum class Section { None, From, To } section = Section::None;
-    while (!reader.atEnd()) {
-        const auto token = reader.readNext();
-        if (token == QXmlStreamReader::StartElement) {
-            const QStringView name = reader.name();
-            if (name == QLatin1String("grpSp")) {
-                anchor.supported = false;
-            } else if (name == QLatin1String("from")) {
-                section = Section::From;
-            } else if (name == QLatin1String("to")) {
-                section = Section::To;
-            } else if (name == QLatin1String("Fallback") && !anchor.chartRid.isEmpty()) {
-                reader.skipCurrentElement();
-            } else if (name == QLatin1String("chart") && (anchor.chartRid.isEmpty() || reader.namespaceUri() == Chart::Ex::ns())) {
-                anchor.chartRid = reader.attributes().value(QLatin1String("r:id")).toString();
-            } else if (name == QLatin1String("blip")) {
-                anchor.picRid = reader.attributes().value(QLatin1String("r:embed")).toString();
-            } else if (name == QLatin1String("ext")) {
-                // oneCellAnchor's size, EMU (9525 per px).
-                anchor.widthPx = reader.attributes().value(QLatin1String("cx")).toInt() / 9525;
-                anchor.heightPx = reader.attributes().value(QLatin1String("cy")).toInt() / 9525;
-            } else if (name == QLatin1String("col") || name == QLatin1String("row") || name == QLatin1String("colOff")
-                       || name == QLatin1String("rowOff")) {
-                const bool colAxis = name.startsWith(QLatin1String("col"));
-                const bool offset = name.endsWith(QLatin1String("Off"));
-                const int value = reader.readElementText().toInt();
-                if (section == Section::From) {
-                    (offset ? (colAxis ? anchor.fromColOff : anchor.fromRowOff) : (colAxis ? anchor.fromCol : anchor.fromRow)) = value;
-                } else if (section == Section::To) {
-                    (offset ? (colAxis ? anchor.toColOff : anchor.toRowOff) : (colAxis ? anchor.toCol : anchor.toRow)) = value;
-                }
-            }
-            continue;
-        }
-        if (token == QXmlStreamReader::EndElement) {
-            if (reader.name() == QLatin1String("from") || reader.name() == QLatin1String("to")) {
-                section = Section::None;
-            } else if (reader.name() == kind) {
-                break;
-            }
-        }
-    }
-    return anchor;
-}
-
-// An anchor's on-sheet size: a twoCellAnchor spans the cells between its
-// corners, a oneCellAnchor carries its own extent in EMU. Invalid when the
-// anchor says neither, which leaves the object at its natural size.
-QSize anchorSize(const Anchor &anchor, const Sheet &sheet)
-{
-    if (anchor.toCol >= 0 && anchor.toRow >= 0) {
-        int width = 0;
-        for (int col = anchor.fromCol; col < anchor.toCol; ++col) {
-            width += int(sheet.columnWidth(col));
-        }
-        int height = 0;
-        for (int row = anchor.fromRow; row < anchor.toRow; ++row) {
-            height += int(sheet.rowHeight(row));
-        }
-        // The corners' offsets into their cells (EMU, 9525 per px).
-        width += (anchor.toColOff - anchor.fromColOff) / 9525;
-        height += (anchor.toRowOff - anchor.fromRowOff) / 9525;
-        return {qMax(width, 1), qMax(height, 1)};
-    }
-    if (anchor.widthPx > 0 && anchor.heightPx > 0) {
-        return {anchor.widthPx, anchor.heightPx};
-    }
-    return {};
 }
 
 // The first text inside c:title (rich runs concatenated).
@@ -289,12 +198,8 @@ void readSheetDrawings(const QString &packagePath, Workbook *wb, qint32 sheetInd
     const auto drawingTree = Ooxml::parseXml(drawingXml);
     const auto drawingElements = drawingTree ? drawingTree->elements() : QList<const Ooxml::XmlElement *>{};
 
-    // AGENT-NOTE (M66, D-075): only TOP-LEVEL anchors become charts and
-    // pictures; an mc:AlternateContent (a slicer, a form control, a chart
-    // only newer Excel draws, with its fallback picture) is carried whole
-    // by the save (xlsx_carry_drawing.cpp), so nothing inside one is taken
-    // in — its fallback picture would otherwise come back as a duplicate.
-    // The positions of the objects taken in are recorded for the carry.
+    // Each source root child remains one carry identity. ChartEx MC choices
+    // are editable as one chart; group members and fallback pictures stay opaque.
     QList<qint32> modelled;
     std::shared_ptr<const Ooxml::Package> shapePackage;
     for (int i = 0; i < drawingElements.size(); ++i) {
@@ -308,7 +213,7 @@ void readSheetDrawings(const QString &packagePath, Workbook *wb, qint32 sheetInd
         wb->shapes.append(shape); modelled.append(i);
     }
     for (int i = 0; i < drawingElements.size(); ++i) {
-        if (drawingElements.at(i)->descendant(Chart::Ex::ns(), u"chart")) continue; // native ChartEx wins over its fallback picture
+        if (findChartAnchor(*drawingElements.at(i))) continue; // native ChartEx wins over its fallback picture
         ImageSpec image;
         const QString rid = readPictureAnchor(*drawingElements.at(i), sheet, &image);
         if (rid.isEmpty()) continue;
@@ -322,58 +227,18 @@ void readSheetDrawings(const QString &packagePath, Workbook *wb, qint32 sheetInd
         image.sourceSheet = sheetPart; image.sourceObject = i;
         wb->images.append(image); modelled.append(i);
     }
-    int depth = 0;
-    int topIndex = -1;
-    QXmlStreamReader reader(drawingXml);
-    while (!reader.atEnd()) {
-        const auto token = reader.readNext();
-        if (token == QXmlStreamReader::EndElement) {
-            --depth;
-            continue;
-        }
-        if (token != QXmlStreamReader::StartElement) {
-            continue;
-        }
-        ++depth;
-        if (depth == 2) {
-            ++topIndex;
-        }
-        const QStringView name = reader.name();
-        if (depth != 2 || (name != QLatin1String("twoCellAnchor") && name != QLatin1String("oneCellAnchor"))) {
-            if (depth == 2) {
-                reader.skipCurrentElement(); // AlternateContent, absoluteAnchor: carried
-                --depth;
-            }
-            continue;
-        }
-        if (topIndex >= 0 && topIndex < drawingElements.size() && drawingElements.at(topIndex)->child(
-                QStringLiteral("http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing"), u"pic")) {
-            reader.skipCurrentElement(); --depth; continue;
-        }
-        const QLatin1String kind = name == QLatin1String("twoCellAnchor")
-            ? QLatin1String("twoCellAnchor")
-            : QLatin1String("oneCellAnchor");
-        const Anchor anchor = readAnchor(reader, kind);
-        --depth; // readAnchor consumed the anchor's end tag
-        if (!anchor.supported) continue; // the carry stage owns the whole group
-        const DrawingInfo info = topIndex >= 0 && topIndex < drawingElements.size() ? readDrawingInfo(*drawingElements.at(topIndex)) : DrawingInfo{};
-        QSize size = anchorSize(anchor, sheet);
-        const QString chartPart = resolveTarget(drawingDir, drawingRels.value(anchor.chartRid).second);
-        const QByteArray chartXml = zip.fileData(chartPart);
-        if (anchor.chartRid.isEmpty() || chartXml.isEmpty()) {
-            continue;
-        }
+    for (int topIndex = 0; topIndex < drawingElements.size(); ++topIndex) {
         ChartSpec spec;
+        const QString chartRid = readChartAnchor(*drawingElements.at(topIndex), sheet, &spec);
+        if (chartRid.isEmpty()) continue;
+        const auto relation = drawingRels.value(chartRid);
+        if (!relation.first.endsWith(QLatin1String("/chart")) && !relation.first.endsWith(QLatin1String("/chartEx"))) continue;
+        const QString chartPart = resolveTarget(drawingDir, relation.second);
+        const QByteArray chartXml = zip.fileData(chartPart);
+        if (chartXml.isEmpty()) continue;
         spec.sheet = sheetIndex;
-        spec.anchorRow = anchor.fromRow;
-        spec.anchorCol = anchor.fromCol;
-        spec.offsetX = anchor.fromColOff / 9525;
-        spec.offsetY = anchor.fromRowOff / 9525;
-        spec.info = info;
-        if (size.isValid()) {
-            spec.widthPx = size.width();
-            spec.heightPx = size.height();
-        }
+        spec.sourceSheet = sheetPart;
+        spec.sourceObject = topIndex;
         readChartPart(chartXml, &spec);
         // M105 (D-122): the chart as DrawingML. The tree is what is drawn and
         // edited; the part, its anchor and the parts it names are carried
@@ -425,25 +290,15 @@ void readChartSheet(const QString &packagePath, Workbook *wb, qint32 sheetIndex,
     if (drawingXml.isEmpty()) {
         return;
     }
-    // A chart sheet's drawing holds one absolute anchor with the chart.
     ChartSpec spec;
     spec.sheet = sheetIndex;
-    if (const auto drawing = Ooxml::parseXml(drawingXml)) spec.info = readDrawingInfo(*drawing);
+    spec.sourceSheet = sheetPart;
     QString chartRid;
-    QXmlStreamReader reader(drawingXml);
-    while (!reader.atEnd()) {
-        if (reader.readNext() != QXmlStreamReader::StartElement) {
-            continue;
-        }
-        if (reader.name() == QLatin1String("ext") && spec.widthPx == ChartSpec{}.widthPx) {
-            const int width = reader.attributes().value(QLatin1String("cx")).toInt() / 9525;
-            const int height = reader.attributes().value(QLatin1String("cy")).toInt() / 9525;
-            if (width > 0 && height > 0) {
-                spec.widthPx = width;
-                spec.heightPx = height;
-            }
-        } else if (reader.name() == QLatin1String("chart") && chartRid.isEmpty()) {
-            chartRid = reader.attributes().value(QLatin1String("r:id")).toString();
+    if (const auto drawing = Ooxml::parseXml(drawingXml)) {
+        const auto elements = drawing->elements();
+        for (int i = 0; i < elements.size(); ++i) {
+            chartRid = readChartAnchor(*elements.at(i), sheet, &spec);
+            if (!chartRid.isEmpty()) { spec.sourceObject = i; break; }
         }
     }
     const QString drawingDir = drawingPart.left(drawingPart.lastIndexOf(QLatin1Char('/')));

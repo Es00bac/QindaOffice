@@ -16,6 +16,7 @@
 #include "spreadsheet_document.h"
 
 #include "chart_data.h"
+#include "drawing_geometry.h"
 #include "chart_paint.h"
 #include "number_format.h"
 
@@ -71,12 +72,21 @@ bool SpreadsheetItem::event(QEvent *event)
 void SpreadsheetItem::invalidateCharts()
 {
     m_chartModels.clear();
-    if (m_selectedChart >= 0 && m_document != nullptr) {
+    if (m_document) {
         const auto &charts = m_document->workbook()->charts;
-        if (m_selectedChart >= charts.size() || charts.at(m_selectedChart).sheet != sheetIndex()) {
-            m_selectedChart = -1;
-            emit selectedChartChanged();
+        int selected = -1;
+        for (int i = 0; i < charts.size(); ++i)
+            if (charts.at(i).id == m_selectedChartId && charts.at(i).sheet == sheetIndex() && !charts.at(i).hidden) { selected = i; break; }
+        if (selected != m_selectedChart) { m_selectedChart = selected; emit selectedChartChanged(); }
+        if (selected < 0) m_selectedChartId = {};
+        if (m_chartDrag.index >= 0) {
+            const int i = m_chartDrag.index;
+            if (i >= charts.size() || !activeSheet() || activeSheet()->identity() != m_chartDrag.sheetId
+                || charts.at(i) != m_chartDrag.before || chartGridRect(charts.at(i)) != m_chartDrag.original) m_chartDrag = {};
         }
+    } else {
+        m_chartDrag = {}; m_selectedChartId = {};
+        if (m_selectedChart >= 0) { m_selectedChart = -1; emit selectedChartChanged(); }
     }
     update();
 }
@@ -96,16 +106,23 @@ void SpreadsheetItem::selectChart(int index)
     if (index == m_selectedChart) {
         return;
     }
+    if (m_chartDrag.index != index) m_chartDrag = {};
     m_selectedChart = index;
+    m_selectedChartId = index >= 0 && m_document ? m_document->workbook()->charts.at(index).id : QUuid();
     emit selectedChartChanged();
     update();
 }
 
 QRectF SpreadsheetItem::chartGridRect(const ChartSpec &chart) const
 {
-    const QRectF anchor = cellRect({chart.anchorRow, chart.anchorCol});
-    return QRectF(anchor.topLeft() + QPointF(chart.offsetX * m_zoom, chart.offsetY * m_zoom),
-                  QSizeF(chart.widthPx * m_zoom, chart.heightPx * m_zoom));
+    const auto *sheet = activeSheet();
+    if (!sheet) return {};
+    const auto filtered = sheet->filteredOutRows();
+    const QRectF frame = drawingFrame(chart, *sheet, {}, filtered);
+    const QPointF sheetAnchor(imageAxisPosition(*sheet, chart.anchorCol, false, filtered),
+                              imageAxisPosition(*sheet, chart.anchorRow, true, filtered));
+    return {cellRect({chart.anchorRow, chart.anchorCol}).topLeft() + (frame.topLeft() - sheetAnchor) * m_zoom,
+            frame.size() * m_zoom};
 }
 
 QRectF SpreadsheetItem::chartItemRect(int index) const
@@ -139,7 +156,7 @@ void SpreadsheetItem::paintCharts(QPainter &p)
     const QRectF visible = p.clipBoundingRect();
     for (int i = 0; i < book->charts.size(); ++i) {
         const ChartSpec &spec = book->charts.at(i);
-        if (spec.sheet != active) {
+        if (spec.sheet != active || spec.hidden) {
             continue;
         }
         const QRectF rect = m_chartDrag.index == i ? m_chartDrag.live : chartGridRect(spec);
@@ -186,7 +203,7 @@ int SpreadsheetItem::chartHit(const QPointF &gridPos, int *handle) const
         return -1;
     }
     // The selected chart's handles reach a little outside its frame.
-    if (m_selectedChart >= 0 && m_selectedChart < book->charts.size() && book->charts.at(m_selectedChart).sheet == active) {
+    if (m_selectedChart >= 0 && m_selectedChart < book->charts.size() && book->charts.at(m_selectedChart).sheet == active && !book->charts.at(m_selectedChart).hidden) {
         const QRectF rect = chartGridRect(book->charts.at(m_selectedChart));
         for (int h = 0; h < 8; ++h) {
             const QPointF at = handlePoint(rect, h);
@@ -197,7 +214,7 @@ int SpreadsheetItem::chartHit(const QPointF &gridPos, int *handle) const
         }
     }
     for (int i = int(book->charts.size()) - 1; i >= 0; --i) {
-        if (book->charts.at(i).sheet == active && chartGridRect(book->charts.at(i)).contains(gridPos)) {
+        if (book->charts.at(i).sheet == active && !book->charts.at(i).hidden && chartGridRect(book->charts.at(i)).contains(gridPos)) {
             return i;
         }
     }
@@ -219,8 +236,9 @@ bool SpreadsheetItem::chartPress(const QPointF &gridPos, Qt::MouseButton button)
         return false;
     }
     selectChart(hit);
-    if (button == Qt::LeftButton) {
-        m_chartDrag = ChartDrag{hit, handle, gridPos, chartGridRect(m_document->workbook()->charts.at(hit)), {}};
+    const auto &spec = m_document->workbook()->charts.at(hit);
+    if (button == Qt::LeftButton && !(spec.locked && activeSheet()->protection().isProtected() && activeSheet()->protection().objects)) {
+        m_chartDrag = ChartDrag{hit, handle, gridPos, chartGridRect(spec), {}, spec, activeSheet()->identity()};
         m_chartDrag.live = m_chartDrag.original;
     }
     return true;
@@ -242,18 +260,16 @@ bool SpreadsheetItem::chartMove(const QPointF &gridPos)
         const bool right = h == 2 || h == 3 || h == 4;
         const bool top = h == 0 || h == 1 || h == 2;
         const bool bottom = h == 4 || h == 5 || h == 6;
-        if (left) {
-            r.setLeft(qMin(r.left() + delta.x(), r.right() - kMinChart));
+        qreal width = qMax(kMinChart, r.width() + (right ? delta.x() : left ? -delta.x() : 0));
+        qreal height = qMax(kMinChart, r.height() + (bottom ? delta.y() : top ? -delta.y() : 0));
+        if (m_chartDrag.before.lockAspect && r.width() > 0 && r.height() > 0) {
+            const qreal sx = width / r.width(), sy = height / r.height();
+            const qreal scale = left || right ? (top || bottom ? (std::abs(sx - 1) >= std::abs(sy - 1) ? sx : sy) : sx) : sy;
+            width = r.width() * scale; height = r.height() * scale;
         }
-        if (right) {
-            r.setRight(qMax(r.right() + delta.x(), r.left() + kMinChart));
-        }
-        if (top) {
-            r.setTop(qMin(r.top() + delta.y(), r.bottom() - kMinChart));
-        }
-        if (bottom) {
-            r.setBottom(qMax(r.bottom() + delta.y(), r.top() + kMinChart));
-        }
+        const QPointF shift(left ? (r.width() - width) / 2 : right ? (width - r.width()) / 2 : 0,
+                            top ? (r.height() - height) / 2 : bottom ? (height - r.height()) / 2 : 0);
+        r = QRectF(r.center() + shift - QPointF(width / 2, height / 2), QSizeF(width, height));
     }
     m_chartDrag.live = r;
     update();
@@ -267,13 +283,12 @@ bool SpreadsheetItem::chartRelease()
     }
     const ChartDrag drag = m_chartDrag;
     m_chartDrag = ChartDrag();
-    if (drag.live != drag.original && m_document != nullptr) {
-        // The frame's top left lands in a cell; what is left over is the offset.
-        const CellAddr cell = cellAtPos(drag.live.topLeft() + QPointF(1, 1));
-        const QRectF cellFrame = cellRect(cell);
-        const int dx = qMax(0, int((drag.live.left() - cellFrame.left()) / m_zoom));
-        const int dy = qMax(0, int((drag.live.top() - cellFrame.top()) / m_zoom));
-        emit chartGeometryRequested(drag.index, cell.row, cell.col, dx, dy, int(drag.live.width() / m_zoom), int(drag.live.height() / m_zoom));
+    if (drag.live != drag.original && m_document && activeSheet() && activeSheet()->identity() == drag.sheetId
+        && drag.index < m_document->workbook()->charts.size() && m_document->workbook()->charts.at(drag.index) == drag.before
+        && chartGridRect(drag.before) == drag.original) {
+        const auto original = drawingFrame(drag.before, *activeSheet(), {}, activeSheet()->filteredOutRows());
+        const QRectF frame(original.topLeft() + (drag.live.topLeft() - drag.original.topLeft()) / m_zoom, drag.live.size() / m_zoom);
+        emit chartFrameRequested(drag.index, frame);
     }
     update();
     return true;

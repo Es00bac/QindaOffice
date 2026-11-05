@@ -10,6 +10,8 @@
 #include "structure_internal.h"
 #include "sheet.h"
 #include "workbook.h"
+#include "drawing_objects.h"
+#include "drawing_geometry.h"
 
 #include <algorithm>
 #include <optional>
@@ -159,8 +161,8 @@ void rewriteValidationSources(Workbook &book, const StructureEdit &edit)
     }
 }
 
-// Charts carry a range and/or series references plus an anchor cell on one
-// sheet; all move with the edit. A series whose range dies is dropped, and
+// Chart data references follow the edit; drawing placement is remapped
+// separately for every object according to its placement mode. A series whose range dies is dropped, and
 // a chart is dropped when its last data source (range and series alike)
 // goes with the band. Series name their sheet, so they follow an edit on
 // any sheet — a chart elsewhere, a chart sheet's chart (M69: before, only
@@ -249,11 +251,6 @@ void rewriteCharts(Workbook &book, const StructureEdit &edit)
         if (spec.part ? (!chartHasSeries(spec) && !chartSheet) : (!hasRange && spec.series.isEmpty() && !chartSheet)) {
             continue; // no data source left
         }
-        if (onEdited) {
-            qint32 &anchor = rows ? spec.anchorRow : spec.anchorCol;
-            const qint32 moved = movedIndex(anchor, band);
-            anchor = moved < 0 ? band.at : moved;
-        }
         kept.append(spec);
     }
     book.charts = kept;
@@ -261,15 +258,15 @@ void rewriteCharts(Workbook &book, const StructureEdit &edit)
 
 // Drawing placement determines which markers follow the grid. A removed
 // marker lands on the first surviving line; absolute objects stay put.
-void rewriteImages(Workbook &book, const StructureEdit &edit)
+void rewriteDrawings(Workbook &book, const StructureEdit &edit)
 {
     const Band band = bandOf(edit);
     const bool rows = editsRows(edit);
     for (DrawingAnchor &spec : drawingAnchors(book)) {
-        if (spec.sheet != edit.sheet || spec.placement == ImageSpec::Placement::Free) {
+        if (spec.sheet != edit.sheet || spec.placement == DrawingAnchor::Placement::Free) {
             continue;
         }
-        if (spec.placement == ImageSpec::Placement::MoveAndSize) {
+        if (spec.placement == DrawingAnchor::Placement::MoveAndSize) {
             qint32 &end = rows ? spec.endRow : spec.endCol;
             if (end >= 0) { const qint32 moved = movedIndex(end, band); end = moved < 0 ? band.at : moved; }
         }
@@ -481,7 +478,7 @@ void applyStructureEdit(Workbook &book, const StructureEdit &edit)
     rewriteValidationSources(book, edit);
     moveRuleFormulas(book, edit); // conditional-format and validation formulas (M78)
     rewriteCharts(book, edit);
-    rewriteImages(book, edit);
+    rewriteDrawings(book, edit);
     moveSheetFeatures(book, edit); // links, outline, source journal (M66)
     movePivotsForEdit(book, edit); // PivotTables and their sources (M74)
     moveWhatIfForEdit(book, edit); // scenarios and data tables (M78)

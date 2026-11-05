@@ -6,6 +6,8 @@
 #include "range_math.h"
 #include "sheet.h"
 #include "workbook.h"
+#include "drawing_objects.h"
+#include "drawing_geometry.h"
 
 #include <QSet>
 
@@ -238,15 +240,12 @@ GoToResult goToSpecial(Workbook &book, qint32 sheetIndex, const QList<CellRange>
     case SelectKind::Objects: {
         // The picture and chart objects are not cells: their anchors are.
         QList<CellAddr> cells;
-        for (const DrawingAnchor &image : drawingAnchors(book)) {
-            if (image.sheet == sheetIndex) {
-                cells.append({image.anchorRow, image.anchorCol});
-            }
-        }
-        for (const ChartSpec &chart : book.charts) {
-            if (chart.sheet == sheetIndex) {
-                cells.append({chart.anchorRow, chart.anchorCol});
-            }
+        for (const DrawingAnchor &drawing : drawingAnchors(book)) {
+            if (drawing.sheet != sheetIndex || drawing.hidden) continue;
+            DrawingAnchor placed = drawing;
+            if (placed.placement == DrawingAnchor::Placement::Free)
+                setDrawingFrame(placed, sheet, drawingFrame(placed, sheet), {}, true);
+            cells.append({placed.anchorRow, placed.anchorCol});
         }
         return finish(cells);
     }

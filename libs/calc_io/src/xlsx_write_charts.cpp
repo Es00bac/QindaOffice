@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "xlsx_write_charts.h"
+#include "xlsx_drawing_anchor.h"
+#include "ooxml_namespaces.h"
 #include "chart_ex.h"
 #include "xlsx_drawing_info.h"
 
@@ -176,61 +178,47 @@ QByteArray chartPartXml(const ChartSpec &spec)
     return xml;
 }
 
+QByteArray graphicFrameAnchorXml(const QString &rid, int cNvPrId, const DrawingAnchor &anchor, const QRectF &frame, bool extended)
+{
+    const QString xdr = QStringLiteral("http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing");
+    const QString a = QString::fromUtf16(Ooxml::Ns::A), r = QString::fromUtf16(Ooxml::Ns::R);
+    auto xml = drawingAnchorShell(anchor, frame);
+    if (extended) xml->setAttribute(QStringLiteral("http://schemas.openxmlformats.org/markup-compatibility/2006"),
+                                   QStringLiteral("Ignorable"), u'{' + Chart::Ex::ns() + u'}');
+    auto graphicFrame = std::make_shared<Ooxml::XmlElement>(xdr, QStringLiteral("graphicFrame"));
+    graphicFrame->setAttribute({}, QStringLiteral("macro"), {});
+    auto &nv = graphicFrame->appendElement(xdr, QStringLiteral("nvGraphicFramePr"));
+    auto &props = nv.appendElement(xdr, QStringLiteral("cNvPr"));
+    props.setAttribute({}, QStringLiteral("id"), QString::number(cNvPrId));
+    props.setAttribute({}, QStringLiteral("name"), QStringLiteral("Chart %1").arg(cNvPrId));
+    applyDrawingInfo(props, anchor.info);
+    if (anchor.hidden) props.setAttribute({}, QStringLiteral("hidden"), QStringLiteral("1"));
+    nv.appendElement(xdr, QStringLiteral("cNvGraphicFramePr")).appendElement(a, QStringLiteral("graphicFrameLocks"))
+        .setAttribute({}, QStringLiteral("noChangeAspect"), anchor.lockAspect ? QStringLiteral("1") : QStringLiteral("0"));
+    auto &transform = graphicFrame->appendElement(xdr, QStringLiteral("xfrm"));
+    transform.appendElement(a, QStringLiteral("off")).setAttribute({}, QStringLiteral("x"), QStringLiteral("0")).setAttribute({}, QStringLiteral("y"), QStringLiteral("0"));
+    transform.appendElement(a, QStringLiteral("ext")).setAttribute({}, QStringLiteral("cx"), QStringLiteral("0")).setAttribute({}, QStringLiteral("cy"), QStringLiteral("0"));
+    const QString chartNs = extended ? Chart::Ex::ns() : QString::fromUtf16(Ooxml::Ns::C);
+    auto &data = graphicFrame->appendElement(a, QStringLiteral("graphic")).appendElement(a, QStringLiteral("graphicData"));
+    data.setAttribute({}, QStringLiteral("uri"), chartNs);
+    data.appendElement(chartNs, QStringLiteral("chart")).setAttribute(r, QStringLiteral("id"), rid);
+    xml->insertElementBefore(graphicFrame, {u"clientData"});
+    return Ooxml::serializeFragment(*xml).toUtf8();
+}
+
 QByteArray graphicFrameAnchorXml(const QString &rid, int cNvPrId,
                                  int fromCol, int fromRow, int toCol, int toRow,
                                  int fromColOff, int fromRowOff, int toColOff, int toRowOff, const DrawingInfo &info, bool extended)
 {
-    QByteArray xml;
-    QXmlStreamWriter writer(&xml);
-    writer.writeStartElement(QStringLiteral("xdr:twoCellAnchor"));
-    if (extended) {
-        writer.writeNamespace(QStringLiteral("http://schemas.openxmlformats.org/markup-compatibility/2006"), QStringLiteral("mc"));
-        writer.writeNamespace(Chart::Ex::ns(), QStringLiteral("cx"));
-        writer.writeAttribute(QStringLiteral("mc:Ignorable"), QStringLiteral("cx"));
-    }
-    const auto cell = [&writer](const QString &tag, int col, int row, int colOff, int rowOff) {
-        writer.writeStartElement(tag);
-        writer.writeTextElement(QStringLiteral("xdr:col"), QString::number(col));
-        writer.writeTextElement(QStringLiteral("xdr:colOff"), QString::number(colOff));
-        writer.writeTextElement(QStringLiteral("xdr:row"), QString::number(row));
-        writer.writeTextElement(QStringLiteral("xdr:rowOff"), QString::number(rowOff));
-        writer.writeEndElement();
-    };
-    cell(QStringLiteral("xdr:from"), fromCol, fromRow, fromColOff, fromRowOff);
-    cell(QStringLiteral("xdr:to"), toCol, toRow, toColOff, toRowOff);
-    writer.writeStartElement(QStringLiteral("xdr:graphicFrame"));
-    writer.writeAttribute(QStringLiteral("macro"), QString());
-    writer.writeStartElement(QStringLiteral("xdr:nvGraphicFramePr"));
-    writeDrawingInfo(writer, cNvPrId, QStringLiteral("Chart %1").arg(cNvPrId), info);
-    writer.writeEmptyElement(QStringLiteral("xdr:cNvGraphicFramePr"));
-    writer.writeEndElement(); // nvGraphicFramePr
-    writer.writeStartElement(QStringLiteral("xdr:xfrm"));
-    writer.writeNamespace(QStringLiteral("http://schemas.openxmlformats.org/drawingml/2006/main"),
-                          QStringLiteral("a"));
-    writer.writeEmptyElement(QStringLiteral("a:off"));
-    writer.writeAttribute(QStringLiteral("x"), QStringLiteral("0"));
-    writer.writeAttribute(QStringLiteral("y"), QStringLiteral("0"));
-    writer.writeEmptyElement(QStringLiteral("a:ext"));
-    writer.writeAttribute(QStringLiteral("cx"), QStringLiteral("0"));
-    writer.writeAttribute(QStringLiteral("cy"), QStringLiteral("0"));
-    writer.writeEndElement(); // xdr:xfrm
-    writer.writeStartElement(QStringLiteral("a:graphic"));
-    writer.writeNamespace(QStringLiteral("http://schemas.openxmlformats.org/drawingml/2006/main"),
-                          QStringLiteral("a"));
-    writer.writeStartElement(QStringLiteral("a:graphicData"));
-    const QString chartNs = extended ? Chart::Ex::ns() : QStringLiteral("http://schemas.openxmlformats.org/drawingml/2006/chart");
-    writer.writeAttribute(QStringLiteral("uri"), chartNs);
-    writer.writeEmptyElement(extended ? QStringLiteral("cx:chart") : QStringLiteral("c:chart"));
-    writer.writeNamespace(chartNs, extended ? QStringLiteral("cx") : QStringLiteral("c"));
-    writer.writeNamespace(QStringLiteral("http://schemas.openxmlformats.org/officeDocument/2006/relationships"),
-                          QStringLiteral("r"));
-    writer.writeAttribute(QStringLiteral("r:id"), rid);
-    writer.writeEndElement(); // a:graphicData
-    writer.writeEndElement(); // a:graphic
-    writer.writeEndElement(); // graphicFrame
-    writer.writeEmptyElement(QStringLiteral("xdr:clientData"));
-    writer.writeEndElement(); // twoCellAnchor
-    return xml;
+    DrawingAnchor anchor;
+    anchor.lockAspect = false;
+    anchor.placement = DrawingAnchor::Placement::MoveAndSize;
+    anchor.anchorCol = fromCol; anchor.anchorRow = fromRow;
+    anchor.endCol = toCol; anchor.endRow = toRow;
+    anchor.offsetX = fromColOff / 9525.0; anchor.offsetY = fromRowOff / 9525.0;
+    anchor.endOffsetX = toColOff / 9525.0; anchor.endOffsetY = toRowOff / 9525.0;
+    anchor.info = info;
+    return graphicFrameAnchorXml(rid, cNvPrId, anchor, {}, extended);
 }
 
 } // namespace QindaOffice::Calc::IO

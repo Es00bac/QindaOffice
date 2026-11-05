@@ -8,6 +8,8 @@
 #include "sheet.h"
 #include "structure_internal.h"
 #include "workbook.h"
+#include "drawing_objects.h"
+#include "drawing_geometry.h"
 
 #include <algorithm>
 
@@ -205,9 +207,9 @@ QString commonRefusal(const Workbook &book, const Map &map, bool pushesOffSheet)
     }
     if (pushesOffSheet) {
         for (const DrawingAnchor &image : drawingAnchors(book)) {
-            if (image.sheet != map.sheet || image.placement == ImageSpec::Placement::Free) continue;
+            if (image.sheet != map.sheet || image.placement == DrawingAnchor::Placement::Free) continue;
             if (!map.cell({image.anchorRow, image.anchorCol})
-                || (image.placement == ImageSpec::Placement::MoveAndSize && image.endRow >= 0 && image.endCol >= 0
+                || (image.placement == DrawingAnchor::Placement::MoveAndSize && image.endRow >= 0 && image.endCol >= 0
                     && !map.cell({image.endRow, image.endCol})))
                 return QStringLiteral("Cannot shift a drawing off of the worksheet.");
         }
@@ -403,7 +405,7 @@ QString cellMoveRefusal(const Workbook &book, const CellMove &move, bool sourceI
         return QStringLiteral("The cells would run past the end of the worksheet.");
     const auto dest=translatedRange(move.from,move.to.row-move.from.topLeft.row,move.to.col-move.from.topLeft.col);
     for (const DrawingAnchor &image : drawingAnchors(book)) {
-        if (image.sheet != move.sheet || image.placement != ImageSpec::Placement::MoveAndSize
+        if (image.sheet != move.sheet || image.placement != DrawingAnchor::Placement::MoveAndSize
             || !move.from.contains({image.anchorRow, image.anchorCol}) || image.endRow < 0 || image.endCol < 0) continue;
         const qint64 endRow = qint64(image.endRow) + move.to.row - move.from.topLeft.row;
         const qint64 endCol = qint64(image.endCol) + move.to.col - move.from.topLeft.col;
@@ -415,8 +417,13 @@ QString cellMoveRefusal(const Workbook &book, const CellMove &move, bool sourceI
         for(auto it=sheet.comments().cbegin();it!=sheet.comments().cend();++it)
             if(area.contains({qint32(it.key() & 0xffffffffu),qint32(it.key() >> 32)})) return true;
         for(const auto &comment:sheet.threadedComments().comments) if(area.contains(comment.cell)) return true;
-        for(const auto &chart:book.charts) if(chart.sheet==index && area.contains({chart.anchorRow,chart.anchorCol})) return true;
-        for(const DrawingAnchor &image:drawingAnchors(book)) if(image.sheet==index && area.contains({image.anchorRow,image.anchorCol})) return true;
+        for (const DrawingAnchor &image : drawingAnchors(book)) {
+            if (image.sheet != index || !image.locked) continue;
+            DrawingAnchor placed = image;
+            if (placed.placement == DrawingAnchor::Placement::Free)
+                setDrawingFrame(placed, sheet, drawingFrame(placed, sheet), {}, true);
+            if (area.contains({placed.anchorRow, placed.anchorCol})) return true;
+        }
         return false;
     };
     const auto protectedObjects=[&](qint32 sheet,bool interfaceOnly) {

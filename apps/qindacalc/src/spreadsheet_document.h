@@ -179,6 +179,8 @@ public:
     bool editChart(int index, const QString &undoText, const std::function<bool(QindaOffice::Chart::Doc &)> &edit);
     // Move and resize on the sheet (pixels at 100 %).
     bool setChartGeometry(int index, int row, int col, int offsetX, int offsetY, int widthPx, int heightPx);
+    bool setChartFrame(int index, const QRectF &frame);
+    bool setChartPlacement(int index, const QVariantMap &options);
     bool deleteChart(int index);
     // Move Chart: onto a new chart sheet called `name`, or — from a chart
     // sheet — back onto worksheet `targetSheet` as an object (the chart

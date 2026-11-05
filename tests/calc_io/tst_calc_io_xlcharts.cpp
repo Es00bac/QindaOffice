@@ -465,6 +465,9 @@ void CalcIoXlChartsTest::chartSheetChartMovesBackOntoAWorksheet()
     const int from = wb.charts[0].sheet;
     QVERIFY(wb.sheetAt(from).isChartSheet());
     wb.charts[0].sheet = 0;
+    // A chart-sheet frame imports as absolute. Move Chart onto a worksheet
+    // explicitly chooses cell-attached placement before setting its markers.
+    wb.charts[0].placement = DrawingAnchor::Placement::Move;
     wb.charts[0].anchorRow = 3;
     wb.charts[0].anchorCol = 4;
     wb.charts[0].widthPx = 480;

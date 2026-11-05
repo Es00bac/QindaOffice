@@ -173,7 +173,19 @@ private slots:
         QVERIFY(scene.host.statusMessage().contains(QStringLiteral("protected")));
         QVERIFY(!scene.doc->setChartGeometry(0, 12, 3, 0, 0, 400, 300));
         QVERIFY(!scene.doc->deleteChart(0));
+        QVERIFY(!scene.doc->moveChart(0, true, QStringLiteral("Protected move")));
         QCOMPARE(scene.doc->workbook()->charts.size(), 1);
+    }
+
+    void chartSelectionFollowsIdentity()
+    {
+        Scene scene; QVERIFY2(scene.ready(), qPrintable(scene.error)); fillData(scene);
+        QCOMPARE(insert(scene, QStringLiteral("histogram"), QStringLiteral("B1:B7"), 3, 0), 0);
+        QCOMPARE(insert(scene, QStringLiteral("waterfall"), QStringLiteral("A1:B7"), 5, 1), 1);
+        scene.grid->selectChart(1); const auto id = scene.doc->workbook()->charts[1].id;
+        QVERIFY(scene.doc->deleteChart(0)); QCOMPARE(scene.grid->selectedChart(), 0); QCOMPARE(scene.doc->workbook()->charts[0].id, id);
+        QVERIFY(scene.doc->deleteChart(0)); QCOMPARE(scene.grid->selectedChart(), -1);
+        scene.doc->undoStack()->undo(); QCOMPARE(scene.grid->selectedChart(), -1);
     }
 
     void crashRecoveryKeepsTheChartAsEdited()

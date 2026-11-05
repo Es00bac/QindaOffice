@@ -16,6 +16,8 @@
 #include "chart_ex.h"
 #include "xlsx_carry_phases.h"
 #include "xlsx_drawing_info.h"
+#include "xlsx_drawing_anchor.h"
+#include "xlsx_chart_anchor.h"
 #include "xlsx_vml_parts.h"
 
 #include "xlsx_xml.h"
@@ -243,30 +245,6 @@ bool renumberShapes(Ooxml::XmlElement &element, const QHash<QString, QString> &s
     return true;
 }
 
-// M105 (D-122): a chart moved or resized here has the model's corners, not
-// the source's (nothing else of the anchor changes).
-void setCorners(Ooxml::XmlElement &anchor, const PatchManifest::SheetPatch::ChartCarry &carry)
-{
-    const auto put = [](Ooxml::XmlElement *corner, int col, int row, int colOff, int rowOff) {
-        if (corner == nullptr) {
-            return;
-        }
-        const std::pair<const char16_t *, int> fields[] = {{u"col", col}, {u"colOff", colOff}, {u"row", row}, {u"rowOff", rowOff}};
-        for (const auto &[name, value] : fields) {
-            if (Ooxml::XmlElement *e = corner->child(kXdr, name)) {
-                e->children.clear();
-                e->appendText(QString::number(value));
-            }
-        }
-    };
-    put(anchor.child(kXdr, u"from"), carry.fromCol, carry.fromRow, carry.fromColOff, carry.fromRowOff);
-    put(anchor.child(kXdr, u"to"), carry.toCol, carry.toRow, carry.toColOff, carry.toRowOff);
-    if (Ooxml::XmlElement *ext = anchor.child(kXdr, u"ext")) { // a oneCellAnchor's extent
-        ext->setAttribute(QString(), QStringLiteral("cx"), QString::number(qint64(carry.widthPx) * 9525));
-        ext->setAttribute(QString(), QStringLiteral("cy"), QString::number(qint64(carry.heightPx) * 9525));
-    }
-}
-
 bool carryAnchors(Context &ctx, const DestSheet &dest, const QString &sourceDrawing,
                   const QHash<QString, QString> &shapeIds, QString *error)
 {
@@ -292,9 +270,19 @@ bool carryAnchors(Context &ctx, const DestSheet &dest, const QString &sourceDraw
             continue;
         }
         Ooxml::XmlElementPtr copy = child.element->clone();
+        // Compatibility declarations are inherited from wsDr. Moving a root
+        // child to a new drawing must keep that context on the child, or a
+        // native chart that was valid only under root mc:Ignorable becomes an
+        // invalid strict DrawingML graphicData payload after the save.
+        const QString mc = QStringLiteral("http://schemas.openxmlformats.org/markup-compatibility/2006");
+        QStringList ignorable = root->attribute(mc, u"Ignorable").split(u' ', Qt::SkipEmptyParts);
+        ignorable.append(copy->attribute(mc, u"Ignorable").split(u' ', Qt::SkipEmptyParts));
+        ignorable.removeDuplicates();
+        if (!ignorable.isEmpty()) copy->setAttribute(mc, QStringLiteral("Ignorable"), ignorable.join(u' '));
         if (chart && carry->info.edited) applyObjectDrawingInfo(*copy, carry->info);
         if (chart && carry->geometry) {
-            setCorners(*copy, *carry);
+            updateDrawingAnchor(*copy, carry->anchor, carry->frame);
+            updateChartAnchorProperties(*copy, carry->anchor);
         } else if (!moveAnchors(*copy, dest.patch->source.steps)) {
             ++dropped;
             continue;
