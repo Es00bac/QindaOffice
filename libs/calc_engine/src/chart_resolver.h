@@ -8,6 +8,7 @@ class Workbook;
 [[nodiscard]] Chart::Resolver chartResolver(const Workbook &book, qint32 ownerSheet);
 // Validate/resolve a range, name, table source or formula array without
 // materializing worksheet ranges. Calculated sources use the workbook's
-// ordinary evaluator and its user-function policy; external ranges use caches.
+// ordinary evaluator over cached cell values; user-function callbacks and
+// random-producing expressions are unavailable. External ranges use caches.
 [[nodiscard]] bool chartSourceAvailable(const Workbook &book, const QString &formula, qint32 ownerSheet);
 }

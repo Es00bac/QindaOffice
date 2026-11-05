@@ -3,6 +3,7 @@
 // The returned resolver borrows its Workbook; painting and saving keep it alive.
 #include "chart_data.h"
 #include "chart_resolver.h"
+#include "chart_resolver_host.h"
 #include "number_format.h"
 #include "parser.h"
 #include "eval.h"
@@ -89,12 +90,13 @@ bool sourceFor(const Workbook &book, const QString &formula, qint32 ownerSheet,
                QList<RangeRef> &refs, std::optional<ArrayValue> &values)
 {
     const ParseResult parsed = parseFormula(formula);
-    if (!parsed.root || !parsed.error.isEmpty() || ownerSheet < 0 || ownerSheet >= book.sheetCount()) return false;
+    if (!parsed.root || !parsed.error.isEmpty() || ChartSource::randomExpression(parsed.root) || ownerSheet < 0 || ownerSheet >= book.sheetCount()) return false;
     bool ok = true;
     collectRefs(parsed.root, book, ownerSheet, &refs, &ok);
     if (!ok || refs.isEmpty()) {
         refs.clear();
-        EvalContext context; context.host = &book; context.sheet = ownerSheet; context.mode = ArrayMode::Dynamic;
+        const ChartSource::Host host(book);
+        EvalContext context; context.host = &host; context.sheet = ownerSheet; context.mode = ArrayMode::Dynamic;
         const Arg resolved = evalArg(parsed.root, context);
         if (const auto *range = std::get_if<RangeView>(&resolved)) {
             const bool external = range->sheet >= kExternalSheetBase;

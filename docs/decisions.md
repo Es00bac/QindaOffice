@@ -323,6 +323,13 @@ complete Excel compatibility. The remaining scope is recorded in
 action identities are unchanged.
 
 
+Chart-expression evaluation uses a private read-only `EvalHost` facade. It
+forwards cached values, names, tables and external-link caches, never an
+enabled user-function provider. RAND-family expressions (including named and
+lambda bodies) keep existing chart caches instead of advancing global random
+state during paint, validation or save. A chart referring to a worksheet cell
+with a UDF/RAND formula still reads that cell's ordinary calculated cache.
+
 ## D-151: Edit pictures through stable identities and one document command path
 
 **Date:** 2026-11-04 · **Status:** implemented picture-editing component; M109 and full parity remain open.

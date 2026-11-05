@@ -8660,3 +8660,10 @@ final placeholder polish passed both sizes again. The 1280/520 captures were
 inspected: every field/action remains visible and the stored-values hint fits
 at 520 pixels. A case-sensitive test assertion was corrected after the hint's
 capitalization changed; no production failure was hidden.
+
+The 2026-11-05 native-source read-only follow-up passed the complete
+`tst_calc_chart_sources` suite after consuming the combined D153/D154/D155
+shared drawing source. Its callback probe verifies zero enabled UDF calls
+through direct expressions, names, named lambdas, live chart models and cache
+refresh. Direct/named/lambda RAND-family expressions leave the global RNG
+unchanged; cached worksheet results remain available.
