@@ -259,7 +259,8 @@ public:
     // The Total Row of the table at `addr` on or off.
     bool setTotalsRow(const CalcEng::CellAddr &addr, bool on);
     // ---- M74 (D-083): PivotTables, calc_pivot_ops.cpp. One undo step each;
-    // false (with editRefused saying why) when nothing changed. ----
+    // false (with editRefused saying why) when refused. Refresh All can refresh
+    // independent permitted caches and return false for the refused caches. ----
     // Insert ▸ PivotTable: a pivot over `source`, on a new sheet before the
     // active one (at A3, Excel's place) or at `at` on `sheet`.
     CalcEng::PivotRef insertPivotTable(const CalcEng::PivotSource &source, bool newSheet, qint32 sheet,
@@ -465,6 +466,10 @@ private:
     qint32 insertSheetBeforeActive();
     // The common tail of the pivot edits: an undo step, or a refusal.
     bool finishPivotEdit(const WorkbookSnapshot &before, bool done, const QString &undoText, const QString &error);
+    // Cache-wide edits must authorize every dependent report, including reports
+    // on sheets other than the active sheet. The query emits no reentrant signal.
+    [[nodiscard]] QString pivotProtectionProblem(const CalcEng::PivotRef &ref, bool sharedCache) const;
+    bool refusePivotOperation(const CalcEng::PivotRef &ref, bool sharedCache = false);
     // restyleRange's work without its undo step (a link's look joins the
     // link's step).
     void restyleCells(const CalcEng::CellRange &range, const StylePatch &patch,

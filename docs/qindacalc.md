@@ -1950,8 +1950,18 @@ PivotChart; change the pivot's fields to change what it plots. Native XLSX
 saves retain `c:pivotSource` with the actual output workbook filename, so
 Save As keeps the association. Imported PivotCharts can be edited or deleted.
 
-This is the first M112 slice. Calculated items, creation/editing of slicers
-and timelines, and shared-cache refresh protection remain open. The full Excel parity program is not complete.
+Cache-wide edits (Refresh, grouping, ungrouping and calculated fields) check
+every connected report's sheet protection before writing. A protected report
+blocks its entire shared cache unless Use PivotTable reports is allowed.
+Refresh All still updates independent permitted caches in one Undo step and
+reports the refused caches after the permitted work completes. If no cache
+refresh succeeds, it creates no Undo entry or dirty-document notification.
+Reading protected source data is allowed. Layout, clear, move, source and
+report-page commands check the actual pivot sheet; Move also checks its
+destination, even when the active sheet is elsewhere.
+
+Calculated items and creation/editing of slicers and timelines remain open.
+The full Excel parity program is not complete.
 
 ### Native chart-sheet saves (M112 follow-up)
 

@@ -13,15 +13,7 @@ bool SpreadsheetDocument::setPivotCalculatedField(const PivotRef &ref, const QSt
     const PivotTable *pivot = pivotOf(m_workbook, ref);
     if (pivot == nullptr || !pivot->modelled || name.isEmpty() || name.size() > 255 || formula.trimmed().isEmpty()) return false;
     const qint32 id = pivot->cacheId;
-    for (qint32 s = 0; s < m_workbook.sheetCount(); ++s) {
-        const Sheet &sheet = m_workbook.sheetAt(s);
-        if (sheet.protection().isProtected() && sheet.protection().pivotTables) {
-            for (const auto &p : sheet.pivots()) if (p.cacheId == id) {
-                emit editRefused(tr("Unprotect the sheets containing this cache's PivotTables first."));
-                return false;
-            }
-        }
-    }
+    if (refusePivotOperation(ref, true)) return false;
     const WorkbookSnapshot before = takeSnapshot(m_workbook, m_activeSheet);
     PivotCache *cache = nullptr;
     for (auto &candidate : m_workbook.pivotCaches) if (candidate.id == id) cache = &candidate;
