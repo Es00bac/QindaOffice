@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+#include "drawing_order.h"
 #include "chart_ex.h"
 #include "xlsx_post.h"
 #include "xlsx_theme_internal.h"
@@ -329,7 +330,7 @@ bool applyPatchManifest(QByteArray *package, const PatchManifest &requested, QSt
         QString drawing;
         if (!ensureDrawingPart(&parts, sheet.sheetPart, &drawingPartCount, &drawing, error)) return false;
         sheet.chartSheetObjectId = drawingIds.take(sheet.sheetPart, parts.value(drawing),
-            sheet.chartSheetAnchor.sourceSheet, sheet.chartSheetAnchor.sourceObject);
+            sheet.chartSheetAnchor.sourceSheet, sheet.chartSheetAnchor.sourceObject, drawingZOrder(sheet.chartSheetAnchor, DrawingObject::Kind::Chart));
     }
     for (const PatchManifest::ChartPatch &patch : manifest.charts) {
         if (!patch.generate) {
@@ -387,7 +388,7 @@ bool applyPatchManifest(QByteArray *package, const PatchManifest &requested, QSt
 
         QByteArray &drawingXml = parts[drawingPart];
         const QByteArray frame = graphicFrameAnchorXml(chartRid, drawingIds.take(patch.sheetPart, drawingXml,
-            patch.spec.sourceSheet, patch.spec.sourceObject), patch.spec, patch.frame, extended);
+            patch.spec.sourceSheet, patch.spec.sourceObject, drawingZOrder(patch.spec, DrawingObject::Kind::Chart)), patch.spec, patch.frame, extended);
         if (!insertBeforeFirst(&drawingXml, {QStringLiteral("</xdr:wsDr>")}, frame)) {
             if (error != nullptr) {
                 *error = QStringLiteral("post-pass: malformed drawing %1").arg(drawingPart);

@@ -41,6 +41,7 @@ add_library(calc_engine STATIC
     src/hyperlink.h
     src/image_spec.cpp
     src/drawing_anchor.h src/drawing_objects.h src/drawing_geometry.h
+    src/drawing_order.h src/drawing_order.cpp
     src/shape_spec.h src/shape_spec.cpp
     src/shape_paint.h src/shape_paint.cpp
     src/drawing_anchor_json.h src/drawing_anchor_json.cpp

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "calc_picture_clipboard.h"
+#include "drawing_order.h"
 #include "calc_drawing_clipboard_history.h"
 #include "calc_shape_clipboard.h"
 #include "calc_clipboard.h"
@@ -178,6 +179,8 @@ QUuid pastePictureFromClipboard(SpreadsheetDocument *doc, Calc::CellAddr at, QSt
     }
     if (source != doc) image.id = QUuid::createUuid();
     image.sheet = doc->activeSheet();
+    if (source != doc || image.sheet != pending().image.sheet)
+        image.zOrder = Calc::nextDrawingZOrder(*book, image.sheet);
     const auto filtered = sheet.filteredOutRows();
     const QPointF origin(Calc::imageAxisPosition(sheet, at.col, false), Calc::imageAxisPosition(sheet, at.row, true, filtered));
     if (!Calc::setImageFrame(image, sheet, QRectF(origin, size), filtered)) return fail("The picture does not fit within the worksheet.");

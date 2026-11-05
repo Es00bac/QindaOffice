@@ -3,6 +3,7 @@
 #include "image_geometry.h"
 #include "image_paint.h"
 #include <QImage>
+#include <QScopeGuard>
 
 namespace QindaOffice::Apps::QindaCalc::PrintDetail {
 QImage monochromePicture(QImage image)
@@ -20,11 +21,12 @@ QImage monochromePicture(QImage image)
     return image;
 }
 
-void paintPagePictures(const Canvas &canvas, const PrintContext &ctx,
+void paintPagePictures(const Canvas &canvas, const PrintContext &ctx, qsizetype index,
                        const QList<Line> &rows, const QList<Line> &cols,
                        const QList<qreal> &ys, const QList<qreal> &xs,
                        qsizetype titleRows, qsizetype titleCols)
 {
+    if (index < 0 || index >= ctx.book->images.size()) return;
     if (ctx.setup->draft || rows.size() <= titleRows || cols.size() <= titleCols) return;
     const auto &sheet = ctx.book->sheetAt(ctx.sheet);
     const auto filtered = sheet.filteredOutRows();
@@ -35,17 +37,16 @@ void paintPagePictures(const Canvas &canvas, const PrintContext &ctx,
     const QPointF pageStart(CalcEng::imageAxisPosition(sheet, cols.at(titleCols).index, false, filtered),
                             CalcEng::imageAxisPosition(sheet, rows.at(titleRows).index, true, filtered));
     canvas.p->save();
+    const auto restore = qScopeGuard([&] { canvas.p->restore(); });
     canvas.p->setClipRect(canvas.rect(body), Qt::IntersectClip);
-    for (const auto &spec : ctx.book->images) {
-        if (spec.sheet != ctx.sheet || !spec.isValid() || spec.hidden || !spec.printable) continue;
-        QImage image = QImage::fromData(*spec.bytes);
-        if (image.isNull()) continue;
-        const QRectF frame = CalcEng::imageFrame(spec, sheet, image.size(), filtered);
-        const QRectF points(body.topLeft() + (frame.topLeft() - pageStart) * scale, frame.size() * scale);
-        if (!CalcEng::imagePaintBounds(spec, points).intersects(body)) continue;
-        if (ctx.setup->blackAndWhite) image = monochromePicture(std::move(image));
-        CalcEng::paintImage(*canvas.p, spec, canvas.rect(points), image);
-    }
-    canvas.p->restore();
+    const auto &spec = ctx.book->images.at(index);
+    if (spec.sheet != ctx.sheet || !spec.isValid() || spec.hidden || !spec.printable) return;
+    QImage image = QImage::fromData(*spec.bytes);
+    if (image.isNull()) return;
+    const QRectF frame = CalcEng::imageFrame(spec, sheet, image.size(), filtered);
+    const QRectF points(body.topLeft() + (frame.topLeft() - pageStart) * scale, frame.size() * scale);
+    if (!CalcEng::imagePaintBounds(spec, points).intersects(body)) return;
+    if (ctx.setup->blackAndWhite) image = monochromePicture(std::move(image));
+    CalcEng::paintImage(*canvas.p, spec, canvas.rect(points), image);
 }
 } // namespace QindaOffice::Apps::QindaCalc::PrintDetail

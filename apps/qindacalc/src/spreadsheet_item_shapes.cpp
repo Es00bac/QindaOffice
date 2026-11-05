@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "spreadsheet_item.h"
+#include "drawing_order.h"
 #include "spreadsheet_document.h"
 #include "drawing_geometry.h"
 #include "shape_paint.h"
@@ -75,29 +76,30 @@ QPointF SpreadsheetItem::shapeHandle(int handle) const
     return drawingTurn(frame, rotation).map(drawingHandle(frame, qBound(0, handle, 8)));
 }
 
-void SpreadsheetItem::paintShapes(QPainter &p)
+void SpreadsheetItem::paintShapes(QPainter &p, qsizetype index, bool overlay)
 {
     if (!m_document) return;
-    for (const auto &spec : m_document->workbook()->shapes) {
-        if (spec.sheet != sheetIndex() || !spec.isValid()) continue;
-        const QRectF frame = m_shapeDrag.id == spec.id ? m_shapeDrag.live : shapeGridRect(spec);
-        auto painted = spec;
-        if (m_shapeDrag.id == spec.id) painted.rotation = m_shapeDrag.rotation;
-        auto bounds = CalcEng::shapePaintBounds(painted, frame, &m_shapeTheme.get(m_document->workbook()->source), renderZoom() * 96.0 / 72);
-        if (spec.id == m_selectedShape) bounds.adjust(-32, -32, 32, 32);
-        if (!bounds.intersects(p.clipBoundingRect())) continue;
-        if (!spec.hidden) {
-            const auto &theme = m_shapeTheme.get(m_document->workbook()->source);
-            CalcEng::paintShape(p, painted, frame, &theme, renderZoom() * 96.0 / 72, spec.id != m_editingShape);
-        }
-        if (spec.id != m_selectedShape) continue;
-        p.save(); p.setWorldTransform(drawingTurn(frame, painted.rotation), true);
-        p.setBrush(Qt::NoBrush); p.setPen(QPen(m_cursorColor, 1.5)); p.drawRect(frame);
-        p.setBrush(Qt::white); p.setPen(QPen(m_cursorColor, 1));
-        for (int h = 0; h < 8; ++h) { const auto at = drawingHandle(frame, h); p.drawRect(QRectF(at - QPointF(3, 3), QSizeF(6, 6))); }
-        p.drawLine(drawingHandle(frame, 1), drawingHandle(frame, 8)); p.drawEllipse(drawingHandle(frame, 8), 4, 4);
-        p.restore();
+    const auto &objects = m_document->workbook()->shapes;
+    if (index < 0 || index >= objects.size()) return;
+    const auto &spec = objects.at(index);
+    if (spec.sheet != sheetIndex() || !spec.isValid()) return;
+    const QRectF frame = m_shapeDrag.id == spec.id ? m_shapeDrag.live : shapeGridRect(spec);
+    auto painted = spec;
+    if (m_shapeDrag.id == spec.id) painted.rotation = m_shapeDrag.rotation;
+    auto bounds = CalcEng::shapePaintBounds(painted, frame, &m_shapeTheme.get(m_document->workbook()->source), renderZoom() * 96.0 / 72);
+    if (spec.id == m_selectedShape) bounds.adjust(-32, -32, 32, 32);
+    if (!bounds.intersects(p.clipBoundingRect())) return;
+    if (!overlay && !spec.hidden) {
+        const auto &theme = m_shapeTheme.get(m_document->workbook()->source);
+        CalcEng::paintShape(p, painted, frame, &theme, renderZoom() * 96.0 / 72, spec.id != m_editingShape);
     }
+    if (!overlay || spec.id != m_selectedShape) return;
+    p.save(); p.setWorldTransform(drawingTurn(frame, painted.rotation), true);
+    p.setBrush(Qt::NoBrush); p.setPen(QPen(m_cursorColor, 1.5)); p.drawRect(frame);
+    p.setBrush(Qt::white); p.setPen(QPen(m_cursorColor, 1));
+    for (int h = 0; h < 8; ++h) { const auto at = drawingHandle(frame, h); p.drawRect(QRectF(at - QPointF(3, 3), QSizeF(6, 6))); }
+    p.drawLine(drawingHandle(frame, 1), drawingHandle(frame, 8)); p.drawEllipse(drawingHandle(frame, 8), 4, 4);
+    p.restore();
 }
 
 QUuid SpreadsheetItem::shapeHit(const QPointF &pos, int *handle) const
@@ -114,7 +116,10 @@ QUuid SpreadsheetItem::shapeHit(const QPointF &pos, int *handle) const
             if (std::abs(delta.x()) <= 8 && std::abs(delta.y()) <= 8) { *handle = h; return spec.id; }
         }
     }
-    for (auto it = shapes.crbegin(); it != shapes.crend(); ++it) {
+    const auto order = CalcEng::orderedDrawings(*m_document->workbook(), sheetIndex());
+    for (auto object = order.crbegin(); object != order.crend(); ++object) {
+        if (object->kind != CalcEng::DrawingObject::Kind::Shape) continue;
+        const auto *it = &shapes.at(object->index);
         if (it->sheet != sheetIndex() || it->hidden || !it->isValid()) continue;
         const auto frame = shapeGridRect(*it);
         if (Drawing::Doc(it->part).hasLock(u"noSelect")) continue;

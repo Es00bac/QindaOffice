@@ -213,6 +213,7 @@ qt_add_qml_module(qindacalc_app
         src/shape_preview_item.h src/shape_preview_item.cpp
         src/calc_drawing_theme.h src/calc_drawing_theme.cpp
         src/spreadsheet_item_shapes.cpp
+        src/spreadsheet_item_drawings.cpp
         src/calc_drawing_gesture.h src/calc_drawing_gesture.cpp
         src/calc_pictures.h src/calc_pictures.cpp
         src/calc_picture_clipboard.h src/calc_picture_clipboard.cpp

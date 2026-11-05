@@ -10,6 +10,7 @@
 #include "calc_undo.h"
 
 #include "workbook.h"
+#include "drawing_order.h"
 
 #include <QBuffer>
 #include <QFile>
@@ -27,7 +28,8 @@ void SpreadsheetDocument::addChart(const CalcEng::ChartSpec &spec)
         return;
     }
     const WorkbookSnapshot before = takeSnapshot(m_workbook, m_activeSheet);
-    m_workbook.charts.append(spec);
+    auto added = spec; added.zOrder = CalcEng::nextDrawingZOrder(m_workbook, added.sheet);
+    m_workbook.charts.append(added);
     pushUndo(before, tr("Insert chart"));
     setDirty(true);
     emit contentChanged();
@@ -75,6 +77,7 @@ bool SpreadsheetDocument::addImageFromFile(const QString &path, int row, int col
     spec.heightPx = probe.height();
 
     const WorkbookSnapshot before = takeSnapshot(m_workbook, m_activeSheet);
+    spec.zOrder = CalcEng::nextDrawingZOrder(m_workbook, spec.sheet);
     m_workbook.images.append(spec);
     pushUndo(before, tr("Insert image"));
     setDirty(true);

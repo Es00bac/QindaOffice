@@ -1926,6 +1926,11 @@ geometry, native-file, app, print and shared-consumer gates pass. Multi-selectio
 adjustment handles, advanced effects, WordArt/SmartArt and the other M109 tools
 remain open.
 
+D-156 gives native pictures, charts and shapes one stack for screen painting,
+mouse picking and PDFs, including Page Layout. New objects go on top; source
+identity and connector IDs remain independent of order. Recovery and native
+XLSX preserve the stack, including carried charts and unsigned picture IDs.
+
 ## Worksheet views and status statistics (M113, D-130)
 
 The View ribbon’s Worksheet Display group offers Gridlines, Headings, Formula Bar and Zero Values. The first,

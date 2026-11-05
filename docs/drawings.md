@@ -51,6 +51,17 @@ catalogue does not by itself implement interactive adjustment handles.
 
 ## Calc commands and interchange
 
+### Shared stack (D-156)
+
+Native pictures, charts and shapes use the same back-to-front inventory for
+screen painting, mouse picking and PDF/printing. Their selection handles remain
+above document surfaces. Explicit stacking order is independent of source
+identity, so reordering cannot retarget connector endpoints. Legacy objects
+fall back to source ordinal. New insertions and copies are placed on top;
+whole-sheet copies retain relative order. Recovery stores the explicit order;
+XLSX stores it as drawing child order. The combined Normal/Page Layout, native
+file and print regressions pass. Arrange/multi-selection remain open.
+
 Insert Shape and Text Box, Format Shape, Edit Shape Text and Delete Shape have
 persistent window-scoped action IDs. Selection uses UUIDs. Mouse handles move,
 resize and rotate; arrow keys nudge; Delete removes the object. Cell formatting

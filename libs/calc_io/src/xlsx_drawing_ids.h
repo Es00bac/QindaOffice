@@ -9,7 +9,7 @@ class DrawingIds {
 public:
     explicit DrawingIds(const PatchManifest &);
     quint32 take(const QString &sheetPart, const QByteArray &writtenDrawing,
-                 const QString &sourceSheet = {}, qint32 sourceObject = -1);
+                 const QString &sourceSheet = {}, qint32 sourceObject = -1, qint64 zOrder = -1);
     quint32 connection(const QString &sheetPart, const QString &sourceSheet, quint32 sourceId) const;
     void restoreOrder(QHash<QString, QByteArray> *parts, const PatchManifest &) const;
 private:
@@ -18,6 +18,7 @@ private:
         QHash<qint32, quint32> original;
         QString source;
         QHash<QPair<QString, quint32>, quint32> mapped;
+        QHash<quint32, qint64> writtenOrder;
         quint32 next = 1;
     };
     QHash<QString, SheetIds> m_sheets;

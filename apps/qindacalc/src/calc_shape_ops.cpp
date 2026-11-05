@@ -8,6 +8,7 @@
 #include "ooxml_namespaces.h"
 #include "ooxml_units.h"
 #include "ooxml_xml_text.h"
+#include "drawing_order.h"
 #include <cmath>
 namespace QindaOffice::Apps::QindaCalc {
 namespace {
@@ -53,6 +54,7 @@ QUuid SpreadsheetDocument::insertShape(const QString &geometry, bool textBox, in
     if (!CalcEng::setDrawingFrame(shape, sheet, frame, sheet.filteredOutRows(), true))
         return fail(tr("The shape must fit within the worksheet."));
     const auto before = takeSnapshot(m_workbook, m_activeSheet); const auto id = shape.id;
+    shape.zOrder = CalcEng::nextDrawingZOrder(m_workbook, shape.sheet);
     m_workbook.shapes.append(shape); pushUndo(before, textBox ? tr("Insert text box") : tr("Insert shape")); setDirty(true);
     if (error) error->clear();
     return id;

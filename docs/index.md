@@ -14,7 +14,7 @@ lists what exists today.
   failure feedback and QindaWrite page ranges, with isolated and hardware gates.
 - [Decisions](decisions.md) — ADR-lite log of durable cross-cutting choices.
 - [Native drawings](drawings.md) — shared DrawingML geometry/text, all preset
-  paths, native shape clipboard and Calc shape
+  paths, native shape clipboard, shared screen/print stacking and Calc shape
   authoring, placement, native interchange and remaining M109 work.
 - [Office parity program](plans/office-parity.md) — M60–M65/D-068: Microsoft
   Office and QuickBooks interchange, measured gaps per app, milestones; the

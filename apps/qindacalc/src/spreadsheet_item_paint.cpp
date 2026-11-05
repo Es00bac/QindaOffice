@@ -129,11 +129,7 @@ void SpreadsheetItem::paintGrid(QPainter &p)
                 p.fillPath(outside, QColor(128, 128, 128, 35)); // nonprinting page-area overlay
             }
             paintPivotPlaceholders(p); // an empty PivotTable (M74)
-            if (!rowPane.repeated && !colPane.repeated) {
-            paintImages(p);
-            paintCharts(p); // M105 (D-122)
-            paintShapes(p);
-            }
+            if (!rowPane.repeated && !colPane.repeated) paintDrawings(p);
             paintPageBreaks(p);     // Page Break Preview (M78)
             paintInvalidCircles(p); // Circle Invalid Data (M78)
             paintAuditOverlay(p, paneBands(rowPane, true), paneBands(colPane, false)); // indicators and arrows (M104)

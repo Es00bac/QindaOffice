@@ -62,7 +62,7 @@ QString readPictureAnchor(const Ooxml::XmlElement &anchor, const Sheet &sheet, I
     return rid;
 }
 
-QByteArray pictureAnchorXml(const QString &rid, int shapeId, const ImageSpec &image, const QRectF &frame)
+QByteArray pictureAnchorXml(const QString &rid, quint32 shapeId, const ImageSpec &image, const QRectF &frame)
 {
     QByteArray xml;
     QXmlStreamWriter w(&xml);

@@ -12,6 +12,9 @@ struct DrawingAnchor {
     // Runtime identity follows snapshots and sheet moves; a duplicate gets
     // a new id. UI selection must never silently retarget after deletion.
     QUuid id = QUuid::createUuid();
+    // Explicit sheet stacking order, independent of retained-object identity.
+    // -1 means original source ordinal (or legacy insertion-order fallback).
+    qint64 zOrder = -1;
     qint32 sheet = 0;
     int anchorRow = 0;
     int anchorCol = 0;

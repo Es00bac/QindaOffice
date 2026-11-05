@@ -11,6 +11,7 @@
 #include "calc_drawing_theme.h"
 
 #include "calc_print_internal.h"
+#include "drawing_order.h"
 #include "spreadsheet_document.h"
 
 #include "header_footer.h"
@@ -235,9 +236,16 @@ void paintPage(const Canvas &canvas, const PrintContext &ctx, const PrintLayout 
     };
     paintPageCells(canvas, ctx, segments(rows, ys, titleRowCount, page.titleRows, true, area),
                    segments(cols, xs, titleColCount, page.titleCols, false, area));
-    paintPagePictures(canvas, ctx, rows, cols, ys, xs, titleRowCount, titleColCount);
-    paintPageCharts(canvas, ctx, page, rows, cols, ys, xs, titleRowCount, titleColCount);
-    paintPageShapes(canvas, ctx, rows, cols, ys, xs, titleRowCount, titleColCount);
+    for (const auto &object : CalcEng::orderedDrawings(*ctx.book, ctx.sheet)) {
+        switch (object.kind) {
+        case CalcEng::DrawingObject::Kind::Picture:
+            paintPagePictures(canvas, ctx, object.index, rows, cols, ys, xs, titleRowCount, titleColCount); break;
+        case CalcEng::DrawingObject::Kind::Chart:
+            paintPageCharts(canvas, ctx, object.index, page, rows, cols, ys, xs, titleRowCount, titleColCount); break;
+        case CalcEng::DrawingObject::Kind::Shape:
+            paintPageShapes(canvas, ctx, object.index, rows, cols, ys, xs, titleRowCount, titleColCount); break;
+        }
+    }
     if (setup.cellComments == 2) paintDisplayedNotes(canvas, ctx, rows, cols, xs, ys, assets);
     p.restore();
 }

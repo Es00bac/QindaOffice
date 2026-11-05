@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "calc_shape_clipboard.h"
+#include "drawing_order.h"
 #include "calc_drawing_clipboard_history.h"
 #include "calc_drawing_theme.h"
 #include "calc_undo.h"
@@ -124,6 +125,8 @@ QUuid pasteShapeFromClipboard(SpreadsheetDocument *document, Calc::CellAddr at, 
         shape = *imported; size = {shape.widthPx, shape.heightPx};
     }
     shape.sheet = document->activeSheet();
+    if (source != document || shape.sheet != pending().shape.sheet)
+        shape.zOrder = Calc::nextDrawingZOrder(*book, shape.sheet);
     const auto filtered = sheet.filteredOutRows();
     const QPointF origin(Calc::imageAxisPosition(sheet, at.col, false), Calc::imageAxisPosition(sheet, at.row, true, filtered));
     if (!Calc::setDrawingFrame(shape, sheet, QRectF(origin, size), filtered, true)) return fail("The shape does not fit within the worksheet.");

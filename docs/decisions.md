@@ -5,6 +5,30 @@ Durable cross-cutting choices, newest first. Each entry: context, decision,
 consequences. For desktop-level architecture see
 `container-wm/docs/wiki/adr/`.
 
+## D-156: Use one native drawing stack for painting, picking and interchange
+
+**Date:** 2026-11-05 · **Status:** shared-stack component verified; M109 remains in progress.
+
+Separate picture, chart and shape paint loops produced a fixed type order that
+could contradict both the imported drawing and mouse selection. `DrawingAnchor`
+now separates explicit `zOrder` from source-object identity. Legacy anchors use
+their original source ordinal; newly inserted/pasted objects receive an order
+above existing objects. Copies of a sheet retain the objects' relative order.
+Legacy objects without provenance use stable type ranks, so adding a picture
+cannot move an old chart's fallback rank. The writer uses the same ranking.
+Snapshots/recovery preserve that value, and XLSX represents it through native
+drawing child order rather than a private file-format extension.
+
+One borrowed object inventory orders native pictures, charts and shapes for
+screen painting, mouse picking and printing. Selection handles paint above the
+document surfaces. Paged editing excludes repeated-title panes, as printing
+does. The native ID allocator retains identity/connector mappings independently
+of output order, including carried charts and primary chart-sheet frames.
+Picture IDs now retain the full unsigned DrawingML range as chart/shape IDs do.
+
+This component does not yet provide multi-selection/Arrange/grouping controls.
+Selector objects join this boundary when the verified M112 model is integrated.
+
 ## D-155: Transfer native shapes with owned assets and independent Undo
 
 **Date:** 2026-11-05 · **Status:** native transfer component implemented and verified; M109 remains in progress.

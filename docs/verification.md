@@ -8460,6 +8460,27 @@ undo/redo updates the visible checkbox. Reviewed the 1280/520 label panes,
 box formatting, the six-layout visible/hidden contact sheet and corrected
 multiline treemap banner/full-circle sunburst output.
 
+## Shared mixed drawing stack (D-156)
+
+- `tst_calc_drawing_order`: mixed source ordinals, hidden-object inventory,
+  sheet isolation, new-object ordering, recovery and independent provenance.
+- `tst_calc_io_shapes`: reordered shapes/pictures/new chart, then a carried
+  chart reordered on the second schema-validated save; connector endpoints
+  retain IDs. A boundary fixture preserves picture ID 4294967294.
+- `tst_calc_drawing_order_ui`: intersecting picture/chart/shape surfaces use the
+  same screen pixel, click and PDF order at 1280/520 in Normal and Page Layout.
+- Existing chart-source/anchor/primary-sheet, native drawing, view/template,
+  Quick Analysis, window fixture and menu suites gate the combined source.
+
+All 22 combined engine/IO/window suites passed with native schemas enabled.
+The full chart UI gate completed in 457.16 seconds; a sampled stack showed Qt
+QML garbage collection rather than a blocked worker. The legacy-rank follow-up
+passed four engine/IO suites, the final affected stack/clipboard UI pair, and
+the added schema regression for unspecified legacy type order. Reviewed all
+four Normal/Page Layout 1280/520 stack captures and the green/red PDF pages;
+screen picking and printed surfaces agree. Base-window fixtures and panel
+export passed. Build commands retained configured -j24 -l24 equivalents.
+
 ## Preset geometry and shape transfer (D-154/D-155)
 
 - `tst_ooxml_geometry`: all 187 presets at three aspect ratios; independent

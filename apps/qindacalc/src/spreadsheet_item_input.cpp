@@ -187,19 +187,7 @@ void SpreadsheetItem::mousePressEvent(QMouseEvent *event)
     }
     m_activeRowPane = paneIndexAt(gridPos.y(), true);
     m_activeColPane = paneIndexAt(gridPos.x(), false);
-    // M105 (D-122): a chart on the sheet takes the click before the cells
-    // under it; a click anywhere else lets go of the chart.
-    if (!m_readOnly && shapePress(gridPos, event->button())) {
-        if (event->button() == Qt::RightButton) emit contextMenuRequested(pos.x(), pos.y());
-        return;
-    }
-    if (!m_readOnly && chartPress(gridPos, event->button())) {
-        if (event->button() == Qt::RightButton) {
-            emit contextMenuRequested(pos.x(), pos.y());
-        }
-        return;
-    }
-    if (!m_readOnly && picturePress(gridPos, event->button())) {
+    if (!m_readOnly && drawingPress(gridPos, event->button())) {
         if (event->button() == Qt::RightButton) emit contextMenuRequested(pos.x(), pos.y());
         return;
     }

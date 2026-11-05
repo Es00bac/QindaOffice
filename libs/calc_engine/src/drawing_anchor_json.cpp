@@ -17,7 +17,7 @@ QJsonObject drawingAnchorToJson(const DrawingAnchor &anchor)
         {QStringLiteral("rotation"), anchor.rotation}, {QStringLiteral("flipH"), anchor.flipH}, {QStringLiteral("flipV"), anchor.flipV},
         {QStringLiteral("lockAspect"), anchor.lockAspect}, {QStringLiteral("locked"), anchor.locked},
         {QStringLiteral("printable"), anchor.printable}, {QStringLiteral("hidden"), anchor.hidden},
-        {QStringLiteral("id"), anchor.id.toString()}, {QStringLiteral("placement"), int(anchor.placement)},
+        {QStringLiteral("id"), anchor.id.toString()}, {QStringLiteral("zOrder"), anchor.zOrder}, {QStringLiteral("placement"), int(anchor.placement)},
         {QStringLiteral("sourceFrame"), QJsonArray{anchor.sourceFrame.x(), anchor.sourceFrame.y(), anchor.sourceFrame.width(), anchor.sourceFrame.height()}}
     };
 }
@@ -49,6 +49,7 @@ DrawingAnchor drawingAnchorFromJson(const QJsonObject &object, const DrawingAnch
     anchor.printable = object.value(QStringLiteral("printable")).toBool(defaults.printable);
     anchor.hidden = object.value(QStringLiteral("hidden")).toBool(defaults.hidden);
     const QUuid id(object.value(QStringLiteral("id")).toString()); if (!id.isNull()) anchor.id = id;
+    anchor.zOrder = qMax(qint64(-1), object.value(QStringLiteral("zOrder")).toInteger(defaults.zOrder));
     const int placement = object.value(QStringLiteral("placement")).toInt(int(defaults.placement));
     if (placement >= 0 && placement <= 2) anchor.placement = DrawingAnchor::Placement(placement);
     const auto frame = object.value(QStringLiteral("sourceFrame")).toArray();

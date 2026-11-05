@@ -55,7 +55,7 @@ DrawingIds::DrawingIds(const PatchManifest &manifest)
     }
 }
 quint32 DrawingIds::take(const QString &sheetPart, const QByteArray &written,
-                        const QString &sourceSheet, qint32 sourceObject)
+                        const QString &sourceSheet, qint32 sourceObject, qint64 zOrder)
 {
     auto &ids = m_sheets[sheetPart];
     if (const auto tree = Ooxml::parseXml(written)) scan(*tree, ids.assigned);
@@ -66,6 +66,7 @@ quint32 DrawingIds::take(const QString &sheetPart, const QByteArray &written,
         id = ids.next++;
     }
     ids.assigned.insert(id);
+    if (zOrder >= 0 || sourceObject >= 0) ids.writtenOrder.insert(id, zOrder >= 0 ? zOrder : sourceObject);
     // The first model instance owns source connections; a later duplicate
     // must not steal endpoints from its original.
     if (old && !ids.mapped.contains({sourceSheet, old})) ids.mapped.insert({sourceSheet, old}, id);
@@ -77,18 +78,22 @@ void DrawingIds::restoreOrder(QHash<QString, QByteArray> *parts, const PatchMani
 {
     const QString xdr = QStringLiteral("http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing");
     for (const auto &sheet : manifest.sheets) {
-        if (sheet.chartSheet) continue;
         const auto rels = Ooxml::parseXml(parts->value(Ooxml::relationshipsPartFor(sheet.sheetPart)));
         if (!rels) continue;
-        const auto ids = m_sheets.value(sheet.sheetPart); QHash<quint32, qint32> order;
+        const auto ids = m_sheets.value(sheet.sheetPart); QHash<quint32, qint64> order;
         for (auto i = ids.original.cbegin(); i != ids.original.cend(); ++i) order.insert(i.value(), i.key());
+        for (auto i = sheet.chartCarries.cbegin(); i != sheet.chartCarries.cend(); ++i)
+            if (i->anchor.zOrder >= 0 && ids.original.contains(i.key())) order.insert(ids.original.value(i.key()), i->anchor.zOrder);
+        if (sheet.chartSheet && sheet.chartSheetAnchor.zOrder >= 0 && ids.original.contains(sheet.chartSheetAnchor.sourceObject))
+            order.insert(ids.original.value(sheet.chartSheetAnchor.sourceObject), sheet.chartSheetAnchor.zOrder);
+        for (auto i = ids.writtenOrder.cbegin(); i != ids.writtenOrder.cend(); ++i) order.insert(i.key(), i.value());
         for (const auto *rel : rels->elements()) {
             if (!rel->attr(u"Type").endsWith(u"/drawing")) continue;
             const auto part = Ooxml::Package::resolveTarget(sheet.sheetPart, rel->attr(u"Target"));
             auto tree = Ooxml::parseXml(parts->value(part)); if (!tree) continue;
             const auto position = [&](const Ooxml::XmlChild &child) {
                 const auto *nv = child.element ? child.element->descendant(xdr, u"cNvPr") : nullptr;
-                return nv ? order.value(nv->attr(u"id").toUInt(), std::numeric_limits<qint32>::max()) : std::numeric_limits<qint32>::max();
+                return nv ? order.value(nv->attr(u"id").toUInt(), std::numeric_limits<qint64>::max()) : std::numeric_limits<qint64>::max();
             };
             std::stable_sort(tree->children.begin(), tree->children.end(), [&](const auto &a, const auto &b) { return position(a) < position(b); });
             parts->insert(part, Ooxml::serializeDocument(*tree));

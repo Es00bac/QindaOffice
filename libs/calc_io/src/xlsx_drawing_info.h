@@ -11,6 +11,6 @@ void applyDrawingInfo(Ooxml::XmlElement &nonVisual, const DrawingInfo &info);
 // First cNvPr of an object/anchor, never a nested group's member. Caller
 // owns a mutable clone; returns false without changes when cNvPr is absent.
 bool applyObjectDrawingInfo(Ooxml::XmlElement &object, const DrawingInfo &info);
-void writeDrawingInfo(QXmlStreamWriter &writer, int id, const QString &fallbackName, const DrawingInfo &info);
-[[nodiscard]] QByteArray drawingInfoXml(int id, const QString &fallbackName, const DrawingInfo &info);
+void writeDrawingInfo(QXmlStreamWriter &writer, quint32 id, const QString &fallbackName, const DrawingInfo &info);
+[[nodiscard]] QByteArray drawingInfoXml(quint32 id, const QString &fallbackName, const DrawingInfo &info);
 } // namespace QindaOffice::Calc::IO

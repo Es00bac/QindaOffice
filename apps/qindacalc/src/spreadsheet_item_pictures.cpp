@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "spreadsheet_item.h"
+#include "drawing_order.h"
 #include "spreadsheet_document.h"
 #include "image_geometry.h"
 #include "image_paint.h"
@@ -80,31 +81,32 @@ QPointF SpreadsheetItem::pictureHandle(int handle) const
     return drawingTurn(frame, rotation).map(drawingHandle(frame, qBound(0, handle, 8)));
 }
 
-void SpreadsheetItem::paintImages(QPainter &p)
+void SpreadsheetItem::paintImages(QPainter &p, qsizetype index, bool overlay)
 {
     if (!m_document) return;
-    for (const auto &spec : m_document->workbook()->images) {
-        if (spec.sheet != sheetIndex() || !spec.isValid()) continue;
-        const QRectF frame = m_pictureDrag.id == spec.id ? m_pictureDrag.live : pictureGridRect(spec);
-        auto painted = spec;
-        if (m_pictureDrag.id == spec.id) painted.rotation = m_pictureDrag.rotation;
-        auto bounds = CalcEng::imagePaintBounds(painted, frame);
-        if (spec.id == m_selectedPicture) bounds.adjust(-32, -32, 32, 32);
-        if (!bounds.intersects(p.clipBoundingRect())) continue;
-        if (!spec.hidden) {
-            const auto key = quintptr(spec.bytes.data());
-            auto cached = m_imageCache.constFind(key);
-            if (cached == m_imageCache.cend()) cached = m_imageCache.insert(key, {spec.bytes, QImage::fromData(*spec.bytes)});
-            CalcEng::paintImage(p, painted, frame, cached->image);
-        }
-        if (spec.id != m_selectedPicture) continue;
-        p.save(); p.setWorldTransform(drawingTurn(frame, painted.rotation), true);
-        p.setBrush(Qt::NoBrush); p.setPen(QPen(m_cursorColor, 1.5)); p.drawRect(frame);
-        p.setBrush(Qt::white); p.setPen(QPen(m_cursorColor, 1));
-        for (int h = 0; h < 8; ++h) { const auto at = drawingHandle(frame, h); p.drawRect(QRectF(at - QPointF(3, 3), QSizeF(6, 6))); }
-        p.drawLine(drawingHandle(frame, 1), drawingHandle(frame, 8)); p.drawEllipse(drawingHandle(frame, 8), 4, 4);
-        p.restore();
+    const auto &objects = m_document->workbook()->images;
+    if (index < 0 || index >= objects.size()) return;
+    const auto &spec = objects.at(index);
+    if (spec.sheet != sheetIndex() || !spec.isValid()) return;
+    const QRectF frame = m_pictureDrag.id == spec.id ? m_pictureDrag.live : pictureGridRect(spec);
+    auto painted = spec;
+    if (m_pictureDrag.id == spec.id) painted.rotation = m_pictureDrag.rotation;
+    auto bounds = CalcEng::imagePaintBounds(painted, frame);
+    if (spec.id == m_selectedPicture) bounds.adjust(-32, -32, 32, 32);
+    if (!bounds.intersects(p.clipBoundingRect())) return;
+    if (!overlay && !spec.hidden) {
+        const auto key = quintptr(spec.bytes.data());
+        auto cached = m_imageCache.constFind(key);
+        if (cached == m_imageCache.cend()) cached = m_imageCache.insert(key, {spec.bytes, QImage::fromData(*spec.bytes)});
+        CalcEng::paintImage(p, painted, frame, cached->image);
     }
+    if (!overlay || spec.id != m_selectedPicture) return;
+    p.save(); p.setWorldTransform(drawingTurn(frame, painted.rotation), true);
+    p.setBrush(Qt::NoBrush); p.setPen(QPen(m_cursorColor, 1.5)); p.drawRect(frame);
+    p.setBrush(Qt::white); p.setPen(QPen(m_cursorColor, 1));
+    for (int h = 0; h < 8; ++h) { const auto at = drawingHandle(frame, h); p.drawRect(QRectF(at - QPointF(3, 3), QSizeF(6, 6))); }
+    p.drawLine(drawingHandle(frame, 1), drawingHandle(frame, 8)); p.drawEllipse(drawingHandle(frame, 8), 4, 4);
+    p.restore();
 }
 
 QUuid SpreadsheetItem::pictureHit(const QPointF &pos, int *handle) const
@@ -121,7 +123,10 @@ QUuid SpreadsheetItem::pictureHit(const QPointF &pos, int *handle) const
             if (std::abs(delta.x()) <= 8 && std::abs(delta.y()) <= 8) { *handle = h; return spec.id; }
         }
     }
-    for (auto it = images.crbegin(); it != images.crend(); ++it) {
+    const auto order = CalcEng::orderedDrawings(*m_document->workbook(), sheetIndex());
+    for (auto object = order.crbegin(); object != order.crend(); ++object) {
+        if (object->kind != CalcEng::DrawingObject::Kind::Picture) continue;
+        const auto *it = &images.at(object->index);
         if (it->sheet != sheetIndex() || it->hidden || !it->isValid()) continue;
         const auto frame = pictureGridRect(*it);
         if (frame.contains(drawingTurn(frame, it->rotation).inverted().map(pos))) return it->id;

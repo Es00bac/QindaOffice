@@ -12,6 +12,7 @@
 // the host through chartGeometryRequested on release.
 
 #include "spreadsheet_item.h"
+#include "drawing_order.h"
 
 #include "spreadsheet_document.h"
 
@@ -143,7 +144,7 @@ QPointF SpreadsheetItem::chartHandle(int handle) const
     return m_selectedChart < 0 ? QPointF() : handlePoint(chartItemRect(m_selectedChart), qBound(0, handle, 7));
 }
 
-void SpreadsheetItem::paintCharts(QPainter &p)
+void SpreadsheetItem::paintCharts(QPainter &p, qsizetype index, bool overlay)
 {
     if (m_document == nullptr) {
         return;
@@ -154,15 +155,17 @@ void SpreadsheetItem::paintCharts(QPainter &p)
         return; // a chart sheet shows its chart in the grid's place (CalcGrid.qml)
     }
     const QRectF visible = p.clipBoundingRect();
-    for (int i = 0; i < book->charts.size(); ++i) {
-        const ChartSpec &spec = book->charts.at(i);
-        if (spec.sheet != active || spec.hidden) {
-            continue;
-        }
-        const QRectF rect = m_chartDrag.index == i ? m_chartDrag.live : chartGridRect(spec);
-        if (!rect.intersects(visible)) {
-            continue;
-        }
+    if (index < 0 || index >= book->charts.size()) return;
+    const int i = int(index);
+    const ChartSpec &spec = book->charts.at(i);
+    if (spec.sheet != active || (!overlay && spec.hidden)) {
+        return;
+    }
+    const QRectF rect = m_chartDrag.index == i ? m_chartDrag.live : chartGridRect(spec);
+    if (!rect.intersects(visible)) {
+        return;
+    }
+    if (!overlay) {
         auto it = m_chartModels.find(i);
         if (it == m_chartModels.end()) {
             it = m_chartModels.insert(i, chartModel(spec, *book));
@@ -175,19 +178,19 @@ void SpreadsheetItem::paintCharts(QPainter &p)
         p.setClipRect(rect.intersected(visible));
         Chart::paint(&p, rect, it.value(), options);
         p.restore();
-        if (i == m_selectedChart) {
-            p.save();
-            p.setBrush(Qt::NoBrush);
-            p.setPen(QPen(m_cursorColor, 1.5));
-            p.drawRect(rect);
-            p.setPen(QPen(m_cursorColor, 1));
-            p.setBrush(Qt::white);
-            for (int h = 0; h < 8; ++h) {
-                const QPointF at = handlePoint(rect, h);
-                p.drawRect(QRectF(at.x() - kHandle / 2, at.y() - kHandle / 2, kHandle, kHandle));
-            }
-            p.restore();
+    }
+    if (overlay && i == m_selectedChart) {
+        p.save();
+        p.setBrush(Qt::NoBrush);
+        p.setPen(QPen(m_cursorColor, 1.5));
+        p.drawRect(rect);
+        p.setPen(QPen(m_cursorColor, 1));
+        p.setBrush(Qt::white);
+        for (int h = 0; h < 8; ++h) {
+            const QPointF at = handlePoint(rect, h);
+            p.drawRect(QRectF(at.x() - kHandle / 2, at.y() - kHandle / 2, kHandle, kHandle));
         }
+        p.restore();
     }
 }
 
@@ -213,7 +216,10 @@ int SpreadsheetItem::chartHit(const QPointF &gridPos, int *handle) const
             }
         }
     }
-    for (int i = int(book->charts.size()) - 1; i >= 0; --i) {
+    const auto order = orderedDrawings(*book, active);
+    for (auto object = order.crbegin(); object != order.crend(); ++object) {
+        if (object->kind != DrawingObject::Kind::Chart) continue;
+        const int i = int(object->index);
         if (book->charts.at(i).sheet == active && !book->charts.at(i).hidden && chartGridRect(book->charts.at(i)).contains(gridPos)) {
             return i;
         }

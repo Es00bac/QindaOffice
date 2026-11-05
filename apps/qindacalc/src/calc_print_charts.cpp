@@ -10,6 +10,7 @@
 #include "number_format.h"
 
 #include <QImage>
+#include <QScopeGuard>
 
 namespace QindaOffice::Apps::QindaCalc::PrintDetail {
 
@@ -43,11 +44,12 @@ void paintPrintChart(const Canvas &canvas, const PrintContext &ctx, const CalcEn
     }
 }
 
-void paintPageCharts(const Canvas &canvas, const PrintContext &ctx, const CalcEng::PrintPage &page,
+void paintPageCharts(const Canvas &canvas, const PrintContext &ctx, qsizetype index, const CalcEng::PrintPage &page,
                      const QList<Line> &rows, const QList<Line> &cols,
                      const QList<qreal> &ys, const QList<qreal> &xs,
                      qsizetype titleRows, qsizetype titleCols)
 {
+    if (index < 0 || index >= ctx.book->charts.size()) return;
     if (ctx.setup->draft || rows.size() <= titleRows || cols.size() <= titleCols) {
         return;
     }
@@ -61,16 +63,15 @@ void paintPageCharts(const Canvas &canvas, const PrintContext &ctx, const CalcEn
                       ys.last() + rows.last().sizePt - ys.at(titleRows));
     Q_UNUSED(page);
     canvas.p->save();
+    const auto restore = qScopeGuard([&] { canvas.p->restore(); });
     canvas.p->setClipRect(canvas.rect(body), Qt::IntersectClip);
-    for (const auto &chart : ctx.book->charts) {
-        if (chart.sheet != ctx.sheet || chart.hidden || !chart.printable) continue;
-        const QRectF pixels = CalcEng::drawingFrame(chart, sheet, {}, filtered);
-        const QRectF frame(body.topLeft() + (pixels.topLeft() - pageStart) * scale, pixels.size() * scale);
-        if (frame.intersects(body)) {
-            paintPrintChart(canvas, ctx, chart, frame);
-        }
+    const auto &chart = ctx.book->charts.at(index);
+    if (chart.sheet != ctx.sheet || chart.hidden || !chart.printable) return;
+    const QRectF pixels = CalcEng::drawingFrame(chart, sheet, {}, filtered);
+    const QRectF frame(body.topLeft() + (pixels.topLeft() - pageStart) * scale, pixels.size() * scale);
+    if (frame.intersects(body)) {
+        paintPrintChart(canvas, ctx, chart, frame);
     }
-    canvas.p->restore();
 }
 
 } // namespace QindaOffice::Apps::QindaCalc::PrintDetail

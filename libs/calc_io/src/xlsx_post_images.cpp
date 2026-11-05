@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+#include "drawing_order.h"
 #include "xlsx_post_images.h"
 #include "xlsx_drawing_ids.h"
 
@@ -152,7 +153,7 @@ bool applyImagePatches(QHash<QString, QByteArray> *parts,
 
         QByteArray &drawingXml = (*parts)[drawingPart];
         const QByteArray anchor =
-            pictureAnchorXml(rid, int(ids.take(patch.sheetPart, drawingXml, patch.spec.sourceSheet, patch.spec.sourceObject)), patch.spec, patch.frame);
+            pictureAnchorXml(rid, ids.take(patch.sheetPart, drawingXml, patch.spec.sourceSheet, patch.spec.sourceObject, drawingZOrder(patch.spec, DrawingObject::Kind::Picture)), patch.spec, patch.frame);
         if (!insertBeforeFirst(&drawingXml, {QStringLiteral("</xdr:wsDr>")}, anchor)) {
             if (error != nullptr) {
                 *error = QStringLiteral("post-pass: malformed drawing %1").arg(drawingPart);

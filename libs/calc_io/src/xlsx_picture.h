@@ -8,7 +8,7 @@ namespace QindaOffice::Calc::IO {
 // Only a direct picture of a supported top-level anchor is modelled. Groups,
 // AlternateContent and linked-only pictures remain owned by the carry path.
 QString readPictureAnchor(const Ooxml::XmlElement &anchor, const Sheet &sheet, ImageSpec *image);
-QByteArray pictureAnchorXml(const QString &rid, int shapeId, const ImageSpec &image, const QRectF &frame);
+QByteArray pictureAnchorXml(const QString &rid, quint32 shapeId, const ImageSpec &image, const QRectF &frame);
 // Keep the source picture's unknown styling, effects and relationship-bearing
 // extensions, overlaying only the fields this model owns. Both trees are private.
 void mergePictureProperties(Ooxml::XmlElement &source, const Ooxml::XmlElement &written, bool geometryChanged);

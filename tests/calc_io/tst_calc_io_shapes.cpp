@@ -2,6 +2,9 @@
 #include "xlsx_bridge.h"
 #include "drawing_doc.h"
 #include "drawing_geometry.h"
+#include "drawing_order.h"
+#include "chart_data.h"
+#include "xlsx_picture.h"
 #include "structure.h"
 #include "structure_cells.h"
 #include "calc_io_schema.h"
@@ -21,6 +24,61 @@ using namespace QindaOffice::Test::ShapeFixture;
 class CalcIoShapesTest : public QObject {
     Q_OBJECT
 private slots:
+    void legacyObjectsUseTheSameTypeOrderOnSave()
+    {
+        Workbook book; book.addSheet(QStringLiteral("Sheet"));
+        book.setCellInput(0, {0, 0}, QStringLiteral("1")); book.setCellInput(0, {1, 0}, QStringLiteral("2"));
+        ImageSpec image; image.bytes = QSharedPointer<const QByteArray>::create(PictureFixture::picture());
+        image.widthPx = 100; image.heightPx = 50; book.images.append(image);
+        auto chart = makeChart(book, QStringLiteral("column.clustered"), 0, {{0, 0}, {1, 0}}, {}, {}, 0, 0);
+        book.charts.append(chart);
+        ShapeSpec shape; shape.part = Drawing::Doc::create(QStringLiteral("rect")).part();
+        shape.widthPx = 100; shape.heightPx = 50; book.shapes.append(shape);
+        QTemporaryDir dir; const auto path = dir.filePath(QStringLiteral("legacy-order.xlsx")); QString error;
+        QVERIFY2(IO::writeXlsxFile(book, path, &error), qPrintable(error)); QQO_VERIFY_XLSX_SCHEMA(path);
+        const auto package = Ooxml::Package::load(path); QVERIFY(package);
+        const auto drawing = package->xml(QStringLiteral("xl/drawings/drawing1.xml")); QVERIFY(drawing);
+        const auto objects = drawing->elements(); QCOMPARE(objects.size(), 3);
+        QVERIFY(objects[0]->child(xdr, u"pic")); QVERIFY(objects[1]->child(xdr, u"graphicFrame")); QVERIFY(objects[2]->child(xdr, u"sp"));
+    }
+    void pictureIdsKeepTheUnsignedDrawingMlRange()
+    {
+        ImageSpec image; image.widthPx = 100; image.heightPx = 50;
+        const auto anchor = Ooxml::parseXml(IO::pictureAnchorXml(QStringLiteral("rId1"), 4294967294u, image, QRectF(0, 0, 100, 50)));
+        QVERIFY(anchor); QCOMPARE(anchor->descendant(xdr, u"cNvPr")->attr(u"id"), QStringLiteral("4294967294"));
+        Ooxml::XmlElement root(xdr, QStringLiteral("wsDr")); root.appendElement(anchor);
+        if (schemaValidationAvailable()) {
+            const auto errors = validateXmlPart(Ooxml::serializeDocument(root), QStringLiteral("dml-spreadsheetDrawing.xsd"));
+            QVERIFY2(errors.isEmpty(), qPrintable(errors));
+        }
+    }
+    void mixedStackingSurvivesNewAndCarriedChartSaves()
+    {
+        QTemporaryDir dir; Workbook book; QString error;
+        QVERIFY2(IO::readXlsxFile(saveInput(dir), &book, &error), qPrintable(error));
+        book.shapes[0].zOrder = 30; book.shapes[1].zOrder = 10; book.images[0].zOrder = 20;
+        book.setCellInput(0, {0, 0}, QStringLiteral("1")); book.setCellInput(0, {1, 0}, QStringLiteral("2"));
+        auto chart = makeChart(book, QStringLiteral("column.clustered"), 0, {{0, 0}, {1, 0}}, {}, QStringLiteral("Stack chart"), 2, 2);
+        chart.zOrder = 15; book.charts.append(chart);
+        ShapeSpec added; added.part = Drawing::Doc::create(QStringLiteral("ellipse")).part(); added.widthPx = 80; added.heightPx = 40;
+        added.zOrder = nextDrawingZOrder(book, 0); book.shapes.append(added);
+        const auto path = dir.filePath(QStringLiteral("stacked.xlsx"));
+        for (int pass = 0; pass < 2; ++pass) {
+            QVERIFY2(IO::writeXlsxFile(book, path, &error), qPrintable(error)); QQO_VERIFY_XLSX_SCHEMA(path);
+            const auto package = Ooxml::Package::load(path); QVERIFY(package);
+            const auto tree = package->xml(QStringLiteral("xl/drawings/drawing1.xml")); QVERIFY(tree);
+            const auto objects = tree->elements(); QCOMPARE(objects.size(), 5);
+            QCOMPARE(objects.first()->descendant(xdr, u"cNvPr")->attr(u"id"), QStringLiteral("43"));
+            QVERIFY(objects[pass == 0 ? 1 : 4]->child(xdr, u"graphicFrame"));
+            QCOMPARE(connection(*tree, u"stCxn")->attr(u"id"), QStringLiteral("42"));
+            QCOMPARE(connection(*tree, u"endCxn")->attr(u"id"), QStringLiteral("1"));
+            Workbook back; QVERIFY2(IO::readXlsxFile(path, &back, &error), qPrintable(error));
+            const auto ordered = orderedDrawings(back, 0); QCOMPARE(ordered.size(), 5);
+            QCOMPARE(ordered[pass == 0 ? 1 : 4].kind, DrawingObject::Kind::Chart);
+            book = std::move(back);
+            book.charts.first().zOrder = nextDrawingZOrder(book, 0);
+        }
+    }
     void importedRichShapeAndConnectionsSurvive()
     {
         QTemporaryDir dir; auto path = saveInput(dir); QVERIFY(!path.isEmpty()); QQO_VERIFY_XLSX_SCHEMA(path);

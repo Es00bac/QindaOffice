@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+#include "drawing_order.h"
 #include "xlsx_shapes.h"
 #include "xlsx_object_anchor.h"
 #include "xlsx_drawing_ids.h"
@@ -58,7 +59,7 @@ bool applyShapePatches(QHash<QString, QByteArray> *parts, const QList<PatchManif
 {
     QList<quint32> allocated;
     for (const auto &patch : shapes)
-        allocated.append(ids.take(patch.sheetPart, {}, patch.spec.sourceSheet, patch.spec.sourceObject));
+        allocated.append(ids.take(patch.sheetPart, {}, patch.spec.sourceSheet, patch.spec.sourceObject, drawingZOrder(patch.spec, DrawingObject::Kind::Shape)));
     for (int index = 0; index < shapes.size(); ++index) {
         const auto &patch = shapes[index];
         if (!patch.spec.isValid()) continue;

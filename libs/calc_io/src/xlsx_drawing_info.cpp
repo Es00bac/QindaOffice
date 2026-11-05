@@ -73,7 +73,7 @@ bool applyObjectDrawingInfo(Ooxml::XmlElement &object, const DrawingInfo &info)
     applyDrawingInfo(*nv, info);
     return true;
 }
-void writeDrawingInfo(QXmlStreamWriter &writer, int id, const QString &fallbackName, const DrawingInfo &info)
+void writeDrawingInfo(QXmlStreamWriter &writer, quint32 id, const QString &fallbackName, const DrawingInfo &info)
 {
     writer.writeStartElement(QStringLiteral("xdr:cNvPr"));
     writer.writeAttribute(QStringLiteral("id"), QString::number(id));
@@ -93,7 +93,7 @@ void writeDrawingInfo(QXmlStreamWriter &writer, int id, const QString &fallbackN
     }
     writer.writeEndElement();
 }
-QByteArray drawingInfoXml(int id, const QString &fallbackName, const DrawingInfo &info)
+QByteArray drawingInfoXml(quint32 id, const QString &fallbackName, const DrawingInfo &info)
 {
     QByteArray xml;
     QXmlStreamWriter writer(&xml);

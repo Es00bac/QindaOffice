@@ -87,15 +87,15 @@ void paintPageCells(const Canvas &canvas, const PrintContext &ctx, const QList<S
 // Floating charts are clipped to the body, excluding repeated titles. Chart sheets
 // call paintPrintChart directly for their one page.
 void paintPrintChart(const Canvas &canvas, const PrintContext &ctx, const CalcEng::ChartSpec &spec, const QRectF &points);
-void paintPagePictures(const Canvas &canvas, const PrintContext &ctx,
+void paintPagePictures(const Canvas &canvas, const PrintContext &ctx, qsizetype index,
                        const QList<Line> &rows, const QList<Line> &cols,
                        const QList<qreal> &ys, const QList<qreal> &xs,
                        qsizetype titleRows, qsizetype titleCols);
-void paintPageShapes(const Canvas &canvas, const PrintContext &ctx,
+void paintPageShapes(const Canvas &canvas, const PrintContext &ctx, qsizetype index,
                        const QList<Line> &rows, const QList<Line> &cols,
                        const QList<qreal> &ys, const QList<qreal> &xs,
                        qsizetype titleRows, qsizetype titleCols);
-void paintPageCharts(const Canvas &canvas, const PrintContext &ctx, const CalcEng::PrintPage &page,
+void paintPageCharts(const Canvas &canvas, const PrintContext &ctx, qsizetype index, const CalcEng::PrintPage &page,
                      const QList<Line> &rows, const QList<Line> &cols,
                      const QList<qreal> &ys, const QList<qreal> &xs,
                      qsizetype titleRows, qsizetype titleCols);

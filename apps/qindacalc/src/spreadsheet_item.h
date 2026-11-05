@@ -527,8 +527,10 @@ private:
     mutable QHash<quintptr, CachedImage> m_imageCache;
     void emitSelectionChanged();
     void paintHeaderBands(QPainter &p);
-    void paintImages(QPainter &p);
-    void paintShapes(QPainter &p);
+    void paintDrawings(QPainter &p);
+    bool drawingPress(const QPointF &gridPos, Qt::MouseButton button);
+    void paintImages(QPainter &p, qsizetype index, bool overlay);
+    void paintShapes(QPainter &p, qsizetype index, bool overlay);
     QRectF pictureGridRect(const CalcEng::ImageSpec &image) const;
     QUuid pictureHit(const QPointF &gridPos, int *handle) const;
     bool picturePress(const QPointF &gridPos, Qt::MouseButton button);
@@ -563,7 +565,7 @@ private:
     } m_shapeDrag;
     QUuid m_editingShape;
     // M105 (D-122): spreadsheet_item_charts.cpp.
-    void paintCharts(QPainter &p);
+    void paintCharts(QPainter &p, qsizetype index, bool overlay);
     [[nodiscard]] QRectF chartGridRect(const CalcEng::ChartSpec &chart) const;
     [[nodiscard]] int chartHit(const QPointF &gridPos, int *handle) const;
     bool chartPress(const QPointF &gridPos, Qt::MouseButton button);
