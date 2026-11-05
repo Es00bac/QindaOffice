@@ -8192,3 +8192,22 @@ Cell-range Paste Picture/Linked Picture, multiple-object selection,
 arranging, advanced drawing rendering and the remaining M109 objects stay
 open. A cross-window cut uses each document's independent Undo history;
 it does not introduce a process-wide coupled Undo command.
+
+## M113 worksheet display/statistics component (D-130)
+
+`tst_calc_display_ui` exercises native View actions through the real window:
+painted zeros and gridlines, hidden-heading hit testing, undo, Custom Views,
+XLSX schema/reopen, crash recovery, shared formula-bar preferences, sparse and
+overlapping selection statistics, and Zoom to Selection. `QQO_GRAB_DIR` saves
+`M113_views_1280.png` and `M113_views_520.png` for visual inspection. Run this
+alongside `tst_calc_views_ui`, `tst_calc_ui`, and `tst_calc_menu_export`.
+
+Verified on 2026-11-04: `tst_calc_display_ui` passed all six feature cases
+(eight QtTest results including setup/cleanup), with the ECMA schema directory
+enabled. The existing `tst_calc_ui`, `tst_calc_views_ui`, and
+`tst_calc_menu_export` suites passed too; structural fixtures stayed unchanged.
+The `M113_views_1280.png` and `M113_views_520.png` captures were inspected:
+all View commands retain visible buttons at both widths, the narrow ribbon
+wraps, and the formula bar, grid and status bar remain usable. Builds used the
+configured `-j24 -l24` limits, without changing MAKEOPTS; no live desktop window
+was launched.

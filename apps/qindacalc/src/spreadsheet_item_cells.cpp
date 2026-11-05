@@ -223,7 +223,7 @@ void SpreadsheetItem::paintPaneCells(QPainter &p, const QVector<Band> &rows, con
 
     // ---- pass 2: grid lines (not under text that runs on) ----
     p.setPen(kGridLine);
-    for (const CellLook &look : std::as_const(looks)) {
+    if (sheet.display().gridLines) for (const CellLook &look : std::as_const(looks)) {
         const qint32 rightCol = look.merged ? coveredBy(look.addr)->bottomRight.col : look.addr.col;
         p.drawLine(look.rect.bottomLeft(), look.rect.bottomRight());
         if (!noRightLine.contains(packed(look.addr.row, rightCol))) {

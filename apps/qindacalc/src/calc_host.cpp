@@ -30,11 +30,6 @@ namespace ActionId = Quick::ActionId;
 
 namespace {
 
-// The selection readout is bounded: a whole-column selection can cover the
-// used range, and walking millions of addresses on every cursor move would
-// make the grid feel broken.
-constexpr qint64 kMaxAggregateCells = 200000;
-
 // A name the workbook can hold: identifier-shaped and not something the
 // engine would read as a reference (or the name would shadow a real cell).
 bool isDefinableName(const QString &text)
@@ -84,6 +79,8 @@ CalcHost::CalcHost()
     m_formatCells->createAll(actions()); // Format Cells, styles, Format Painter, the Format menu (M107)
     m_editing = new CalcEditing(this); // Paste Special, AutoFill, cells, Go To, Find, grouping (M106)
     m_editing->createActions(actions());
+    m_viewTools = new CalcViewTools(this);
+    m_viewTools->createActions();
     m_review = new CalcReview(this);
     m_review->createActions(actions());
     m_spelling = new CalcSpelling(this);
@@ -99,6 +96,7 @@ CalcHost::CalcHost()
     insertPageLayoutMenus();
     insertDataToolMenus();
     insertViewMenus();
+    m_viewTools->insertMenus();
     insertM90Menus();
     insertDataM108Menus();
     m_links->insertMenus(menuTree());
@@ -261,6 +259,7 @@ void CalcHost::syncFromCursor()
     syncPageLayoutFromCursor(); // M78
     syncDataToolsFromCursor();  // M78
     syncViewsFromCursor();      // M82
+    m_viewTools->sync();        // M113
     syncM90FromCursor();        // M90
     syncDataM108FromCursor();   // M108
     m_links->sync(actions());   // M103: Edit Links needs a link
@@ -552,49 +551,14 @@ void CalcHost::commitNameBox(const QString &rawText)
 void CalcHost::updateSelectionStatus()
 {
     const CellRange range = selection();
-    const Workbook *wb = m_document->workbook();
     QString summary = addrText(cursor());
     if (range.cellCount() > 1) {
         summary = QStringLiteral("%1:%2").arg(addrText(range.topLeft), addrText(range.bottomRight));
     }
     // Several areas (Ctrl+click, M106): all of them are listed and counted.
     const QList<CellRange> areas = m_editing->areas();
-    qint64 total = 0;
-    for (const CellRange &area : areas) {
-        total += area.cellCount();
-    }
-    if (areas.size() > 1) {
-        summary = m_grid->areasText();
-    }
-    if (total <= kMaxAggregateCells) {
-        double sum = 0;
-        qint64 numbers = 0;
-        qint64 filled = 0;
-        for (const CellRange &area : areas) {
-            for (qint32 r = area.topLeft.row; r <= area.bottomRight.row; ++r) {
-                for (qint32 c = area.topLeft.col; c <= area.bottomRight.col; ++c) {
-                    const Value value = wb->cellValue(m_document->activeSheet(), r, c);
-                    if (isBlank(value)) {
-                        continue;
-                    }
-                    ++filled;
-                    if (const auto number = toNumber(value); number && isNumber(value)) {
-                        sum += *number;
-                        ++numbers;
-                    }
-                }
-            }
-        }
-        const QLocale locale;
-        if (numbers > 0) {
-            summary += tr("   Sum: %1   Average: %2")
-                           .arg(locale.toString(sum, 'g', 10),
-                                locale.toString(sum / double(numbers), 'g', 10));
-        }
-        if (filled > 0) {
-            summary += tr("   Count: %1").arg(filled);
-        }
-    }
+    if (areas.size() > 1) summary = m_grid->areasText();
+    if (m_viewTools != nullptr) summary += m_viewTools->statisticsText();
     const qreal zoom = m_grid != nullptr ? m_grid->zoom() : 1.0;
     summary += tr("   Zoom: %1%").arg(qRound(zoom * 100));
     // M104 (D-121): "Calculate" while a manual workbook has stale cells, and the circular references.

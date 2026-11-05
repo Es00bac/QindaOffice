@@ -273,6 +273,8 @@ QByteArray snapshotToJson(const WorkbookSnapshot &snapshot)
         if (sheet.chartSheet) {
             out.insert(QStringLiteral("chartSheet"), true); // M69: a chart sheet
         }
+        out.insert(QStringLiteral("display"), QJsonObject{{QStringLiteral("gridLines"), sheet.display.gridLines},
+            {QStringLiteral("headings"), sheet.display.headings}, {QStringLiteral("zeros"), sheet.display.zeros}});
         if (sheet.cursor != CalcEng::CellAddr{0, 0}) {
             out.insert(QStringLiteral("cursor"), QJsonArray{sheet.cursor.row, sheet.cursor.col});
         }
@@ -431,6 +433,10 @@ bool snapshotFromJson(const QByteArray &json, WorkbookSnapshot *out, QString *er
         sheet.tabSelected = object.value(QStringLiteral("tabSelected")).toBool(false);
         sheet.tabColor = colorFromJson(object.value(QStringLiteral("tabColor"))); // absent before M99
         sheet.chartSheet = object.value(QStringLiteral("chartSheet")).toBool(false);
+        const QJsonObject display = object.value(QStringLiteral("display")).toObject();
+        sheet.display = {display.value(QStringLiteral("gridLines")).toBool(true),
+                         display.value(QStringLiteral("headings")).toBool(true),
+                         display.value(QStringLiteral("zeros")).toBool(true)};
         const QJsonArray cursor = object.value(QStringLiteral("cursor")).toArray();
         if (cursor.size() == 2) {
             sheet.cursor = {cursor.at(0).toInt(), cursor.at(1).toInt()};

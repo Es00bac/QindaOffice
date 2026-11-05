@@ -241,6 +241,7 @@ void fillSheetPatch(const Sheet &sheet, qint32 index, const QList<PatchManifest:
         *nextVmlBlock += int(keys.size() / 1024) + 1;
     }
     patch->tables = tables;
+    patch->display = sheet.display();
     patch->freezeRows = sheet.freezeRows();
     patch->freezeCols = sheet.freezeCols();
     if (sheet.cursor().isValid() && sheet.cursor() != CellAddr{0, 0}) {

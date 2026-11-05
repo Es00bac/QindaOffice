@@ -29,6 +29,7 @@
 #include "calc_links.h"
 #include "calc_queries.h"
 #include "calc_review.h"
+#include "calc_view_tools.h"
 #include "document_host.h"
 #include "filter_apply.h"
 #include "spreadsheet_document.h"
@@ -114,6 +115,7 @@ class CalcHost : public Quick::DocumentHost {
     Q_PROPERTY(QindaOffice::Apps::QindaCalc::CalcQueries *queries READ queries CONSTANT)
     Q_PROPERTY(QindaOffice::Apps::QindaCalc::CalcSpelling *spelling READ spelling CONSTANT)
     Q_PROPERTY(QindaOffice::Apps::QindaCalc::CalcReview *review READ review CONSTANT)
+    Q_PROPERTY(QindaOffice::Apps::QindaCalc::CalcViewTools *viewTools READ viewTools CONSTANT)
 public:
     CalcHost();
     ~CalcHost() override;
@@ -220,6 +222,7 @@ public:
     [[nodiscard]] CalcQueries *queries() const { return m_queries; }
     [[nodiscard]] CalcSpelling *spelling() const { return m_spelling; }
     [[nodiscard]] CalcReview *review() const { return m_review; }
+    [[nodiscard]] CalcViewTools *viewTools() const { return m_viewTools; }
     // ---- M90: Table Design (calc_host_m90.cpp): "" or Excel's message ----
     [[nodiscard]] QString tableName() const;
     Q_INVOKABLE QVariantList pivotCalculatedFields() const;
@@ -577,6 +580,7 @@ private:
     friend class CalcAnalysis;
     friend class CalcQueries;
     friend class CalcReview;
+    friend class CalcViewTools;
     void createM90Actions();
     void insertM90Menus();
     void syncM90FromCursor();
@@ -618,6 +622,7 @@ private:
     CalcLinks *m_links = nullptr;           // M103: Data ▸ Edit Links, the update notice bar
     CalcFormulas *m_formulas = nullptr;     // M104: the Formulas tab
     CalcReview *m_review = nullptr;
+    CalcViewTools *m_viewTools = nullptr;
     CalcSpelling *m_spelling = nullptr;
     CalcMacros *m_macros = nullptr;         // M114: macros and the Developer tab
     CalcPictures *m_pictures = nullptr;

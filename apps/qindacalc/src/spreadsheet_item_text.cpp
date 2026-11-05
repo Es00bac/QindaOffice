@@ -30,7 +30,7 @@ std::optional<TextPiece> buildTextPiece(const PieceContext &context, const CellL
     const bool formulaView = sheet.showFormulas();
     const Value value = formulaView && cellData->hasFormula() ? Value(QStringLiteral("=") + cellData->formula)
                                                               : cellData->value;
-    if (isBlank(value)) {
+    if (isBlank(value) || (!sheet.display().zeros && isNumber(value) && toNumber(value).value_or(1) == 0)) {
         return std::nullopt;
     }
     const CellStyle *style = own.style;

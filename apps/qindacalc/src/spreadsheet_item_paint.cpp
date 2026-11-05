@@ -30,6 +30,7 @@ const QColor kPaper(Qt::white);
 
 void SpreadsheetItem::paintHeaderBands(QPainter &p)
 {
+    if (!showHeadings()) { paintOutline(p); return; }
     const QList<CellRange> selections = selectionAreas(); // M106: every selected area
     const QColor selectedHeader = m_selectionColor.lighter(170);
     // The headers sit inside the outline gutter (M66): left of the row

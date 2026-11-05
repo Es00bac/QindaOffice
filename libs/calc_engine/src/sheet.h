@@ -140,6 +140,15 @@ public:
     [[nodiscard]] const std::optional<StyleColor> &tabColor() const { return m_tabColor; }
     void setTabColor(std::optional<StyleColor> color) { m_tabColor = std::move(color); }
     // The cursor the sheet restores when activated (persisted per sheet).
+    // M113 (D-130): worksheet display state, independent of printed gridlines/headings.
+    struct Display {
+        bool gridLines = true;
+        bool headings = true;
+        bool zeros = true;
+        bool operator==(const Display &) const = default;
+    };
+    [[nodiscard]] const Display &display() const { return m_display; }
+    void setDisplay(const Display &display) { m_display = display; }
     [[nodiscard]] CellAddr cursor() const { return m_cursor; }
     void setCursor(const CellAddr &addr) { m_cursor = addr; }
     [[nodiscard]] const std::optional<CellRange> &printArea() const { return m_printArea; }
@@ -397,6 +406,7 @@ private:
     bool m_tabSelected = false; // M106
     std::optional<StyleColor> m_tabColor; // M99
     CellAddr m_cursor{0, 0};
+    Display m_display;
     std::optional<CellRange> m_printArea;
     std::optional<CellRange> m_printTitleRows;
     std::optional<CellRange> m_printTitleCols;

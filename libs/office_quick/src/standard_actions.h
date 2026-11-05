@@ -300,6 +300,18 @@ inline const char kCalcCondFormatClearSelection[] = "calcCondFormatClearSelectio
 inline const char kCalcCondFormatClearSheet[] = "calcCondFormatClearSheetAction";
 // M82 (D-091): View ▸ Window's Split and New Window, View ▸ Workbook Views'
 // Custom Views.
+// M113 (D-130): worksheet display and selection statistics.
+inline const char kCalcViewGridlines[] = "calcViewGridlinesAction";
+inline const char kCalcViewHeadings[] = "calcViewHeadingsAction";
+inline const char kCalcViewZeros[] = "calcViewZerosAction";
+inline const char kCalcViewFormulaBar[] = "calcViewFormulaBarAction";
+inline const char kCalcZoomSelection[] = "calcZoomSelectionAction";
+inline const char kCalcStatusAverage[] = "calcStatusAverageAction";
+inline const char kCalcStatusCount[] = "calcStatusCountAction";
+inline const char kCalcStatusNumbers[] = "calcStatusNumbersAction";
+inline const char kCalcStatusMinimum[] = "calcStatusMinimumAction";
+inline const char kCalcStatusMaximum[] = "calcStatusMaximumAction";
+inline const char kCalcStatusSum[] = "calcStatusSumAction";
 inline const char kCalcViewSplit[] = "calcViewSplitAction";
 inline const char kCalcViewNewWindow[] = "calcViewNewWindowAction";
 inline const char kCalcCustomViews[] = "calcCustomViewsAction";

@@ -15,8 +15,10 @@
 #include "spreadsheet_document.h"
 
 #include "sheet.h"
+#include "image_geometry.h"
 
 #include <functional>
+#include <cmath>
 
 namespace QindaOffice::Apps::QindaCalc {
 
@@ -35,6 +37,41 @@ qreal offsetOf(qint32 line, const std::function<qreal(qint32)> &size)
 }
 
 } // namespace
+
+void SpreadsheetItem::zoomToSelection()
+{
+    const Sheet *sheet = activeSheet();
+    if (sheet == nullptr || viewportWidth() <= 0 || viewportHeight() <= 0) return;
+    const auto areas = selectionAreas();
+    CellRange bounds = areas.first();
+    for (const auto &area : areas) {
+        bounds.topLeft.row = qMin(bounds.topLeft.row, area.topLeft.row);
+        bounds.topLeft.col = qMin(bounds.topLeft.col, area.topLeft.col);
+        bounds.bottomRight.row = qMax(bounds.bottomRight.row, area.bottomRight.row);
+        bounds.bottomRight.col = qMax(bounds.bottomRight.col, area.bottomRight.col);
+    }
+    const auto filtered = sheet->filteredOutRows();
+    const qreal x = imageAxisPosition(*sheet, bounds.topLeft.col, false);
+    const qreal y = imageAxisPosition(*sheet, bounds.topLeft.row, true, filtered);
+    const qreal w = imageAxisPosition(*sheet, bounds.bottomRight.col + 1, false) - x;
+    const qreal h = imageAxisPosition(*sheet, bounds.bottomRight.row + 1, true, filtered) - y;
+    if (w <= 0 || h <= 0) return;
+    // Floor to percent so rounding cannot put the last cell beyond the viewport.
+    const qreal frozenW = imageAxisPosition(*sheet, frozen().col, false);
+    const qreal frozenH = imageAxisPosition(*sheet, frozen().row, true, filtered);
+    const auto rowPanes = panes(true), colPanes = panes(false);
+    const auto rowPane = rowPanes.at(paneIndexFor(bounds.topLeft.row, true));
+    const auto colPane = colPanes.at(paneIndexFor(bounds.topLeft.col, false));
+    const qreal availableW = splitX() > 0 ? colPane.end - colPane.start : viewportWidth();
+    const qreal availableH = splitY() > 0 ? rowPane.end - rowPane.start : viewportHeight();
+    const qreal fit = qMin((availableW - 2) / (w + qMin(x, frozenW)),
+                          (availableH - 2) / (h + qMin(y, frozenH)));
+    setZoom(std::floor(fit * 100) / 100);
+    const qreal scrollX = qMax<qreal>(0, (x - frozenW) * m_zoom);
+    const qreal scrollY = qMax<qreal>(0, (y - frozenH) * m_zoom);
+    if (splitX() > 0 && m_activeColPane == 0) setSplitScrollX(scrollX); else setScrollX(scrollX);
+    if (splitY() > 0 && m_activeRowPane == 0) setSplitScrollY(scrollY); else setScrollY(scrollY);
+}
 
 qint32 SpreadsheetItem::sheetIndex() const
 {

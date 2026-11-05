@@ -175,6 +175,7 @@ public:
     // ---- view ----
     [[nodiscard]] qreal zoom() const { return m_zoom; }
     void setZoom(qreal zoom);
+    Q_INVOKABLE void zoomToSelection();
     [[nodiscard]] qreal scrollX() const { return m_scrollX; }
     void setScrollX(qreal value);
     [[nodiscard]] qreal scrollY() const { return m_scrollY; }
@@ -337,8 +338,9 @@ public:
     [[nodiscard]] qreal rowGutterPx() const;
     [[nodiscard]] qreal colGutterPx() const;
     // Where the grid starts in item coordinates: the headers plus the gutter.
-    [[nodiscard]] qreal headerWidth() const { return rowGutterPx() + kHeaderWidth; }
-    [[nodiscard]] qreal headerHeight() const { return colGutterPx() + kHeaderHeight; }
+    [[nodiscard]] bool showHeadings() const { return activeSheet() == nullptr || activeSheet()->display().headings; }
+    [[nodiscard]] qreal headerWidth() const { return rowGutterPx() + (showHeadings() ? kHeaderWidth : 0); }
+    [[nodiscard]] qreal headerHeight() const { return colGutterPx() + (showHeadings() ? kHeaderHeight : 0); }
 
 signals:
     void cursorChanged();

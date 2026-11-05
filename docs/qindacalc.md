@@ -1901,3 +1901,19 @@ refused. Cell-specific Paste Special choices do not apply to pictures.
 
 Cell-range Paste Picture and Linked Picture are separate features and remain
 open. See [D-152](decisions.md#d-152-transfer-editable-pictures-without-carrying-unrelated-workbook-data).
+
+## Worksheet views and status statistics (M113, D-130)
+
+The View ribbon’s Show group offers Gridlines, Headings, Formula Bar and Zero Values. The first,
+second and fourth belong to the current worksheet and save with the workbook;
+Formula Bar is an app preference shared by its open windows. Print settings
+remain independent. Custom Views remember the worksheet display flags too.
+
+Zoom to Selection fits the selected areas into the grid using visible line
+sizes, within 10–400%. View ▸ Status Bar Statistics selects Average, Count,
+Numerical Count, Minimum, Maximum and Sum. Count includes nonblank text,
+booleans and errors; numeric statistics use only numeric values. Filtered-out
+rows are excluded; overlapping selected areas are counted once. The calculation
+walks populated cells, so even a full-column sparse selection has statistics.
+
+The remaining M113 features are tracked in [Excel parity](plans/excel-parity.md).

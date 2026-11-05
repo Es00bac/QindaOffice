@@ -488,6 +488,13 @@ QtObject {
                 { action: "calcViewNormalAction", size: "large" },
                 { action: "calcViewPageBreakPreviewAction", size: "large" },
                 { action: "calcCustomViewsAction", size: "large", label: qsTr("Custom Views") }] },
+            { id: "viewShow", label: qsTr("Show"), items: [
+                "calcViewGridlinesAction", "calcViewHeadingsAction", "calcViewFormulaBarAction", "calcViewZerosAction"] },
+            { id: "selectionView", label: qsTr("Selection"), items: [
+                { action: "calcZoomSelectionAction", size: "large" },
+                { id: "statusStatistics", label: qsTr("Status Bar"), iconName: "sigma",
+                  menu: ["calcStatusAverageAction", "calcStatusCountAction", "calcStatusNumbersAction",
+                         "calcStatusMinimumAction", "calcStatusMaximumAction", "calcStatusSumAction"] }] },
             { id: "freeze", label: qsTr("Window"), items: [
                 { id: "freezeMenu", action: "calcFreezePanesAction", split: true, size: "large", iconName: "snowflake",
                   label: qsTr("Freeze Panes"),

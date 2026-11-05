@@ -20,7 +20,7 @@ foreach(name IN ITEMS tst_calc_window tst_calc_sample tst_calc_ui tst_calc_rules
                       tst_calc_menu_export tst_calc_tools tst_calc_agent tst_calc_features_ui
                       tst_calc_tables_ui tst_calc_pivot_ui
                       tst_calc_whatif_ui tst_calc_print_ui tst_calc_datatools_ui tst_calc_condformat_ui
-                      tst_calc_overflow_ui tst_calc_views_ui tst_calc_completion_ui
+                      tst_calc_overflow_ui tst_calc_views_ui tst_calc_display_ui tst_calc_completion_ui
                       tst_calc_solver_ui tst_calc_sparklines_ui tst_calc_m90_ui
                       tst_calc_lambda_ui tst_calc_format_ui tst_calc_format_paint_ui
                       tst_calc_format_data_ui tst_calc_links_ui tst_calc_3d_ui
@@ -123,3 +123,5 @@ target_link_libraries(tst_calc_review_ui PRIVATE office_ooxml KF6::Archive)
 # Picture editing validates its authored XLSX package against ECMA-376.
 target_link_libraries(tst_calc_picture_edit_ui PRIVATE office_ooxml KF6::Archive)
 target_link_libraries(tst_calc_picture_clipboard PRIVATE office_ooxml KF6::Archive)
+
+target_link_libraries(tst_calc_display_ui PRIVATE office_ooxml KF6::Archive)

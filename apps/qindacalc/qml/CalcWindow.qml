@@ -165,6 +165,7 @@ OfficeWindow {
             QueriesNotice { host: window.calc }
             Tk.Box {
                 objectName: "formulaBar"
+                visible: window.calc.viewTools.formulaBar
                 color: Tk.Theme.color.surface
                 borderBottom: Tk.Theme.size.border
                 borderColor: Tk.Theme.color.divider
