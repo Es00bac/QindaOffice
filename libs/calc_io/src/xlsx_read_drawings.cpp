@@ -16,6 +16,7 @@
 
 #include "chart_data.h"
 #include "chart_xml.h"
+#include "chart_ex.h"
 #include "workbook.h"
 
 #include <QSharedPointer>
@@ -68,7 +69,9 @@ Anchor readAnchor(QXmlStreamReader &reader, const QLatin1String &kind)
                 section = Section::From;
             } else if (name == QLatin1String("to")) {
                 section = Section::To;
-            } else if (name == QLatin1String("chart")) {
+            } else if (name == QLatin1String("Fallback") && !anchor.chartRid.isEmpty()) {
+                reader.skipCurrentElement();
+            } else if (name == QLatin1String("chart") && (anchor.chartRid.isEmpty() || reader.namespaceUri() == Chart::Ex::ns())) {
                 anchor.chartRid = reader.attributes().value(QLatin1String("r:id")).toString();
             } else if (name == QLatin1String("blip")) {
                 anchor.picRid = reader.attributes().value(QLatin1String("r:embed")).toString();
@@ -293,6 +296,7 @@ void readSheetDrawings(const QString &packagePath, Workbook *wb, qint32 sheetInd
     // The positions of the objects taken in are recorded for the carry.
     QList<qint32> modelled;
     for (int i = 0; i < drawingElements.size(); ++i) {
+        if (drawingElements.at(i)->descendant(Chart::Ex::ns(), u"chart")) continue; // native ChartEx wins over its fallback picture
         ImageSpec image;
         const QString rid = readPictureAnchor(*drawingElements.at(i), sheet, &image);
         if (rid.isEmpty()) continue;
@@ -362,7 +366,7 @@ void readSheetDrawings(const QString &packagePath, Workbook *wb, qint32 sheetInd
         // M105 (D-122): the chart as DrawingML. The tree is what is drawn and
         // edited; the part, its anchor and the parts it names are carried
         // from the source while the chart is not changed.
-        if (const Ooxml::XmlElementPtr tree = Ooxml::parseXml(chartXml); tree && Chart::Xml::plotAreaOf(*tree) != nullptr) {
+        if (const Ooxml::XmlElementPtr tree = Ooxml::parseXml(chartXml); tree && (Chart::Xml::plotAreaOf(*tree) != nullptr || Chart::Ex::isChart(*tree))) {
             ChartPart part;
             part.tree = tree;
             part.sourcePart = chartPart;
@@ -437,7 +441,7 @@ void readChartSheet(const QString &packagePath, Workbook *wb, qint32 sheetIndex,
         return;
     }
     readChartPart(chartXml, &spec);
-    if (const Ooxml::XmlElementPtr tree = Ooxml::parseXml(chartXml); tree && Chart::Xml::plotAreaOf(*tree) != nullptr) {
+    if (const Ooxml::XmlElementPtr tree = Ooxml::parseXml(chartXml); tree && (Chart::Xml::plotAreaOf(*tree) != nullptr || Chart::Ex::isChart(*tree))) {
         ChartPart part;
         part.tree = tree;
         part.sourcePart = chartPart;

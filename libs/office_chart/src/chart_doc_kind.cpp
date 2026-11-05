@@ -7,6 +7,8 @@
 // has them) and the axes made what the kind needs. A combo chart draws each
 // series as its own kind, on the primary or a secondary value axis.
 
+#include "chart_ex.h"
+#include "chart_new.h"
 #include "chart_doc_internal.h"
 
 namespace QindaOffice::Chart {
@@ -257,6 +259,21 @@ void adjustInPlace(XmlElement &plot, const ChartKind &kind)
 bool Doc::changeKind(int plot, const QString &kindId)
 {
     const ChartKind *kindPtr = kindById(kindId);
+    if (kindPtr && (kindPtr->extended || Ex::isChart(*m_root))) {
+        const Model current = model();
+        if (plot != 0 || current.plots.size() != 1 || current.series.size() < minimumSeries(*kindPtr)) return false;
+        NewChart spec; spec.kindId = kindId; spec.title = current.title.text;
+        spec.legendPosition = current.legend.present ? current.legend.position : QString();
+        spec.modern = current.plots.first().modern;
+        for (const auto &s : current.series) {
+            NewSeries n; n.name = s.name; n.nameFormula = s.nameFormula; n.categoryFormula = s.categoryFormula; n.valueFormula = s.valueFormula;
+            n.categories = s.categories; n.outerLevels = s.outerLevels; n.values = s.values; n.valueFormat = s.valueFormat;
+            n.xFormula = s.xFormula; n.xValues = s.xValues; n.sizeFormula = s.sizeFormula; n.sizes = s.sizes;
+            spec.series.append(n);
+        }
+        auto next = newChartSpace(spec); if (!next) return false;
+        m_root = next; return true;
+    }
     XmlElement *old = plotAt(*m_root, plot);
     XmlElement *area = plotAreaEl(*m_root);
     if (kindPtr == nullptr || old == nullptr || area == nullptr) {
@@ -333,6 +350,7 @@ bool Doc::changeKind(int plot, const QString &kindId)
 bool Doc::setSeriesKind(int series, const QString &kindId, bool secondary)
 {
     const ChartKind *kindPtr = kindById(kindId);
+    if (Ex::isChart(*m_root) || (kindPtr && kindPtr->extended)) return false; // ChartEx cannot be combined with classic plots.
     const Model m = model();
     XmlElement *oldPlot = nullptr;
     XmlElement *ser = seriesAt(*m_root, m, series, &oldPlot);

@@ -32,6 +32,7 @@ struct NewSeries {
     QString sizeFormula;         // bubble: the sizes
     // What the formulas showed (the caches).
     QStringList categories;
+    QList<QStringList> outerLevels; // nearest parent first
     bool categoriesNumeric = false;
     QString categoryFormat;
     QList<double> values;
@@ -41,6 +42,7 @@ struct NewSeries {
 };
 
 struct NewChart {
+    ModernOptions modern;
     QString kindId = QStringLiteral("column.clustered");
     QString title;               // "" = no title
     QString legendPosition = QStringLiteral("b"); // "" = no legend

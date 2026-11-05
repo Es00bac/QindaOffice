@@ -2,6 +2,7 @@
 // A chart made here (chart_new.h; M105, D-122): the part Excel 2016 writes
 // for each kind of the catalogue, from the series the caller names.
 
+#include "chart_ex.h"
 #include "chart_new.h"
 
 #include "chart_build.h"
@@ -162,6 +163,7 @@ XmlElementPtr newChartSpace(const NewChart &spec)
         return nullptr;
     }
     const ChartKind &kind = *kindPtr;
+    if (kind.extended) return Ex::create(spec);
     Builder b{spec, kind};
     XmlElementPtr root = make(QStringLiteral("chartSpace"));
     root->appendElement(flag(QStringLiteral("date1904"), spec.date1904));

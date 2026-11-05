@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "xlsx_write_charts.h"
+#include "chart_ex.h"
 #include "xlsx_drawing_info.h"
 
 #include <QXmlStreamWriter>
@@ -177,11 +178,16 @@ QByteArray chartPartXml(const ChartSpec &spec)
 
 QByteArray graphicFrameAnchorXml(const QString &rid, int cNvPrId,
                                  int fromCol, int fromRow, int toCol, int toRow,
-                                 int fromColOff, int fromRowOff, int toColOff, int toRowOff, const DrawingInfo &info)
+                                 int fromColOff, int fromRowOff, int toColOff, int toRowOff, const DrawingInfo &info, bool extended)
 {
     QByteArray xml;
     QXmlStreamWriter writer(&xml);
     writer.writeStartElement(QStringLiteral("xdr:twoCellAnchor"));
+    if (extended) {
+        writer.writeNamespace(QStringLiteral("http://schemas.openxmlformats.org/markup-compatibility/2006"), QStringLiteral("mc"));
+        writer.writeNamespace(Chart::Ex::ns(), QStringLiteral("cx"));
+        writer.writeAttribute(QStringLiteral("mc:Ignorable"), QStringLiteral("cx"));
+    }
     const auto cell = [&writer](const QString &tag, int col, int row, int colOff, int rowOff) {
         writer.writeStartElement(tag);
         writer.writeTextElement(QStringLiteral("xdr:col"), QString::number(col));
@@ -212,11 +218,10 @@ QByteArray graphicFrameAnchorXml(const QString &rid, int cNvPrId,
     writer.writeNamespace(QStringLiteral("http://schemas.openxmlformats.org/drawingml/2006/main"),
                           QStringLiteral("a"));
     writer.writeStartElement(QStringLiteral("a:graphicData"));
-    writer.writeAttribute(QStringLiteral("uri"),
-                          QStringLiteral("http://schemas.openxmlformats.org/drawingml/2006/chart"));
-    writer.writeEmptyElement(QStringLiteral("c:chart"));
-    writer.writeNamespace(QStringLiteral("http://schemas.openxmlformats.org/drawingml/2006/chart"),
-                          QStringLiteral("c"));
+    const QString chartNs = extended ? Chart::Ex::ns() : QStringLiteral("http://schemas.openxmlformats.org/drawingml/2006/chart");
+    writer.writeAttribute(QStringLiteral("uri"), chartNs);
+    writer.writeEmptyElement(extended ? QStringLiteral("cx:chart") : QStringLiteral("c:chart"));
+    writer.writeNamespace(chartNs, extended ? QStringLiteral("cx") : QStringLiteral("c"));
     writer.writeNamespace(QStringLiteral("http://schemas.openxmlformats.org/officeDocument/2006/relationships"),
                           QStringLiteral("r"));
     writer.writeAttribute(QStringLiteral("r:id"), rid);

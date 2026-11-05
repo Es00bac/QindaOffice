@@ -17,6 +17,7 @@ Tk.Dialog {
     property var series: []
     property int selected: 0
     property bool xy: false
+    property bool classicCellOptions: true
     property bool inColumns: true
     readonly property var entry: series.length > 0 ? series[Math.min(selected, series.length - 1)] : ({})
     readonly property var state: ({ series: series, visibleOnly: !showHidden.checked, blanks: blanks.chosen })
@@ -36,6 +37,7 @@ Tk.Dialog {
         const data = tools.selectDataState()
         series = data.series || []
         xy = data.xy === true
+        classicCellOptions = data.classicCellOptions !== false
         selected = 0
         range.text = data.range || ""
         showHidden.checked = data.visibleOnly === false
@@ -188,9 +190,10 @@ Tk.Dialog {
                 }
             }
         }
-        Tk.SectionHeader { title: qsTr("Hidden and Empty Cells") }
-        Tk.CheckBox { id: showHidden; objectName: "chartShowHidden"; text: qsTr("Show data in hidden rows and columns") }
+        Tk.SectionHeader { visible: dialog.classicCellOptions; title: qsTr("Hidden and Empty Cells") }
+        Tk.CheckBox { visible: dialog.classicCellOptions; id: showHidden; objectName: "chartShowHidden"; text: qsTr("Show data in hidden rows and columns") }
         Tk.PropertyRow {
+            visible: dialog.classicCellOptions
             label: qsTr("Show empty cells as")
             Tk.ComboBox {
                 id: blanks

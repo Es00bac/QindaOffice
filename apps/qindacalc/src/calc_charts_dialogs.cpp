@@ -112,6 +112,53 @@ QVariantList CalcCharts::families() const
     return out;
 }
 
+QVariantList CalcCharts::recommended(const QString &range) const
+{
+    const Workbook *book = m_host->spreadsheetDocument()->workbook();
+    CellRange cells; qint32 sheet = 0;
+    if (!parseDataRange(*book, m_host->spreadsheetDocument()->activeSheet(), range, &cells, &sheet)) return {};
+    const auto layout = guessChartLayout(*book, sheet, cells, QStringLiteral("column.clustered"));
+    const int columns = cells.bottomRight.col - cells.topLeft.col + 1;
+    const int rows = cells.bottomRight.row - cells.topLeft.row + 1 - (layout.headerRow ? 1 : 0);
+    bool negative = false, dates = false;
+    int labelColumns = 0;
+    for (int c = cells.topLeft.col; c <= cells.bottomRight.col; ++c) {
+        int texts = 0, numbers = 0;
+        for (int r = cells.topLeft.row + (layout.headerRow ? 1 : 0); r <= qMin(cells.bottomRight.row, cells.topLeft.row + 1000); ++r) {
+            const auto v = book->cellValue(sheet, r, c);
+            if (std::holds_alternative<QString>(v)) ++texts;
+            if (std::holds_alternative<double>(v)) { ++numbers; negative = negative || std::get<double>(v) < 0; }
+        }
+        if (texts > numbers) ++labelColumns;
+    }
+    if (const auto *style = book->style(book->sheetAt(sheet).styleIdAt({cells.topLeft.row + (layout.headerRow ? 1 : 0), cells.topLeft.col}))) {
+        const QString code = style->numberFormat.toLower(); dates = code.contains(u'y') || code.contains(u'd');
+    }
+    QVariantList result;
+    const auto add = [&](const QString &id, const QString &reason) {
+        const auto *k = Chart::kindById(id); if (!k) return;
+        result.append(QVariantMap{{QStringLiteral("id"), k->id}, {QStringLiteral("label"), k->label}, {QStringLiteral("icon"), k->icon},
+                                  {QStringLiteral("threeD"), false}, {QStringLiteral("reason"), reason}});
+    };
+    if (labelColumns >= 2 && !negative) {
+        add(QStringLiteral("treemap"), tr("Compare values within the selected category levels."));
+        add(QStringLiteral("sunburst"), tr("Show each level of the category hierarchy."));
+    } else if (columns == 1 && rows >= 5) {
+        add(QStringLiteral("histogram"), tr("Show the distribution of these numeric observations."));
+        add(QStringLiteral("boxWhisker"), tr("Compare the median, spread and outliers."));
+    } else if (dates) add(QStringLiteral("line.markers"), tr("Follow changes along the selected dates."));
+    else if (labelColumns == 0 && columns >= 2) add(QStringLiteral("scatter.markers"), tr("Compare two numeric variables."));
+    else if (negative && columns <= 2) add(QStringLiteral("waterfall"), tr("Show how positive and negative changes accumulate."));
+    add(QStringLiteral("column.clustered"), tr("Compare values across categories."));
+    if (rows > 6) add(QStringLiteral("bar.clustered"), tr("Keep many category labels readable."));
+    if (labelColumns == 1 && columns == 2 && !negative) {
+        add(QStringLiteral("pareto"), tr("Rank category totals and show their cumulative contribution."));
+        if (rows <= 6) add(QStringLiteral("pie.standard"), tr("Compare a small number of parts of a total."));
+    }
+    if (columns > 2 && labelColumns < 2) add(QStringLiteral("boxWhisker"), tr("Compare the distributions of the numeric columns."));
+    return result;
+}
+
 QVariantMap CalcCharts::insertState() const
 {
     CellRange range = m_host->selection();
@@ -230,6 +277,7 @@ QVariantMap CalcCharts::selectDataState() const
     return {{QStringLiteral("series"), series},
             {QStringLiteral("range"), block.valid ? Chart::formatRange(block) : QString()},
             {QStringLiteral("xy"), xy},
+            {QStringLiteral("classicCellOptions"), !Chart::isModern(model.plots.first().kind)},
             {QStringLiteral("visibleOnly"), model.plotVisibleOnly},
             {QStringLiteral("blanks"), model.blanksAs}};
 }

@@ -91,7 +91,7 @@ source-detail preservation, crop/rotation/flip painting, zoom and page-break
 printing. D-151 adds picture selection, mouse/keyboard editing and Format Picture. D-152 adds editable picture Copy/Cut/Paste, including cross-window moves. Advanced picture operations and the other drawing tools remain open.
 M113 is **in progress**: display flags, formula-bar visibility, Zoom to Selection and configurable status statistics are implemented (D-130).
 M112 is **in progress**: Recommended PivotTables, report filter pages and editable linked PivotCharts are implemented (D-129).
-M110 has an active implementation branch awaiting integration;
+M110 is **in progress**: native ChartEx creation, statistical/hierarchy layouts, live references, XLSX interchange and format controls are implemented; richer ChartEx elements, import variants and Show/Write editing integration remain open.
 M115 and M116 remain **not started**. What each landed milestone still leaves open (each decision
 entry has the detail):
 

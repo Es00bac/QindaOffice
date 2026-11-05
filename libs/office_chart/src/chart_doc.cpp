@@ -4,6 +4,8 @@
 // scale, crossing, number format, ticks, display units) and the chart and
 // plot areas.
 
+#include "chart_ex.h"
+#include "chart_ex_axis.h"
 #include "chart_doc_internal.h"
 
 namespace QindaOffice::Chart {
@@ -160,6 +162,10 @@ XmlElement *axisFor(XmlElement &root, AxisRole role)
 
 XmlElement *shapeOf(XmlElement &parent, QStringView plotName)
 {
+    if (parent.ns == Ex::ns()) {
+        if (!parent.child(Ex::ns(), u"spPr")) Ex::put(parent, QStringLiteral("spPr"), Ex::element(QStringLiteral("spPr")));
+        return parent.child(Ex::ns(), u"spPr");
+    }
     return ensureChild(parent, QStringLiteral("spPr"), plotName);
 }
 
@@ -203,6 +209,11 @@ XmlElementPtr lineShape(int widthEmu, int lumMod, int lumOff)
 
 bool Doc::setChartTitle(TitleMode mode, const QString &text)
 {
+    if (Ex::isChart(*m_root)) {
+        const QString existing = model().title.text;
+        const QString shown = text.isEmpty() ? (existing.isEmpty() ? QStringLiteral("Chart Title") : existing) : text;
+        return Ex::setTitle(*m_root, mode == TitleMode::None ? QString() : shown, mode == TitleMode::Overlay);
+    }
     XmlElement *chart = chartEl(*m_root);
     if (chart == nullptr) {
         return false;
@@ -228,6 +239,7 @@ bool Doc::setChartTitle(TitleMode mode, const QString &text)
 
 bool Doc::setAxisTitle(AxisRole role, const QString &text)
 {
+    if (Ex::isChart(*m_root)) return Ex::axisTitle(*m_root, role, text);
     XmlElement *axis = axisFor(*m_root, role);
     if (axis == nullptr) {
         return false;
@@ -248,6 +260,14 @@ bool Doc::setAxisTitle(AxisRole role, const QString &text)
 
 bool Doc::setLegend(LegendMode mode)
 {
+    if (Ex::isChart(*m_root)) {
+        QString pos = QStringLiteral("r");
+        if (mode == LegendMode::None) pos.clear();
+        else if (mode == LegendMode::Top || mode == LegendMode::TopRight) pos = QStringLiteral("t");
+        else if (mode == LegendMode::Left || mode == LegendMode::OverlayLeft) pos = QStringLiteral("l");
+        else if (mode == LegendMode::Bottom) pos = QStringLiteral("b");
+        return Ex::setLegend(*m_root, pos, mode == LegendMode::OverlayLeft || mode == LegendMode::OverlayRight);
+    }
     XmlElement *chart = chartEl(*m_root);
     if (chart == nullptr) {
         return false;
@@ -284,6 +304,7 @@ bool Doc::setLegend(LegendMode mode)
 
 bool Doc::setAxisVisible(AxisRole role, bool visible)
 {
+    if (Ex::isChart(*m_root)) return Ex::axisVisible(*m_root, role, visible);
     XmlElement *axis = axisFor(*m_root, role);
     if (axis == nullptr) {
         return false;
@@ -294,6 +315,7 @@ bool Doc::setAxisVisible(AxisRole role, bool visible)
 
 bool Doc::setGridlines(AxisRole role, bool major, bool minor)
 {
+    if (Ex::isChart(*m_root)) return Ex::axisGridlines(*m_root, role, major, minor);
     XmlElement *axis = axisFor(*m_root, role);
     if (axis == nullptr || axis->name == u"serAx") {
         return false;
@@ -335,16 +357,19 @@ bool setScalingNumber(XmlElement *axis, const QString &name, std::optional<doubl
 
 bool Doc::setAxisMin(AxisRole role, std::optional<double> value)
 {
+    if (Ex::isChart(*m_root)) return Ex::axisNumber(*m_root, role, QStringLiteral("min"), value);
     return setScalingNumber(axisFor(*m_root, role), QStringLiteral("min"), value);
 }
 
 bool Doc::setAxisMax(AxisRole role, std::optional<double> value)
 {
+    if (Ex::isChart(*m_root)) return Ex::axisNumber(*m_root, role, QStringLiteral("max"), value);
     return setScalingNumber(axisFor(*m_root, role), QStringLiteral("max"), value);
 }
 
 bool Doc::setAxisMajorUnit(AxisRole role, std::optional<double> value)
 {
+    if (Ex::isChart(*m_root)) return Ex::axisNumber(*m_root, role, QStringLiteral("majorUnit"), value);
     XmlElement *axis = axisFor(*m_root, role);
     if (axis == nullptr || (axis->name != u"valAx" && axis->name != u"dateAx")) {
         return false;
@@ -359,6 +384,7 @@ bool Doc::setAxisMajorUnit(AxisRole role, std::optional<double> value)
 
 bool Doc::setAxisMinorUnit(AxisRole role, std::optional<double> value)
 {
+    if (Ex::isChart(*m_root)) return Ex::axisNumber(*m_root, role, QStringLiteral("minorUnit"), value);
     XmlElement *axis = axisFor(*m_root, role);
     if (axis == nullptr || (axis->name != u"valAx" && axis->name != u"dateAx")) {
         return false;
@@ -421,6 +447,7 @@ bool Doc::setAxisCrosses(AxisRole role, const QString &crosses, std::optional<do
 
 bool Doc::setAxisNumberFormat(AxisRole role, const QString &code, bool sourceLinked)
 {
+    if (Ex::isChart(*m_root)) return Ex::axisFormat(*m_root, role, code, sourceLinked);
     XmlElement *axis = axisFor(*m_root, role);
     if (axis == nullptr || axis->name == u"serAx") {
         return false;
@@ -495,7 +522,8 @@ bool Doc::setChartAreaLine(const Stroke &stroke)
 
 bool Doc::setPlotAreaFill(const Fill &fill)
 {
-    XmlElement *area = plotAreaEl(*m_root);
+    XmlElement *chart = Ex::isChart(*m_root) ? m_root->child(Ex::ns(), u"chart") : nullptr;
+    XmlElement *area = chart ? chart->child(Ex::ns(), u"plotArea") : plotAreaEl(*m_root);
     if (area == nullptr) {
         return false;
     }

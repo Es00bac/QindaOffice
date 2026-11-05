@@ -13,6 +13,8 @@
 
 namespace QindaOffice::Chart::Paint {
 
+void paintModern(const struct Env &env, const QRectF &rect);
+
 // ---- colours of the automatic look (Excel 2013+: flat, light grey) --------------
 inline const QColor kInk(0x59, 0x59, 0x59);       // tx1 65 % — text
 inline const QColor kGridline(0xD9, 0xD9, 0xD9);  // tx1 15 % — gridlines, borders

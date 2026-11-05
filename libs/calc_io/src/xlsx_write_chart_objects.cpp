@@ -4,6 +4,8 @@
 // chart part's bytes with live caches, and the anchor's corners from the sheet's
 // geometry.
 
+#include "chart_ex.h"
+#include "ooxml_package.h"
 #include "xlsx_write_charts.h"
 
 #include "xlsx_manifest.h"
@@ -120,6 +122,7 @@ QByteArray chartBytes(const ChartSpec &chart, const Workbook &wb, const QString 
 void writeCharts(QXlsx::Document *doc, const Workbook &wb, PatchManifest *manifest)
 {
     if (manifest != nullptr) {
+        const auto sourcePackage = wb.source.carried.isEmpty() ? nullptr : Ooxml::Package::fromData(wb.source.carried);
         for (const ChartSpec &chart : wb.charts) {
             if (chart.sheet < 0 || chart.sheet >= wb.sheetCount() || !chartHasSeries(chart)) {
                 continue;
@@ -130,6 +133,11 @@ void writeCharts(QXlsx::Document *doc, const Workbook &wb, PatchManifest *manife
             }
             PatchManifest::SheetPatch &sheetPatch = manifest->sheets[chart.sheet];
             bool untouched = false;
+            bool sameVocabulary = true;
+            if (chart.part && chart.part->tree && sourcePackage && !chart.part->sourcePart.isEmpty()) {
+                const auto original = Ooxml::parseXml(sourcePackage->data(chart.part->sourcePart));
+                sameVocabulary = !original || original->ns == chart.part->tree->ns;
+            }
             if (sheet.isChartSheet()) {
                 // A chart sheet made here has no part to carry from: it gets its own.
                 sheetPatch.chartSheetNew = sheet.source().part.isEmpty();
@@ -137,7 +145,7 @@ void writeCharts(QXlsx::Document *doc, const Workbook &wb, PatchManifest *manife
                 sheetPatch.chartSheetPartXml = chartBytes(chart, wb, manifest->outputFileName, sheetPatch.chartSheetNew, sheetPatch.chartSheetNew, &untouched);
                 continue;
             }
-            const bool onSourceSheet = chart.part && chart.part->sourceObject >= 0 && !chart.part->sourceSheet.isEmpty()
+            const bool onSourceSheet = sameVocabulary && chart.part && chart.part->sourceObject >= 0 && !chart.part->sourceSheet.isEmpty()
                 && chart.part->sourceSheet == sheet.source().part;
             if (onSourceSheet) {
                 PatchManifest::SheetPatch::ChartCarry carry;

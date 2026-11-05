@@ -57,9 +57,9 @@ Tk.Flex {
     Bound { visible: page.value; label: qsTr("Maximum"); key: "max"; objectPrefix: "chartAxisMax" }
     Bound { visible: page.value; label: qsTr("Major unit"); key: "major"; objectPrefix: "chartAxisMajor" }
     Bound { visible: page.value; label: qsTr("Minor unit"); key: "minor"; objectPrefix: "chartAxisMinor" }
-    Tk.SectionHeader { title: qsTr("Scale") }
+    Tk.SectionHeader { visible: page.form.modern !== true; title: qsTr("Scale") }
     Tk.Flex {
-        visible: page.value
+        visible: page.value && page.form.modern !== true
         direction: Tk.Flex.Row
         gap: Tk.Theme.space.xs
         align: Tk.Flex.Center
@@ -78,12 +78,14 @@ Tk.Flex {
         }
     }
     Tk.CheckBox {
+        visible: page.form.modern !== true
         objectName: "chartAxisReversed"
         text: page.value ? qsTr("Values in reverse order") : qsTr("Categories in reverse order")
         checked: page.form.reversed === true
         onToggled: page.edited({ reversed: checked })
     }
     Tk.PropertyRow {
+        visible: page.form.modern !== true
         label: qsTr("Crosses")
         Tk.Flex {
             direction: Tk.Flex.Row
@@ -105,8 +107,9 @@ Tk.Flex {
             }
         }
     }
-    Tk.SectionHeader { title: qsTr("Tick Marks") }
+    Tk.SectionHeader { visible: page.form.modern !== true; title: qsTr("Tick Marks") }
     Tk.PropertyRow {
+        visible: page.form.modern !== true
         label: qsTr("Major type")
         Tk.ComboBox {
             objectName: "chartAxisMajorTick"
@@ -116,6 +119,7 @@ Tk.Flex {
         }
     }
     Tk.PropertyRow {
+        visible: page.form.modern !== true
         label: qsTr("Minor type")
         Tk.ComboBox {
             objectName: "chartAxisMinorTick"
@@ -124,8 +128,9 @@ Tk.Flex {
             onActivated: function(i) { page.edited({ minorTick: page.tickModes[i] }) }
         }
     }
-    Tk.SectionHeader { title: qsTr("Labels") }
+    Tk.SectionHeader { visible: page.form.modern !== true; title: qsTr("Labels") }
     Tk.PropertyRow {
+        visible: page.form.modern !== true
         label: qsTr("Position")
         Tk.ComboBox {
             objectName: "chartAxisTickLabels"
@@ -152,7 +157,7 @@ Tk.Flex {
         onToggled: page.edited({ sourceLinked: checked })
     }
     Tk.PropertyRow {
-        visible: page.value
+        visible: page.value && page.form.modern !== true
         label: qsTr("Display units")
         Tk.ComboBox {
             objectName: "chartAxisDisplayUnit"

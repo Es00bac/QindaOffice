@@ -7,6 +7,7 @@
 // directory or xmllint is missing.
 
 #include "ooxml_xml.h"
+#include "chart_ex.h"
 #include "support/ooxml_schema.h"
 
 #include <QDir>
@@ -33,6 +34,13 @@ inline QMap<QString, QString> validateCharts(const QMap<QString, Ooxml::XmlEleme
     QMap<QString, QString> files; // file name → part name
     int n = 0;
     for (auto it = parts.cbegin(); it != parts.cend(); ++it) {
+        if (Chart::Ex::isChart(*it.value())) {
+            if (QFileInfo::exists(ooxmlSchemaDir() + QStringLiteral("/chartEx.xsd"))) {
+                const QString error = validateXmlPart(Ooxml::serializeDocument(*it.value()), QStringLiteral("chartEx.xsd"));
+                if (!error.isEmpty()) failures.insert(it.key(), error);
+            }
+            continue;
+        }
         Ooxml::XmlElementPtr copy = it.value()->clone();
         detail::preprocess(*copy, {});
         const QString file = dir.filePath(QStringLiteral("c%1.xml").arg(n++));
@@ -43,6 +51,7 @@ inline QMap<QString, QString> validateCharts(const QMap<QString, Ooxml::XmlEleme
         files.insert(file, it.key());
         args.append(file);
     }
+    if (files.isEmpty()) return failures;
     QProcess lint;
     lint.start(QStringLiteral("xmllint"), args);
     lint.waitForFinished(300000);

@@ -27,7 +27,8 @@ namespace QindaOffice::Chart {
 // What a formula's cells hold.
 struct CellData {
     QStringList texts;           // the display text of each cell (the innermost level)
-    QList<double> numbers;       // numeric value of each cell, NaN where not a number
+    QList<double> numbers;       // classic chart coercion (text may plot as zero)
+    QList<double> rawNumbers;    // optional equally-sized numeric observations; text/logical/error/blank = NaN
     QList<QStringList> outer;    // outer levels of a multi-column / multi-row category range, nearest first
     QString formatCode;          // number format of the first cell ("" = General)
     bool allNumbers = false;     // every non-empty cell is a number

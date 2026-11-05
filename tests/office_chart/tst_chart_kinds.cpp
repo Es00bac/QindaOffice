@@ -105,8 +105,8 @@ void ChartKindsTest::everyKindIsSchemaValidAndReadsBack()
         const Ooxml::XmlElementPtr part = newChartSpace(spec);
         QVERIFY2(part, qPrintable(kind.id));
         const QByteArray xml = Ooxml::serializeDocument(*part);
-        if (Test::schemaValidationAvailable()) {
-            const QString error = Test::validateXmlPart(xml, QStringLiteral("dml-chart.xsd"));
+        if (Test::schemaValidationAvailable() && (!kind.extended || QFileInfo::exists(Test::ooxmlSchemaDir() + QStringLiteral("/chartEx.xsd")))) {
+            const QString error = Test::validateXmlPart(xml, kind.extended ? QStringLiteral("chartEx.xsd") : QStringLiteral("dml-chart.xsd"));
             QVERIFY2(error.isEmpty(), qPrintable(kind.id + ": " + error));
         }
         const Model model = readModel(*part);

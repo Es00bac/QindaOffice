@@ -1,0 +1,168 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#include "chart_ex.h"
+#include "chart_read_internal.h"
+#include <QHash>
+#include <cmath>
+
+namespace QindaOffice::Chart::Ex {
+using Ooxml::XmlElement;
+using Ooxml::XmlElementPtr;
+namespace {
+const XmlElement *child(const XmlElement *e, QStringView name) { return e ? e->child(ns(), name) : nullptr; }
+QString attr(const XmlElement *e, QStringView name, const QString &fallback = {}) { return e ? e->attr(name, fallback) : fallback; }
+QString text(const XmlElement *e) { return e ? e->text() : QString(); }
+bool flag(const XmlElement *e, QStringView name, bool fallback) { const auto v = attr(e, name); return v.isEmpty() ? fallback : v == u"1" || v == u"true"; }
+std::optional<double> number(const XmlElement *e, QStringView name)
+{
+    bool ok = false; const double v = attr(e, name).toDouble(&ok);
+    return ok && std::isfinite(v) ? std::optional<double>(v) : std::nullopt;
+}
+QString titleText(const XmlElement *e, QString *formula = nullptr)
+{
+    const auto *tx = child(e, u"tx");
+    const auto *data = child(tx, u"txData");
+    if (data) { if (formula) *formula = text(child(data, u"f")); return text(child(data, u"v")); }
+    return text(child(tx, u"rich"));
+}
+ModernOptions optionsOf(const XmlElement *layout)
+{
+    ModernOptions o;
+    const auto *bin = child(layout, u"binning");
+    o.binWidth = child(bin, u"binSize") ? std::optional<double>(text(child(bin, u"binSize")).toDouble()) : std::nullopt;
+    o.binCount = text(child(bin, u"binCount")).toInt();
+    o.underflow = number(bin, u"underflow"); o.overflow = number(bin, u"overflow");
+    o.closedRight = attr(bin, u"intervalClosed") != u"l";
+    o.aggregateCategories = child(layout, u"aggregation") != nullptr;
+    o.inclusiveMedian = attr(child(layout, u"statistics"), u"quartileMethod") == u"inclusive";
+    const auto *visible = child(layout, u"visibility");
+    o.showMean = flag(visible, u"meanMarker", true); o.showMeanLine = flag(visible, u"meanLine", false);
+    o.showOutliers = flag(visible, u"outliers", true); o.showInnerPoints = flag(visible, u"nonoutliers", false);
+    o.connectors = flag(visible, u"connectorLines", true);
+    const auto *totals = child(layout, u"subtotals");
+    if (totals) for (const auto *idx : totals->elements(ns(), u"idx")) o.totals.append(idx->attr(u"val").toInt());
+    o.parentLabels = attr(child(layout, u"parentLabelLayout"), u"val", QStringLiteral("banner"));
+    return o;
+}
+PlotKind kind(const QString &id)
+{
+    if (id == u"boxWhisker") return PlotKind::BoxWhisker;
+    if (id == u"waterfall") return PlotKind::Waterfall;
+    if (id == u"funnel") return PlotKind::Funnel;
+    if (id == u"treemap") return PlotKind::Treemap;
+    if (id == u"sunburst") return PlotKind::Sunburst;
+    return PlotKind::Histogram;
+}
+QStringList strings(const XmlElement *level)
+{
+    QStringList out;
+    if (!level) return out;
+    const int count = qBound(0, level->attr(u"ptCount").toInt(), 2000000);
+    out.resize(count);
+    for (const auto *pt : level->elements(ns(), u"pt")) {
+        bool ok = false; const int i = pt->attr(u"idx").toInt(&ok);
+        if (ok && i >= 0 && i < count) out[i] = pt->text();
+    }
+    return out;
+}
+void dataOf(const XmlElement *data, Series &s)
+{
+    if (!data) return;
+    for (const auto *dim : data->elements()) {
+        const auto levels = dim->elements(ns(), u"lvl");
+        if (levels.isEmpty()) continue;
+        const QString f = text(child(dim, u"f"));
+        if (dim->name == u"strDim" && dim->attr(u"type") == u"cat") {
+            s.categoryFormula = f;
+            s.categories = strings(levels.first());
+            for (qsizetype i = 1; i < levels.size(); ++i) s.outerLevels.append(strings(levels[i]));
+        } else if (dim->name == u"numDim" && (dim->attr(u"type") == u"val" || dim->attr(u"type") == u"size")) {
+            s.valueFormula = f; s.valueFormat = levels.first()->attr(u"formatCode");
+            if (s.nameFormula.isEmpty() && s.name.isEmpty()) { s.nameFormula = text(child(dim, u"nf")); s.name = levels.first()->attr(u"name"); }
+            const auto values = strings(levels.first());
+            for (const auto &v : values) { bool ok = false; const double n = v.toDouble(&ok); s.values.append(ok && std::isfinite(n) ? n : kNaN); }
+        }
+    }
+}
+}
+Model read(const XmlElement &root, const ReadOptions &options)
+{
+    Model m;
+    const auto *chart = child(&root, u"chart");
+    const auto *area = child(chart, u"plotArea");
+    const auto *region = child(area, u"plotAreaRegion");
+    if (!region) return m;
+    Read::Ctx ctx{options.theme.isValid() ? options.theme : Ooxml::defaultOfficeTheme(), options.colorMap};
+    if (const auto *map = child(&root, u"clrMapOvr")) for (const auto &a : map->attributes) ctx.map.insert(a.name, a.value);
+    for (int i = 1; i <= 6; ++i) {
+        XmlElement accent(Xml::nsA(), QStringLiteral("schemeClr"));
+        accent.setAttribute({}, QStringLiteral("val"), QStringLiteral("accent%1").arg(i));
+        m.palette.append(ctx.color(&accent));
+    }
+    m.chartShape = Read::shapeFormat(child(&root, u"spPr"), ctx);
+    m.plotShape = Read::shapeFormat(child(area, u"spPr"), ctx);
+    m.text = Read::textStyle(child(&root, u"txPr"), ctx);
+    if (const auto *title = child(chart, u"title")) {
+        m.title.present = true; m.title.text = titleText(title, &m.title.formula); m.title.overlay = flag(title, u"overlay", false);
+        m.title.shape = Read::shapeFormat(child(title, u"spPr"), ctx);
+        m.title.style = Read::textStyle(child(title, u"txPr"), ctx);
+    }
+    if (const auto *legend = child(chart, u"legend")) {
+        m.legend.present = true; m.legend.position = attr(legend, u"pos", QStringLiteral("b")); m.legend.overlay = flag(legend, u"overlay", false);
+        m.legend.shape = Read::shapeFormat(child(legend, u"spPr"), ctx); m.legend.text = Read::textStyle(child(legend, u"txPr"), ctx);
+    }
+    QHash<int, const XmlElement *> data;
+    if (const auto *all = child(&root, u"chartData")) for (const auto *d : all->elements(ns(), u"data")) data.insert(d->attr(u"id").toInt(), d);
+    bool pareto = false;
+    for (const auto *ser : region->elements(ns(), u"series")) pareto = pareto || ser->attr(u"layoutId") == u"paretoLine";
+    for (const auto *ser : region->elements(ns(), u"series")) {
+        const QString layout = ser->attr(u"layoutId");
+        if (layout == u"paretoLine") {
+            if (!m.plots.isEmpty()) { m.plots.last().kind = PlotKind::Pareto; m.plots.last().element = QStringLiteral("paretoLine"); }
+            continue;
+        }
+        if (layout == u"regionMap" || flag(ser, u"hidden", false)) continue;
+        Plot p; p.kind = pareto && layout == u"clusteredColumn" ? PlotKind::Pareto : kind(layout); p.element = p.kind == PlotKind::Pareto ? QStringLiteral("paretoLine") : layout; p.modern = optionsOf(child(ser, u"layoutPr"));
+        for (const auto *id : ser->elements(ns(), u"axisId")) p.axisIds.append(id->text().toInt());
+        int plot = -1;
+        for (int i = 0; i < m.plots.size(); ++i) if (m.plots[i].kind == p.kind) { plot = i; break; }
+        if (plot < 0) { plot = int(m.plots.size()); m.plots.append(p); }
+        Series s; s.index = int(m.series.size()); s.order = s.index; s.plot = plot;
+        s.name = titleText(ser, &s.nameFormula);
+        s.shape = Read::shapeFormat(child(ser, u"spPr"), ctx);
+        for (const auto *pt : ser->elements(ns(), u"dataPt")) {
+            PointFormat f; f.index = pt->attr(u"idx").toInt(); f.shape = Read::shapeFormat(child(pt, u"spPr"), ctx); s.points.append(f);
+        }
+        const auto *labels = child(ser, u"dataLabels");
+        if (labels) {
+            s.labels.present = true; s.labels.format.position = labels->attr(u"pos");
+            s.labels.format.numFmt = Read::numberFormat(child(labels, u"numFmt"));
+            s.labels.format.separator = text(child(labels, u"separator"));
+            const auto *v = child(labels, u"visibility");
+            s.labels.format.showValue = flag(v, u"value", true); s.labels.format.showCategory = flag(v, u"categoryName", false);
+            s.labels.format.showSeries = flag(v, u"seriesName", false);
+        }
+        dataOf(data.value(attr(child(ser, u"dataId"), u"val").toInt()), s);
+        m.series.append(s);
+    }
+    int valueAxisCount = 0;
+    for (const auto *ax : area->elements(ns(), u"axis")) {
+        Axis a; a.id = ax->attr(u"id").toInt(); a.deleted = flag(ax, u"hidden", false);
+        const auto *scale = child(ax, u"valScaling");
+        a.kind = scale ? Axis::Kind::Value : Axis::Kind::Category;
+        a.position = scale ? (valueAxisCount++ > 0 ? QStringLiteral("r") : QStringLiteral("l")) : QStringLiteral("b");
+        a.minorUnit = number(scale, u"minorUnit");
+        a.min = number(scale, u"min"); a.max = number(scale, u"max"); a.majorUnit = number(scale, u"majorUnit");
+        a.title.text = titleText(child(ax, u"title")); a.title.present = !a.title.text.isEmpty();
+        a.majorGridlines = child(ax, u"majorGridlines"); a.minorGridlines = child(ax, u"minorGridlines");
+        a.numFmt = Read::numberFormat(child(ax, u"numFmt"));
+        m.axes.append(a);
+    }
+    return m;
+}
+QList<SeriesRef> refs(const XmlElement &root)
+{
+    QList<SeriesRef> result;
+    for (const auto &s : read(root, {}).series) result.append({s.index, s.name, s.nameFormula, s.categoryFormula, s.valueFormula, {}, {}});
+    return result;
+}
+} // namespace QindaOffice::Chart::Ex

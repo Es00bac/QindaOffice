@@ -72,21 +72,24 @@ Tk.Dialog {
     Tk.Flex {
         direction: Tk.Flex.Row
         gap: Tk.Theme.space.md
-        Tk.Flex {
-            direction: Tk.Flex.Column
-            gap: 0
-            Tk.Flex.basis: 150
+        Tk.Scroll {
+            implicitHeight: Tk.Theme.size.row * 8
+            Tk.Flex.basis: Tk.Theme.size.row * 5
             Tk.Flex.shrink: 0
-            Repeater {
-                model: dialog.families
-                Tk.ListRow {
-                    required property var modelData
-                    objectName: "chartTypeFamily_" + modelData.id
-                    text: modelData.label
-                    selected: dialog.family === modelData.id
-                    onClicked: {
-                        dialog.family = modelData.id
-                        if (modelData.kinds.length > 0 && dialog.familyOf(dialog.kindId) !== modelData.id) dialog.kindId = modelData.kinds[0].id
+            Tk.Flex {
+                direction: Tk.Flex.Column
+                gap: 0
+                Repeater {
+                    model: dialog.families
+                    Tk.ListRow {
+                        required property var modelData
+                        objectName: "chartTypeFamily_" + modelData.id
+                        text: modelData.label
+                        selected: dialog.family === modelData.id
+                        onClicked: {
+                            dialog.family = modelData.id
+                            if (modelData.kinds.length > 0 && dialog.familyOf(dialog.kindId) !== modelData.id) dialog.kindId = modelData.kinds[0].id
+                        }
                     }
                 }
             }

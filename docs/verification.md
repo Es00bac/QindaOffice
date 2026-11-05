@@ -8271,3 +8271,37 @@ that all three objects, their order, unique IDs and every relationship survive
 the worksheet-to-chart-sheet conversion. `tst_calc_io_xlcharts` remains the
 regression gate for imported/edited chart sheets and headless LibreOffice
 rendering. Run both with `QQO_OOXML_SCHEMA_DIR` set to the Transitional schemas.
+
+
+### M110 native ChartEx checkpoint (D-127)
+
+- `tst_chart_modern`: independently specified histogram boundaries, odd-sample
+  quartiles, 1.5-IQR outliers, Pareto aggregation and cumulative shares,
+  waterfall totals, hierarchy area/angle conservation; sparse source-shaped
+  ChartEx, formulas/cache refresh, native edits and kind conversion; a rendered
+  seven-family contact sheet under `QQO_GRAB_DIR`.
+- `tst_calc_io_modern_charts`: all seven native kinds saved/reopened, correct
+  ChartEx content types and relationship targets, multi-level categories,
+  untouched-byte carry, cache refresh, imported edits and classic/ChartEx
+  conversion. `QQO_OOXML_SCHEMA_DIR` may include `chartEx.xsd` in addition to
+  ECMA schemas; the native schema imports `dml-main.xsd` and
+  `shared-relationshipReference.xsd`.
+- `tst_calc_charts_ui`: modern histogram/total controls at 1280 and 520 pixels,
+  recommendations from selected observations and one-step undo/redo; existing
+  Insert/Change Chart Type tests exercise the extended catalogue.
+- Inspect the modern chart contact sheet and wide/narrow Format pane grabs.
+  Shared-reader support alone does not close Show/Write's native-chart editing
+  gate, and older-consumer fallback rendering remains a separate check.
+
+
+M110 checkpoint verified on 2026-11-04: `tst_chart_kinds`, `tst_chart_doc`,
+`tst_chart_modern`, `tst_calc_io_modern_charts`, `tst_calc_io_new_chartsheets`,
+`tst_calc_io_xlcharts`, `tst_calc_charts_ui`, `tst_calc_ui` and
+`tst_calc_menu_export` passed. The affected modern UI rows were repeated after
+final rendering/interchange repairs. Native and ECMA schema validation was
+enabled; the legacy IO suite also ran its headless LibreOffice gate. Reviewed
+the seven-family gallery, Insert Chart at 1280/520 and histogram/waterfall
+Format panes at 1280/520. Automatic category numbering, explicit-axis clipping,
+raw observation filtering and chart-sheet picture retention have regressions.
+No initial-window fixture changed. This verifies the checkpoint, not the
+remaining M110 capabilities listed in `qindacalc.md`.

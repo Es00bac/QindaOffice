@@ -214,6 +214,47 @@ private slots:
         QVERIFY2(failures.isEmpty(), qPrintable(failures.keys().join(QLatin1Char(' ')) + failures.values().join(QLatin1Char('\n'))));
     }
 
+    void modernChartControls_data()
+    {
+        QTest::addColumn<int>("width");
+        QTest::newRow("wide") << 1280;
+        QTest::newRow("narrow") << 520;
+    }
+    void modernChartControls()
+    {
+        QFETCH(int, width);
+        Scene scene(QSize(width, 800));
+        QVERIFY2(scene.ready(), qPrintable(scene.error));
+        QVERIFY(QTest::qWaitForWindowExposed(scene.window));
+        fillData(scene);
+        auto *tools = scene.host.chartTools();
+        const auto recommendations = tools->recommended(QStringLiteral("B1:B7"));
+        QVERIFY(!recommendations.isEmpty());
+        QCOMPARE(recommendations.first().toMap().value(QStringLiteral("id")).toString(), QStringLiteral("histogram"));
+        QVERIFY(tools->insertChart({{QStringLiteral("kindId"), QStringLiteral("histogram")}, {QStringLiteral("range"), QStringLiteral("B1:B7")}}).isEmpty());
+        tools->selectElement(QStringLiteral("series:0"));
+        trigger(scene, ActionId::kCalcChartFormatSelection);
+        QVERIFY(waitItem(scene, "chartBinMode"));
+        const int before = scene.doc->undoStack()->index();
+        QVERIFY(tools->applyFormat(QStringLiteral("series:0"), {{QStringLiteral("binMode"), 2}, {QStringLiteral("binCount"), 3}}).isEmpty());
+        QCOMPARE(modelOf(scene).plots.first().modern.binCount, 3);
+        QCOMPARE(scene.doc->undoStack()->index(), before + 1);
+        scene.doc->undoStack()->undo();
+        QCOMPARE(modelOf(scene).plots.first().modern.binCount, 0);
+        scene.doc->undoStack()->redo();
+        QVERIFY(waitItem(scene, "chartBinCount"));
+        grab(scene, QStringLiteral("qindacalc_m110_histogram_%1").arg(width));
+        QVERIFY(tools->applyChangeType(QStringLiteral("waterfall"), {}).isEmpty());
+        tools->selectElement(QStringLiteral("series:0"));
+        QVERIFY(tools->applyFormat(QStringLiteral("series:0"), {{QStringLiteral("totals"), QStringLiteral("1, 6")}}).isEmpty());
+        QCOMPARE(modelOf(scene).plots.first().modern.totals, QList<int>({0, 5}));
+        auto *connectors = waitItem(scene, "chartWaterfallConnectors"); QVERIFY(connectors);
+        click(scene, connectors);
+        QTRY_VERIFY(!modelOf(scene).plots.first().modern.connectors);
+        QVERIFY(waitItem(scene, "chartWaterfallTotals"));
+        grab(scene, QStringLiteral("qindacalc_m110_waterfall_%1").arg(width));
+    }
+
     void selectDataChangesTheSeries()
     {
         Scene scene(QSize(1280, 800));
