@@ -155,6 +155,7 @@ struct PatchManifest {
         // A chart sheet's chart, written from its tree: the part's bytes (empty:
         // carried from the source as it is), and whether the sheet has no
         // source part at all (a chart sheet made here: Move Chart).
+        QString chartSheetSourcePart; // source chart asset graph for a newly generated chart sheet
         QByteArray chartSheetPartXml;
         DrawingInfo chartSheetInfo;
         bool chartSheetNew = false;

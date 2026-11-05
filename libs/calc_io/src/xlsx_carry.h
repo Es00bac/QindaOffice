@@ -51,6 +51,6 @@ namespace QindaOffice::Calc::IO {
 // carried shape takes the next number).
 [[nodiscard]] bool applyCarry(QHash<QString, QByteArray> *parts, const PatchManifest &manifest,
                               const QList<QPair<QString, QString>> &tableSources, int *drawingPartCount,
-                              QString *error);
+                              QString *error, const QList<QPair<QString, QString>> &chartSources = {});
 
 } // namespace QindaOffice::Calc::IO

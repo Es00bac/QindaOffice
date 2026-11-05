@@ -75,6 +75,7 @@ add_library(calc_engine STATIC
     src/functions/math_m100.cpp
     src/functions/yield_solver.h
     src/functions/logical.cpp
+    src/chart_copy.h src/chart_copy.cpp
     src/chart_data.cpp
     src/chart_data.h
     src/chart_spec.cpp

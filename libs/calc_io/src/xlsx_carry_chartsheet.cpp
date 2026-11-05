@@ -15,6 +15,7 @@
 #include "chart_ex.h"
 #include "ooxml_namespaces.h"
 #include "xlsx_carry_phases.h"
+#include "xlsx_carry_chart_assets.h"
 
 #include "xlsx_carry_types.h"
 #include "xlsx_carry_xml.h"
@@ -192,6 +193,7 @@ ChartFrame primaryChartFrame(Ooxml::XmlElement &element)
 QString makeChartSheet(Context &ctx, const DestSheet &dest, const QByteArray &chartXml, const DrawingInfo &info, QString *error)
 {
     const auto tree = Ooxml::parseXml(chartXml);
+    if (!tree) { if (error) *error = QObject::tr("The chart sheet's chart cannot be read."); return {}; }
     const bool extended = tree && Chart::Ex::isChart(*tree);
     QString drawing = preparedDrawing(ctx, dest);
     const bool reuse = !drawing.isEmpty();
@@ -212,6 +214,7 @@ QString makeChartSheet(Context &ctx, const DestSheet &dest, const QByteArray &ch
                                          extended ? QStringLiteral("application/vnd.ms-office.chartex+xml") : QStringLiteral("application/vnd.openxmlformats-officedocument.drawingml.chart+xml"));
     if (!reuse) drawing = ctx.addNewPart(QStringLiteral("xl/drawings/drawing"), QStringLiteral(".xml"), QByteArray(),
                                        QStringLiteral("application/vnd.openxmlformats-officedocument.drawing+xml"));
+    if (!carryChartAssets(ctx, chart, dest.patch ? dest.patch->chartSheetSourcePart : QString(), true, error)) return {};
     const QString chartRid = ctx.addRelationship(drawing, extended ? QStringLiteral("http://schemas.microsoft.com/office/2014/relationships/chartEx") : QStringLiteral("http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart"), chart);
     // 9334500 × 6076950 EMU: the size Excel gives a chart sheet's frame.
     QByteArray drawingXml = QByteArrayLiteral("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n"
@@ -261,7 +264,7 @@ QString makeChartSheet(Context &ctx, const DestSheet &dest, const QByteArray &ch
 
 } // namespace
 
-void carryChartSheets(Context &ctx, QList<ChartSheetSwap> *swaps)
+bool carryChartSheets(Context &ctx, QList<ChartSheetSwap> *swaps, QString *error)
 {
     for (const DestSheet &dest : ctx.destSheets()) {
         if (dest.patch == nullptr || !dest.patch->chartSheet) {
@@ -271,12 +274,14 @@ void carryChartSheets(Context &ctx, QList<ChartSheetSwap> *swaps)
         if (source.isEmpty() || !ctx.source().contains(source)) {
             // M105 (D-122): a chart sheet made here has its chart's bytes.
             if (dest.patch->chartSheetNew && !dest.patch->chartSheetPartXml.isEmpty()) {
-                QString error;
-                const QString made = makeChartSheet(ctx, dest, dest.patch->chartSheetPartXml, dest.patch->chartSheetInfo, &error);
+                QString failure;
+                const QString made = makeChartSheet(ctx, dest, dest.patch->chartSheetPartXml, dest.patch->chartSheetInfo, &failure);
                 if (!made.isEmpty()) {
                     swaps->append({dest.part, made, dest.relId});
                     continue;
                 }
+                if (error) *error = failure.isEmpty() ? QObject::tr("The new chart sheet could not be written.") : failure;
+                return false;
             }
             ctx.warn(QObject::tr("The chart sheet “%1” could not be kept: it was saved as an empty sheet.")
                          .arg(dest.name));
@@ -307,6 +312,7 @@ void carryChartSheets(Context &ctx, QList<ChartSheetSwap> *swaps)
                     const bool extended = Chart::Ex::isChart(*after);
                     const QString replacement = ctx.addNewPart(QStringLiteral("xl/charts/chart"), QStringLiteral(".xml"), moved,
                         extended ? QStringLiteral("application/vnd.ms-office.chartex+xml") : QStringLiteral("application/vnd.openxmlformats-officedocument.drawingml.chart+xml"));
+                    if (!carryChartAssets(ctx, replacement, chart, true, error)) return false;
                     const QString id = ctx.addRelationship(destDrawing,
                         extended ? QStringLiteral("http://schemas.microsoft.com/office/2014/relationships/chartEx") : QStringLiteral("http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart"), replacement);
                     frame.reference->ns = after->ns;
@@ -322,6 +328,7 @@ void carryChartSheets(Context &ctx, QList<ChartSheetSwap> *swaps)
         }
         swaps->append({dest.part, copied, dest.relId});
     }
+    return true;
 }
 
 bool finishChartSheets(QHash<QString, QByteArray> *parts, const QList<ChartSheetSwap> &swaps, QString *error)

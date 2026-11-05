@@ -34,6 +34,13 @@ space from the schema's `CT_GeoHierarchyEntity` QName; no constraints change. Ex
 (D-120). Formula/cache and algorithm examples, XLSX reopen/carry/conversion
 checks and the real offscreen Calc window provide the local gates.
 
+**Copy contract.** A duplicated chart clears its source drawing-anchor
+ownership while retaining its source part as the origin of linked assets.
+New chart parts and new chart-sheet parts carry that graph through the
+shared relationship copier, including implicit style/color relationships;
+self-sheet references and copied PivotChart names are rewritten independently.
+See [Copying charts with sheets](chart-copy.md).
+
 **Status.** Native creation and editing for all seven families is implemented
 as an M110 checkpoint; do not equate the presence of a catalogue entry with
 complete Excel compatibility. The remaining scope is recorded in
