@@ -1917,3 +1917,11 @@ rows are excluded; overlapping selected areas are counted once. The calculation
 walks populated cells, so even a full-column sparse selection has statistics.
 
 The remaining M113 features are tracked in [Excel parity](plans/excel-parity.md).
+
+### Native chart-sheet saves (M112 follow-up)
+
+A chart moved to a new chart sheet now saves correctly even when the workbook
+was created in QindaCalc and has no original Excel package. The file writer
+keeps pictures, shapes and their relationships already present in the drawing,
+with the chart behind them. Chart-sheet object editing controls remain a
+separate capability; this change prevents their file data from being dropped.

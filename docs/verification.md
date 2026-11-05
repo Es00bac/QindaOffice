@@ -8211,3 +8211,14 @@ all View commands retain visible buttons at both widths, the narrow ribbon
 wraps, and the formula bar, grid and status bar remain usable. Builds used the
 configured `-j24 -l24` limits, without changing MAKEOPTS; no live desktop window
 was launched.
+
+## Native chart sheets without a source package (M112 follow-up)
+
+`tst_calc_io_new_chartsheets` checks a chart sheet created in a brand-new
+workbook with no retained input package: schema-valid XLSX, a real chart-sheet
+relationship, chart values after reopen and exact picture bytes. Its prepared
+drawing fixture adds a text shape and an external hyperlink, then verifies
+that all three objects, their order, unique IDs and every relationship survive
+the worksheet-to-chart-sheet conversion. `tst_calc_io_xlcharts` remains the
+regression gate for imported/edited chart sheets and headless LibreOffice
+rendering. Run both with `QQO_OOXML_SCHEMA_DIR` set to the Transitional schemas.
