@@ -7,6 +7,8 @@
 // pivot shows. The field list and the dialogs are calc_host_pivot_pane.cpp.
 
 #include "calc_host.h"
+#include "calc_charts.h"
+#include "pivot_chart.h"
 
 #include "spreadsheet_item.h"
 #include "standard_actions.h"
@@ -57,6 +59,11 @@ QList<qint32> axisFields(const PivotTable &pivot)
 
 PivotRef CalcHost::currentPivot() const
 {
+    const auto &book = *m_document->workbook();
+    const int chart = m_charts ? m_charts->current() : (m_grid ? m_grid->selectedChart() : -1);
+    if (chart >= 0 && chart < book.charts.size()) {
+        return pivotChartRef(book, book.charts.at(chart));
+    }
     return pivotAt(*m_document->workbook(), m_document->activeSheet(), cursor());
 }
 
@@ -145,6 +152,11 @@ void CalcHost::createPivotActions()
         return entry;
     };
     make(ActionId::kCalcInsertPivotTable, tr("&PivotTable…"), "table-2", [this] { emit pivotCreateRequested(QStringLiteral("create")); });
+    make(ActionId::kCalcRecommendedPivots, tr("&Recommended PivotTables…"), "table-2",
+         [this] { emit pivotCreateRequested(QStringLiteral("recommended")); });
+    make(ActionId::kCalcPivotReportPages, tr("Show Report Filter &Pages…"), "files",
+         [this] { emit pivotReportPagesRequested(); });
+    make(ActionId::kCalcPivotChart, tr("Pivot&Chart…"), "chart-column", [this] { emit pivotChartRequested(); });
     make(ActionId::kCalcPivotRefresh, tr("&Refresh"), "refresh-cw", [this] {
         m_document->refreshPivot(currentPivot());
         refreshGrid();
@@ -303,6 +315,8 @@ void CalcHost::insertPivotMenus()
     Quick::MenuTree *tree = menuTree();
     tree->insertInto(QStringLiteral("calcInsertMenu"), QString::fromLatin1(ActionId::kCalcInsertTable),
                      a(ActionId::kCalcInsertPivotTable));
+    tree->insertInto(QStringLiteral("calcInsertMenu"), QString::fromLatin1(ActionId::kCalcInsertTable),
+                     a(ActionId::kCalcRecommendedPivots));
     QList<MenuNode> styles;
     for (const QString &id : styleIds()) {
         styles.append(MenuNode::action(id));
@@ -334,7 +348,8 @@ void CalcHost::insertPivotMenus()
                                {a(ActionId::kCalcPivotRowHeaders), a(ActionId::kCalcPivotColumnHeaders),
                                 a(ActionId::kCalcPivotBandedRows), a(ActionId::kCalcPivotBandedColumns)}),
              MenuNode::submenu(QStringLiteral("calcPivotStylesMenu"), tr("PivotTable S&tyles"), styles),
-             MenuNode::separator(), a(ActionId::kCalcPivotMove), a(ActionId::kCalcPivotClear)}));
+             MenuNode::separator(), a(ActionId::kCalcPivotChart), a(ActionId::kCalcPivotReportPages),
+             a(ActionId::kCalcPivotMove), a(ActionId::kCalcPivotClear)}));
 }
 
 void CalcHost::syncPivotFromCursor()
@@ -345,6 +360,9 @@ void CalcHost::syncPivotFromCursor()
     const PivotTable *pivot = pivotOf(*m_document->workbook(), ref);
     const bool active = pivot != nullptr && pivot->modelled;
     model->setEnabled(QString::fromLatin1(ActionId::kCalcInsertPivotTable), pivot == nullptr && !sheet().isChartSheet());
+    model->setEnabled(QString::fromLatin1(ActionId::kCalcRecommendedPivots), pivot == nullptr && !sheet().isChartSheet());
+    model->setEnabled(QString::fromLatin1(ActionId::kCalcPivotReportPages), active && !pivot->pageFields.isEmpty());
+    model->setEnabled(QString::fromLatin1(ActionId::kCalcPivotChart), active && !pivot->dataFields.isEmpty() && !sheet().isChartSheet());
     QStringList ids{QString::fromLatin1(ActionId::kCalcPivotRefresh), QString::fromLatin1(ActionId::kCalcPivotChangeSource),
                     QString::fromLatin1(ActionId::kCalcPivotClear), QString::fromLatin1(ActionId::kCalcPivotMove),
                     QString::fromLatin1(ActionId::kCalcPivotOptions), QString::fromLatin1(ActionId::kCalcPivotFieldSettings),
@@ -363,6 +381,7 @@ void CalcHost::syncPivotFromCursor()
                     QString::fromLatin1(ActionId::kCalcPivotBandedRows), QString::fromLatin1(ActionId::kCalcPivotBandedColumns)};
     ids += styleIds();
     model->setEnabled(ids, active);
+    model->setEnabled(QString::fromLatin1(ActionId::kCalcPivotShowDetails), active && (!m_charts || m_charts->current() < 0));
     model->setEnabled(QString::fromLatin1(ActionId::kCalcPivotRefreshAll), !m_document->workbook()->pivotCaches.isEmpty());
     if (active) {
         const PivotOptions &o = pivot->options;

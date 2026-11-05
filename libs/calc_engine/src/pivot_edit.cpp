@@ -14,6 +14,7 @@
 
 #include "number_format.h"
 #include "pivot_cache.h"
+#include "pivot_chart.h"
 #include "pivot_compute.h"
 #include "sheet.h"
 #include "workbook.h"
@@ -195,6 +196,7 @@ void commit(Workbook &book, const Prepared &prepared)
         }
     }
     book.recalc(cleared);
+    refreshPivotCharts(book, prepared.ref);
     // Excel's "Autofit column widths on update", estimated from the text
     // (the app's font metrics are not here): a column only widens.
     for (auto it = widths.constBegin(); it != widths.constEnd(); ++it) {

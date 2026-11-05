@@ -443,6 +443,8 @@ OfficeWindow {
         function onPivotChanged() { window.syncPivotPane() }
         function onPivotFieldListToggleRequested(visible) { window.syncPivotPane() }
         function onPivotCreateRequested(mode) { pivotCreate.load(mode); pivotCreate.open() }
+        function onPivotReportPagesRequested() { pivotReportPages.load(); pivotReportPages.open() }
+        function onPivotChartRequested() { pivotChart.load(); pivotChart.open() }
         function onPivotValueFieldRequested(index) { pivotValueField.load(index); pivotValueField.open() }
         function onPivotFieldRequested(field) { if (field >= 0) { pivotField.load(field); pivotField.open() } }
         function onPivotFilterRequested(field) { if (field >= 0) { pivotFilter.load(field); pivotFilter.open() } }
@@ -527,6 +529,8 @@ OfficeWindow {
     UnprotectDialog { id: unprotectDialog; host: window.calc }
     CalcViewWindows { host: window.calc; parentWindow: window } // M82: View ▸ New Window
     PivotCreateDialog { id: pivotCreate; host: window.calc }
+    PivotReportPagesDialog { id: pivotReportPages; host: window.calc }
+    PivotChartDialog { id: pivotChart; host: window.calc }
     PivotValueFieldDialog { id: pivotValueField; host: window.calc }
     PivotFieldDialog { id: pivotField; host: window.calc }
     PivotFilterDialog { id: pivotFilter; host: window.calc }

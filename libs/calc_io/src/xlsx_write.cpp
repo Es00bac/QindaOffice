@@ -18,6 +18,7 @@
 #include "image_geometry.h"
 #include <QBuffer>
 #include <QImageReader>
+#include <QFileInfo>
 
 #include "xlsx_formula.h"
 #include "xlsx_formulas.h"
@@ -480,6 +481,7 @@ bool writeXlsxFile(const Workbook &wb, const QString &path, QString *error, QStr
         return false;
     }
     PatchManifest manifest;
+    manifest.outputFileName = QFileInfo(path).fileName();
     manifest.macroEnabled = path.endsWith(QLatin1String(".xlsm"), Qt::CaseInsensitive);
     QStringList notes;
     manifest.warnings = &notes;

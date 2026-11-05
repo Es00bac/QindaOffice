@@ -107,6 +107,8 @@ add_library(calc_engine STATIC
     src/parser.cpp
     src/parser.h
     src/pivot.h
+    src/pivot_workflows.h src/pivot_workflows.cpp
+    src/pivot_chart.h src/pivot_chart.cpp
     src/pivot_areas.cpp
     src/pivot_cache.cpp
     src/pivot_cache.h

@@ -5,6 +5,7 @@
 // (pivot_edit_internal.h).
 
 #include "pivot_edit.h"
+#include "pivot_chart.h"
 #include "pivot_edit_internal.h"
 
 #include "pivot_cache.h"
@@ -47,6 +48,7 @@ bool removePivotTable(Workbook &book, const PivotRef &ref)
     if (pivot == nullptr) {
         return false;
     }
+    refreshPivotCharts(book, ref); // retain displayed data before removing its output cells
     Sheet &sheet = book.sheetAt(ref.sheet);
     const CellRange extent = pivot->extent;
     QSet<CellKey> cleared;
@@ -61,6 +63,7 @@ bool removePivotTable(Workbook &book, const PivotRef &ref)
         }
     }
     sheet.mutablePivots().removeAt(ref.index);
+    detachOrphanPivotCharts(book);
     // Deletion is an edit: respect an outer grouped batch and manual calculation.
     book.recalcEdited(cleared);
     return true;

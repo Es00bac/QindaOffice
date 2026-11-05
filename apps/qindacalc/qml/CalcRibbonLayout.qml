@@ -311,6 +311,7 @@ QtObject {
         { id: "insert", label: qsTr("Insert"), keyTip: "N", groups: [
             { id: "tables", label: qsTr("Tables"), items: [
                 { action: "calcInsertPivotTableAction", size: "large", iconName: "table-2" },
+                { action: "calcRecommendedPivotsAction", size: "large", label: qsTr("Recommended PivotTables"), iconName: "table-2" },
                 { action: "calcInsertTableAction", size: "large", iconName: "table" },
                 { action: "calcTableTotalRowAction", iconName: "sigma" }] },
             { id: "charts", label: qsTr("Charts"), items: [{ action: "insertChartAction", size: "large" }] },
@@ -645,6 +646,8 @@ QtObject {
                   iconName: "refresh-cw", menu: ["calcPivotRefreshAction", "calcPivotRefreshAllAction"] },
                 { action: "calcPivotChangeSourceAction", size: "large", label: qsTr("Change Data Source") }] },
             { id: "pivotActions", label: qsTr("Actions"), items: [
+                "calcPivotChartAction",
+                "calcPivotReportPagesAction",
                 { action: "calcPivotClearAction", label: qsTr("Clear") },
                 { action: "calcPivotMoveAction", label: qsTr("Move PivotTable") }] },
             { id: "pivotShow", label: qsTr("Show"), items: [

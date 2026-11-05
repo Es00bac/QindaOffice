@@ -10,6 +10,8 @@
 #include "xlsx_post.h"
 
 #include "chart_data.h"
+#include "chart_xml.h"
+#include "pivot_chart.h"
 #include "chart_paint.h"
 #include "number_format.h"
 
@@ -65,16 +67,42 @@ Corner farCorner(const Sheet &sheet, const ChartSpec &chart)
 // part will not be written with its source's relationships (a chart made
 // here, moved to another sheet or onto a chart sheet of its own), so the
 // ids it names are taken out.
-QByteArray chartBytes(const ChartSpec &chart, const Workbook &wb, bool detach, bool force, bool *untouched)
+QByteArray chartBytes(const ChartSpec &chart, const Workbook &wb, const QString &fileName, bool detach, bool force, bool *untouched)
 {
+    QString source = chart.pivotSource;
+    const auto ref = pivotChartRef(wb, chart);
+    if (ref.isValid() && !fileName.isEmpty()) {
+        // MS-OI29500 2.1.1503: Office does not associate a PivotChart unless
+        // the name is [filename]sheet!pivot. The actual Save As destination
+        // belongs here, not in the engine's document-independent model.
+        source = QLatin1Char('[') + fileName + QLatin1Char(']') + wb.sheetName(ref.sheet)
+            + QLatin1Char('!') + pivotOf(wb, ref)->name;
+    }
+    const bool sourceChanged = source != chart.pivotSource;
+    // An imported PivotChart's caches describe its pivot cache, not arbitrary
+    // edits to the rendered cells. Pivot edits explicitly refresh its tree.
+    // Until then preserve it byte-for-byte, including OLAP-only chart details.
+    if (!chart.pivotSource.isEmpty() && chart.part && !chart.part->sourcePart.isEmpty() && !chart.part->edited && !force && !sourceChanged) {
+        *untouched = true;
+        return {};
+    }
     const Ooxml::XmlElementPtr tree = chartTree(chart, wb);
     *untouched = false;
     if (!tree) {
         return {};
     }
     Ooxml::XmlElementPtr copy = tree->clone();
-    const bool stale = Chart::refreshCaches(*copy, chartResolver(wb));
-    *untouched = chart.part && !chart.part->sourcePart.isEmpty() && !chart.part->edited && !stale;
+    if (sourceChanged) {
+        auto *pivot = Chart::Xml::ensureChild(*copy, QStringLiteral("pivotSource"));
+        auto name = Chart::Xml::make(QStringLiteral("name"));
+        name->appendText(source);
+        Chart::Xml::replaceChild(*pivot, QStringLiteral("name"), name);
+        if (!pivot->child(Chart::Xml::nsC(), u"fmtId"))
+            Chart::Xml::setValued(*pivot, QStringLiteral("fmtId"), QStringLiteral("0"));
+    }
+    const bool importedPivot = !chart.pivotSource.isEmpty() && chart.part && !chart.part->sourcePart.isEmpty() && !chart.part->edited;
+    const bool stale = !importedPivot && Chart::refreshCaches(*copy, chartResolver(wb));
+    *untouched = chart.part && !chart.part->sourcePart.isEmpty() && !chart.part->edited && !stale && !sourceChanged;
     if (*untouched && !force) {
         return {};
     }
@@ -101,13 +129,12 @@ void writeCharts(QXlsx::Document *doc, const Workbook &wb, PatchManifest *manife
                 continue;
             }
             PatchManifest::SheetPatch &sheetPatch = manifest->sheets[chart.sheet];
-            const bool pivot = !chart.pivotSource.isEmpty();
             bool untouched = false;
             if (sheet.isChartSheet()) {
                 // A chart sheet made here has no part to carry from: it gets its own.
                 sheetPatch.chartSheetNew = sheet.source().part.isEmpty();
                 sheetPatch.chartSheetInfo = chart.info;
-                if (!pivot) sheetPatch.chartSheetPartXml = chartBytes(chart, wb, sheetPatch.chartSheetNew, sheetPatch.chartSheetNew, &untouched);
+                sheetPatch.chartSheetPartXml = chartBytes(chart, wb, manifest->outputFileName, sheetPatch.chartSheetNew, sheetPatch.chartSheetNew, &untouched);
                 continue;
             }
             const bool onSourceSheet = chart.part && chart.part->sourceObject >= 0 && !chart.part->sourceSheet.isEmpty()
@@ -115,7 +142,7 @@ void writeCharts(QXlsx::Document *doc, const Workbook &wb, PatchManifest *manife
             if (onSourceSheet) {
                 PatchManifest::SheetPatch::ChartCarry carry;
                 carry.info = chart.info;
-                if (!pivot) carry.partXml = chartBytes(chart, wb, false, false, &untouched);
+                carry.partXml = chartBytes(chart, wb, manifest->outputFileName, false, false, &untouched);
                 carry.geometry = chart.geometryEdited;
                 if (carry.geometry) {
                     const Corner far = farCorner(sheet, chart);
@@ -133,12 +160,11 @@ void writeCharts(QXlsx::Document *doc, const Workbook &wb, PatchManifest *manife
                 sheetPatch.chartCarries.insert(chart.part->sourceObject, carry);
                 continue;
             }
-            if (pivot) continue; // a PivotChart's content is retained, never regenerated
             // New on this sheet (made here, or moved from another sheet).
             PatchManifest::ChartPatch patch;
             patch.generate = true;
             patch.spec = chart;
-            patch.partXml = chartBytes(chart, wb, true, true, &untouched);
+            patch.partXml = chartBytes(chart, wb, manifest->outputFileName, true, true, &untouched);
             patch.sheetPart = QStringLiteral("xl/worksheets/sheet%1.xml").arg(chart.sheet + 1);
             const Corner far = farCorner(sheet, chart);
             patch.toCol = far.toCol;

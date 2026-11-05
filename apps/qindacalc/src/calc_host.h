@@ -227,6 +227,11 @@ public:
     [[nodiscard]] QString tableName() const;
     Q_INVOKABLE QVariantList pivotCalculatedFields() const;
     Q_INVOKABLE QString applyPivotCalculatedField(const QString &name, const QString &formula);
+    Q_INVOKABLE QVariantList recommendedPivots(const QString &source) const;
+    Q_INVOKABLE QVariantList pivotReportFields() const;
+    Q_INVOKABLE bool showPivotReportPages(int field);
+    Q_INVOKABLE QVariantList pivotChartKinds() const;
+    Q_INVOKABLE QString insertPivotChart(const QString &kindId);
     Q_INVOKABLE QString renameTableTo(const QString &name);
     Q_INVOKABLE QString resizeTableTo(const QString &range);
     Q_INVOKABLE QString tableRangeText() const;
@@ -421,6 +426,8 @@ signals:
     // M74: the PivotTable dialogs ("create", "source", "move") and the pane.
     void pivotChanged();
     void pivotCreateRequested(const QString &mode);
+    void pivotReportPagesRequested();
+    void pivotChartRequested();
     void pivotValueFieldRequested(int dataIndex);
     void pivotFieldRequested(int field);
     void pivotFilterRequested(int field);
