@@ -18,6 +18,7 @@
 #include "spreadsheet_item.h"
 
 #include "calc_cell_look.h"
+#include "calc_document_style.h"
 #include "calc_cell_paint.h"
 #include "calc_sparkline_look.h"
 #include "calc_table_look.h"
@@ -176,6 +177,8 @@ void SpreadsheetItem::paintPaneCells(QPainter &p, const QVector<Band> &rows, con
     context.sheet = &sheet;
     context.book = &wb;
     context.baseFont = baseFont;
+    context.baseInk = documentCellInk(wb, kInk);
+    context.linkInk = documentLinkInk(wb, kLinkInk);
     context.zoom = m_zoom;
     context.width = width;
     context.minCol = minCol;

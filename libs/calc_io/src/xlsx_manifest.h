@@ -69,6 +69,7 @@ struct PatchManifest {
         qint32 freezeRows = 0;
         qint32 freezeCols = 0;
         Sheet::Display display; // M113: worksheet view, separate from print options
+        SheetBackground background;
         QString activeCell;      // A1 text; empty = none
         bool tabSelected = false; // M106 (D-123): the tab is selected (several selected tabs are grouped sheets)
 

@@ -167,6 +167,7 @@ void applyDeclarations(const QHash<QString, QString> &css, Look *look)
             family.remove(QLatin1Char('\'')).remove(QLatin1Char('"'));
             if (!family.isEmpty()) {
                 s.fontFamily = family;
+                s.fontTraits.scheme.clear();
                 look->styled = true;
             }
         } else if (p == QLatin1String("font-size")) {

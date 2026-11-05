@@ -177,9 +177,9 @@ bool applyWorkbookPatches(QHash<QString, QByteArray> *parts, const PatchManifest
         }
         parts->insert(part, scratch.partData(part));
     }
-    // The source's own theme, verbatim (D-068 rule 2: carry what we do not
-    // model). Styles are written as resolved RGB, so cell colours do not
-    // depend on it; fonts and anything else theme-driven do.
+    // The current document theme. M113's final resource pass binds this XML
+    // to its explicit package owner after carry has resolved other parts;
+    // linked cell, chart and drawing formatting uses this definition.
     if (!source.themeXml.isEmpty()) {
         const QString themePart = QStringLiteral("xl/theme/theme1.xml");
         if (!parts->contains(themePart)) {

@@ -279,6 +279,13 @@ QList<KeptRule> keptRulesFromJson(const QJsonArray &array)
 
 void condRuleExtrasToJson(const CondFormatRule &rule, QJsonObject *out)
 {
+    QJsonObject themeColors;
+    for (auto it = rule.themeColors.cbegin(); it != rule.themeColors.cend(); ++it)
+        if (it->kind == StyleColor::Kind::Theme) themeColors.insert(it.key(), QJsonObject{
+            {QStringLiteral("theme"), it->index}, {QStringLiteral("tint"), it->tint},
+            {QStringLiteral("rgb"), rgbJson(*it)}});
+    out->insert(QStringLiteral("themeColors"), themeColors);
+    out->insert(QStringLiteral("themeColorsInitialized"), rule.themeColorsInitialized);
     QJsonArray thresholds;
     for (const CfThreshold &t : rule.thresholds) {
         thresholds.append(QJsonObject{{QStringLiteral("type"), int(t.type)}, {QStringLiteral("value"), t.value},
@@ -320,6 +327,16 @@ void condRuleExtrasToJson(const CondFormatRule &rule, QJsonObject *out)
 
 void condRuleExtrasFromJson(const QJsonObject &in, CondFormatRule *rule)
 {
+    rule->themeColors.clear();
+    const auto themeColors = in.value(QStringLiteral("themeColors")).toObject();
+    for (auto it = themeColors.begin(); it != themeColors.end(); ++it) {
+        const auto color = it.value().toObject();
+        const int index = color.value(QStringLiteral("theme")).toInt(-1);
+        const auto rgb = rgbFrom(color.value(QStringLiteral("rgb")));
+        if (index >= 0 && rgb) rule->themeColors.insert(it.key(), StyleColor::theme(index,
+            color.value(QStringLiteral("tint")).toDouble(), *rgb));
+    }
+    rule->themeColorsInitialized = in.value(QStringLiteral("themeColorsInitialized")).toBool(false);
     rule->moreRanges = rangesFrom(in.value(QStringLiteral("more")));
     rule->formula2 = in.value(QStringLiteral("formula2")).toString();
     rule->rank = in.value(QStringLiteral("rank")).toInt(10);

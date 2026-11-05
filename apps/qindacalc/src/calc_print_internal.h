@@ -59,6 +59,7 @@ struct PrintContext {
     qint32 sheet = 0;
     const CalcEng::Sheet::PageSetup *setup = nullptr;
     QFont base;
+    QColor baseInk = Qt::black;
     qreal scale = 1;
 };
 

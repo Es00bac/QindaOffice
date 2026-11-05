@@ -191,7 +191,10 @@ QtObject {
         "calcPasteChoice_link", "|", "calcPasteSpecialAction"]
 
     readonly property var tabs: [
-        StandardRibbon.fileTab([], ["calcTemplate_Budget", "calcTemplate_Invoice"], []),
+        StandardRibbon.fileTab([
+            { id: "workbookProperties", label: qsTr("Workbook"), items: [
+                { action: "calcPropertiesAction", size: "large", label: qsTr("Properties") }] }
+        ], ["calcTemplate_Budget", "calcTemplate_Invoice"], []),
         { id: "home", label: qsTr("Home"), keyTip: "H", groups: [
             StandardRibbon.historyGroup(),
             // Excel's Clipboard: Paste with its gallery and Paste Special (M106), Cut,
@@ -332,6 +335,13 @@ QtObject {
         ] },
         // ---- Page Layout (M78, D-087): Excel's tab ----
         { id: "pageLayout", label: qsTr("Page Layout"), keyTip: "P", groups: [
+            { id: "documentThemes", label: qsTr("Themes"), items: [
+                { id: "themeMenu", action: "calcThemesAction", split: true, size: "large", label: qsTr("Themes"),
+                  menu: ["calcThemesAction", "calcThemeOfficeDefaultAction", "calcThemeOfficeEffectsAction", "calcBrowseThemesAction", "calcSaveThemeAction"] },
+                "calcThemeColorsAction", "calcThemeFontsAction", "calcThemeEffectsAction"] },
+            { id: "sheetBackground", label: qsTr("Background"), items: [
+                { action: "calcBackgroundAction", size: "large" }, "calcDeleteBackgroundAction"] },
+
             { id: "pageSetup", label: qsTr("Page Setup"), items: [
                 { id: "margins", label: qsTr("Margins"), iconName: "square-dashed", size: "large",
                   menu: ["calcMarginsNormalAction", "calcMarginsWideAction", "calcMarginsNarrowAction", "|", "calcMarginsCustomAction"] },
@@ -488,7 +498,7 @@ QtObject {
                 { action: "calcViewNormalAction", size: "large" },
                 { action: "calcViewPageBreakPreviewAction", size: "large" },
                 { action: "calcCustomViewsAction", size: "large", label: qsTr("Custom Views") }] },
-            { id: "viewShow", label: qsTr("Show"), items: [
+            { id: "viewShow", label: qsTr("Worksheet Display"), items: [
                 "calcViewGridlinesAction", "calcViewHeadingsAction", "calcViewFormulaBarAction", "calcViewZerosAction"] },
             { id: "selectionView", label: qsTr("Selection"), items: [
                 { action: "calcZoomSelectionAction", size: "large" },

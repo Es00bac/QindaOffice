@@ -273,6 +273,9 @@ QByteArray snapshotToJson(const WorkbookSnapshot &snapshot)
         if (sheet.chartSheet) {
             out.insert(QStringLiteral("chartSheet"), true); // M69: a chart sheet
         }
+        out.insert(QStringLiteral("background"), QJsonObject{{QStringLiteral("data"), QString::fromLatin1(sheet.background.data.toBase64())},
+            {QStringLiteral("type"), sheet.background.mediaType}, {QStringLiteral("extension"), sheet.background.extension},
+            {QStringLiteral("initialized"), sheet.background.initialized}});
         out.insert(QStringLiteral("display"), QJsonObject{{QStringLiteral("gridLines"), sheet.display.gridLines},
             {QStringLiteral("headings"), sheet.display.headings}, {QStringLiteral("zeros"), sheet.display.zeros}});
         if (sheet.cursor != CalcEng::CellAddr{0, 0}) {
@@ -433,6 +436,10 @@ bool snapshotFromJson(const QByteArray &json, WorkbookSnapshot *out, QString *er
         sheet.tabSelected = object.value(QStringLiteral("tabSelected")).toBool(false);
         sheet.tabColor = colorFromJson(object.value(QStringLiteral("tabColor"))); // absent before M99
         sheet.chartSheet = object.value(QStringLiteral("chartSheet")).toBool(false);
+        const QJsonObject background = object.value(QStringLiteral("background")).toObject();
+        sheet.background = {QByteArray::fromBase64(background.value(QStringLiteral("data")).toString().toLatin1()),
+            background.value(QStringLiteral("type")).toString(), background.value(QStringLiteral("extension")).toString(),
+            background.value(QStringLiteral("initialized")).toBool(false)}; // absent in old journals: carry still owns it
         const QJsonObject display = object.value(QStringLiteral("display")).toObject();
         sheet.display = {display.value(QStringLiteral("gridLines")).toBool(true),
                          display.value(QStringLiteral("headings")).toBool(true),

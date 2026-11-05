@@ -230,6 +230,8 @@ add_library(calc_engine STATIC
     src/structure_kept.cpp
     src/table_design.cpp
     src/table_design.h
+    src/document_theme.cpp src/document_theme.h src/sheet_background.h
+    src/cond_theme.cpp src/cond_theme.h
     src/theme_colors.cpp
     src/theme_colors.h
     # M102 (D-118): LAMBDA and the 365 formula language - closures and their

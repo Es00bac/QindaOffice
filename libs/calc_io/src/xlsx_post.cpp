@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "xlsx_post.h"
+#include "xlsx_theme_internal.h"
+#include "xlsx_background.h"
 #include "xlsx_vba.h"
 #include "xlsx_threads.h"
 
@@ -392,6 +394,9 @@ bool applyPatchManifest(QByteArray *package, const PatchManifest &manifest, QStr
         return false;
     }
 
+    for (const auto &sheet : manifest.sheets)
+        if (!writeSheetBackground(&parts, sheet.sheetPart, sheet.background, error)) return false;
+
     // M74 (D-083): PivotTables written from the model, before the carry
     // stage copies the source's untouched ones and merges their caches.
     if (!applyPivotParts(&parts, manifest, error)) {
@@ -402,6 +407,7 @@ bool applyPatchManifest(QByteArray *package, const PatchManifest &manifest, QStr
     if (!applyCarry(&parts, manifest, tableSources, &drawingPartCount, error)) {
         return false;
     }
+    if (!applyThemeResources(&parts, manifest, error)) return false;
     if (!applyThreadedComments(&parts, manifest, error)) return false;
     // M114 (D-131): a VBA project whose code changed, written from the model
     // (the carry stage left the source's behind).

@@ -267,7 +267,7 @@ void FormatObject::assign(Vba::Interpreter &vm, const QString &name, const Args 
         const double size = v.toDouble();
         if (size < 1 || size > 409) raise(1004, QStringLiteral("A font size is from 1 to 409 points"));
         patch = [size](Calc::CellStyle &s) { s.fontSize = size; };
-    } else if (m_font && name == QLatin1String("NAME")) patch = [family = v.toString()](Calc::CellStyle &s) { s.fontFamily = family; };
+    } else if (m_font && name == QLatin1String("NAME")) patch = [family = v.toString()](Calc::CellStyle &s) { s.fontFamily = family; s.fontTraits.scheme.clear(); };
     else if (name == QLatin1String("COLOR")) {
         const Calc::Rgb rgb = rgbOf(v.toLong());
         if (m_font) patch = [rgb](Calc::CellStyle &s) { s.fg = rgb; };

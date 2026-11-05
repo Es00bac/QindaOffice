@@ -89,11 +89,7 @@ QString childText(const Ooxml::XmlElement &root, const char16_t *ns, QStringView
     return e != nullptr ? e->text().trimmed() : QString();
 }
 
-QString relsPathFor(const QString &part)
-{
-    const int slash = int(part.lastIndexOf(QLatin1Char('/')));
-    return part.left(slash) + QStringLiteral("/_rels") + part.mid(slash) + QStringLiteral(".rels");
-}
+
 
 } // namespace
 
@@ -200,12 +196,7 @@ WorkbookSource readWorkbookSource(QXlsx::ZipReader &zip)
             continue;
         }
         const QString part = resolveTarget(QStringLiteral("xl"), target);
-        // AGENT-GUARD: a theme with relationships of its own (image fills)
-        // would arrive without the parts it points at; such a theme stays
-        // behind and the stock one is written instead.
-        if (zip.fileData(relsPathFor(part)).contains("<Relationship ")) {
-            break;
-        }
+        // M113 captures the theme and its resource relationships after this read.
         source.themeXml = zip.fileData(part);
         break;
     }

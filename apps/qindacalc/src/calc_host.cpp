@@ -81,6 +81,8 @@ CalcHost::CalcHost()
     m_editing->createActions(actions());
     m_viewTools = new CalcViewTools(this);
     m_viewTools->createActions();
+    m_workbookTools = new CalcWorkbookTools(this);
+    m_workbookTools->createActions();
     m_review = new CalcReview(this);
     m_review->createActions(actions());
     m_spelling = new CalcSpelling(this);
@@ -97,6 +99,7 @@ CalcHost::CalcHost()
     insertDataToolMenus();
     insertViewMenus();
     m_viewTools->insertMenus();
+    m_workbookTools->insertMenus();
     insertM90Menus();
     insertDataM108Menus();
     m_links->insertMenus(menuTree());
@@ -205,6 +208,7 @@ void CalcHost::wireGrid()
         if (m_macros) m_macros->selectionMoved(m_document->activeSheet(), range); // M114: Worksheet_SelectionChange
     });
     connect(m_grid, &SpreadsheetItem::editCommitted, this, &CalcHost::commitInput);
+    connect(m_grid, &SpreadsheetItem::backgroundDecodeFailed, this, [this](const QString &message) { showStatusMessage(message, 8000); });
     connect(m_grid, &SpreadsheetItem::clearRequested, this, [this](const CellRange &) {
         // The Delete key clears the contents of every selected area and keeps the formats (M106).
         const QList<CellRange> areas = m_editing->areas();
@@ -260,6 +264,7 @@ void CalcHost::syncFromCursor()
     syncDataToolsFromCursor();  // M78
     syncViewsFromCursor();      // M82
     m_viewTools->sync();        // M113
+    m_workbookTools->sync();
     syncM90FromCursor();        // M90
     syncDataM108FromCursor();   // M108
     m_links->sync(actions());   // M103: Edit Links needs a link
@@ -574,7 +579,7 @@ void CalcHost::applyPreferences()
     if (m_grid == nullptr) {
         return;
     }
-    QFont cellFont = m_grid->cellFont();
+    QFont cellFont = m_grid->configuredCellFont();
     if (!prefs.documentFontFamily().isEmpty()) {
         cellFont.setFamily(prefs.documentFontFamily());
     }

@@ -90,7 +90,7 @@ class SpreadsheetItem : public QQuickPaintedItem {
     Q_PROPERTY(QString viewSheet READ viewSheet WRITE setViewSheet NOTIFY viewSheetChanged)
     Q_PROPERTY(bool readOnly READ isReadOnly WRITE setReadOnly NOTIFY readOnlyChanged)
     Q_PROPERTY(bool editing READ isEditing NOTIFY editingChanged)
-    Q_PROPERTY(QRectF editorRect READ editorRect NOTIFY editingChanged)
+    Q_PROPERTY(QRectF editorRect READ editorRect NOTIFY editorGeometryChanged)
     Q_PROPERTY(QString editorText READ editorText NOTIFY editingChanged)
     Q_PROPERTY(bool editorSelectAll READ editorSelectAll NOTIFY editingChanged)
     Q_PROPERTY(QFont cellFont READ cellFont WRITE setCellFont NOTIFY cellFontChanged)
@@ -217,7 +217,8 @@ public:
     Q_INVOKABLE int rowTopForTest(int row) const { return rowTop(row); }
     Q_INVOKABLE int colLeftForTest(int col) const { return colLeft(col); }
     Q_INVOKABLE void refreshAll();
-    [[nodiscard]] QFont cellFont() const { return m_font; }
+    [[nodiscard]] QFont cellFont() const;
+    [[nodiscard]] QFont configuredCellFont() const { return m_font; }
     void setCellFont(const QFont &font);
 
     // ---- M82: Split (spreadsheet_item_panes.cpp) ----
@@ -397,6 +398,8 @@ signals:
     void viewSheetChanged();
     void readOnlyChanged();
     void editingChanged();
+    void editorGeometryChanged();
+    void backgroundDecodeFailed(const QString &message);
     void cellFontChanged();
     void hoverChanged();
     void chromeChanged();
@@ -534,6 +537,9 @@ private:
     // spreadsheet_item_cells.cpp (M82): one pane's cells — fills, grid
     // lines (none under overflowing text), text with Excel's overflow,
     // markers, borders — and the split bars.
+    void paintSheetBackground(QPainter &p, const AxisPane &rows, const AxisPane &columns);
+    QByteArray m_backgroundBytes;
+    QImage m_backgroundImage;
     void paintPaneCells(QPainter &p, const QVector<Band> &rows, const QVector<Band> &cols, const AxisPane &colPane);
     void paintSplitBars(QPainter &p);
     // A split bar under `pos` (grid coordinates): 1 vertical, 2 horizontal,
@@ -609,6 +615,7 @@ private:
     qreal m_scrollWidth = 0;
     qreal m_scrollHeight = 0;
     QFont m_font;
+    QFont m_lastEffectiveFont;
     bool m_editing = false;
     QString m_editorText;
     bool m_editorSelectAll = true;

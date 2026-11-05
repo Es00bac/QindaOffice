@@ -9,6 +9,7 @@
 
 #include "calc_io_schema.h"
 #include "xlsx_style.h"
+#include "theme_colors.h"
 
 #include <QCoreApplication>
 #include <QTemporaryDir>
@@ -266,7 +267,10 @@ void CalcIoStylesTest::defaultPaletteIsTheOfficeScheme()
 {
     const IO::ThemePalette palette = IO::ThemePalette::officeDefault();
     QCOMPARE(palette.colors.size(), 12);
-    QCOMPARE(palette.slot(4), QRgb(0xFF4472C4)); // accent1
+    QCOMPARE(palette.slot(4), QRgb(0xFF4F81BD)); // authored Office theme's accent1
+    const auto engine = themePalette({});
+    for (int index = 0; index < engine.size(); ++index)
+        QCOMPARE(palette.slot(index), qRgb(engine.at(index).r, engine.at(index).g, engine.at(index).b));
     QCOMPARE(palette.slot(0), QRgb(0xFFFFFFFF)); // lt1 (background1)
     QCOMPARE(palette.slot(1), QRgb(0xFF000000)); // dk1 (text1)
 }

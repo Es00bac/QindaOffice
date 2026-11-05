@@ -13,6 +13,7 @@
 
 #include "xlsx_parts.h"
 #include "xlsx_rules_internal.h"
+#include "xlsx_cf_theme.h"
 
 #include <QXmlStreamReader>
 
@@ -188,13 +189,14 @@ DxfTable::DxfTable(const QStringList &sourceDxfs, const ThemePalette &palette)
 int DxfTable::idFor(const CondFormatRule &rule)
 {
     const bool fromSource = rule.dxfId >= 0 && rule.dxfId < m_source.size();
-    if (fromSource && decodeDxf(m_source.at(rule.dxfId), m_palette) == rule.format) {
+    if (fromSource && decodeDxf(m_source.at(rule.dxfId), m_palette) == rule.format
+        && Rules::dxfThemeColorsMatch(m_source.at(rule.dxfId), rule)) {
         return rule.dxfId;
     }
     if (!fromSource && rule.format == CondFormat{}) {
         return -1; // a rule that formats nothing names no dxf
     }
-    const QByteArray xml = encodeDxf(rule.format, fromSource ? m_source.at(rule.dxfId) : QString(), m_palette);
+    const QByteArray xml = Rules::restoreDxfThemeColors(encodeDxf(rule.format, fromSource ? m_source.at(rule.dxfId) : QString(), m_palette), rule);
     qsizetype index = m_added.indexOf(xml);
     if (index < 0) {
         m_added.append(xml);

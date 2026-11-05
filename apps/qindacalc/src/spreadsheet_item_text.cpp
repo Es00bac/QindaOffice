@@ -100,11 +100,11 @@ std::optional<TextPiece> buildTextPiece(const PieceContext &context, const CellL
     } else if (own.pivot && own.pivot->text) {
         text.ink = toQColor(*own.pivot->text);
     } else if (link) {
-        text.ink = kLinkInk;
+        text.ink = context.linkInk;
     } else if (own.table && own.table->fontColor.has_value()) {
         text.ink = toQColor(*own.table->fontColor);
     } else {
-        text.ink = kInk;
+        text.ink = context.baseInk;
     }
     piece.onCursor = own.selected && own.cursor;
     const CellHorizontal layout = horizontalLayout(value, style, own.merged);

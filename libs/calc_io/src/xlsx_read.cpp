@@ -8,6 +8,9 @@
 // formula; xlsx_read_book reads workbook names, theme and properties.
 
 #include "xlsx_bridge.h"
+#include "xlsx_theme_internal.h"
+#include "document_theme.h"
+#include "xlsx_background.h"
 #include "xlsx_threads.h"
 
 #include "xlsx_formula.h"
@@ -510,14 +513,28 @@ bool readXlsxFile(const QString &path, Workbook *out, QString *error, QStringLis
     readDefinedNames(zip.fileData(QStringLiteral("xl/workbook.xml")), out);
     // The theme and properties ride with the workbook to its next save.
     out->source = readWorkbookSource(zip);
+    QString themeWarning;
+    (void)readThemeResources(source, &out->source, &themeWarning);
     out->source.dxfs = readPackageDxfs(zip); // the dxfs kept rules name (M78, D-087)
     readWorkbookFeatures(zip, out); // structure lock, code name, VBA (M66)
     if (!readXlsxImpl(doc, out, paletteForPackage(source), source, error)) {
         return false;
     }
     readCustomViews(zip, out); // M82 (D-091): after the sheets they name
+    refreshThemeColorCriteria(*out, out->source.themeXml, out->source.themeXml);
+    // Font-scheme names and cached rule colors resolve from the actual theme,
+    // including image-backed themes; the source's literal fallback names may be stale.
+    if (!out->source.themeXml.isEmpty() && documentThemeProblem(out->source.themeXml).isEmpty())
+        (void)applyDocumentTheme(*out, out->source.themeXml);
     // What the save carries without modelling it and what it cannot (M66, D-075, D-068 rule 2): the app shows them.
     QStringList notes = keptRuleNotes(*out); // M78 (D-087): kept rules, said
+    if (!themeWarning.isEmpty()) notes.append(themeWarning);
+    const auto backgroundParts = sheetPartMap(zip);
+    for (qint32 index = 0; index < out->sheetCount() && index < backgroundParts.size(); ++index) {
+        QString backgroundWarning;
+        out->sheetAt(index).setBackground(readSheetBackground(zip, backgroundParts.at(index), &backgroundWarning));
+        if (!backgroundWarning.isEmpty()) notes.append(out->sheetName(index) + QStringLiteral(": ") + backgroundWarning);
+    }
     readPivotTables(source, out, &notes); // M74 (D-083): the model's pivots, before the carried copy
     out->source.carried = buildCarriedPackage(source, *out, &notes);
     readThreadedComments(out, &notes);

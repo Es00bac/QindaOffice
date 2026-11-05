@@ -39,11 +39,6 @@ struct DefinedName {
     bool operator==(const DefinedName &) const = default;
 };
 
-// What the package a workbook was opened from carried that the engine does
-// not model but a save must give back (D-069, D-068 rule 2): the theme part
-// verbatim and the document properties. calc_io fills it on read and writes
-// it on save; theme_colors resolves document colours from it. Document state: the
-// app's undo snapshots and recovery payload carry it like the sheets.
 // M99 (D-115): what the source package's xl/styles.xml holds that no cell
 // format carries but a save must give back: the font, fill and border
 // tables as written (the named cell styles name rows of them by index, and
@@ -72,8 +67,17 @@ struct WorkbookFormats {
     bool operator==(const WorkbookFormats &) const = default;
 };
 
+// Workbook-level document metadata and source ownership. The theme is native
+// editable state (M113); retained packages also preserve unsupported parts
+// (D-069, D-068 rule 2). calc_io reads/writes these fields and the app snapshots
+// them for undo/recovery. Resource relationship ids always belong to their
+// explicit package owner, never to an unrelated carried drawing.
 struct WorkbookSource {
-    QByteArray themeXml; // xl/theme/theme1.xml as read; empty = not from a package
+    QByteArray themeXml; // current document theme; empty uses the stock Office theme
+    // M113 (D-130): a complete theme package owns themeXml's relationship ids.
+    // Nonempty even for an explicitly chosen asset-free theme: empty means
+    // legacy source state, where calc_io may consult `carried` for its owner.
+    QByteArray themeResources;
     StylesKept styles;   // M99
     QString title;
     QString subject;

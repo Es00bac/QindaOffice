@@ -14,6 +14,7 @@
 // area shows the part that reaches onto this one.
 
 #include "calc_print_internal.h"
+#include "calc_document_style.h"
 
 #include "calc_cell_look.h"
 #include "calc_cell_paint.h"
@@ -142,7 +143,7 @@ std::optional<PrintText> textOf(const Canvas &canvas, const PrintContext &ctx, c
     const QString code = style != nullptr && !style->numberFormat.isEmpty() ? style->numberFormat : QStringLiteral("General");
     const NumberFormat format(code);
     const FormattedText formatted = format.format(cell->value);
-    text.ink = kInk;
+    text.ink = colour ? ctx.baseInk : kInk;
     if (colour && conditional.foreground) {
         text.ink = toQColor(*conditional.foreground);
     } else if (colour && formatted.colour) {
@@ -247,6 +248,8 @@ void paintPageCells(const Canvas &canvas, const PrintContext &given, const QList
     // The table styles of the sheet (M107): the passes below layer them under the cells' own formats.
     const TableLook tableLook(*given.book, sheet);
     PrintContext ctx = given;
+    ctx.base = documentCellFont(*ctx.book, ctx.base);
+    ctx.baseInk = documentCellInk(*ctx.book, kInk);
     ctx.tables = &tableLook;
     const Sheet::PageSetup &setup = *ctx.setup;
     const bool colour = !setup.blackAndWhite;

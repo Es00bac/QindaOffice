@@ -229,7 +229,7 @@ void SpreadsheetItem::setSplitX(qreal x)
     emit splitChanged();
     emit scrollChanged();
     if (m_editing) {
-        emit editingChanged();
+        emit editorGeometryChanged();
     }
 }
 
@@ -250,7 +250,7 @@ void SpreadsheetItem::setSplitY(qreal y)
     emit splitChanged();
     emit scrollChanged();
     if (m_editing) {
-        emit editingChanged();
+        emit editorGeometryChanged();
     }
 }
 
@@ -321,7 +321,7 @@ void SpreadsheetItem::toggleSplit()
     update();
     emit splitChanged();
     if (m_editing) {
-        emit editingChanged();
+        emit editorGeometryChanged();
     }
 }
 

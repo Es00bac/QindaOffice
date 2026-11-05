@@ -300,6 +300,18 @@ inline const char kCalcCondFormatClearSelection[] = "calcCondFormatClearSelectio
 inline const char kCalcCondFormatClearSheet[] = "calcCondFormatClearSheetAction";
 // M82 (D-091): View ▸ Window's Split and New Window, View ▸ Workbook Views'
 // Custom Views.
+// M113: workbook metadata, document themes and worksheet backgrounds.
+inline const char kCalcProperties[] = "calcPropertiesAction";
+inline const char kCalcThemes[] = "calcThemesAction";
+inline const char kCalcThemeColors[] = "calcThemeColorsAction";
+inline const char kCalcThemeFonts[] = "calcThemeFontsAction";
+inline const char kCalcThemeEffects[] = "calcThemeEffectsAction";
+inline const char kCalcThemeOfficeEffects[] = "calcThemeOfficeEffectsAction";
+inline const char kCalcThemeOfficeDefault[] = "calcThemeOfficeDefaultAction";
+inline const char kCalcBrowseThemes[] = "calcBrowseThemesAction";
+inline const char kCalcSaveTheme[] = "calcSaveThemeAction";
+inline const char kCalcBackground[] = "calcBackgroundAction";
+inline const char kCalcDeleteBackground[] = "calcDeleteBackgroundAction";
 // M113 (D-130): worksheet display and selection statistics.
 inline const char kCalcViewGridlines[] = "calcViewGridlinesAction";
 inline const char kCalcViewHeadings[] = "calcViewHeadingsAction";

@@ -450,6 +450,7 @@ OfficeWindow {
         function onPivotOptionsRequested() { pivotOptions.load(); pivotOptions.open() }
     }
 
+    CalcWorkbookDialogs { host: window.calc; hostItem: window.contentItem }
     SizeDialog { id: sizeDialog; onValueApplied: function(v) { if (forRows) window.calc.applyRowHeight(v); else window.calc.applyColumnWidth(v) } }
     Tk.PromptDialog {
         id: renameSheet; objectName: "renameSheetDialog"
