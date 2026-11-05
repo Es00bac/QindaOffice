@@ -143,7 +143,10 @@ QString addCustomView(Workbook &wb, const QString &name, bool printSettings, boo
     spec.activeSheet = activeSheet >= 0 && activeSheet < wb.sheetCount() ? wb.sheetName(activeSheet) : QString();
     // Excel's window geometry for the view (its own defaults).
     spec.attributes = {{QStringLiteral("windowWidth"), QStringLiteral("1920")},
-                       {QStringLiteral("windowHeight"), QStringLiteral("1000")}};
+                       {QStringLiteral("windowHeight"), QStringLiteral("1000")},
+                       {QStringLiteral("showHorizontalScroll"), wb.source.view.horizontalScroll ? QStringLiteral("1") : QStringLiteral("0")},
+                       {QStringLiteral("showVerticalScroll"), wb.source.view.verticalScroll ? QStringLiteral("1") : QStringLiteral("0")},
+                       {QStringLiteral("showSheetTabs"), wb.source.view.sheetTabs ? QStringLiteral("1") : QStringLiteral("0")}};
     for (qint32 s = 0; s < wb.sheetCount(); ++s) {
         Sheet &sheet = wb.sheetAt(s);
         if (sheet.isChartSheet()) {
@@ -165,10 +168,13 @@ QString addCustomView(Workbook &wb, const QString &name, bool printSettings, boo
         part.sheetHidden = sheet.isHidden();
         for (const auto &entry : {qMakePair(QStringLiteral("showGridLines"), sheet.display().gridLines),
                                   qMakePair(QStringLiteral("showRowCol"), sheet.display().headings),
-                                  qMakePair(QStringLiteral("zeroValues"), sheet.display().zeros)}) {
+                                  qMakePair(QStringLiteral("zeroValues"), sheet.display().zeros),
+                                  qMakePair(QStringLiteral("showRuler"), sheet.display().ruler)}) {
             part.attributes.removeIf([&entry](const auto &attribute) { return attribute.first == entry.first; });
             part.attributes.append({entry.first, entry.second ? QStringLiteral("1") : QStringLiteral("0")});
         }
+        part.attributes.removeIf([](const auto &attribute) { return attribute.first == u"view"; });
+        part.attributes.append({QStringLiteral("view"), sheetViewModeName(sheet.display().mode)});
         if (hiddenRowsCols) {
             part.hiddenRows = hiddenLines(sheet, OutlineAxis::Rows);
             part.hiddenColumns = hiddenLines(sheet, OutlineAxis::Columns);
@@ -198,6 +204,12 @@ bool showCustomView(Workbook &wb, const QString &guid, qint32 *activeSheet)
     if (spec == wb.customViews.cend()) {
         return false;
     }
+    for (const auto &attribute : spec->attributes) {
+        const bool shown = attribute.second != u"0" && attribute.second != u"false";
+        if (attribute.first == u"showHorizontalScroll") wb.source.view.horizontalScroll = shown;
+        else if (attribute.first == u"showVerticalScroll") wb.source.view.verticalScroll = shown;
+        else if (attribute.first == u"showSheetTabs") wb.source.view.sheetTabs = shown;
+    }
     for (qint32 s = 0; s < wb.sheetCount(); ++s) {
         Sheet &sheet = wb.sheetAt(s);
         const Sheet::CustomView *part = customViewOf(sheet, guid);
@@ -209,7 +221,14 @@ bool showCustomView(Workbook &wb, const QString &guid, qint32 *activeSheet)
                 return attribute.second != u"0" && attribute.second != u"false";
             return true;
         };
-        sheet.setDisplay({shown(u"showGridLines"), shown(u"showRowCol"), shown(u"zeroValues")});
+        auto display = sheet.display();
+        display.gridLines = shown(u"showGridLines"); display.headings = shown(u"showRowCol"); display.zeros = shown(u"zeroValues");
+        display.ruler = shown(u"showRuler"); display.mode = SheetViewMode::Normal;
+        for (const auto &attribute : part->attributes) if (attribute.first == u"view") display.mode = sheetViewModeFromName(attribute.second);
+        display.zoom = sheetViewZoom(part->scale);
+        (display.mode == SheetViewMode::PageLayout ? display.pageLayoutZoom
+            : display.mode == SheetViewMode::PageBreakPreview ? display.pageBreakZoom : display.normalZoom) = display.zoom;
+        sheet.setDisplay(display);
         sheet.setFreeze(part->freezeRows, part->freezeCols);
         sheet.setHidden(part->sheetHidden);
         if (spec->includeHiddenRowCol) {

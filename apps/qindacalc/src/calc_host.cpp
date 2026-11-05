@@ -186,6 +186,7 @@ CellAddr CalcHost::cursor() const
 void CalcHost::refreshGrid()
 {
     if (m_grid != nullptr) {
+        m_viewTools->syncWindowView();
         m_grid->refreshAll();
     }
 }
@@ -243,7 +244,8 @@ void CalcHost::wireGrid()
         m_filterHeaderRow = row;
         emit filterMenuRequested(column, x, y);
     });
-    connect(m_grid, &SpreadsheetItem::zoomChanged, this, [this] { updateSelectionStatus(); });
+    connect(m_grid, &SpreadsheetItem::zoomChanged, this, [this] { m_viewTools->gridZoomChanged(); updateSelectionStatus(); });
+    connect(m_grid, &SpreadsheetItem::pageHeaderFooterRequested, this, [this] { emit pageSetupRequested(QStringLiteral("header")); });
     // M82: a split bar dragged away (or a sheet with its own split shown).
     connect(m_grid, &SpreadsheetItem::splitChanged, this, [this] { syncViewsFromCursor(); });
     // M66 (D-075): Ctrl+click follows a link; the outline gutter's buttons.
@@ -307,6 +309,7 @@ void CalcHost::commitInput(const CellAddr &addr, const QString &input)
 
 void CalcHost::documentReplaced()
 {
+    m_viewTools->syncWindowView(true);
     m_formulas->resetSession(); // M104
     if (m_document->activeSheet() >= m_document->workbook()->sheetCount()) {
         m_document->setActiveSheet(0);
@@ -315,7 +318,7 @@ void CalcHost::documentReplaced()
     refreshGrid();
     emit chartsChanged();
     if (m_grid != nullptr) {
-        m_grid->setCursorCell(CellAddr{0, 0});
+        m_grid->setCursorCell(sheet().cursor());
     }
     syncFromCursor();
     updateSelectionStatus();
@@ -599,7 +602,7 @@ void CalcHost::applyPreferences()
         cellFont.setPointSizeF(prefs.documentFontSize());
     }
     m_grid->setCellFont(cellFont);
-    m_grid->setZoom(prefs.defaultZoomPercent() / 100.0);
+    m_viewTools->syncWindowView();
     refreshGrid();
     updateSelectionStatus();
 }

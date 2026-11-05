@@ -13,6 +13,7 @@
 // preview and PDF cannot drift.
 
 #include "print_service.h"
+#include "page_layout.h"
 
 #include <QFont>
 #include <QPageLayout>
@@ -31,6 +32,12 @@ struct SheetPrintContext {
 // The renderer for one sheet of `document`, as it is when printing starts.
 [[nodiscard]] Quick::PrintRenderCallback sheetPrintRender(const SpreadsheetDocument *document, qint32 sheet,
                                                           const SheetPrintContext &context);
+
+// Page Layout's live header/footer uses the printer's native field/run and
+// picture renderer; coordinates are screen pixels at 96 dpi times zoom.
+void paintViewHeaderFooter(QPainter &p, const SpreadsheetDocument *document, qint32 sheet,
+    const Calc::PrintLayout &layout, int number, int pages, bool first, const QPointF &origin,
+    qreal zoom, const QFont &font);
 
 // The paper the sheet's Page Setup asks for (size and orientation; the
 // renderer draws its own margins).

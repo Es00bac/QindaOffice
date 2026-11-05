@@ -192,7 +192,14 @@ bool applyPatchManifest(QByteArray *package, const PatchManifest &requested, QSt
                                   + (patch.display.gridLines ? QByteArray() : QByteArrayLiteral(" showGridLines=\"0\""))
                                   + (patch.display.headings ? QByteArray() : QByteArrayLiteral(" showRowColHeaders=\"0\""))
                                   + (patch.display.zeros ? QByteArray() : QByteArrayLiteral(" showZeros=\"0\""))
-                                  + QByteArrayLiteral(" showRuler=\"0\" workbookViewId=\"0\">")
+                                  + QByteArrayLiteral(" view=\"") + sheetViewModeName(patch.display.mode).toUtf8() + '"'
+                                  + QByteArrayLiteral(" zoomScale=\"") + QByteArray::number(sheetViewZoom(patch.display.zoom)) + '"'
+                                  + QByteArrayLiteral(" zoomScaleNormal=\"") + QByteArray::number(sheetViewZoom(patch.display.normalZoom)) + '"'
+                                  + QByteArrayLiteral(" zoomScaleSheetLayoutView=\"") + QByteArray::number(sheetViewZoom(patch.display.pageBreakZoom)) + '"'
+                                  + QByteArrayLiteral(" zoomScalePageLayoutView=\"") + QByteArray::number(sheetViewZoom(patch.display.pageLayoutZoom)) + '"'
+                                  + (patch.display.ruler ? QByteArray() : QByteArrayLiteral(" showRuler=\"0\""))
+                                  + (patch.display.whiteSpace ? QByteArray() : QByteArrayLiteral(" showWhiteSpace=\"0\""))
+                                  + QByteArrayLiteral(" workbookViewId=\"0\">")
                                   + inner + QByteArrayLiteral("</sheetView>"));
         }
         if (!patch.commentsPart.isEmpty()) {

@@ -55,7 +55,7 @@ QRectF SpreadsheetItem::shapeGridRect(const CalcEng::ShapeSpec &spec) const
     const QRectF frame = CalcEng::drawingFrame(spec, *sheet, {}, filtered);
     const QPointF sheetAnchor(CalcEng::imageAxisPosition(*sheet, spec.anchorCol, false, filtered),
                               CalcEng::imageAxisPosition(*sheet, spec.anchorRow, true, filtered));
-    return {cellRect({spec.anchorRow, spec.anchorCol}).topLeft() + (frame.topLeft() - sheetAnchor) * m_zoom, frame.size() * m_zoom};
+    return {cellRect({spec.anchorRow, spec.anchorCol}).topLeft() + (frame.topLeft() - sheetAnchor) * renderZoom(), frame.size() * renderZoom()};
 }
 
 QRectF SpreadsheetItem::shapeItemRect(const QUuid &id) const
@@ -83,12 +83,12 @@ void SpreadsheetItem::paintShapes(QPainter &p)
         const QRectF frame = m_shapeDrag.id == spec.id ? m_shapeDrag.live : shapeGridRect(spec);
         auto painted = spec;
         if (m_shapeDrag.id == spec.id) painted.rotation = m_shapeDrag.rotation;
-        auto bounds = CalcEng::shapePaintBounds(painted, frame, &m_shapeTheme.get(m_document->workbook()->source), m_zoom * 96.0 / 72);
+        auto bounds = CalcEng::shapePaintBounds(painted, frame, &m_shapeTheme.get(m_document->workbook()->source), renderZoom() * 96.0 / 72);
         if (spec.id == m_selectedShape) bounds.adjust(-32, -32, 32, 32);
         if (!bounds.intersects(p.clipBoundingRect())) continue;
         if (!spec.hidden) {
             const auto &theme = m_shapeTheme.get(m_document->workbook()->source);
-            CalcEng::paintShape(p, painted, frame, &theme, m_zoom * 96.0 / 72, spec.id != m_editingShape);
+            CalcEng::paintShape(p, painted, frame, &theme, renderZoom() * 96.0 / 72, spec.id != m_editingShape);
         }
         if (spec.id != m_selectedShape) continue;
         p.save(); p.setWorldTransform(drawingTurn(frame, painted.rotation), true);
@@ -123,7 +123,7 @@ QUuid SpreadsheetItem::shapeHit(const QPointF &pos, int *handle) const
         if (it->flipV) local.setY(2 * frame.center().y() - local.y());
         const auto look = Drawing::Doc(it->part).read();
         if (look.textBox && frame.contains(local)) return it->id;
-        const qreal unit = m_zoom * 96.0 / 72;
+        const qreal unit = renderZoom() * 96.0 / 72;
         local = (local - frame.topLeft()) / unit;
         const QRectF points(QPointF(), frame.size() / unit);
         const auto outline = look.customGeometry.isEmpty() ? Ooxml::Geometry::presetOutline(look.geometry, points, look.adjustments)
@@ -170,7 +170,7 @@ bool SpreadsheetItem::shapeRelease()
         && (drag.live != drag.original || drag.rotation != drag.before.rotation)
         && shapeGridRect(drag.before) == drag.original) {
         const auto original = CalcEng::drawingFrame(drag.before, *activeSheet(), {}, activeSheet()->filteredOutRows());
-        const QRectF frame(original.topLeft() + (drag.live.topLeft() - drag.original.topLeft()) / m_zoom, drag.live.size() / m_zoom);
+        const QRectF frame(original.topLeft() + (drag.live.topLeft() - drag.original.topLeft()) / renderZoom(), drag.live.size() / renderZoom());
         if (drag.handle == 8) emit shapeRotationRequested(drag.id, drag.rotation);
         else emit shapeGeometryRequested(drag.id, frame);
     }

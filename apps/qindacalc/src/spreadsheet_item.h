@@ -32,6 +32,7 @@
 #include "error_check.h"
 #include "chart_model.h"
 #include "pivot_style.h"
+#include "page_layout.h"
 #include "value.h"
 #include "workbook.h"
 
@@ -63,6 +64,10 @@ class SpreadsheetItem : public QQuickPaintedItem {
     Q_PROPERTY(QString selectionText READ selectionText NOTIFY cursorChanged)
     Q_PROPERTY(QString formulaText READ formulaText NOTIFY cursorChanged)
     Q_PROPERTY(qreal zoom READ zoom WRITE setZoom NOTIFY zoomChanged)
+    Q_PROPERTY(bool pageLayout READ pageLayout WRITE setPageLayout NOTIFY pageViewChanged)
+    Q_PROPERTY(qreal renderZoom READ renderZoom NOTIFY pageViewChanged)
+    Q_PROPERTY(qreal pageGap READ pageGap WRITE setPageGap NOTIFY pageViewChanged)
+    Q_PROPERTY(QVariantMap pageMetrics READ pageMetrics NOTIFY pageViewChanged)
     Q_PROPERTY(qreal scrollX READ scrollX WRITE setScrollX NOTIFY scrollChanged)
     Q_PROPERTY(qreal scrollY READ scrollY WRITE setScrollY NOTIFY scrollChanged)
     // Total scrollable extent (px at the current zoom) and the visible
@@ -187,6 +192,12 @@ public:
 
     // ---- view ----
     [[nodiscard]] qreal zoom() const { return m_zoom; }
+    [[nodiscard]] bool pageLayout() const { return m_pageLayout; }
+    [[nodiscard]] qreal renderZoom() const { return m_zoom * (m_pageLayout ? m_pageAxes.geometry.scale : 1.0); }
+    [[nodiscard]] qreal pageGap() const { return m_pageGap; }
+    void setPageLayout(bool enabled);
+    void setPageGap(qreal gap);
+    [[nodiscard]] QVariantMap pageMetrics() const;
     void setZoom(qreal zoom);
     Q_INVOKABLE void zoomToSelection();
     [[nodiscard]] qreal scrollX() const { return m_scrollX; }
@@ -244,8 +255,8 @@ public:
     [[nodiscard]] qreal splitScrollY() const { return m_split.scrollY; }
     void setSplitScrollX(qreal value);
     void setSplitScrollY(qreal value);
-    [[nodiscard]] qreal splitBarX() const { return m_split.x > 0 ? headerWidth() + m_split.x : 0; }
-    [[nodiscard]] qreal splitBarY() const { return m_split.y > 0 ? headerHeight() + m_split.y : 0; }
+    [[nodiscard]] qreal splitBarX() const { return !m_pageLayout && m_split.x > 0 ? headerWidth() + m_split.x : 0; }
+    [[nodiscard]] qreal splitBarY() const { return !m_pageLayout && m_split.y > 0 ? headerHeight() + m_split.y : 0; }
     [[nodiscard]] static qreal splitBarWidth() { return kSplitBar; }
     // Excel's View ▸ Split: off when on; else at the cursor cell's top-left
     // corner — both bars, only the vertical one for a cursor in row 1, only
@@ -414,6 +425,8 @@ signals:
     void chartDeleteRequested(int index);
     void chartActivated(int index); // a double click on the chart
     void zoomChanged();
+    void pageViewChanged();
+    void pageHeaderFooterRequested();
     void scrollChanged();
     void splitChanged();
     void viewSheetChanged();
@@ -457,8 +470,20 @@ private:
         qint32 limit = -1; // one past its last line (-1: to the sheet's end)
         qreal scroll = 0;  // px scrolled past `base`
         bool scrolls = true;
+        int pageArea = -1;
+        int pageBand = -1;
+        bool repeated = false;
+        qreal paperStart = 0;
+        qreal paperEnd = 0;
     };
     [[nodiscard]] QVector<AxisPane> panes(bool rows) const;
+    [[nodiscard]] QVector<AxisPane> pagePanes(bool rows) const;
+    void rebuildPageLayout();
+    [[nodiscard]] bool pageCellAt(const QPointF &position) const;
+    void paintPageFurniture(QPainter &p);
+    bool m_pageLayout = false;
+    qreal m_pageGap = 0; // supplied by Tk.Theme
+    CalcEng::PageAxesLayout m_pageAxes;
     [[nodiscard]] QVector<Band> paneBands(const AxisPane &pane, bool rows) const;
     // The pane `line` is measured in: by index under a freeze, the pane
     // being painted (else the active one) under a split.

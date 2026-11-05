@@ -13,6 +13,7 @@
 #include "scenario.h"
 #include "sheet_rules.h"
 #include "sheet_source.h"
+#include "sheet_view.h"
 #include "sheet_background.h"
 #include "sparkline.h"
 
@@ -146,6 +147,13 @@ public:
         bool gridLines = true;
         bool headings = true;
         bool zeros = true;
+        SheetViewMode mode = SheetViewMode::Normal;
+        int zoom = 100;
+        int normalZoom = 100;
+        int pageBreakZoom = 100;
+        int pageLayoutZoom = 100;
+        bool ruler = true;
+        bool whiteSpace = true;
         bool operator==(const Display &) const = default;
     };
     [[nodiscard]] const Display &display() const { return m_display; }

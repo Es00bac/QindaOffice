@@ -80,6 +80,77 @@ private slots:
         opened.sheetAt(0).setDisplay({}); QVERIFY(Calc::showCustomView(opened, view, nullptr));
         QCOMPARE(opened.sheetAt(0).display(), expected);
     }
+    void pageLayoutEditsAcrossPagesAndKeepsIndependentZooms()
+    {
+        Scene scene(QSize(1280, 1000)); QVERIFY2(scene.ready(), qPrintable(scene.error));
+        QVERIFY(QTest::qWaitForWindowExposed(scene.window));
+        type(scene, 0, 0, QStringLiteral("First")); type(scene, 99, 9, QStringLiteral("Last"));
+        scene.grid->setCursorCell(0, 0); scene.grid->setZoom(1.25); const int steps = scene.doc->undoStack()->count();
+        trigger(scene, ActionId::kCalcViewPageLayout); QVERIFY(scene.grid->pageLayout());
+        QCOMPARE(scene.grid->zoom(), 1.0); QCOMPARE(scene.doc->undoStack()->count(), steps);
+        QVERIFY(scene.item(QStringLiteral("pageHorizontalRuler"))->isVisible());
+        const auto a1 = scene.grid->rangeItemRect(0, 0, 0, 0);
+        QVERIFY(a1.x() > scene.grid->headerWidth()); QVERIFY(a1.y() > scene.grid->headerHeight());
+        // An offscreen endpoint must include intervening paper margins, not
+        // extrapolate a continuous grid from the first visible page.
+        QVERIFY(scene.grid->rangeItemRect(0, 0, 99, 2).height() > 2200);
+        scene.grid->setSelectionAreas({{{0, 0}, {99, 2}}}); trigger(scene, ActionId::kCalcZoomSelection);
+        const auto fitted = scene.grid->rangeItemRect(0, 0, 99, 2);
+        QVERIFY(fitted.width() <= scene.grid->viewportWidth() + 1); QVERIFY(fitted.height() <= scene.grid->viewportHeight() + 1);
+        scene.grid->setZoom(1);
+        scene.grid->setCursorCell(50, 2);
+        const auto box = scene.grid->rangeItemRect(50, 2, 50, 2);
+        const auto click = scene.grid->mapToScene(box.center()).toPoint();
+        QTest::mouseDClick(scene.window, Qt::LeftButton, Qt::NoModifier, click);
+        QCOMPARE(scene.grid->cursorCell(), (Calc::CellAddr{50, 2})); QVERIFY(scene.grid->isEditing());
+        auto *editor = scene.item(QStringLiteral("cellEditor")); QVERIFY(editor); editor->setProperty("text", QStringLiteral("Edited on page two"));
+        QVERIFY(scene.host.prepareDocumentOutput());
+        QCOMPARE(cell(scene, 0, 50, 2), Calc::Value(QStringLiteral("Edited on page two")));
+        scene.grid->setZoom(0.75); trigger(scene, ActionId::kCalcViewNormal); QCOMPARE(scene.grid->zoom(), 1.25);
+        QVERIFY(!scene.grid->pageLayout()); trigger(scene, ActionId::kCalcViewPageLayout); QCOMPARE(scene.grid->zoom(), 0.75);
+        scene.doc->undoStack()->undo(); QVERIFY(scene.grid->pageLayout()); QCOMPARE(scene.grid->zoom(), 0.75);
+        QVERIFY(Calc::isBlank(cell(scene, 0, 50, 2))); QVERIFY(scene.doc->isDirty());
+        trigger(scene, ActionId::kCalcViewRuler); QVERIFY(!scene.item(QStringLiteral("pageHorizontalRuler"))->isVisible());
+        const double margin = scene.doc->workbook()->sheetAt(0).pageSetup().marginLeft;
+        scene.host.viewTools()->setPageMargin(QStringLiteral("left"), margin + 0.1);
+        QCOMPARE(scene.doc->workbook()->sheetAt(0).pageSetup().marginLeft, margin + 0.1);
+        scene.doc->undoStack()->undo(); QCOMPARE(scene.doc->workbook()->sheetAt(0).pageSetup().marginLeft, margin);
+    }
+    void nativeWindowAndModeSettingsReopenAndRecover()
+    {
+        Scene scene; QVERIFY2(scene.ready(), qPrintable(scene.error));
+        type(scene, 0, 0, QStringLiteral("Persisted")); trigger(scene, ActionId::kCalcViewPageLayout);
+        scene.grid->setZoom(0.65); trigger(scene, ActionId::kCalcViewRuler); trigger(scene, ActionId::kCalcViewWhiteSpace);
+        trigger(scene, ActionId::kCalcViewHorizontalScroll); trigger(scene, ActionId::kCalcViewVerticalScroll); trigger(scene, ActionId::kCalcViewSheetTabs);
+        const auto &book = *scene.doc->workbook(); const auto expected = book.sheetAt(0).display();
+        QVERIFY(!scene.host.viewTools()->horizontalScroll()); QVERIFY(!scene.host.viewTools()->verticalScroll()); QVERIFY(!scene.host.viewTools()->sheetTabs());
+        QTemporaryDir dir; const auto path = dir.filePath(QStringLiteral("page-view.xlsx")); QString error;
+        QVERIFY2(Calc::IO::writeXlsxFile(book, path, &error), qPrintable(error)); QQO_VERIFY_XLSX_SCHEMA(path);
+        Calc::Workbook opened; QVERIFY2(Calc::IO::readXlsxFile(path, &opened, &error), qPrintable(error));
+        QCOMPARE(opened.sheetAt(0).display(), expected); QCOMPARE(opened.source.view, book.source.view);
+        WorkbookSnapshot recovered; QVERIFY2(snapshotFromJson(snapshotToJson(takeSnapshot(book, 0)), &recovered, &error), qPrintable(error));
+        QCOMPARE(recovered.sheets.first().display, expected); QCOMPARE(recovered.source.view, book.source.view);
+        const auto view = Calc::addCustomView(opened, QStringLiteral("Pages"), false, false, 0, {});
+        opened.sheetAt(0).setDisplay({}); opened.source.view = {};
+        QVERIFY(Calc::showCustomView(opened, view, nullptr));
+        QCOMPARE(opened.sheetAt(0).display().mode, Calc::SheetViewMode::PageLayout);
+        QVERIFY(!opened.sheetAt(0).display().ruler); QCOMPARE(opened.source.view, book.source.view);
+        Scene reopened; QVERIFY2(reopened.ready(), qPrintable(reopened.error));
+        QVERIFY(reopened.host.loadPath(path)); QTRY_VERIFY(!reopened.host.isLoading());
+        QVERIFY(reopened.grid->pageLayout()); QCOMPARE(reopened.grid->zoom(), 0.65);
+    }
+    void pageLayoutCapturesBothWidths()
+    {
+        for (int width : {1280, 520}) {
+            Scene scene(QSize(width, 1000)); QVERIFY2(scene.ready(), qPrintable(scene.error)); QVERIFY(QTest::qWaitForWindowExposed(scene.window));
+            type(scene, 0, 0, QStringLiteral("Quarterly forecast")); type(scene, 1, 0, QStringLiteral("Revenue")); type(scene, 1, 1, QStringLiteral("12500"));
+            auto &sheet = scene.doc->workbook()->sheetAt(0); auto setup = sheet.pageSetup();
+            setup.oddHeader = QStringLiteral("&CForecast 2026"); setup.oddFooter = QStringLiteral("&CPage &P of &N"); sheet.setPageSetup(setup);
+            scene.grid->setCursorCell(0, 0); trigger(scene, ActionId::kCalcViewPageLayout); scene.grid->setZoom(width == 520 ? 0.45 : 0.65);
+            scene.item(QStringLiteral("officeRibbon"))->setProperty("currentTabId", QStringLiteral("view"));
+            grab(scene, QStringLiteral("M113_page_layout_%1").arg(width));
+        }
+    }
     void formulaBarPreferenceIsSharedAndPersists()
     {
         Scene first; Scene second;

@@ -256,8 +256,10 @@ qt_add_qml_module(qindacalc_app
         src/spreadsheet_item_cells.cpp src/spreadsheet_item_cells.h
         src/spreadsheet_item_text.cpp
         src/spreadsheet_item_panes.cpp
+        src/spreadsheet_item_pagelayout.cpp
         src/calc_options.cpp src/calc_options.h
         src/calc_view_tools.cpp src/calc_view_tools.h
+        src/calc_view_state.cpp
         src/calc_workbook_tools.cpp src/calc_workbook_tools.h src/calc_workbook_themes.cpp
         src/calc_quick_analysis.h src/calc_quick_analysis.cpp src/calc_quick_analysis_totals.cpp
         src/calc_quick_analysis_preview.cpp src/calc_input_batch.cpp
@@ -303,6 +305,7 @@ qt_add_qml_module(qindacalc_app
         src/spreadsheet_item_audit.cpp
         src/calc_recovery_formulas.cpp src/calc_recovery_formulas.h
         # M114 (D-131): macros, the Visual Basic editor, macro security
+        src/calc_host_output.cpp
         src/calc_host_macros.cpp
         src/calc_macro_security.cpp src/calc_macro_security.h
         src/calc_macros.cpp src/calc_macros.h

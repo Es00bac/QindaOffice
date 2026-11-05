@@ -466,6 +466,12 @@ bool readXlsxImpl(QXlsx::Document &doc, Workbook *out, const ThemePalette &palet
                     if (!tab.isEmpty()) {
                         out->setActiveTab(tab.toInt());
                     }
+                    const auto shown = [&reader](QLatin1StringView key) {
+                        const auto value = reader.attributes().value(key);
+                        return value != u"0" && value != u"false";
+                    };
+                    out->source.view = {shown(QLatin1StringView("showHorizontalScroll")),
+                        shown(QLatin1StringView("showVerticalScroll")), shown(QLatin1StringView("showSheetTabs"))};
                     break;
                 }
             }

@@ -50,6 +50,19 @@ void SpreadsheetItem::zoomToSelection()
         bounds.bottomRight.row = qMax(bounds.bottomRight.row, area.bottomRight.row);
         bounds.bottomRight.col = qMax(bounds.bottomRight.col, area.bottomRight.col);
     }
+    if (m_pageLayout) {
+        // A paged selection includes paper gaps and margins, not only the
+        // cells' widths. Zoom once from the current screen extent, then align
+        // its first visible cell; the cursor itself is not moved.
+        const QRectF current = rangeItemRect(bounds.topLeft.row, bounds.topLeft.col, bounds.bottomRight.row, bounds.bottomRight.col);
+        if (current.width() <= 0 || current.height() <= 0) return;
+        setZoom(std::floor(m_zoom * qMin((viewportWidth() - 2) / current.width(), (viewportHeight() - 2) / current.height()) * 100) / 100);
+        const auto check = rangeItemRect(bounds.topLeft.row, bounds.topLeft.col, bounds.bottomRight.row, bounds.bottomRight.col);
+        if (check.width() > viewportWidth() - 2 || check.height() > viewportHeight() - 2)
+            setZoom(std::floor(m_zoom * qMin((viewportWidth() - 2) / check.width(), (viewportHeight() - 2) / check.height()) * 100) / 100);
+        const auto fitted = cellRect(bounds.topLeft);
+        setScrollX(m_scrollX + fitted.left()); setScrollY(m_scrollY + fitted.top()); return;
+    }
     const auto filtered = sheet->filteredOutRows();
     const qreal x = imageAxisPosition(*sheet, bounds.topLeft.col, false);
     const qreal y = imageAxisPosition(*sheet, bounds.topLeft.row, true, filtered);

@@ -1940,6 +1940,35 @@ booleans and errors; numeric statistics use only numeric values. Filtered-out
 rows are excluded; overlapping selected areas are counted once. The calculation
 walks populated cells, so even a full-column sparse selection has statistics.
 
+View ▸ Page Layout keeps cells and floating objects editable on paper pages.
+It uses the printer's paper size, orientation, margins, scale/Fit To, manual
+breaks and repeated titles; headers and footers use the same native field,
+formatting and picture renderer as printing. Click a header/footer margin to
+open its editor. The rulers measure the active page in inches; drag the
+horizontal margin markers to change page margins. White Space hides or shows
+the top/bottom paper margins. Freeze/Split remain stored for Normal view and
+are inactive while Page Layout is shown.
+
+Each print area starts its own pages. The unused portion of a final page stays
+editable; navigating outside all displayed areas opens an editing page labelled
+Outside Print Area, without changing an explicit Print Area. Cells outside an
+explicit area are shaded. Pagination stores independent row/column bands and
+paints visible intersections, so a sparse sheet reaching the last worksheet
+cell does not allocate a list of millions of page objects.
+
+Normal, Page Break Preview and Page Layout remember separate zoom levels per
+worksheet. The active mode, zoom levels, ruler and White Space settings save to
+XLSX and recovery. Main-window mode/zoom changes do not add undo steps; changing
+cell content with Undo keeps the user's current view. Custom Views can restore
+their saved mode/ruler/zoom. Workbook Display controls horizontal/vertical
+scrollbars and sheet tabs independently, with native file/recovery persistence.
+
+Saving, Save as Template, Print/PDF and closing first flush pending cell,
+formula-bar and native shape text through the normal edit/validation paths.
+A refused cell entry remains in its editor and prevents the output operation.
+Exporting a template then keeps the current document filename and history,
+including the normal undo step for an accepted pending edit.
+
 The remaining M113 features are tracked in [Excel parity](plans/excel-parity.md).
 
 ### M112 advanced PivotTables (in progress, D-129)

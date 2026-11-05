@@ -107,7 +107,7 @@ void SpreadsheetItem::paintErrorIndicators(QPainter &p, const QVector<Band> &row
                 continue;
             }
             const QRectF cell = cellRect({row.index, col.index});
-            const qreal size = qMin(6.0 * m_zoom + 1.0, qMin(cell.width(), cell.height()) / 2);
+            const qreal size = qMin(6.0 * renderZoom() + 1.0, qMin(cell.width(), cell.height()) / 2);
             if (size >= 2) {
                 p.drawPolygon(QPolygonF({cell.topLeft(), cell.topLeft() + QPointF(size, 0), cell.topLeft() + QPointF(0, size)}));
             }
@@ -123,7 +123,7 @@ void SpreadsheetItem::paintAuditArrows(QPainter &p)
     }
     p.save();
     p.setRenderHint(QPainter::Antialiasing, true);
-    const qreal z = qMax(0.6, m_zoom);
+    const qreal z = qMax(0.6, renderZoom());
     for (const AuditArrowView &arrow : std::as_const(m_auditArrows)) {
         const bool offSheet = arrow.tailOffSheet || arrow.headOffSheet;
         const QColor ink = arrow.error ? kArrowRed : (offSheet ? kArrowBlack : kArrowBlue);

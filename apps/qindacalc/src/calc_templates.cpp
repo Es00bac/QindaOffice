@@ -87,6 +87,7 @@ QString CalcTemplates::save(const QUrl &file) const
     if (QFileInfo(file.toLocalFile()).canonicalFilePath() == m_host->spreadsheetDocument()->canonicalPath()
         && !m_host->spreadsheetDocument()->canonicalPath().isEmpty())
         return tr("Choose a different file from the open workbook.");
+    if (!m_host->prepareDocumentOutput()) return tr("Finish the pending edit before saving a template.");
     auto *document = m_host->spreadsheetDocument(); auto *book = document->workbook();
     if (book->calcSettings().mode == Calc::CalcSettings::Mode::Manual && book->calcSettings().calcOnSave && book->needsCalculation()) {
         book->calculateNow(); document->notifyContentChanged();

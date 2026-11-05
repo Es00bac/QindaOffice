@@ -95,6 +95,7 @@ void DocumentHost::finalizeHost()
 
 PrintJob *DocumentHost::createPrintJob()
 {
+    if (!preparePrintOutput()) return nullptr;
     PrintRenderCallback render = printRenderCallback();
     if (!render) {
         return nullptr;

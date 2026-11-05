@@ -204,6 +204,21 @@ void SpreadsheetItem::mousePressEvent(QMouseEvent *event)
         return;
     }
     // M106 (D-123): the fill handle and the selection's border take the press first.
+    if (m_pageLayout && !pageCellAt(gridPos)) {
+        if (!m_readOnly && activeSheet()->display().whiteSpace && event->button() == Qt::LeftButton) {
+            const auto rows = pagePanes(true), cols = pagePanes(false);
+            for (const auto &row : rows) for (const auto &col : cols) {
+                if (row.repeated || col.repeated || row.pageArea != col.pageArea) continue;
+                const QRectF paper(col.paperStart, row.paperStart, col.paperEnd - col.paperStart, row.paperEnd - row.paperStart);
+                const qreal top = row.paperStart + m_pageAxes.geometry.contentTopPt * m_zoom * 96.0 / 72.0;
+                const qreal bottom = top + m_pageAxes.geometry.contentHeightPt * m_zoom * 96.0 / 72.0;
+                if (paper.contains(gridPos) && (gridPos.y() < top || gridPos.y() > bottom)) {
+                    emit pageHeaderFooterRequested(); return;
+                }
+            }
+        }
+        return; // paper gaps/margins never select a neighbouring cell
+    }
     if (!m_readOnly && editDragPress(gridPos, event->button())) {
         return;
     }
@@ -277,7 +292,7 @@ void SpreadsheetItem::mouseMoveEvent(QMouseEvent *event)
         return;
     }
     if (m_resizeColumn >= 0) {
-        const qreal width = qBound(kMinCellSize, m_resizeOriginal + (pos.x() - m_resizeOrigin) / m_zoom,
+        const qreal width = qBound(kMinCellSize, m_resizeOriginal + (pos.x() - m_resizeOrigin) / renderZoom(),
                                    kMaxCellSize);
         // Live feedback writes straight to the sheet; the undoable step is
         // pushed on release from the ORIGINAL width.
@@ -287,7 +302,7 @@ void SpreadsheetItem::mouseMoveEvent(QMouseEvent *event)
         return;
     }
     if (m_resizeRow >= 0) {
-        const qreal height = qBound(kMinCellSize, m_resizeOriginal + (pos.y() - m_resizeOrigin) / m_zoom,
+        const qreal height = qBound(kMinCellSize, m_resizeOriginal + (pos.y() - m_resizeOrigin) / renderZoom(),
                                     kMaxCellSize);
         sheet->setRowHeight(m_resizeRow, height);
         updateScrollRanges();
@@ -295,6 +310,7 @@ void SpreadsheetItem::mouseMoveEvent(QMouseEvent *event)
         return;
     }
     if ((event->buttons() & Qt::LeftButton) && pos.x() >= headerWidth() && pos.y() >= headerHeight()) {
+        if (m_pageLayout && !pageCellAt(pos - QPointF(headerWidth(), headerHeight()))) return;
         setCursorCell(cellAtPos(pos - QPointF(headerWidth(), headerHeight())), true);
     }
 }
@@ -389,6 +405,7 @@ void SpreadsheetItem::mouseDoubleClickEvent(QMouseEvent *event)
             emit fillDoubleClicked(selectionRange());
             return;
         }
+        if (m_pageLayout && !pageCellAt(pos - QPointF(headerWidth(), headerHeight()))) return;
         const CellAddr at = cellAtPos(pos - QPointF(headerWidth(), headerHeight()));
         setCursorCell(at);
         if (m_document != nullptr
@@ -425,7 +442,8 @@ void SpreadsheetItem::hoverMoveEvent(QHoverEvent *event)
     // Cell comments as a hover tooltip (the QML shows a Tk.ToolTip).
     QString comment;
     const Sheet *sheet = activeSheet();
-    if (sheet != nullptr && pos.x() >= headerWidth() && pos.y() >= headerHeight()) {
+    if (sheet != nullptr && pos.x() >= headerWidth() && pos.y() >= headerHeight()
+        && (!m_pageLayout || pageCellAt(pos - QPointF(headerWidth(), headerHeight())))) {
         const CellAddr addr = cellAtPos(pos - QPointF(headerWidth(), headerHeight()));
         if (const auto *thread = commentThreadAt(sheet->threadedComments(), addr)) {
             comment = commentThreadTranscript(sheet->threadedComments(), thread->id);

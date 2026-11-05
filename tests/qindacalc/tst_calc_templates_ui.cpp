@@ -7,6 +7,7 @@
 #include "recovery_journal.h"
 #include "xlsx_bridge.h"
 #include "calc_io/calc_io_schema.h"
+#include "drawing_doc.h"
 #include <QDir>
 #include <QFile>
 #include <QUndoStack>
@@ -154,6 +155,51 @@ private slots:
         Calc::Workbook opened; QVERIFY2(Calc::IO::readXlsxFile(source, &opened, &error), qPrintable(error));
         QCOMPARE(CalcLinks::sourcePath(opened.externalLinks.first(), source), directory.filePath(QStringLiteral("data.xlsx")));
         QCOMPARE(opened.cellValue(0, 1, 0), Calc::Value(13.0));
+    }
+    void exportFlushesCellAndNativeShapeDrafts()
+    {
+        Scene scene; QVERIFY2(scene.ready(), qPrintable(scene.error));
+        QVERIFY(QTest::qWaitForWindowExposed(scene.window)); QTemporaryDir directory;
+        scene.grid->setCursorCell(2, 2); scene.grid->startEditor();
+        auto *cellEditor = scene.item(QStringLiteral("cellEditor")); QVERIFY(cellEditor);
+        cellEditor->setProperty("text", QStringLiteral("Pending cell"));
+        const auto path = directory.filePath(QStringLiteral("draft.xltx"));
+        auto result = scene.host.templates()->save(QUrl::fromLocalFile(path)); QVERIFY2(result.isEmpty(), qPrintable(result));
+        QVERIFY(!scene.grid->isEditing()); QCOMPARE(scene.doc->workbook()->cellValue(0, 2, 2), Calc::Value(QStringLiteral("Pending cell")));
+        auto *shapes = scene.host.shapeTools(); QVERIFY(shapes->insert(QStringLiteral("rect"), true).isEmpty());
+        QVERIFY(shapes->beginText());
+        auto *editor = scene.item(QStringLiteral("calcShapeTextEditor")); QVERIFY(editor);
+        editor->setProperty("text", QStringLiteral("Pending shape"));
+        QVERIFY(shapes->textEditing());
+        result = scene.host.templates()->save(QUrl::fromLocalFile(path)); QVERIFY2(result.isEmpty(), qPrintable(result));
+        QVERIFY(!shapes->textEditing());
+        Calc::Workbook opened; QString error; QVERIFY2(Calc::IO::readXlsxFile(path, &opened, &error), qPrintable(error));
+        QCOMPARE(opened.cellValue(0, 2, 2), Calc::Value(QStringLiteral("Pending cell")));
+        QCOMPARE(Drawing::Doc(opened.shapes.first().part).plainText(), QStringLiteral("Pending shape"));
+        QQO_VERIFY_XLSX_SCHEMA(path);
+        // A refused commit aborts output before creating a file.
+        const auto refusal = QObject::connect(&scene.host, &CalcHost::flushEditorsRequested, scene.doc,
+            [doc = scene.doc] { emit doc->editRefused(QStringLiteral("Test edit refusal")); });
+        const auto refused = directory.filePath(QStringLiteral("refused.xltx"));
+        QVERIFY(!scene.host.templates()->save(QUrl::fromLocalFile(refused)).isEmpty()); QVERIFY(!QFile::exists(refused));
+        QObject::disconnect(refusal);
+    }
+    void refusedEntryKeepsDraftAndPreventsAllOutput()
+    {
+        Scene scene; QVERIFY2(scene.ready(), qPrintable(scene.error)); QVERIFY(QTest::qWaitForWindowExposed(scene.window));
+        scene.grid->setCursorCell(0, 0);
+        scene.host.setValidationRule({{QStringLiteral("kind"), 0}, {QStringLiteral("min"), 1.0}, {QStringLiteral("max"), 10.0}});
+        scene.grid->startEditor(); auto *editor = scene.item(QStringLiteral("cellEditor")); QVERIFY(editor);
+        editor->setProperty("text", QStringLiteral("42"));
+        QTemporaryDir dir; const auto path = dir.filePath(QStringLiteral("refused.xltx"));
+        QVERIFY(!scene.host.templates()->save(QUrl::fromLocalFile(path)).isEmpty()); QVERIFY(!QFile::exists(path));
+        QVERIFY(scene.grid->isEditing()); QCOMPARE(editor->property("text").toString(), QStringLiteral("42"));
+        QVERIFY(scene.host.createPrintJob() == nullptr); QVERIFY(scene.grid->isEditing());
+        QVERIFY(scene.doc->inputTextAt({0, 0}).isEmpty());
+        editor->setProperty("text", QStringLiteral("7"));
+        const auto pdf = dir.filePath(QStringLiteral("accepted.pdf")); QVERIFY(scene.host.exportPdf(pdf));
+        QVERIFY(QFileInfo(pdf).size() > 0); QVERIFY(!scene.grid->isEditing());
+        QCOMPARE(scene.doc->inputTextAt({0, 0}), QStringLiteral("7"));
     }
     void macroTemplateCopyPreservesProjectWithoutEnablingIt()
     {

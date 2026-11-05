@@ -271,6 +271,7 @@ OfficeWindow {
                                  : (window.calc.pivotActive ? window.pivotContextNode : window.contextNode)
             }
             CalcSheetTabs {
+                visible: window.calc.viewTools.sheetTabs
                 host: window.calc
                 sheetMenuNode: window.sheetTabMenuNode()
             }
@@ -425,6 +426,11 @@ OfficeWindow {
     Connections {
         target: window.calc
         function onFindRequested(replace) { editingDialogs.openFind(replace) }
+        function onFlushEditorsRequested() {
+            gridHost.flushEditorForOutput()
+            if (formulaField.text !== window.calc.formulaText)
+                window.calc.commitFormulaBar(formulaField.text)
+        }
         function onImageDialogRequested() { imageDialog.open() }
         function onAssistantToggleRequested(visible) { if (visible === dock.hiddenPanels.includes("assistant")) { if (visible) dock.showPanel("assistant"); else dock.hidePanel("assistant") } }
         function onRowHeightRequested(current) { sizeDialog.forRows = true; sizeDialog.value = current; sizeDialog.open() }

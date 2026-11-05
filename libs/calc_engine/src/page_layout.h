@@ -90,6 +90,39 @@ struct PrintLayout {
     QList<PrintPage> pages;  // in print order (down, then over — or over, then down)
 };
 
+// A separable page layout. The editable Page Layout view walks only visible
+// row/column bands; it must never allocate their Cartesian product for a
+// sparse sheet near XFD1048576. Bands carry repeated titles and the original
+// printed extent separately from trailing cells available for editing.
+struct PageAxisBand {
+    qint32 first = 0;
+    qint32 last = 0;
+    qint32 titleFirst = 0;
+    qint32 titleLast = -1;
+    double bodyPt = 0;
+    double printedBodyPt = 0;
+    double titlesPt = 0;
+    bool manual = false;
+};
+struct PageAreaAxes {
+    CellRange printedArea;
+    QList<PageAxisBand> rows;
+    QList<PageAxisBand> columns;
+    qint64 firstPage = 1;
+    int printedRows = 0;
+    int printedColumns = 0;
+};
+struct PageAxesLayout {
+    PrintLayout geometry; // metrics only; pages remains empty
+    QList<PageAreaAxes> areas;
+    qint64 printedPages = 0;
+};
+// Uses the same scale, margins, titles and breaks as layoutPrintPages. An
+// empty worksheet still has an editable page. Each area's last page includes
+// its remaining blank cells; a cursor outside every area adds an unprinted
+// editing area without modifying the workbook's Print Area.
+[[nodiscard]] PageAxesLayout layoutPageAxes(const Workbook &book, qint32 sheet, CellAddr cursor = {0, 0});
+
 // Excel's paperSize codes — Windows' DMPAPER values, which Excel writes —
 // in millimetres, portrait: 1 Letter, 3 Tabloid, 5 Legal, 7 Executive, 8 A3,
 // 9 A4, 11 A5, 12 B4 (JIS), 13 B5 (JIS), 20 Envelope #10, 27 Envelope DL,

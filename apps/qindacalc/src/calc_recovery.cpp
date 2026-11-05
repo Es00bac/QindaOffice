@@ -194,7 +194,11 @@ QByteArray snapshotToJson(const WorkbookSnapshot &snapshot)
             {QStringLiteral("type"), sheet.background.mediaType}, {QStringLiteral("extension"), sheet.background.extension},
             {QStringLiteral("initialized"), sheet.background.initialized}});
         out.insert(QStringLiteral("display"), QJsonObject{{QStringLiteral("gridLines"), sheet.display.gridLines},
-            {QStringLiteral("headings"), sheet.display.headings}, {QStringLiteral("zeros"), sheet.display.zeros}});
+            {QStringLiteral("headings"), sheet.display.headings}, {QStringLiteral("zeros"), sheet.display.zeros},
+            {QStringLiteral("mode"), CalcEng::sheetViewModeName(sheet.display.mode)}, {QStringLiteral("zoom"), sheet.display.zoom},
+            {QStringLiteral("normalZoom"), sheet.display.normalZoom}, {QStringLiteral("pageBreakZoom"), sheet.display.pageBreakZoom},
+            {QStringLiteral("pageLayoutZoom"), sheet.display.pageLayoutZoom}, {QStringLiteral("ruler"), sheet.display.ruler},
+            {QStringLiteral("whiteSpace"), sheet.display.whiteSpace}});
         if (sheet.cursor != CalcEng::CellAddr{0, 0}) {
             out.insert(QStringLiteral("cursor"), QJsonArray{sheet.cursor.row, sheet.cursor.col});
         }
@@ -369,6 +373,13 @@ bool snapshotFromJson(const QByteArray &json, WorkbookSnapshot *out, QString *er
         sheet.display = {display.value(QStringLiteral("gridLines")).toBool(true),
                          display.value(QStringLiteral("headings")).toBool(true),
                          display.value(QStringLiteral("zeros")).toBool(true)};
+        sheet.display.mode = CalcEng::sheetViewModeFromName(display.value(QStringLiteral("mode")).toString());
+        sheet.display.zoom = CalcEng::sheetViewZoom(display.value(QStringLiteral("zoom")).toInt(100));
+        sheet.display.normalZoom = CalcEng::sheetViewZoom(display.value(QStringLiteral("normalZoom")).toInt(100));
+        sheet.display.pageBreakZoom = CalcEng::sheetViewZoom(display.value(QStringLiteral("pageBreakZoom")).toInt(100));
+        sheet.display.pageLayoutZoom = CalcEng::sheetViewZoom(display.value(QStringLiteral("pageLayoutZoom")).toInt(100));
+        sheet.display.ruler = display.value(QStringLiteral("ruler")).toBool(true);
+        sheet.display.whiteSpace = display.value(QStringLiteral("whiteSpace")).toBool(true);
         const QJsonArray cursor = object.value(QStringLiteral("cursor")).toArray();
         if (cursor.size() == 2) {
             sheet.cursor = {cursor.at(0).toInt(), cursor.at(1).toInt()};

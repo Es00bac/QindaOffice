@@ -504,10 +504,14 @@ QtObject {
         StandardRibbon.viewTab([
             { id: "workbookViews", label: qsTr("Workbook Views"), items: [
                 { action: "calcViewNormalAction", size: "large" },
+                { action: "calcViewPageLayoutAction", size: "large" },
                 { action: "calcViewPageBreakPreviewAction", size: "large" },
                 { action: "calcCustomViewsAction", size: "large", label: qsTr("Custom Views") }] },
             { id: "viewShow", label: qsTr("Worksheet Display"), items: [
-                "calcViewGridlinesAction", "calcViewHeadingsAction", "calcViewFormulaBarAction", "calcViewZerosAction"] },
+                "calcViewGridlinesAction", "calcViewHeadingsAction", "calcViewFormulaBarAction", "calcViewZerosAction",
+                "calcViewRulerAction", "calcViewWhiteSpaceAction",
+                { id: "workbookDisplay", label: qsTr("Workbook Display"), iconName: "panels-top-left",
+                  menu: ["calcViewHorizontalScrollAction", "calcViewVerticalScrollAction", "calcViewSheetTabsAction"] }] },
             { id: "selectionView", label: qsTr("Selection"), items: [
                 { action: "calcZoomSelectionAction", size: "large" },
                 { id: "statusStatistics", label: qsTr("Status Bar"), iconName: "sigma",

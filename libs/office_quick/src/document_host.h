@@ -204,6 +204,9 @@ protected:
     // The paginating renderer Print, Print Preview and Export PDF share
     // (plan 5.2: one callback, so paper and PDF cannot drift). Empty means
     // the app does not print; the commands stay disabled.
+    // Called synchronously before creating a Print/PDF job, never by the
+    // capability probe. Apps can flush editors and refuse invalid drafts.
+    [[nodiscard]] virtual bool preparePrintOutput() { return true; }
     [[nodiscard]] virtual PrintRenderCallback printRenderCallback() const { return {}; }
     // The orientation a new print job (and Export PDF) starts in (M51: a
     // Gantt chart prints landscape).

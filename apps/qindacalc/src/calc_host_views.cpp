@@ -90,7 +90,8 @@ void CalcHost::syncViewsFromCursor()
     }
     const bool was = m_syncing;
     m_syncing = true;
-    actions()->setChecked(QString::fromLatin1(ActionId::kCalcViewSplit), m_grid->isSplit());
+    actions()->setChecked(QString::fromLatin1(ActionId::kCalcViewSplit), m_grid->isSplit() && !m_grid->pageLayout());
+    actions()->setEnabled(QString::fromLatin1(ActionId::kCalcViewSplit), !m_grid->pageLayout());
     actions()->setEnabled(QString::fromLatin1(ActionId::kCalcCustomViews), customViewsAllowed(*m_document->workbook()));
     m_syncing = was;
 }
@@ -185,6 +186,7 @@ QString CalcHost::showCustomView(const QString &guid)
         active = m_document->activeSheet();
     }
     wb->sheetAt(active).setHidden(false);
+    m_viewTools->syncWindowView(true);
     m_document->commitSnapshotStep(*before, tr("Show Custom View"));
     emit sheetsChanged();
     setActiveSheet(int(viewSheetIndex(active)));

@@ -133,7 +133,7 @@ chart-sheet picture authoring. Other M109 drawing and ink tools remain open.
 
 ## D-130: Keep worksheet display state separate from application options
 
-**Date:** 2026-11-04 · **Status:** M113 in progress; display/statistics, workbook appearance, native templates and Quick Analysis implemented.
+**Date:** 2026-11-04 · **Status:** M113 in progress; display/statistics, workbook appearance, native templates, Quick Analysis and editable Page Layout implemented.
 
 **Decision.** Worksheet gridlines, row/column headings and zero-value visibility
 belong to `Sheet::Display`, independently of print gridlines and print headings.
@@ -215,6 +215,30 @@ results remain formulas, conditional rules, tables, charts and sparkline groups
 when applied/saved. The font picker includes an unavailable current family by
 name rather than falsely displaying the first installed font.
 
+The editable Page Layout view reuses SpreadsheetItem's ordinary cell/object
+painter, input routing and editor. Its geometry is the printer's separable
+`PageAxesLayout`, with repeated title bands and final-page blank cells kept
+separate from actual printed extents. It never materializes the Cartesian
+product for a huge sparse worksheet. Multiple print areas stay separate;
+unprinted editing pages are labelled and cannot silently enlarge a Print Area.
+Document paper remains white; canvas/ruler chrome uses QindaTK roles. Native
+header/footer fields and picture assets share the print renderer.
+
+Main-view mode and per-mode zoom are native sheet state with a window cache
+keyed by stable sheet identity. Undoing cell edits does not undo the current
+view; loading a workbook or explicitly showing a Custom View resets that cache.
+View-only edits invalidate the undo clean marker so undoing old content cannot
+silently discard unsaved view changes. Ruler/White Space and workbook tabs/
+scrollbars use ordinary document transactions. Generic preferences no longer
+reset every open worksheet's zoom.
+
+`CalcHost::prepareDocumentOutput` synchronously flushes QML/IME cell, formula and
+shape editors before Save, template export and close. A default-true
+`DocumentHost::preparePrintOutput` hook covers Print/PDF job creation without
+side effects in the const renderer capability probe. Reentrant output requests
+and validation/permission refusals fail before writing; refused cell drafts
+remain editable. Accepted pending edits use their ordinary undo transactions.
+
 **Sources.** Microsoft [SheetView attributes](https://learn.microsoft.com/en-us/dotnet/api/documentformat.openxml.linq.x.sheetview)
 and [Custom Views](https://support.microsoft.com/en-us/excel/create-apply-or-delete-a-custom-view);
 Microsoft's [worksheet backgrounds](https://support.microsoft.com/en-us/excel/add-or-remove-a-sheet-background),
@@ -228,10 +252,9 @@ define the copy workflow and path behavior. Microsoft
 and [conditional-format previews](https://support.microsoft.com/en-us/excel/use-conditional-formatting-to-highlight-information-in-excel)
 define the selection workflow.
 
-**Remaining M113 scope.** Editable Page Layout view; remaining display options
-(rulers, worksheet tabs/scrollbars) and saved main-view zoom/mode; advanced/custom
-document properties; personal template-folder options; remaining Options and
-AutoCorrect/proofing settings. This
+**Remaining M113 scope.** Advanced/custom document properties; personal
+template-folder options; remaining Options and AutoCorrect/proofing settings;
+ordinary Save As/Undo source-base repair. This
 component does not close the whole milestone or establish Excel parity.
 ## D-127: Use native ChartEx data and shared statistical chart layouts (M110, in progress)
 

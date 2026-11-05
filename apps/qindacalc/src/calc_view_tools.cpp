@@ -47,6 +47,20 @@ void CalcViewTools::createActions()
     };
     display(ActionId::kCalcViewGridlines, tr("Gridlines"), QStringLiteral("grid-3x3"), &Sheet::Display::gridLines);
     display(ActionId::kCalcViewHeadings, tr("Headings"), QStringLiteral("table-2"), &Sheet::Display::headings);
+    display(ActionId::kCalcViewRuler, tr("Ruler"), QStringLiteral("ruler"), &Sheet::Display::ruler);
+    display(ActionId::kCalcViewWhiteSpace, tr("White Space"), QStringLiteral("between-horizontal-start"), &Sheet::Display::whiteSpace);
+    const auto windowOption = [this, model](const char *id, const QString &label, bool WorkbookViewState::*member) {
+        auto *action = model->add(QString::fromLatin1(id), label, {}, QStringLiteral("panel-bottom")); action->setCheckable(true);
+        connect(action, &Quick::ActionEntry::toggled, this, [this, member, label](bool value) {
+            auto *doc = m_host->spreadsheetDocument();
+            if (m_syncing || doc->workbook()->source.view.*member == value) return;
+            const auto before = doc->snapshotNow(); doc->workbook()->source.view.*member = value;
+            doc->commitSnapshotStep(*before, label); emit changed();
+        });
+    };
+    windowOption(ActionId::kCalcViewHorizontalScroll, tr("Horizontal Scroll Bar"), &WorkbookViewState::horizontalScroll);
+    windowOption(ActionId::kCalcViewVerticalScroll, tr("Vertical Scroll Bar"), &WorkbookViewState::verticalScroll);
+    windowOption(ActionId::kCalcViewSheetTabs, tr("Sheet Tabs"), &WorkbookViewState::sheetTabs);
     display(ActionId::kCalcViewZeros, tr("Zero Values"), QStringLiteral("binary"), &Sheet::Display::zeros);
     auto *formula = model->add(QString::fromLatin1(ActionId::kCalcViewFormulaBar), tr("Formula Bar"), {}, QStringLiteral("function-square"));
     formula->setCheckable(true);
@@ -76,7 +90,9 @@ void CalcViewTools::insertMenus()
     auto *tree = m_host->menuTree();
     const QString anchor = QString::fromLatin1(ActionId::kViewZoomIn);
     for (const char *id : {ActionId::kCalcViewGridlines, ActionId::kCalcViewHeadings,
-                           ActionId::kCalcViewFormulaBar, ActionId::kCalcViewZeros, ActionId::kCalcZoomSelection})
+                           ActionId::kCalcViewFormulaBar, ActionId::kCalcViewZeros, ActionId::kCalcViewRuler, ActionId::kCalcViewWhiteSpace,
+                           ActionId::kCalcViewHorizontalScroll, ActionId::kCalcViewVerticalScroll, ActionId::kCalcViewSheetTabs,
+                           ActionId::kCalcZoomSelection})
         tree->insertInto(QStringLiteral("viewMenu"), anchor, MenuNode::action(QString::fromLatin1(id)));
     tree->insertInto(QStringLiteral("viewMenu"), anchor,
         MenuNode::submenu(QStringLiteral("calcStatusStatisticsMenu"), tr("Status Bar Statistics"), status));
@@ -93,10 +109,19 @@ void CalcViewTools::sync()
     model->setChecked(QString::fromLatin1(ActionId::kCalcViewGridlines), d.gridLines);
     model->setChecked(QString::fromLatin1(ActionId::kCalcViewHeadings), d.headings);
     model->setChecked(QString::fromLatin1(ActionId::kCalcViewZeros), d.zeros);
+    model->setChecked(QString::fromLatin1(ActionId::kCalcViewRuler), d.ruler);
+    model->setChecked(QString::fromLatin1(ActionId::kCalcViewWhiteSpace), d.whiteSpace);
+    const bool pageLayout = worksheet && d.mode == SheetViewMode::PageLayout;
+    model->setEnabled(QString::fromLatin1(ActionId::kCalcViewRuler), pageLayout);
+    model->setEnabled(QString::fromLatin1(ActionId::kCalcViewWhiteSpace), pageLayout);
+    model->setChecked(QString::fromLatin1(ActionId::kCalcViewHorizontalScroll), horizontalScroll());
+    model->setChecked(QString::fromLatin1(ActionId::kCalcViewVerticalScroll), verticalScroll());
+    model->setChecked(QString::fromLatin1(ActionId::kCalcViewSheetTabs), sheetTabs());
     model->setChecked(QString::fromLatin1(ActionId::kCalcViewFormulaBar), formulaBar());
     const auto selected = CalcOptions::instance().statistics();
     for (const auto &stat : statistics) model->setChecked(QString::fromLatin1(stat.id), selected.contains(QString::fromLatin1(stat.key)));
     m_syncing = false;
+    emit changed();
 }
 QVariantMap CalcViewTools::selectionStatistics() const
 {

@@ -60,7 +60,7 @@ QRectF SpreadsheetItem::pictureGridRect(const CalcEng::ImageSpec &spec) const
     const QRectF frame = CalcEng::imageFrame(spec, *sheet, natural, filtered);
     const QPointF sheetAnchor(CalcEng::imageAxisPosition(*sheet, spec.anchorCol, false, filtered),
                               CalcEng::imageAxisPosition(*sheet, spec.anchorRow, true, filtered));
-    return {cellRect({spec.anchorRow, spec.anchorCol}).topLeft() + (frame.topLeft() - sheetAnchor) * m_zoom, frame.size() * m_zoom};
+    return {cellRect({spec.anchorRow, spec.anchorCol}).topLeft() + (frame.topLeft() - sheetAnchor) * renderZoom(), frame.size() * renderZoom()};
 }
 
 QRectF SpreadsheetItem::pictureItemRect(const QUuid &id) const
@@ -150,7 +150,7 @@ bool SpreadsheetItem::pictureMove(const QPointF &pos, Qt::KeyboardModifiers modi
 {
     if (m_pictureDrag.id.isNull()) return false;
     const auto &drag = m_pictureDrag;
-    const auto next = drawingGesture(drag.before, drag.original, drag.origin, pos, drag.handle, modifiers, m_zoom);
+    const auto next = drawingGesture(drag.before, drag.original, drag.origin, pos, drag.handle, modifiers, renderZoom());
     m_pictureDrag.live = next.frame; m_pictureDrag.rotation = next.rotation; update(); return true;
 }
 
@@ -164,7 +164,7 @@ bool SpreadsheetItem::pictureRelease()
         && (drag.live != drag.original || drag.rotation != drag.before.rotation)
         && pictureGridRect(drag.before) == drag.original) {
         const auto original = CalcEng::imageFrame(drag.before, *activeSheet(), {}, activeSheet()->filteredOutRows());
-        const QRectF frame(original.topLeft() + (drag.live.topLeft() - drag.original.topLeft()) / m_zoom, drag.live.size() / m_zoom);
+        const QRectF frame(original.topLeft() + (drag.live.topLeft() - drag.original.topLeft()) / renderZoom(), drag.live.size() / renderZoom());
         if (drag.handle == 8) emit pictureRotationRequested(drag.id, drag.rotation);
         else emit pictureGeometryRequested(drag.id, frame);
     }

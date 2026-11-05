@@ -94,7 +94,7 @@ void SpreadsheetItem::paintPivotPlaceholders(QPainter &p)
         p.drawText(text, int(Qt::AlignTop | Qt::AlignHCenter | Qt::TextWordWrap), pivot.name);
         font.setBold(false);
         p.setFont(font);
-        p.drawText(text.adjusted(0, 24 * m_zoom, 0, 0), int(Qt::AlignTop | Qt::AlignHCenter | Qt::TextWordWrap),
+        p.drawText(text.adjusted(0, 24 * renderZoom(), 0, 0), int(Qt::AlignTop | Qt::AlignHCenter | Qt::TextWordWrap),
                    tr("To build a report, choose fields from the PivotTable Field List"));
     }
 }

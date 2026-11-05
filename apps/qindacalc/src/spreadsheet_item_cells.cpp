@@ -170,7 +170,7 @@ void SpreadsheetItem::paintPaneCells(QPainter &p, const QVector<Band> &rows, con
     if (!sheet.sparklineGroups().isEmpty()) {
         const SparklinePainter sparklines(wb, shownSheet);
         for (const CellLook &look : std::as_const(looks)) {
-            sparklines.paint(p, look.addr, look.rect, m_zoom * 96.0 / 72.0);
+            sparklines.paint(p, look.addr, look.rect, renderZoom() * 96.0 / 72.0);
         }
     }
 
@@ -181,7 +181,7 @@ void SpreadsheetItem::paintPaneCells(QPainter &p, const QVector<Band> &rows, con
     context.baseFont = baseFont;
     context.baseInk = documentCellInk(wb, kInk);
     context.linkInk = documentLinkInk(wb, kLinkInk);
-    context.zoom = m_zoom;
+    context.zoom = renderZoom();
     context.width = width;
     context.minCol = minCol;
     context.maxCol = maxCol;
@@ -205,7 +205,7 @@ void SpreadsheetItem::paintPaneCells(QPainter &p, const QVector<Band> &rows, con
         }
     }
     // Text whose cell is outside the pane but whose overflow reaches in.
-    const qreal reach = kSpillReach * m_zoom;
+    const qreal reach = kSpillReach * renderZoom();
     for (const Band &rowBand : rows) {
         const qint32 row = rowBand.index;
         for (const int step : {-1, 1}) {
@@ -344,6 +344,7 @@ void SpreadsheetItem::paintPaneCells(QPainter &p, const QVector<Band> &rows, con
 
 void SpreadsheetItem::paintSplitBars(QPainter &p)
 {
+    if (m_pageLayout) return;
     if (!isSplit() || frozen().row > 0 || frozen().col > 0) {
         return;
     }

@@ -129,6 +129,9 @@ public:
     CalcHost();
     ~CalcHost() override;
 
+    // GUI-thread save/export preparation: flush native editor drafts through
+    // their normal transactions. False preserves refusal/cancellation.
+    [[nodiscard]] bool prepareDocumentOutput();
     [[nodiscard]] SpreadsheetDocument *spreadsheetDocument() const { return m_document; }
     [[nodiscard]] SpreadsheetItem *grid() const { return m_grid; }
 
@@ -436,6 +439,7 @@ signals:
     void filterMenuRequested(int column, qreal x, qreal y);
     void contextMenuRequested(qreal x, qreal y);
     void chartDialogRequested(const QString &initialRange);
+    void flushEditorsRequested();
     void imageDialogRequested();
     void findRequested(bool replace);
     // M66: the Link dialog, and the protection dialogs (`needsPassword`
@@ -488,6 +492,7 @@ protected:
     [[nodiscard]] QString saveFilterString() const override;
     void applyPreferences() override;
     void documentReplaced() override;
+    [[nodiscard]] bool preparePrintOutput() override { return prepareDocumentOutput(); }
     [[nodiscard]] Quick::PrintRenderCallback printRenderCallback() const override;
     // M78 (D-087): the sheet's paper and orientation (calc_print.cpp).
     [[nodiscard]] bool printPrefersLandscape() const override;
@@ -632,6 +637,7 @@ private:
     [[nodiscard]] QString filterStatusText() const;
 
     SpreadsheetDocument *m_document = nullptr;
+    bool m_preparingOutput = false;
     QPointer<SpreadsheetItem> m_grid;
     Ai::ModelCatalog *m_catalog = nullptr;
     Ai::AssistantController *m_assistant = nullptr;

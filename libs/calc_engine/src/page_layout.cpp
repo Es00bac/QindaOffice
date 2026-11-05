@@ -17,6 +17,7 @@
 #include "workbook.h"
 
 #include <functional>
+#include <algorithm>
 
 namespace QindaOffice::Calc {
 
@@ -203,6 +204,55 @@ QList<CellRange> printAreasOf(const Workbook &book, qint32 sheetIndex)
     return areas;
 }
 
+Geometry pageGeometry(const Workbook &book, qint32 sheetIndex, PrintLayout &layout)
+{
+    const Sheet &sheet = book.sheetAt(sheetIndex);
+    Geometry geometry;
+    geometry.sheet = &sheet;
+    geometry.setup = sheet.pageSetup();
+    const Sheet::PageSetup &setup = geometry.setup;
+    geometry.titleRows = sheet.printTitleRows();
+    geometry.titleCols = sheet.printTitleCols();
+
+    // The paper and the printable rectangle inside the margins.
+    const QSizeF paper = paperSizeMm(setup.paperSize) * (kPtPerInch / kMmPerInch);
+    layout.paperPt = setup.orientation == 1 ? QSizeF(paper.height(), paper.width()) : paper;
+    layout.contentLeftPt = qMax(0.0, setup.marginLeft) * kPtPerInch;
+    layout.contentTopPt = qMax(0.0, setup.marginTop) * kPtPerInch;
+    layout.contentWidthPt = qMax(kMinContentPt, layout.paperPt.width() - layout.contentLeftPt
+                                                    - qMax(0.0, setup.marginRight) * kPtPerInch);
+    layout.contentHeightPt = qMax(kMinContentPt, layout.paperPt.height() - layout.contentTopPt
+                                                     - qMax(0.0, setup.marginBottom) * kPtPerInch);
+    geometry.contentWidth = layout.contentWidthPt;
+    geometry.contentHeight = layout.contentHeightPt;
+
+    if (sheet.isChartSheet()) {
+        return geometry; // a chart sheet prints its chart, not cells
+    }
+    layout.areas = printAreasOf(book, sheetIndex);
+    if (layout.areas.isEmpty()) {
+        layout.areas.append(CellRange{{0, 0}, {0, 0}});
+    }
+    layout.area = layout.areas.first();
+    if (setup.headings) {
+        // Excel's headings: the column letters one default row tall, the
+        // row numbers as wide as the largest one printed needs.
+        qint32 lastRow = 0;
+        for (const CellRange &area : std::as_const(layout.areas)) {
+            lastRow = qMax(lastRow, area.bottomRight.row);
+        }
+        geometry.headingHeight = 20.0 * kPtPerPx;
+        geometry.headingWidth = (7.0 * QString::number(lastRow + 1).size() + 10.0) * kPtPerPx;
+    }
+
+    layout.scalePercent = setup.fitToPage ? fitPercent(geometry, layout.areas) : qBound(10, setup.scale, 400);
+    layout.scale = layout.scalePercent / 100.0;
+    layout.headingHeightPt = geometry.headingHeight * layout.scale;
+    layout.headingWidthPt = geometry.headingWidth * layout.scale;
+
+    return geometry;
+}
+
 } // namespace
 
 CellRange printUsedRange(const Workbook &book, qint32 sheetIndex)
@@ -301,6 +351,66 @@ CellRange printUsedRange(const Workbook &book, qint32 sheetIndex)
     return {{top, left}, {bottom, right}};
 }
 
+PageAxesLayout layoutPageAxes(const Workbook &book, qint32 sheetIndex, CellAddr cursor)
+{
+    PageAxesLayout out;
+    if (sheetIndex < 0 || sheetIndex >= book.sheetCount() || book.sheetAt(sheetIndex).isChartSheet()) return out;
+    const Geometry geometry = pageGeometry(book, sheetIndex, out.geometry);
+    const auto &setup = geometry.setup;
+    QList<CellRange> areas = printAreasOf(book, sheetIndex);
+    const int printedAreas = areas.size();
+    if (areas.isEmpty()) areas.append(CellRange{{0, 0}, {qMax(0, cursor.row), qMax(0, cursor.col)}});
+    qint64 nextPage = setup.useFirstPageNumber ? setup.firstPageNumber : 1;
+    for (int index = 0; index < areas.size(); ++index) {
+        const auto &area = areas.at(index);
+        const auto cuts = bandsFor(geometry, area, out.geometry.scale, !setup.fitToPage);
+        PageAreaAxes item;
+        item.printedArea = index < printedAreas ? area : CellRange{};
+        item.firstPage = nextPage;
+        item.printedRows = index < printedAreas ? cuts.rows.size() : 0;
+        item.printedColumns = index < printedAreas ? cuts.cols.size() : 0;
+        const auto axis = [&](const QList<Band> &bands, bool rows) {
+            QList<PageAxisBand> result;
+            for (int i = 0; i < bands.size(); ++i) {
+                const auto &band = bands.at(i);
+                PageAxisBand entry; entry.first = band.first; entry.last = band.last; entry.manual = band.manual;
+                if (const auto titles = Geometry::repeated(rows ? geometry.titleRows : geometry.titleCols, rows, band.first)) {
+                    entry.titleFirst = titles->first; entry.titleLast = titles->second;
+                }
+                entry.titlesPt = geometry.titleExtent(rows, band.first) * out.geometry.scale;
+                entry.bodyPt = extentOf(geometry, rows, band.first, band.last) * out.geometry.scale;
+                entry.printedBodyPt = entry.bodyPt;
+                // Fill the unused part of the last page with editable blank
+                // cells. This changes no print range or printed-page count.
+                if (i == bands.size() - 1) {
+                    const double available = (rows ? geometry.contentHeight : geometry.contentWidth)
+                        - (rows ? geometry.headingHeight : geometry.headingWidth) * out.geometry.scale - entry.titlesPt;
+                    const int limit = rows ? Sheet::kMaxRows : Sheet::kMaxCols;
+                    while (entry.last + 1 < limit) {
+                        const double size = (rows ? geometry.rowSize(entry.last + 1) : geometry.colSize(entry.last + 1)) * out.geometry.scale;
+                        if (entry.bodyPt + size > available + kEpsilon) break;
+                        entry.bodyPt += size; ++entry.last;
+                    }
+                }
+                result.append(entry);
+            }
+            return result;
+        };
+        item.rows = axis(cuts.rows, true); item.columns = axis(cuts.cols, false);
+        const qint64 pages = qint64(item.printedRows) * item.printedColumns;
+        out.printedPages += pages; nextPage += pages; out.areas.append(item);
+        if (index + 1 == areas.size() && index < printedAreas && cursor.isValid()) {
+            const bool covered = std::any_of(out.areas.cbegin(), out.areas.cend(), [&](const PageAreaAxes &candidate) {
+                return !candidate.rows.isEmpty() && !candidate.columns.isEmpty()
+                    && cursor.row >= candidate.rows.first().first && cursor.row <= candidate.rows.last().last
+                    && cursor.col >= candidate.columns.first().first && cursor.col <= candidate.columns.last().last;
+            });
+            if (!covered) areas.append(CellRange{cursor, cursor});
+        }
+    }
+    return out;
+}
+
 PrintLayout layoutPrintPages(const Workbook &book, qint32 sheetIndex)
 {
     PrintLayout layout;
@@ -308,48 +418,11 @@ PrintLayout layoutPrintPages(const Workbook &book, qint32 sheetIndex)
         return layout;
     }
     const Sheet &sheet = book.sheetAt(sheetIndex);
-    Geometry geometry;
-    geometry.sheet = &sheet;
-    geometry.setup = sheet.pageSetup();
+    Geometry geometry = pageGeometry(book, sheetIndex, layout);
     const Sheet::PageSetup &setup = geometry.setup;
-    geometry.titleRows = sheet.printTitleRows();
-    geometry.titleCols = sheet.printTitleCols();
-
-    // The paper and the printable rectangle inside the margins.
-    const QSizeF paper = paperSizeMm(setup.paperSize) * (kPtPerInch / kMmPerInch);
-    layout.paperPt = setup.orientation == 1 ? QSizeF(paper.height(), paper.width()) : paper;
-    layout.contentLeftPt = qMax(0.0, setup.marginLeft) * kPtPerInch;
-    layout.contentTopPt = qMax(0.0, setup.marginTop) * kPtPerInch;
-    layout.contentWidthPt = qMax(kMinContentPt, layout.paperPt.width() - layout.contentLeftPt
-                                                    - qMax(0.0, setup.marginRight) * kPtPerInch);
-    layout.contentHeightPt = qMax(kMinContentPt, layout.paperPt.height() - layout.contentTopPt
-                                                     - qMax(0.0, setup.marginBottom) * kPtPerInch);
-    geometry.contentWidth = layout.contentWidthPt;
-    geometry.contentHeight = layout.contentHeightPt;
-
-    if (sheet.isChartSheet()) {
-        return layout; // a chart sheet prints its chart, not cells
+    if (sheet.isChartSheet() || printAreasOf(book, sheetIndex).isEmpty()) {
+        layout.areas.clear(); layout.area = {}; return layout;
     }
-    layout.areas = printAreasOf(book, sheetIndex);
-    if (layout.areas.isEmpty()) {
-        return layout;
-    }
-    layout.area = layout.areas.first();
-    if (setup.headings) {
-        // Excel's headings: the column letters one default row tall, the
-        // row numbers as wide as the largest one printed needs.
-        qint32 lastRow = 0;
-        for (const CellRange &area : std::as_const(layout.areas)) {
-            lastRow = qMax(lastRow, area.bottomRight.row);
-        }
-        geometry.headingHeight = 20.0 * kPtPerPx;
-        geometry.headingWidth = (7.0 * QString::number(lastRow + 1).size() + 10.0) * kPtPerPx;
-    }
-
-    layout.scalePercent = setup.fitToPage ? fitPercent(geometry, layout.areas) : qBound(10, setup.scale, 400);
-    layout.scale = layout.scalePercent / 100.0;
-    layout.headingHeightPt = geometry.headingHeight * layout.scale;
-    layout.headingWidthPt = geometry.headingWidth * layout.scale;
 
     // Excel ignores manual breaks under Fit to.
     const bool useBreaks = !setup.fitToPage;

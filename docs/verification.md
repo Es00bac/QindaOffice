@@ -8685,3 +8685,35 @@ schemas (`tst_calc_io_chart_anchors`, `tst_calc_io_new_chartsheets`,
 `tst_calc_io_chart_copy`), including the headless LibreOffice chart gate.
 No UI controls changed in this component. Fallback images and shared Show/Write
 modern-chart editing remain active M110 work.
+
+## M113 editable Page Layout, native views and output preparation (D-130)
+
+`tst_calc_pagelayout` compares separable editable page bands with actual print
+pagination, including scaling, titles, manual breaks and multiple areas; the
+XFD1048576 sparse fixture has millions of logical pages but only linear axis
+storage. Blank sheets and cells beyond a print area remain editable without
+changing actual printing. Existing print-layout and XLSX view suites remain
+regression gates.
+
+`tst_calc_display_ui` exercises a real cell editor on a later page, independent
+per-mode zoom, offscreen range geometry/Zoom to Selection, Undo retaining the
+current view, ruler visibility and margin changes. It checks native XLSX schemas,
+reopen, Custom Views, and recovery for page mode/zooms/ruler/White Space and
+workbook scrollbar/tab flags. `M113_page_layout_{1280,520}.png` and the updated
+View-ribbon captures are the visual gates; structural fixtures include the two
+hidden rulers in Normal view. Page paper, header/footer text and rulers were
+inspected at both widths; narrow ribbon commands remain present.
+
+`tst_calc_templates_ui` now exports pending cell and native DrawingML text
+drafts and checks the reopened native template. Refused validation keeps the
+draft and prevents template/Print output; correcting the entry permits PDF
+output. `tst_document_host`, existing Calc UI/views/Print/native-shape suites,
+Quick Analysis and menu export cover the shared hook and grid changes.
+
+Remaining M113 work is tracked explicitly in `docs/plans/excel-parity.md`.
+
+Checkpoint verification on 2026-11-05: all 11 targeted suites passed across the
+final runs. The final six UI suites passed together in 172.42 seconds after the
+QML font-binding repair. The 1280/520 Page Layout, View ribbon and normal-window
+captures (six PNGs) were inspected; structural fixtures match. No live desktop
+window was launched and no software was installed.

@@ -47,6 +47,8 @@ QList<qint32> rowStarts(const PrintLayout &layout)
 class CalcPageLayoutTest : public QObject {
     Q_OBJECT
 private slots:
+    void editableAxesMatchPrintingWithoutCartesianPages();
+    void emptyAndSparsePageAxesStayBounded();
     void paperAndMarginsShapeTheContent();
     void pagesAreCutByRowsAndColumns();
     void scaleShrinksTheGrid();
@@ -66,6 +68,44 @@ private slots:
     void headerFooterPartsRoundTrip();
     void headerFooterPresetsAreExcels();
 };
+
+void CalcPageLayoutTest::editableAxesMatchPrintingWithoutCartesianPages()
+{
+    auto book = grid(100, 12); auto &sheet = book.sheetAt(0);
+    sheet.setPrintTitles(range(0, 0, 1, 11), range(0, 0, 99, 0));
+    auto setup = sheet.pageSetup(); setup.rowBreaks = {20}; setup.colBreaks = {4}; setup.scale = 85;
+    setup.morePrintAreas = {range(150, 20, 170, 22)}; sheet.setPrintArea(range(0, 0, 99, 11)); sheet.setPageSetup(setup);
+    const auto printed = layoutPrintPages(book, 0); const auto view = layoutPageAxes(book, 0);
+    QCOMPARE(view.printedPages, printed.pages.size()); QVERIFY(view.geometry.pages.isEmpty());
+    QCOMPARE(view.geometry.paperPt, printed.paperPt); QCOMPARE(view.geometry.scale, printed.scale);
+    for (const auto &page : printed.pages) {
+        const auto &area = view.areas.at(page.area);
+        const auto &row = area.rows.at(page.down), &col = area.columns.at(page.across);
+        QCOMPARE(row.first, page.body.topLeft.row); QCOMPARE(col.first, page.body.topLeft.col);
+        QVERIFY(row.last >= page.body.bottomRight.row); QVERIFY(col.last >= page.body.bottomRight.col);
+        if (page.titleRows) { QCOMPARE(row.titleFirst, page.titleRows->topLeft.row); QCOMPARE(row.titleLast, page.titleRows->bottomRight.row); }
+        if (page.titleCols) { QCOMPARE(col.titleFirst, page.titleCols->topLeft.col); QCOMPARE(col.titleLast, page.titleCols->bottomRight.col); }
+    }
+    QCOMPARE(view.areas.at(1).firstPage, qint64(view.areas.first().printedRows) * view.areas.first().printedColumns + 1);
+    const auto before = sheet.printArea(); const auto outside = layoutPageAxes(book, 0, {500, 50});
+    QCOMPARE(sheet.printArea(), before); QCOMPARE(outside.printedPages, view.printedPages);
+    QVERIFY(!outside.areas.last().printedArea.isValid()); QCOMPARE(outside.areas.last().rows.first().first, 500);
+}
+void CalcPageLayoutTest::emptyAndSparsePageAxesStayBounded()
+{
+    Workbook empty; empty.addSheet(QStringLiteral("Empty"));
+    const auto blank = layoutPageAxes(empty, 0);
+    QCOMPARE(blank.printedPages, 0); QCOMPARE(blank.areas.size(), 1);
+    QCOMPARE(blank.areas.first().rows.first().last, 44); QCOMPARE(blank.areas.first().columns.first().last, 6);
+    QVERIFY(layoutPrintPages(empty, 0).pages.isEmpty());
+    auto sparse = grid(Sheet::kMaxRows, Sheet::kMaxCols);
+    const auto axes = layoutPageAxes(sparse, 0);
+    QVERIFY(axes.printedPages > 1000000); QVERIFY(axes.geometry.pages.isEmpty());
+    QVERIFY(axes.areas.first().rows.size() < 25000); QVERIFY(axes.areas.first().columns.size() < 2500);
+    // A cursor in the trailing blank cells of the last page stays on that
+    // page; typing there must not create a separate unprinted section.
+    auto tiny = grid(1, 1); QCOMPARE(layoutPageAxes(tiny, 0, {2, 2}).areas.size(), 1);
+}
 
 void CalcPageLayoutTest::paperAndMarginsShapeTheContent()
 {

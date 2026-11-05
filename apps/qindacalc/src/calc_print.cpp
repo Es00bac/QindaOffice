@@ -244,6 +244,28 @@ void paintPage(const Canvas &canvas, const PrintContext &ctx, const PrintLayout 
 
 } // namespace
 
+void paintViewHeaderFooter(QPainter &p, const SpreadsheetDocument *document, qint32 sheet,
+    const PrintLayout &layout, int number, int pages, bool first, const QPointF &origin, qreal zoom, const QFont &font)
+{
+    const auto &book = *document->workbook();
+    const auto &setup = book.sheetAt(sheet).pageSetup();
+    HeaderFooterContext fields;
+    fields.page = number; fields.pages = pages; fields.date = QDate::currentDate(); fields.time = QTime::currentTime();
+    const QFileInfo file(document->canonicalPath());
+    fields.fileName = file.fileName().isEmpty() ? QStringLiteral("Book1") : file.fileName();
+    fields.filePath = document->canonicalPath().isEmpty() ? QString() : file.absolutePath() + QLatin1Char('/');
+    fields.sheetName = book.sheetName(sheet);
+    const auto [header, footer] = headerFooterFor(setup, first ? 0 : 1, number);
+    const QString variant = setup.differentFirst && first ? QStringLiteral("F")
+        : setup.differentOddEven && number % 2 == 0 ? QStringLiteral("E") : QString();
+    const auto assets = IO::legacyPrintAssets(book, sheet);
+    p.save(); p.translate(origin); p.scale(zoom, zoom);
+    const Canvas canvas{&p, 96.0 / 72.0, {}};
+    paintHeaderFooter(canvas, header, true, setup, layout, fields, font, assets, variant);
+    paintHeaderFooter(canvas, footer, false, setup, layout, fields, font, assets, variant);
+    p.restore();
+}
+
 QPageLayout sheetPageLayout(const SpreadsheetDocument *document, qint32 sheet)
 {
     const Sheet::PageSetup &setup = document->workbook()->sheetAt(sheet).pageSetup();

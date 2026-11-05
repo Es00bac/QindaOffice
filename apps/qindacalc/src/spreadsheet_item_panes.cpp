@@ -16,6 +16,7 @@
 #include "spreadsheet_document.h"
 
 #include "sheet.h"
+#include <algorithm>
 
 namespace QindaOffice::Apps::QindaCalc {
 
@@ -29,6 +30,7 @@ constexpr qreal kMinSplitPane = 24.0;
 
 QVector<SpreadsheetItem::AxisPane> SpreadsheetItem::panes(bool rows) const
 {
+    if (m_pageLayout) return pagePanes(rows);
     const qreal extent = rows ? viewportHeight() : viewportWidth();
     const qint32 frozenLines = rows ? frozen().row : frozen().col;
     if (frozenLines > 0) {
@@ -97,7 +99,12 @@ QVector<SpreadsheetItem::Band> SpreadsheetItem::visibleRowBands() const
 QVector<SpreadsheetItem::Band> SpreadsheetItem::visibleColumnBands() const
 {
     QVector<Band> bands;
+    int headerArea = -1;
+    if (m_pageLayout) for (const auto &row : pagePanes(true)) {
+        if (row.paperEnd > 0 && row.paperStart < viewportHeight()) { headerArea = row.pageArea; break; }
+    }
     for (const AxisPane &pane : panes(false)) {
+        if (m_pageLayout && pane.pageArea != headerArea) continue;
         bands += paneBands(pane, false);
     }
     return bands;
@@ -105,6 +112,23 @@ QVector<SpreadsheetItem::Band> SpreadsheetItem::visibleColumnBands() const
 
 int SpreadsheetItem::paneIndexFor(qint32 line, bool rows) const
 {
+    if (m_pageLayout) {
+        const auto list = pagePanes(rows);
+        const int painting = rows ? m_paintRowPane : m_paintColPane;
+        if (painting >= 0 && painting < list.size()) return painting;
+        int activeArea = -1;
+        for (int a = 0; a < m_pageAxes.areas.size(); ++a) {
+            const auto &area = m_pageAxes.areas.at(a);
+            if (!area.rows.isEmpty() && !area.columns.isEmpty()
+                && m_cursor.row >= area.rows.first().first && m_cursor.row <= area.rows.last().last
+                && m_cursor.col >= area.columns.first().first && m_cursor.col <= area.columns.last().last) { activeArea = a; break; }
+        }
+        for (int i = 0; i < list.size(); ++i)
+            if (list.at(i).pageArea == activeArea && !list.at(i).repeated && line >= list.at(i).base && line < list.at(i).limit) return i;
+        for (int i = 0; i < list.size(); ++i)
+            if (list.at(i).pageArea == activeArea && !list.at(i).repeated) return i;
+        return 0;
+    }
     const qint32 frozenLines = rows ? frozen().row : frozen().col;
     if (frozenLines > 0) {
         return line < frozenLines ? 0 : 1;
@@ -119,6 +143,10 @@ int SpreadsheetItem::paneIndexFor(qint32 line, bool rows) const
 int SpreadsheetItem::paneIndexAt(qreal pos, bool rows) const
 {
     const QVector<AxisPane> list = panes(rows);
+    if (m_pageLayout) {
+        for (int i = 0; i < list.size(); ++i) if (pos >= list.at(i).start && pos < list.at(i).end) return i;
+        return 0; // callers reject paper/margin gaps before selecting
+    }
     for (int i = 0; i + 1 < list.size(); ++i) {
         if (pos < list.at(i).end) {
             return i;
@@ -130,6 +158,34 @@ int SpreadsheetItem::paneIndexAt(qreal pos, bool rows) const
 qreal SpreadsheetItem::lineStart(qint32 line, const AxisPane &pane, bool rows) const
 {
     const Sheet *sheet = activeSheet();
+    // A range endpoint can be offscreen on a different page. Paint uses the
+    // current pane (objects may cross a page); outside painting, resolve the
+    // endpoint's actual band instead of extrapolating through paper margins.
+    if (m_pageLayout && (rows ? m_paintRowPane : m_paintColPane) < 0 && pane.pageArea >= 0
+        && (line < pane.base || line >= pane.limit)) {
+        const auto &area = m_pageAxes.areas.at(pane.pageArea);
+        const auto &bands = rows ? area.rows : area.columns;
+        const auto found = std::upper_bound(bands.cbegin(), bands.cend(), line,
+            [](qint32 value, const PageAxisBand &band) { return value < band.first; });
+        if (found != bands.cbegin()) {
+            const auto &band = *(found - 1);
+            if (line <= band.last) {
+                const auto &g = m_pageAxes.geometry; const qreal px = m_zoom * 96.0 / 72.0;
+                const bool whitespace = !sheet || sheet->display().whiteSpace;
+                const qreal paper = (rows ? (whitespace ? g.paperPt.height() : g.contentHeightPt) : g.paperPt.width()) * px;
+                AxisPane actual = pane;
+                actual.paperStart += (int(found - bands.cbegin()) - 1 - pane.pageBand) * (paper + m_pageGap);
+                actual.start = actual.paperStart + (rows ? (whitespace ? g.contentTopPt : 0) + g.headingHeightPt
+                    : g.contentLeftPt + g.headingWidthPt) * px;
+                if (sheet && (rows ? sheet->pageSetup().centerVertically : sheet->pageSetup().centerHorizontally)) {
+                    const qreal printed = band.titlesPt + band.printedBodyPt + (rows ? g.headingHeightPt : g.headingWidthPt);
+                    actual.start += qMax<qreal>(0, ((rows ? g.contentHeightPt : g.contentWidthPt) - printed) / 2) * px;
+                }
+                actual.start += band.titlesPt * px; actual.base = band.first; actual.limit = band.last + 1;
+                return lineStart(line, actual, rows);
+            }
+        }
+    }
     const QSet<qint32> hidden = rows && sheet != nullptr ? sheet->filteredOutRows() : QSet<qint32>();
     const auto size = [&](qint32 l) { return rows ? visibleRowHeightPx(l, hidden) : colWidthPx(l); };
     qreal offset = 0;
@@ -156,7 +212,7 @@ int SpreadsheetItem::colLeft(qint32 col) const
 
 void SpreadsheetItem::scrollPaneTo(int index, bool rows, qreal value)
 {
-    const bool splitPane = index == 0 && frozen().row == 0 && frozen().col == 0 && (rows ? m_split.y : m_split.x) > 0;
+    const bool splitPane = !m_pageLayout && index == 0 && frozen().row == 0 && frozen().col == 0 && (rows ? m_split.y : m_split.x) > 0;
     if (splitPane) {
         rows ? setSplitScrollY(value) : setSplitScrollX(value);
     } else {
@@ -170,6 +226,20 @@ void SpreadsheetItem::scrollIntoView(const CellAddr &addr)
     // grid. A zero-sized pane would scroll past the target cell (D-140).
     if (viewportWidth() <= 0 || viewportHeight() <= 0) { m_pendingCursorScroll = true; return; }
     m_pendingCursorScroll = false;
+    if (m_pageLayout) {
+        for (bool rows : {true, false}) {
+            const auto list = pagePanes(rows);
+            const auto &pane = list.at(paneIndexFor(rows ? addr.row : addr.col, rows));
+            const auto line = rows ? addr.row : addr.col;
+            const qreal start = lineStart(line, pane, rows), end = start + lineSize(line, rows);
+            const qreal extent = rows ? viewportHeight() : viewportWidth();
+            qreal scroll = rows ? m_scrollY : m_scrollX;
+            if (start < 0) scroll += start;
+            else if (end > extent) scroll += end - extent;
+            if (rows) setScrollY(scroll); else setScrollX(scroll);
+        }
+        return;
+    }
     for (const bool rows : {true, false}) {
         const QVector<AxisPane> list = panes(rows);
         const qint32 line = rows ? addr.row : addr.col;
@@ -334,7 +404,7 @@ void SpreadsheetItem::clearSplit()
 
 int SpreadsheetItem::splitBarAt(const QPointF &gridPos) const
 {
-    if (frozen().row > 0 || frozen().col > 0) {
+    if (m_pageLayout || frozen().row > 0 || frozen().col > 0) {
         return 0;
     }
     const bool vertical = m_split.x > 0 && gridPos.x() >= m_split.x - 1 && gridPos.x() <= m_split.x + kSplitBar + 1;

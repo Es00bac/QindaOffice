@@ -370,6 +370,8 @@ CalcEng::StylesKept stylesKeptFromJson(const QJsonObject &object)
 QJsonObject sourceToJson(const CalcEng::WorkbookSource &source)
 {
     return QJsonObject{
+        {QStringLiteral("windowView"), QJsonObject{{QStringLiteral("horizontalScroll"), source.view.horizontalScroll},
+            {QStringLiteral("verticalScroll"), source.view.verticalScroll}, {QStringLiteral("sheetTabs"), source.view.sheetTabs}}},
         {QStringLiteral("theme"), QString::fromLatin1(source.themeXml.toBase64())},
         {QStringLiteral("themeResources"), QString::fromLatin1(source.themeResources.toBase64())},
         {QStringLiteral("title"), source.title},
@@ -405,6 +407,9 @@ QJsonObject sourceToJson(const CalcEng::WorkbookSource &source)
 CalcEng::WorkbookSource sourceFromJson(const QJsonObject &object)
 {
     CalcEng::WorkbookSource source;
+    const auto view = object.value(QStringLiteral("windowView")).toObject();
+    source.view = {view.value(QStringLiteral("horizontalScroll")).toBool(true),
+        view.value(QStringLiteral("verticalScroll")).toBool(true), view.value(QStringLiteral("sheetTabs")).toBool(true)};
     source.themeXml = QByteArray::fromBase64(object.value(QStringLiteral("theme")).toString().toLatin1());
     source.themeResources = QByteArray::fromBase64(object.value(QStringLiteral("themeResources")).toString().toLatin1());
     source.title = object.value(QStringLiteral("title")).toString();

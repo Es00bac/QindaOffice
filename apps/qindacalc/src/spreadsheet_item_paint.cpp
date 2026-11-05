@@ -18,6 +18,7 @@
 #include "sheet.h"
 
 #include <QPainter>
+#include <QPainterPath>
 #include <QScopedValueRollback>
 
 namespace QindaOffice::Apps::QindaCalc {
@@ -32,6 +33,7 @@ const QColor kPaper(Qt::white);
 void SpreadsheetItem::paintHeaderBands(QPainter &p)
 {
     if (!showHeadings()) { paintOutline(p); return; }
+    if (m_pageLayout) p.setFont(scaledFont()); // labels must fit their scaled row bands
     const QList<CellRange> selections = selectionAreas(); // M106: every selected area
     const QColor selectedHeader = m_selectionColor.lighter(170);
     // The headers sit inside the outline gutter (M66): left of the row
@@ -96,6 +98,7 @@ void SpreadsheetItem::paintGrid(QPainter &p)
     p.save();
     p.translate(headerWidth(), headerHeight());
     p.setClipRect(QRectF(0, 0, viewportWidth(), viewportHeight()));
+    if (m_pageLayout) paintPageFurniture(p);
     const QVector<AxisPane> rowList = panes(true);
     const QVector<AxisPane> colList = panes(false);
     // Pane by pane, each clipped to itself (M82): a text overflowing its
@@ -105,6 +108,7 @@ void SpreadsheetItem::paintGrid(QPainter &p)
         for (int c = 0; c < colList.size(); ++c) {
             const AxisPane &rowPane = rowList.at(r);
             const AxisPane &colPane = colList.at(c);
+            if (m_pageLayout && rowPane.pageArea != colPane.pageArea) continue;
             const QRectF area(colPane.start, rowPane.start, colPane.end - colPane.start, rowPane.end - rowPane.start);
             if (area.width() <= 0 || area.height() <= 0) {
                 continue;
@@ -115,10 +119,21 @@ void SpreadsheetItem::paintGrid(QPainter &p)
             p.setClipRect(area, Qt::IntersectClip);
             paintSheetBackground(p, rowPane, colPane);
             paintPaneCells(p, paneBands(rowPane, true), paneBands(colPane, false), colPane);
+            if (m_pageLayout && activeSheet()->printArea().has_value() && !rowPane.repeated && !colPane.repeated) {
+                const auto printed = m_pageAxes.areas.at(rowPane.pageArea).printedArea;
+                QPainterPath outside; outside.addRect(area);
+                if (printed.isValid()) {
+                    QPainterPath inside; inside.addRect(QRectF(cellRect(printed.topLeft).topLeft(), cellRect(printed.bottomRight).bottomRight()));
+                    outside = outside.subtracted(inside);
+                }
+                p.fillPath(outside, QColor(128, 128, 128, 35)); // nonprinting page-area overlay
+            }
             paintPivotPlaceholders(p); // an empty PivotTable (M74)
+            if (!rowPane.repeated && !colPane.repeated) {
             paintImages(p);
             paintCharts(p); // M105 (D-122)
             paintShapes(p);
+            }
             paintPageBreaks(p);     // Page Break Preview (M78)
             paintInvalidCircles(p); // Circle Invalid Data (M78)
             paintAuditOverlay(p, paneBands(rowPane, true), paneBands(colPane, false)); // indicators and arrows (M104)
@@ -164,7 +179,7 @@ void SpreadsheetItem::paint(QPainter *painter)
     // happens when preview ownership changes, not by editing the source.
     QScopedValueRollback<SpreadsheetDocument *> preview(m_document,
         m_visualPreview ? m_visualPreview.data() : m_document);
-    painter->fillRect(QRectF(0, 0, width(), height()), kPaper);
+    painter->fillRect(QRectF(0, 0, width(), height()), m_pageLayout ? m_headerColor : kPaper);
     paintGrid(*painter);
     paintHeaderBands(*painter);
     paintSplitBars(*painter); // M82: across the headers too

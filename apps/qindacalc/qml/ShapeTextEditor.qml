@@ -21,6 +21,7 @@ Item {
         reload(Math.min(editor.selectionStart, text.length), Math.min(editor.selectionEnd, text.length), false)
     }
     function focusSpellingDraft() { editor.forceActiveFocus() }
+    function flushForOutput() { if (tools.textEditing) tools.updateEditor(editor) }
     function reload(start, end, focus = true) {
         loading = true
         editor.text = tools.editorHtml()
@@ -61,11 +62,11 @@ Item {
             id: editor
             objectName: "calcShapeTextEditor"
             readonly property rect textBox: layer.form.rect || Qt.rect(0, 0, 0, 0)
-            x: textBox.x * layer.grid.zoom
-            y: textBox.y * layer.grid.zoom
+            x: textBox.x * layer.grid.renderZoom
+            y: textBox.y * layer.grid.renderZoom
             width: Math.max(1, textBox.width)
             height: Math.max(1, textBox.height)
-            scale: layer.grid.zoom
+            scale: layer.grid.renderZoom
             transformOrigin: Item.TopLeft
             textFormat: TextEdit.RichText
             textMargin: 0

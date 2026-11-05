@@ -57,7 +57,7 @@ void SpreadsheetItem::paintPageBreaks(QPainter &p)
     p.setClipRect(area.adjusted(-2, -2, 2, 2));
     // "Page N" in the middle of each page.
     QFont big = m_font;
-    big.setPointSizeF(qMax(12.0, 28.0 * m_zoom));
+    big.setPointSizeF(qMax(12.0, 28.0 * renderZoom()));
     big.setBold(true);
     p.setFont(big);
     p.setPen(kPageNumber);

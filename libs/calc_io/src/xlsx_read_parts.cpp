@@ -171,12 +171,13 @@ QList<TableSpec> readTables(QXlsx::ZipReader &zip, const QString &sheetPart, con
 void readSheetViews(const QByteArray &xml, Sheet *sheet)
 {
     QXmlStreamReader reader(xml);
-    bool inViews = false;
+    bool inViews = false, haveView = false, primaryFound = false, currentView = false;
     while (!reader.atEnd()) {
         const QXmlStreamReader::TokenType token = reader.readNext();
         if (token == QXmlStreamReader::EndElement && reader.name() == QLatin1String("sheetViews")) {
             break;
         }
+        if (token == QXmlStreamReader::EndElement && reader.name() == QLatin1String("sheetView")) currentView = false;
         if (token != QXmlStreamReader::StartElement) {
             continue;
         }
@@ -189,14 +190,34 @@ void readSheetViews(const QByteArray &xml, Sheet *sheet)
         const QStringView name = reader.name();
         const auto attributes = reader.attributes();
         if (name == QLatin1String("sheetView")) {
+            const bool primary = attributes.value(QLatin1String("workbookViewId")) == u"0";
+            currentView = !haveView || (primary && !primaryFound);
+            haveView = true; primaryFound = primaryFound || primary;
+            if (!currentView) continue;
+            sheet->setFreeze(0, 0); sheet->setCursor({0, 0});
             const auto shown = [&attributes](QLatin1StringView key) {
                 const QStringView value = attributes.value(key);
                 return value != u"0" && value != u"false";
             };
-            sheet->setDisplay({shown(QLatin1StringView("showGridLines")), shown(QLatin1StringView("showRowColHeaders")),
-                               shown(QLatin1StringView("showZeros"))});
+            Sheet::Display display;
+            display.gridLines = shown(QLatin1StringView("showGridLines"));
+            display.headings = shown(QLatin1StringView("showRowColHeaders"));
+            display.zeros = shown(QLatin1StringView("showZeros"));
+            display.mode = sheetViewModeFromName(attributes.value(QLatin1String("view")));
+            display.zoom = sheetViewZoom(attributes.value(QLatin1String("zoomScale")).toInt());
+            display.normalZoom = sheetViewZoom(attributes.value(QLatin1String("zoomScaleNormal")).toInt(),
+                display.mode == SheetViewMode::Normal ? display.zoom : 100);
+            display.pageBreakZoom = sheetViewZoom(attributes.value(QLatin1String("zoomScaleSheetLayoutView")).toInt(),
+                display.mode == SheetViewMode::PageBreakPreview ? display.zoom : 100);
+            display.pageLayoutZoom = sheetViewZoom(attributes.value(QLatin1String("zoomScalePageLayoutView")).toInt(),
+                display.mode == SheetViewMode::PageLayout ? display.zoom : 100);
+            display.ruler = shown(QLatin1StringView("showRuler"));
+            display.whiteSpace = shown(QLatin1StringView("showWhiteSpace"));
+            sheet->setDisplay(display);
             sheet->setTabSelected(attributes.value(QLatin1String("tabSelected")) == u"1"
                 || attributes.value(QLatin1String("tabSelected")) == u"true");
+        } else if (!currentView) {
+            continue;
         } else if (name == QLatin1String("pane")) {
             const QStringView state = attributes.value(QLatin1String("state"));
             if (state == QLatin1String("frozen") || state == QLatin1String("frozenSplit")) {

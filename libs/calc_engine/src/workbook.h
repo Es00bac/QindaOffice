@@ -73,7 +73,15 @@ struct WorkbookFormats {
 // (D-069, D-068 rule 2). calc_io reads/writes these fields and the app snapshots
 // them for undo/recovery. Resource relationship ids always belong to their
 // explicit package owner, never to an unrelated carried drawing.
+struct WorkbookViewState {
+    bool horizontalScroll = true;
+    bool verticalScroll = true;
+    bool sheetTabs = true;
+    bool operator==(const WorkbookViewState &) const = default;
+};
 struct WorkbookSource {
+    WorkbookViewState view;
+
     QByteArray themeXml; // current document theme; empty uses the stock Office theme
     // M113 (D-130): a complete theme package owns themeXml's relationship ids.
     // Nonempty even for an explicitly chosen asset-free theme: empty means

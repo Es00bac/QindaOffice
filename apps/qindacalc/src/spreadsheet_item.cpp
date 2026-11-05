@@ -20,6 +20,8 @@ SpreadsheetItem::SpreadsheetItem(QQuickItem *parent)
     // Geometry changes must not reinitialize the QML editor's draft text.
     // editingChanged is reserved for entering/leaving/changing that draft.
     connect(this, &SpreadsheetItem::editingChanged, this, &SpreadsheetItem::editorGeometryChanged);
+    for (auto signal : {&SpreadsheetItem::scrollChanged, &SpreadsheetItem::zoomChanged, &SpreadsheetItem::cursorChanged})
+        connect(this, signal, this, &SpreadsheetItem::pageViewChanged);
     setAcceptedMouseButtons(Qt::AllButtons);
     setAcceptHoverEvents(true);
     setFlag(ItemIsFocusScope, false);
@@ -132,6 +134,7 @@ void SpreadsheetItem::setCursorCell(const CellAddr &addr, bool extendSelection)
         m_fixedAreas.clear();
     }
     m_cursor = next;
+    if (m_pageLayout) rebuildPageLayout();
     if (!extendSelection) {
         m_anchor = next;
         m_selectionKind = CellSelection;
@@ -252,7 +255,7 @@ QFont SpreadsheetItem::scaledFont() const
 {
     QFont scaled = cellFont();
     const qreal points = scaled.pointSizeF() > 0 ? scaled.pointSizeF() : 10.0;
-    scaled.setPointSizeF(points * m_zoom);
+    scaled.setPointSizeF(points * renderZoom());
     return scaled;
 }
 
@@ -264,7 +267,7 @@ qreal SpreadsheetItem::colWidthPx(qint32 col) const
     if (sheet != nullptr && sheet->isColumnHidden(col)) {
         return 0.0;
     }
-    return (sheet != nullptr ? sheet->columnWidth(col) : 96.0) * m_zoom;
+    return (sheet != nullptr ? sheet->columnWidth(col) : 96.0) * renderZoom();
 }
 
 qreal SpreadsheetItem::rowHeightPx(qint32 row) const
@@ -273,7 +276,7 @@ qreal SpreadsheetItem::rowHeightPx(qint32 row) const
     if (sheet != nullptr && sheet->isRowHidden(row)) {
         return 0.0;
     }
-    return (sheet != nullptr ? sheet->rowHeight(row) : kDefaultRowPx) * m_zoom;
+    return (sheet != nullptr ? sheet->rowHeight(row) : kDefaultRowPx) * renderZoom();
 }
 
 qreal SpreadsheetItem::visibleRowHeightPx(qint32 row, const QSet<qint32> &hidden) const
@@ -319,6 +322,7 @@ CellAddr SpreadsheetItem::cellAtPos(const QPointF &pos) const
 
 void SpreadsheetItem::updateScrollRanges()
 {
+    if (m_pageLayout) { rebuildPageLayout(); return; }
     const Sheet *sheet = activeSheet();
     // Default-size estimate keeps the scroll bars stable for sparse sheets;
     // grows as content extends.
@@ -351,6 +355,7 @@ void SpreadsheetItem::updateScrollRanges()
 // content past the frozen lines less what the pane shows.
 qreal SpreadsheetItem::maxScroll(bool rows) const
 {
+    if (m_pageLayout) return qMax<qreal>(0, (rows ? m_scrollHeight - viewportHeight() : m_scrollWidth - viewportWidth()));
     const AxisPane pane = panes(rows).last();
     return qMax<qreal>(0, (rows ? m_scrollHeight : m_scrollWidth) - (pane.end - pane.start));
 }
@@ -401,7 +406,7 @@ void SpreadsheetItem::updatePolish()
 CalcEng::CellAddr SpreadsheetItem::frozen() const
 {
     const Sheet *sheet = activeSheet();
-    if (sheet == nullptr) {
+    if (sheet == nullptr || m_pageLayout) {
         return {0, 0};
     }
     return {sheet->freezeRows(), sheet->freezeCols()};
@@ -466,13 +471,17 @@ void SpreadsheetItem::commitEditor(const QString &text, bool moveDown)
     if (!m_editing) {
         return;
     }
+    // Keep a refused draft visible. Mark the commit in flight without a
+    // notification so a synchronous Worksheet_Change/output callback cannot
+    // recursively submit this same editor.
     m_editing = false;
+    bool accepted = true; QObject guard;
+    connect(m_document, &SpreadsheetDocument::editRefused, &guard, [&] { accepted = false; });
+    connect(m_document, &SpreadsheetDocument::inputRejected, &guard, [&] { accepted = false; });
+    connect(m_document, &SpreadsheetDocument::inputQuestioned, &guard, [&] { accepted = false; });
+    if (text != inputTextAt(m_cursor)) emit editCommitted(m_cursor, text);
+    if (!accepted) { m_editing = true; m_editorText = text; emit editorGeometryChanged(); return; }
     emit editingChanged();
-    // Only a changed input is an edit: committing an untouched cell must
-    // not push an undo step.
-    if (text != inputTextAt(m_cursor)) {
-        emit editCommitted(m_cursor, text);
-    }
     if (moveDown) {
         setCursorCell(CellAddr{m_cursor.row + 1, m_cursor.col});
     } else {

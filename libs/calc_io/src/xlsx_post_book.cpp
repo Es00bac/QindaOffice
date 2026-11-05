@@ -6,6 +6,7 @@
 #include "xlsx_formulas.h"
 #include "xlsx_write_features.h"
 #include "xlsx_xml.h"
+#include "xlsx_carry_xml.h"
 
 #include "ooxml_package.h"
 #include "ooxml_properties.h"
@@ -84,6 +85,11 @@ bool applyWorkbookFeatures(QHash<QString, QByteArray> *parts, const PatchManifes
         }
         workbookXml.insert(pr + 11, QByteArrayLiteral(" codeName=\"") + xmlAttribute(manifest.source.codeName) + '"');
     }
+    workbookXml = Carry::editStartTags(workbookXml, QStringLiteral("workbookView"), [&manifest](const QString &tag) {
+        auto out = Carry::withTagAttribute(tag, QStringLiteral("showHorizontalScroll"), manifest.source.view.horizontalScroll ? QStringLiteral("1") : QStringLiteral("0"));
+        out = Carry::withTagAttribute(out, QStringLiteral("showVerticalScroll"), manifest.source.view.verticalScroll ? QStringLiteral("1") : QStringLiteral("0"));
+        return Carry::withTagAttribute(out, QStringLiteral("showSheetTabs"), manifest.source.view.sheetTabs ? QStringLiteral("1") : QStringLiteral("0"));
+    });
     parts->insert(QStringLiteral("xl/workbook.xml"), workbookXml);
     QByteArray types = parts->value(QStringLiteral("[Content_Types].xml"));
     if (manifest.macroEnabled || manifest.templateWorkbook) {

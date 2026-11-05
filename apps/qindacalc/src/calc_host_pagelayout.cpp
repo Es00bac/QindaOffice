@@ -181,19 +181,9 @@ void CalcHost::createPageLayoutActions()
     };
     option(ActionId::kCalcPrintGridlines, tr("Print &Gridlines"), "grid-3x3", &Sheet::PageSetup::gridLines);
     option(ActionId::kCalcPrintHeadings, tr("Print &Headings"), "heading", &Sheet::PageSetup::headings);
-    radio(ActionId::kCalcViewNormal, tr("&Normal"), "sheet", "calcView", [this] {
-        if (m_grid != nullptr) {
-            m_grid->setPageBreakView(std::nullopt);
-        }
-        syncFromCursor();
-    });
-    radio(ActionId::kCalcViewPageBreakPreview, tr("Page &Break Preview"), "layout-dashboard", "calcView", [this] {
-        if (m_grid != nullptr) {
-            m_grid->setPageBreakView(SpreadsheetItem::PageBreakView{});
-        }
-        refreshPageBreakView();
-        syncFromCursor();
-    });
+    radio(ActionId::kCalcViewNormal, tr("&Normal"), "sheet", "calcView", [this] { m_viewTools->setMode(SheetViewMode::Normal); });
+    radio(ActionId::kCalcViewPageLayout, tr("Page &Layout"), "panels-top-left", "calcView", [this] { m_viewTools->setMode(SheetViewMode::PageLayout); });
+    radio(ActionId::kCalcViewPageBreakPreview, tr("Page &Break Preview"), "layout-dashboard", "calcView", [this] { m_viewTools->setMode(SheetViewMode::PageBreakPreview); });
     make(ActionId::kCalcFreezeTopRow, tr("Freeze &Top Row"), "panel-top", [this] {
         m_document->setFreeze(1, 0);
         refreshGrid();
@@ -246,6 +236,7 @@ void CalcHost::insertPageLayoutMenus()
     // Insert ribbon tab shows it too.
     tree->insertInto(QStringLiteral("viewMenu"), QString::fromLatin1(ActionId::kViewZoomIn), a(ActionId::kCalcViewNormal));
     tree->insertInto(QStringLiteral("viewMenu"), QString::fromLatin1(ActionId::kViewZoomIn), a(ActionId::kCalcViewPageBreakPreview));
+    tree->insertInto(QStringLiteral("viewMenu"), QString::fromLatin1(ActionId::kViewZoomIn), a(ActionId::kCalcViewPageLayout));
     tree->insertInto(QStringLiteral("viewMenu"), QString::fromLatin1(ActionId::kViewZoomIn), MenuNode::separator());
     tree->insertInto(QStringLiteral("calcDataMenu"), QString::fromLatin1(ActionId::kCalcAutoFilter), a(ActionId::kCalcFreezeTopRow));
     tree->insertInto(QStringLiteral("calcDataMenu"), QString::fromLatin1(ActionId::kCalcAutoFilter), a(ActionId::kCalcFreezeFirstColumn));
@@ -291,7 +282,11 @@ void CalcHost::syncPageLayoutFromCursor()
     model->setEnabled(QString::fromLatin1(ActionId::kCalcResetPageBreaks),
                       cells && (!setup.rowBreaks.isEmpty() || !setup.colBreaks.isEmpty()));
     const bool preview = m_grid != nullptr && m_grid->pageBreakPreview();
-    model->setChecked(QString::fromLatin1(preview ? ActionId::kCalcViewPageBreakPreview : ActionId::kCalcViewNormal), true);
+    model->setChecked(QString::fromLatin1(m_grid && m_grid->pageLayout() ? ActionId::kCalcViewPageLayout
+        : preview ? ActionId::kCalcViewPageBreakPreview : ActionId::kCalcViewNormal), true);
+    model->setEnabled(QString::fromLatin1(ActionId::kCalcViewPageLayout), cells);
+    for (const char *id : {ActionId::kCalcFreezeTopRow, ActionId::kCalcFreezeFirstColumn, ActionId::kCalcFreezePanes})
+        model->setEnabled(QString::fromLatin1(id), cells && !(m_grid && m_grid->pageLayout()));
     m_syncing = false;
     emit pageLayoutChanged(); // the Scale to Fit slots follow the sheet
 }

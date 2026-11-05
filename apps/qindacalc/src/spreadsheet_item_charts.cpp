@@ -121,8 +121,8 @@ QRectF SpreadsheetItem::chartGridRect(const ChartSpec &chart) const
     const QRectF frame = drawingFrame(chart, *sheet, {}, filtered);
     const QPointF sheetAnchor(imageAxisPosition(*sheet, chart.anchorCol, false, filtered),
                               imageAxisPosition(*sheet, chart.anchorRow, true, filtered));
-    return {cellRect({chart.anchorRow, chart.anchorCol}).topLeft() + (frame.topLeft() - sheetAnchor) * m_zoom,
-            frame.size() * m_zoom};
+    return {cellRect({chart.anchorRow, chart.anchorCol}).topLeft() + (frame.topLeft() - sheetAnchor) * renderZoom(),
+            frame.size() * renderZoom()};
 }
 
 QRectF SpreadsheetItem::chartItemRect(int index) const
@@ -168,7 +168,7 @@ void SpreadsheetItem::paintCharts(QPainter &p)
             it = m_chartModels.insert(i, chartModel(spec, *book));
         }
         Chart::PaintOptions options;
-        options.pointScale = 96.0 / 72.0 * m_zoom;
+        options.pointScale = 96.0 / 72.0 * renderZoom();
         options.surface = Qt::white;
         options.formatter = [](double value, const QString &code) { return formatWithCode(Value(value), code.isEmpty() ? QStringLiteral("General") : code).text; };
         p.save();
@@ -287,7 +287,7 @@ bool SpreadsheetItem::chartRelease()
         && drag.index < m_document->workbook()->charts.size() && m_document->workbook()->charts.at(drag.index) == drag.before
         && chartGridRect(drag.before) == drag.original) {
         const auto original = drawingFrame(drag.before, *activeSheet(), {}, activeSheet()->filteredOutRows());
-        const QRectF frame(original.topLeft() + (drag.live.topLeft() - drag.original.topLeft()) / m_zoom, drag.live.size() / m_zoom);
+        const QRectF frame(original.topLeft() + (drag.live.topLeft() - drag.original.topLeft()) / renderZoom(), drag.live.size() / renderZoom());
         emit chartFrameRequested(drag.index, frame);
     }
     update();

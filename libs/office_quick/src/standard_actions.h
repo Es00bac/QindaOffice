@@ -317,6 +317,12 @@ inline const char kCalcSaveTheme[] = "calcSaveThemeAction";
 inline const char kCalcBackground[] = "calcBackgroundAction";
 inline const char kCalcDeleteBackground[] = "calcDeleteBackgroundAction";
 // M113 (D-130): worksheet display and selection statistics.
+inline const char kCalcViewPageLayout[] = "calcViewPageLayoutAction";
+inline const char kCalcViewRuler[] = "calcViewRulerAction";
+inline const char kCalcViewWhiteSpace[] = "calcViewWhiteSpaceAction";
+inline const char kCalcViewHorizontalScroll[] = "calcViewHorizontalScrollAction";
+inline const char kCalcViewVerticalScroll[] = "calcViewVerticalScrollAction";
+inline const char kCalcViewSheetTabs[] = "calcViewSheetTabsAction";
 inline const char kCalcViewGridlines[] = "calcViewGridlinesAction";
 inline const char kCalcViewHeadings[] = "calcViewHeadingsAction";
 inline const char kCalcViewZeros[] = "calcViewZerosAction";
