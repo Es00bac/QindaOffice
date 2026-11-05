@@ -259,7 +259,8 @@ OfficeWindow {
                 Tk.Flex.basis: 0
                 Tk.Flex.minHeight: 0
                 host: window.calc
-                contextMenuNode: window.calc.chartTools.current >= 0 && !window.calc.chartSheetActive ? window.chartContextNode
+                contextMenuNode: window.calc.pictureTools.selected ? window.pictureContextNode
+                                 : window.calc.chartTools.current >= 0 && !window.calc.chartSheetActive ? window.chartContextNode
                                  : (window.calc.pivotActive ? window.pivotContextNode : window.contextNode)
             }
             CalcSheetTabs {
@@ -341,6 +342,12 @@ OfficeWindow {
         ]
     })
     // On a chart (M105): the Chart Design commands that act on it.
+    readonly property var pictureContextNode: ({ kind: "menu", id: "pictureContextMenu", title: "", children: [
+        { kind: "action", id: "calcPictureFormatAction" }, { kind: "action", id: "calcPictureRotateLeftAction" },
+        { kind: "action", id: "calcPictureRotateRightAction" }, { kind: "action", id: "calcPictureFlipHorizontalAction" },
+        { kind: "action", id: "calcPictureFlipVerticalAction" }, { kind: "action", id: "calcPictureResetCropAction" },
+        { kind: "action", id: "calcPictureDeleteAction" }
+    ] })
     readonly property var chartContextNode: ({
         kind: "menu", id: "calcChartContextMenu", title: "",
         children: [
@@ -508,6 +515,11 @@ OfficeWindow {
     // M108 (D-125): Sort, the Custom AutoFilter and Top 10 dialogs.
     CalcReviewDialogs { host: window.calc; hostItem: window.contentItem; formulaField: formulaField; gridHost: gridHost }
     CalcDataDialogs { id: dataDialogs; host: window.calc; hostItem: window.contentItem }
+    PictureFormatDialog { id: pictureFormat; host: window.calc; hostItem: window.contentItem }
+    Connections {
+        target: window.calc.pictureTools
+        function onFormatRequested() { pictureFormat.load(); pictureFormat.open() }
+    }
     CalcChartDialogs { host: window.calc; hostItem: window.contentItem } // M105: Insert Chart, Select Data, Change Type, Move
     LinkDialog { id: linkDialog; host: window.calc }
     ProtectDialog { id: protectDialog; host: window.calc }

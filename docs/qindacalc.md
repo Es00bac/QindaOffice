@@ -1850,10 +1850,35 @@ The underlying column geometry also round-trips consistently: an implicit
 model default is written explicitly, and source width overrides beyond used
 cells are read without materializing defaults across all used columns.
 
-Picture selection and editing controls are the next component. M109 is not
+D-151 below adds picture selection and editing controls. M109 is not
 complete: general shapes, text boxes, WordArt, SmartArt, icons, equations,
 Draw, in-cell objects and IMAGE remain. Advanced source effects and custom
 picture shapes are preserved but not yet drawn; mixed-object stacking,
 linked pictures, sheet-copy drawing support and exact font-dependent width
 conversion also remain open. See [D-150](decisions.md#d-150-preserve-floating-picture-geometry-and-drawingml-details)
 and [verification](verification.md#m109-picture-fidelity-gates-d-150).
+
+
+### Picture editing (M109 in progress, D-151)
+
+Click a floating picture to select it. Drag its body to move it, one of eight
+handles to resize it, or the round handle to rotate it. Aspect lock or Shift
+keeps proportions, Ctrl resizes around the centre, and Shift snaps a rotation
+to 15-degree steps. Arrow keys nudge (Ctrl uses a larger step), Tab cycles
+visible pictures, Escape deselects and Delete removes the selected picture.
+Moving or deleting another object never retargets this selection.
+
+Insert ▸ Picture Tools, the Picture Format ribbon and the picture context
+menu share Format Picture, quarter-turn rotation, flips, Reset Crop and Delete.
+Format Picture edits size/position in centimeters, inches or pixels, crop,
+placement, locks, print/hidden flags, name and alt text. Its object selector
+includes hidden pictures. Each accepted edit is one Undo step. Protected,
+locked pictures refuse edits; unlocked pictures remain editable. A stale
+dialog or drag refuses to overwrite a newer object or geometry change.
+
+Picture clipboard Copy/Cut, multiple selection, arranging with other object
+kinds, visual crop/Fit/Fill handles, advanced effects and other DrawingML locks
+remain open. Ordinary cell Copy/Cut is disabled during picture selection to
+prevent editing the underlying cells by accident. M109 remains in progress.
+See [D-151](decisions.md#d-151-edit-pictures-through-stable-identities-and-one-document-command-path)
+and [verification](verification.md#m109-picture-editing-gates-d-151).

@@ -8097,3 +8097,55 @@ This starts M109; it does not close it. Picture selection/editing controls,
 advanced effect/custom-geometry rendering, mixed-object stacking, drawing
 sheet copies, linked pictures and the other drawing/ink/in-cell features
 remain open. Native Excel is not a required gate (D-120).
+
+
+## M109 Picture editing gates (D-151)
+
+Validated on qinda, 2026-11-04, on `feat/xl-review`. `MAKEOPTS` was read as
+`-j24 -l24` and preserved; direct builds used plain `cmake --build --preset dev
+--target ...`. The application and six test executables built. CTest used
+`-j24 --test-load 24`, with offscreen Qt and software Quick. No installation,
+model worker or live-session application launch ran.
+
+**6/6 suites passed across final runs:**
+
+- `/tmp/qindacalc-picture-controls-gates.log`: `tst_calc_ui`,
+  `tst_calc_menu_export`, `tst_calc_window`, `tst_calc_pictures_ui` and
+  `tst_calc_charts_sheet` passed. These cover the unchanged main-window
+  structural fixtures, ordinary grid editing, panel validation and action
+  resolution, document windows, D-150's picture rendering/recovery/PDF checks,
+  and chart selection/manipulation and gallery rendering.
+- `/tmp/qindacalc-picture-bindings-gates.log`: the final
+  `tst_calc_picture_edit_ui` passed all nine QtTest results with no skips.
+  It checks mouse selection/move/resize, rotated-axis resizing with the
+  opposite corner fixed, rotation handles, 150% zoom with frozen/scrolled
+  panes, keyboard nudging and Tab selection, Escape/Delete and preserved cells
+  under a selected object. Delete of an earlier picture preserves selection
+  by UUID. Bad size/crop, locked protected objects, stale drags and stale
+  dialogs (including changed column geometry) refuse without overwriting work.
+  Unlocked objects remain editable under object protection. Picture insertion
+  on chart sheets refuses before mutation, since that authoring path cannot
+  yet retain the new object. The real dialog checks cm-to-pixel conversion,
+  aspect coupling, displayed size/crop values, a combined format change as one
+  Undo step, quick rotation/flip/reset commands and schema-valid save/reopen.
+
+The first visual review caught zero-valued size fields despite successful
+command tests. The final dialog binds its Repeater components to its owning
+context; assertions now check the actual NumberField values and fail on dialog
+binding warnings. A test fixture also stopped retaining a Sheet reference
+across Undo, which replaces sheet instances. These corrections are included
+in the final run; the existing five regression suites required no changes.
+
+XLSX checks used `QQO_OOXML_SCHEMA_DIR=/home/cabewse/scratch/qqo/ecma-xsd`.
+Inspected all eight `M109-picture-{tools,size,crop,properties}-{1280,520}.png`
+captures under `/home/cabewse/scratch/qqo/xl/review`. The selection has eight
+resize handles and a round rotation handle. All seven ribbon commands remain
+visible at 520 pixels. Size shows 6.350 × 3.969 cm for the 240 × 150 px draft,
+crop shows 12.50%, and the properties page and dialog footer fit both widths.
+The main-window structural fixtures passed without regeneration.
+
+M109 remains in progress. Picture clipboard, multi-selection, arrange and
+mixed-object stacking, visual crop/Fit/Fill, other DrawingML locks, advanced
+effects/custom geometry, drawing sheet copies and chart-sheet picture
+authoring remain open, along with the other drawing/ink/in-cell features.
+Native Excel is not a required gate (D-120).

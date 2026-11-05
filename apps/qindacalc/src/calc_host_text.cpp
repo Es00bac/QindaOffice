@@ -69,7 +69,7 @@ void CalcHost::createTextActions()
     // Pictures. Unlike charts this needs no optional dependency — Qt's own
     // image plugins decode, and the engine only ever holds the bytes.
     connect(actions()->add(QString::fromLatin1(ActionId::kInsertImage), tr("&Image…"), {},
-                           QStringLiteral("insert-image")),
+                           QStringLiteral("image")),
             &ActionEntry::triggered, this, [this] { emit imageDialogRequested(); });
 
     // Charts: Insert ▸ Chart opens the dialog (CalcCharts, M105).
@@ -84,7 +84,8 @@ void CalcHost::insertImageChosen(const QUrl &file)
 {
     const QString path = file.isLocalFile() ? file.toLocalFile() : file.toString();
     const CellAddr at = cursor();
-    static_cast<void>(spreadsheetDocument()->addImageFromFile(path, at.row, at.col));
+    if (spreadsheetDocument()->addImageFromFile(path, at.row, at.col) && m_grid)
+        m_grid->selectPicture(m_document->workbook()->images.last().id);
 }
 
 // ---- templates ----------------------------------------------------------------------

@@ -20,6 +20,7 @@
 #include "assistant_controller.h"
 #include "calc_formulas.h"
 #include "calc_charts.h"
+#include "calc_pictures.h"
 #include "calc_format_cells.h"
 #include "calc_editing.h"
 #include "calc_solver.h"
@@ -78,6 +79,7 @@ class CalcHost : public Quick::DocumentHost {
     Q_PROPERTY(int chartSheetIndex READ chartSheetIndex NOTIFY chartSheetChanged)
     // M105 (D-122): the chart commands and dialogs (calc_charts.h).
     Q_PROPERTY(QindaOffice::Apps::QindaCalc::CalcCharts *chartTools READ chartTools CONSTANT)
+    Q_PROPERTY(QindaOffice::Apps::QindaCalc::CalcPictures *pictureTools READ pictureTools CONSTANT)
     Q_PROPERTY(QindaOffice::Ai::AssistantController *assistant READ assistant CONSTANT)
     // M74 (D-083): the cursor is in a PivotTable QindaCalc can change, and
     // the PivotTable Fields pane's model (calc_host_pivot_pane.cpp).
@@ -199,6 +201,7 @@ public:
     [[nodiscard]] bool chartsAvailable() const;
     [[nodiscard]] QVariantList charts() const;
     [[nodiscard]] CalcCharts *chartTools() const { return m_charts; }
+    CalcPictures *pictureTools() const { return m_pictures; }
     // ---- tables and chart sheets (calc_host_tables.cpp, M69) ----
     [[nodiscard]] bool chartSheetActive() const;
     [[nodiscard]] int chartSheetIndex() const;
@@ -564,6 +567,7 @@ private:
     // calc_host_charts.cpp (M105, D-122): the chart commands, the Chart menu,
     // the "chart" ribbon context and the grid's chart signals.
     friend class CalcCharts;
+    friend class CalcPictures;
     void createChartActions();
     void insertChartMenus();
     void syncChartsFromCursor();
@@ -616,6 +620,7 @@ private:
     CalcReview *m_review = nullptr;
     CalcSpelling *m_spelling = nullptr;
     CalcMacros *m_macros = nullptr;         // M114: macros and the Developer tab
+    CalcPictures *m_pictures = nullptr;
     CalcCharts *m_charts = nullptr;         // M105: Chart Design and Format, Insert ▸ Chart
     CalcFormatCells *m_formatCells = nullptr; // M107: Format Cells, Cell Styles, table styles, Format Painter
     CalcEditing *m_editing = nullptr;       // M106: everyday editing (calc_editing.h)

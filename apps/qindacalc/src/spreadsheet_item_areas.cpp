@@ -61,6 +61,7 @@ bool SpreadsheetItem::setSelectionState(const QList<CellRange> &areas, const Cel
     const bool changed = selectionAreas() != areas;
     const bool cursorMoved = m_cursor != active;
     if (m_selectedChart >= 0) selectChart(-1);
+    selectPicture({});
     if (!changed && !cursorMoved) return true;
     m_fixedAreas = areas;
     m_extraAreas.clear();

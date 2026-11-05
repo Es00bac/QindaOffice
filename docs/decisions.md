@@ -5,6 +5,61 @@ Durable cross-cutting choices, newest first. Each entry: context, decision,
 consequences. For desktop-level architecture see
 `container-wm/docs/wiki/adr/`.
 
+## D-151: Edit pictures through stable identities and one document command path
+
+**Date:** 2026-11-04 · **Status:** implemented picture-editing component; M109 and full parity remain open.
+
+**Context.** D-150 made floating-picture geometry and imported details survive
+rendering, printing and file saves. The grid still could not select or edit a
+picture. Index-based selection would also retarget a picture command after
+another object was deleted, and a stale dialog or drag could overwrite a
+newer edit.
+
+**Decision.** `CalcPictures` owns persistent picture ActionEntries, the menu,
+contextual ribbon and Format Picture dialog. `SpreadsheetDocument` resolves
+runtime UUIDs and performs detached validation before one snapshot mutation.
+Delete and all format/geometry changes are undoable; a locked picture refuses
+edits when the worksheet protects objects. Unlocked pictures remain editable.
+Bad geometry, nonfinite values and crops leaving no source area refuse before
+any mutation; no-ops do not create Undo entries.
+
+`SpreadsheetItem` selects pictures by UUID, shows eight size handles and a
+rotation handle, and previews mouse edits without mutating the workbook.
+Resize follows rotated axes; aspect lock/Shift preserves proportions, Ctrl
+resizes about the centre, and Shift snaps rotation to 15-degree increments.
+Arrow keys nudge, Ctrl+arrows nudge farther, Tab cycles visible pictures,
+Escape deselects, and Delete/Backspace delete the object through the same
+persistent action. These keys cannot clear or replace the cells underneath.
+A changed picture, sheet identity or coordinate projection abandons a drag.
+The dialog pins both its object and frame, and rejects stale drafts instead
+of replacing later changes. Rendering only decodes visible pictures; deleted
+pictures release decoded-cache entries and can be decoded again on Undo.
+
+Format Picture offers exact size/position with cm, inch and pixel units;
+rotation and flips; percentage crop; cell-placement mode; aspect lock,
+worksheet lock, print and hidden flags; object name and alt text. It applies
+only touched fields as one command. The selector also reaches hidden pictures.
+Quick rotation, flip, Reset Crop and Delete actions share the menu, ribbon and
+context menu. The repeated numeric controls use `pragma ComponentBehavior: Bound` to retain
+the owning popup context, with tests asserting displayed values as well as
+document edits.
+
+**Sources.** Microsoft's [size and aspect controls](https://support.microsoft.com/en-au/office/graphics-visuals/change-the-size-of-a-picture-shape-text-box-or-wordart)
+and [picture rotation](https://support.microsoft.com/en-us/word/training/rotate-a-picture-or-shape)
+provide the interaction reference; file semantics use D-150's ECMA-backed model.
+[Qt's bound component contexts](https://doc.qt.io/qt-6/qtqml-documents-structure.html#componentbehavior)
+provide the delegate-binding contract.
+
+**Consequences and remaining work.** D-150's imported styling and encoded
+bytes survive these edits. Clipboard Copy/Cut is disabled while a picture is
+selected so it cannot silently operate on underlying cells; native picture
+clipboard transport remains M106 work. Multiple-object selection, arrange /
+mixed-object stacking, visual crop/Fit/Fill handles, additional DrawingML
+locks, effects/custom-geometry editing, drawing sheet copies and picture
+authoring on chart sheets remain open,
+as do M109's other drawing, ink and in-cell features. See the
+[D-151 gates](verification.md#m109-picture-editing-gates-d-151).
+
 ## D-150: Preserve floating-picture geometry and DrawingML details
 
 **Date:** 2026-11-04 · **Status:** picture fidelity foundation implemented; M109 remains in progress.

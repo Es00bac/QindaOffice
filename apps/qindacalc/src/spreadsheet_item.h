@@ -105,6 +105,7 @@ class SpreadsheetItem : public QQuickPaintedItem {
     // M105 (D-122): the chart selected on the sheet (its index in the
     // workbook's charts), -1 when none.
     Q_PROPERTY(int selectedChart READ selectedChart NOTIFY selectedChartChanged)
+    Q_PROPERTY(QUuid selectedPicture READ selectedPicture NOTIFY selectedPictureChanged)
 public:
     // What the selection was made of (M66): Data ▸ Group groups the
     // columns of a selection made from the column headers, else rows.
@@ -148,6 +149,11 @@ public:
     // Test seam: the grab handle (0..7, clockwise from the top left) of the
     // selected chart, in item coordinates.
     Q_INVOKABLE QPointF chartHandle(int handle) const;
+    QUuid selectedPicture() const { return m_selectedPicture; }
+    Q_INVOKABLE void selectPicture(const QUuid &id);
+    Q_INVOKABLE QUuid pictureAt(qreal x, qreal y) const;
+    Q_INVOKABLE QRectF pictureItemRect(const QUuid &id) const;
+    Q_INVOKABLE QPointF pictureHandle(int handle) const;
     // ---- M106 (D-123), spreadsheet_item_areas.cpp: several areas selected at once ----
     // Ctrl+click or Ctrl+drag adds an area; Shift+F8 (Add to Selection) makes plain clicks add.
     // The areas, those added first and the one being edited (anchor..cursor) last — one for an
@@ -374,6 +380,12 @@ signals:
     // resized one (the host makes it one undo step); Delete over a selected
     // chart.
     void selectedChartChanged();
+    void selectedPictureChanged();
+    void pictureGeometryRequested(const QUuid &id, const QRectF &frame);
+    void pictureRotationRequested(const QUuid &id, qreal rotation);
+    void pictureDeleteRequested(const QUuid &id);
+    void pictureNudgeRequested(const QUuid &id, qreal dx, qreal dy);
+    void pictureActivated(const QUuid &id);
     void chartGeometryRequested(int index, int row, int col, int offsetX, int offsetY, int widthPx, int heightPx);
     void chartDeleteRequested(int index);
     void chartActivated(int index); // a double click on the chart
@@ -465,6 +477,22 @@ private:
     void emitSelectionChanged();
     void paintHeaderBands(QPainter &p);
     void paintImages(QPainter &p);
+    QRectF pictureGridRect(const CalcEng::ImageSpec &image) const;
+    QUuid pictureHit(const QPointF &gridPos, int *handle) const;
+    bool picturePress(const QPointF &gridPos, Qt::MouseButton button);
+    bool pictureMove(const QPointF &gridPos, Qt::KeyboardModifiers modifiers);
+    bool pictureRelease();
+    void invalidatePictures();
+    QUuid m_selectedPicture;
+    struct PictureDrag {
+        QUuid id;
+        CalcEng::ImageSpec before;
+        int handle = -1;
+        QPointF origin;
+        QRectF original, live;
+        QUuid sheetId;
+        qreal rotation = 0;
+    } m_pictureDrag;
     // M105 (D-122): spreadsheet_item_charts.cpp.
     void paintCharts(QPainter &p);
     [[nodiscard]] QRectF chartGridRect(const CalcEng::ChartSpec &chart) const;

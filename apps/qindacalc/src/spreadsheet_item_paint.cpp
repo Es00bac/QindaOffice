@@ -16,8 +16,6 @@
 #include "spreadsheet_document.h"
 
 #include "sheet.h"
-#include "image_geometry.h"
-#include "image_paint.h"
 
 #include <QPainter>
 
@@ -124,8 +122,10 @@ void SpreadsheetItem::paintGrid(QPainter &p)
             // Cursor outline last, in GRID coordinates (see the file comment).
             p.setPen(QPen(m_cursorColor, 2));
             p.setBrush(Qt::NoBrush);
-            p.drawRect(cellRect(m_cursor));
-            paintSelectionFrame(p); // M106: the frame, the fill handle, the drag preview
+            if (m_selectedPicture.isNull()) {
+                p.drawRect(cellRect(m_cursor));
+                paintSelectionFrame(p);
+            } // M106: the frame, the fill handle, the drag preview
             p.restore();
         }
     }
@@ -145,41 +145,6 @@ void SpreadsheetItem::paintGrid(QPainter &p)
         }
     }
     p.restore();
-}
-
-// Floating pictures (M39): drawn over the cells they cover and under the
-// cursor, in GRID coordinates like everything else in paintGrid, so they
-// scroll and freeze with the sheet. A spec with no size falls back to the
-// image's own pixels.
-void SpreadsheetItem::paintImages(QPainter &p)
-{
-    if (m_document == nullptr) {
-        return;
-    }
-    const CalcEng::Workbook *book = m_document->workbook();
-    const qint32 active = sheetIndex();
-    for (const CalcEng::ImageSpec &spec : book->images) {
-        if (spec.sheet != active || !spec.isValid()) {
-            continue;
-        }
-        const auto key = quintptr(spec.bytes.data());
-        auto it = m_imageCache.constFind(key);
-        if (it == m_imageCache.constEnd()) {
-            it = m_imageCache.insert(key, {spec.bytes, QImage::fromData(*spec.bytes)});
-        }
-        const QImage &image = it.value().image;
-        if (image.isNull()) {
-            continue; // a format this build cannot decode: leave the cells alone
-        }
-        const auto &sheet = book->sheetAt(active);
-        const auto filtered = sheet.filteredOutRows();
-        const QRectF frame = imageFrame(spec, sheet, image.size(), filtered);
-        const QPointF anchor = cellRect({spec.anchorRow, spec.anchorCol}).topLeft();
-        const QPointF sheetAnchor(imageAxisPosition(sheet, spec.anchorCol, false, filtered),
-                                  imageAxisPosition(sheet, spec.anchorRow, true, filtered));
-        const QRectF shown(anchor + (frame.topLeft() - sheetAnchor) * m_zoom, frame.size() * m_zoom);
-        paintImage(p, spec, shown, image);
-    }
 }
 
 void SpreadsheetItem::paint(QPainter *painter)

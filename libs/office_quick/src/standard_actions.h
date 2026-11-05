@@ -452,6 +452,15 @@ inline const char kCalcChartFormatSelection[] = "calcChartFormatSelectionAction"
 inline const char kCalcChartResetStyle[] = "calcChartResetStyleAction";
 inline const char kCalcChartDelete[] = "calcChartDeleteAction";
 
+// M109: floating-picture tools (D-151).
+inline const char kCalcPictureFormat[] = "calcPictureFormatAction";
+inline const char kCalcPictureRotateLeft[] = "calcPictureRotateLeftAction";
+inline const char kCalcPictureRotateRight[] = "calcPictureRotateRightAction";
+inline const char kCalcPictureFlipH[] = "calcPictureFlipHorizontalAction";
+inline const char kCalcPictureFlipV[] = "calcPictureFlipVerticalAction";
+inline const char kCalcPictureResetCrop[] = "calcPictureResetCropAction";
+inline const char kCalcPictureDelete[] = "calcPictureDeleteAction";
+
 // M106 (D-123): everyday editing — Paste Special and the Paste gallery, the
 // fill handle's AutoFill Options, the Fill menu, Insert / Delete Cells, Go
 // To, the Clear menu, sheet grouping. The gallery's entries are

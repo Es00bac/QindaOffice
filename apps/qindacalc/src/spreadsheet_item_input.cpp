@@ -187,6 +187,18 @@ void SpreadsheetItem::mousePressEvent(QMouseEvent *event)
     }
     m_activeRowPane = paneIndexAt(gridPos.y(), true);
     m_activeColPane = paneIndexAt(gridPos.x(), false);
+    // M105 (D-122): a chart on the sheet takes the click before the cells
+    // under it; a click anywhere else lets go of the chart.
+    if (!m_readOnly && chartPress(gridPos, event->button())) {
+        if (event->button() == Qt::RightButton) {
+            emit contextMenuRequested(pos.x(), pos.y());
+        }
+        return;
+    }
+    if (!m_readOnly && picturePress(gridPos, event->button())) {
+        if (event->button() == Qt::RightButton) emit contextMenuRequested(pos.x(), pos.y());
+        return;
+    }
     // M106 (D-123): the fill handle and the selection's border take the press first.
     if (!m_readOnly && editDragPress(gridPos, event->button())) {
         return;
@@ -199,14 +211,6 @@ void SpreadsheetItem::mousePressEvent(QMouseEvent *event)
             emit filterButtonClicked(int(filterCell.row), int(filterCell.col), pos.x(), pos.y());
             return;
         }
-    }
-    // M105 (D-122): a chart on the sheet takes the click before the cells
-    // under it; a click anywhere else lets go of the chart.
-    if (!m_readOnly && chartPress(gridPos, event->button())) {
-        if (event->button() == Qt::RightButton) {
-            emit contextMenuRequested(pos.x(), pos.y());
-        }
-        return;
     }
     const CellAddr hit = cellAtPos(gridPos);
     // Ctrl+click follows a link (M66); a plain click selects, as always.
@@ -262,6 +266,7 @@ void SpreadsheetItem::mouseMoveEvent(QMouseEvent *event)
         }
         return;
     }
+    if (pictureMove(pos - QPointF(headerWidth(), headerHeight()), event->modifiers())) return;
     if (m_chartDrag.index >= 0) {
         chartMove(pos - QPointF(headerWidth(), headerHeight()));
         return;
@@ -308,6 +313,7 @@ void SpreadsheetItem::mouseReleaseEvent(QMouseEvent *event)
         }
         return;
     }
+    if (pictureRelease()) return;
     if (chartRelease()) {
         return;
     }
@@ -365,6 +371,9 @@ void SpreadsheetItem::mouseDoubleClickEvent(QMouseEvent *event)
         if (!m_readOnly && m_selectedChart >= 0 && chartAt(pos.x(), pos.y()) == m_selectedChart) {
             emit chartActivated(m_selectedChart);
             return;
+        }
+        if (!m_readOnly && !m_selectedPicture.isNull() && pictureAt(pos.x(), pos.y()) == m_selectedPicture) {
+            m_pictureDrag = {}; emit pictureActivated(m_selectedPicture); return;
         }
         // M106: a double click on the fill handle fills down to the end of the data beside it.
         if (overFillHandle(pos - QPointF(headerWidth(), headerHeight()))) {
@@ -492,6 +501,29 @@ void SpreadsheetItem::keyPressEvent(QKeyEvent *event)
     const bool control = (event->modifiers() & Qt::ControlModifier) != 0;
     const CellRange used = usedRange();
     event->accept();
+    if (!m_selectedPicture.isNull() && !m_readOnly) {
+        if (event->key() == Qt::Key_Delete || event->key() == Qt::Key_Backspace) { emit pictureDeleteRequested(m_selectedPicture); return; }
+        if (event->key() == Qt::Key_Escape) { selectPicture({}); return; }
+        if (event->key() >= Qt::Key_Left && event->key() <= Qt::Key_Down) {
+            const int step = control ? 10 : 1;
+            const int dx = event->key() == Qt::Key_Left ? -step : event->key() == Qt::Key_Right ? step : 0;
+            const int dy = event->key() == Qt::Key_Up ? -step : event->key() == Qt::Key_Down ? step : 0;
+            emit pictureNudgeRequested(m_selectedPicture, dx, dy); return;
+        }
+        if (event->key() == Qt::Key_Tab || event->key() == Qt::Key_Backtab) {
+            QList<QUuid> pictures;
+            for (const auto &image : m_document->workbook()->images)
+                if (image.sheet == sheetIndex() && !image.hidden && image.isValid()) pictures.append(image.id);
+            if (!pictures.isEmpty()) {
+                const int direction = extend || event->key() == Qt::Key_Backtab ? -1 : 1;
+                const int index = pictures.indexOf(m_selectedPicture);
+                selectPicture(pictures.at((index + direction + pictures.size()) % pictures.size()));
+            }
+            return;
+        }
+        // Typing while an object is selected must not replace the cell beneath it.
+        event->ignore(); return;
+    }
     // M105: a selected chart takes Delete and Escape (the cells keep the rest).
     if (m_selectedChart >= 0 && !m_readOnly) {
         if (event->key() == Qt::Key_Delete || event->key() == Qt::Key_Backspace) {

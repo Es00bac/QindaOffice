@@ -190,6 +190,11 @@ public:
     // read here so the document owns the bytes; false when the file cannot
     // be read or holds no image this build can decode.
     Q_INVOKABLE bool addImageFromFile(const QString &path, int row, int col);
+    // Picture ids survive Undo and sheet moves. Commands resolve them afresh;
+    // no index or borrowed image pointer may cross a dialog or drag.
+    int pictureIndex(const QUuid &id) const;
+    bool updatePicture(const QUuid &id, const QVariantMap &changes, QString *error = nullptr);
+    bool deletePicture(const QUuid &id, QString *error = nullptr);
     // Defines (or redefines) a named range over `target`, undoably. An
     // unqualified target is pinned to the active sheet first: a name is an
     // absolute address, so it must not follow whichever sheet the formula

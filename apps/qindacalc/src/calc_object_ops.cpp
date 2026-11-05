@@ -11,6 +11,7 @@
 
 #include "workbook.h"
 
+#include <QBuffer>
 #include <QFile>
 #include <QFileInfo>
 #include <QImage>
@@ -35,9 +36,14 @@ void SpreadsheetDocument::addChart(const CalcEng::ChartSpec &spec)
 
 bool SpreadsheetDocument::addImageFromFile(const QString &path, int row, int col)
 {
+    if (m_workbook.sheetAt(m_activeSheet).isChartSheet()) {
+        emit editRefused(tr("Picture editing on chart sheets is not supported yet. Insert the picture on a worksheet."));
+        return false;
+    }
     if (refuseOnProtectedSheet(m_workbook.sheetAt(m_activeSheet).protection().objects, tr("insert pictures"))) {
         return false;
     }
+    if (row < 0 || col < 0 || row >= CalcEng::Sheet::kMaxRows || col >= CalcEng::Sheet::kMaxCols) return false;
     QFile file(path);
     if (!file.open(QIODevice::ReadOnly)) {
         emit inputRejected({row, col}, tr("Cannot read %1").arg(QFileInfo(path).fileName()));
@@ -55,7 +61,8 @@ bool SpreadsheetDocument::addImageFromFile(const QString &path, int row, int col
     // The suffix is the media part's extension, so it decides the content
     // type other readers see; QImageReader knows the real format when the
     // name lies, and that spelling is the one to store.
-    const QByteArray detected = QImageReader(path).format();
+    QBuffer data; data.setData(bytes); data.open(QIODevice::ReadOnly);
+    const QByteArray detected = QImageReader(&data).format();
     spec.format = detected.isEmpty() ? QFileInfo(path).suffix().toLower()
                                      : QString::fromLatin1(detected).toLower();
     if (spec.format.isEmpty()) {
@@ -71,8 +78,6 @@ bool SpreadsheetDocument::addImageFromFile(const QString &path, int row, int col
     m_workbook.images.append(spec);
     pushUndo(before, tr("Insert image"));
     setDirty(true);
-    emit contentChanged();
-    emit structureChanged();
     return true;
 }
 

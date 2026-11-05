@@ -99,6 +99,7 @@ set(qindacalc_qml
     qml/ChartFormatPane.qml
     qml/ChartFormatSeries.qml
     qml/ChartMoveDialog.qml
+    qml/PictureFormatDialog.qml
     qml/ChartSelectDataDialog.qml
     qml/ChartTypeDialog.qml
     # M107 (D-124): Format Cells, Cell Styles, Table Styles, Move or Copy, Default Width.
@@ -195,6 +196,8 @@ qt_add_qml_module(qindacalc_app
         src/calc_recovery_features.cpp src/calc_recovery_features.h
         src/calc_rules_ops.cpp
         src/calc_object_ops.cpp
+        src/calc_picture_ops.cpp
+        src/calc_pictures.h src/calc_pictures.cpp
         src/calc_cell_ops.cpp
         src/calc_feature_ops.cpp
         src/calc_table_ops.cpp
@@ -284,6 +287,7 @@ qt_add_qml_module(qindacalc_app
         src/calc_charts_tables.h
         src/calc_host_charts.cpp
         src/spreadsheet_item_charts.cpp
+        src/spreadsheet_item_pictures.cpp
         # M107 (D-124): cell styles, table styles and default formats in the recovery payload
         src/calc_recovery_formats.cpp src/calc_recovery_formats.h
         # M107 (D-124): Format Cells, Cell Styles, table styles, Format Painter

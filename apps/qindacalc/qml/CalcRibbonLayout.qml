@@ -599,6 +599,14 @@ QtObject {
                 [{ id: "chartWidth", component: chartWidthSlot }]] },
             { id: "chartObject", label: qsTr("Chart"), items: [{ action: "calcChartDeleteAction", size: "large" }] }
         ] },
+        { id: "pictureFormat", label: qsTr("Picture Format"), keyTip: "JP", contextId: "picture", groups: [
+            { id: "pictureProperties", label: qsTr("Picture"), items: [{ action: "calcPictureFormatAction", size: "large" }] },
+            { id: "pictureTransform", label: qsTr("Rotate and Flip"), rows: [
+                ["calcPictureRotateLeftAction", "calcPictureRotateRightAction"],
+                ["calcPictureFlipHorizontalAction", "calcPictureFlipVerticalAction"]] },
+            { id: "pictureCrop", label: qsTr("Crop"), items: [{ action: "calcPictureResetCropAction", size: "large" }] },
+            { id: "pictureObject", label: qsTr("Object"), items: [{ action: "calcPictureDeleteAction", size: "large" }] }
+        ] },
         { id: "tableDesign", label: qsTr("Table Design"), keyTip: "JT", contextId: "table", groups: [
             { id: "tableProperties", label: qsTr("Properties"), rows: [
                 [{ id: "tableName", component: tableNameSlot }],
