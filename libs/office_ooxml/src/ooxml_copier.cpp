@@ -14,6 +14,13 @@ bool isRelationshipIdAttribute(const XmlAttribute &attribute)
     return attribute.ns == QStringView(Ns::O) && attribute.name == u"relid";
 }
 
+bool isRelationshipIdAttribute(const XmlElement &owner, const XmlAttribute &attribute)
+{
+    return isRelationshipIdAttribute(attribute)
+        || (owner.is(u"http://schemas.microsoft.com/office/drawing/2014/chartex", u"chartSpace")
+            && attribute.ns.isEmpty() && attribute.name == u"fallbackImg");
+}
+
 RelationshipCopier::RelationshipCopier(std::shared_ptr<const Package> source, PackageWriter *writer)
     : m_source(std::move(source))
     , m_writer(writer)
@@ -24,7 +31,7 @@ void RelationshipCopier::rewrite(XmlElement &element, const QString &sourcePart,
 {
     for (qsizetype i = element.attributes.size() - 1; i >= 0; --i) {
         XmlAttribute &attribute = element.attributes[i];
-        if (!isRelationshipIdAttribute(attribute) || attribute.value.isEmpty()) {
+        if (!isRelationshipIdAttribute(element, attribute) || attribute.value.isEmpty()) {
             continue;
         }
         const QString id = copyRelationship(sourcePart, attribute.value, destPart);

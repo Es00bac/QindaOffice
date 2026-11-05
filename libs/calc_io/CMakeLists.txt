@@ -30,7 +30,8 @@ add_library(calc_io STATIC
     src/drawing_fragment_style.h src/drawing_fragment_style.cpp
     src/shape_package.h src/shape_package.cpp
     src/xlsx_drawing_anchor.h src/xlsx_drawing_anchor.cpp
-    src/xlsx_chart_anchor.h src/xlsx_chart_anchor.cpp
+    src/xlsx_chart_anchor.h src/xlsx_chart_fallback.h src/xlsx_chart_fallback.cpp
+    src/xlsx_chart_anchor.cpp
     src/xlsx_accessibility_edit.h src/xlsx_accessibility_edit.cpp
     src/xlsx_inventory.h src/xlsx_inventory.cpp src/xlsx_inventory_drawing.cpp src/xlsx_inventory_internal.h
     src/xlsx_bridge.h

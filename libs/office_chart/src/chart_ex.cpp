@@ -190,6 +190,7 @@ Model read(const XmlElement &root, const ReadOptions &options)
         const QString layout = ser->attr(u"layoutId");
         Plot p; p.kind = pareto.contains(rawIndex) ? PlotKind::Pareto : kind(layout); p.element = p.kind == PlotKind::Pareto ? QStringLiteral("paretoLine") : layout; p.modern = optionsOf(child(ser, u"layoutPr"));
         for (const auto *id : ser->elements(ns(), u"axisId")) p.axisIds.append(id->text().toInt());
+        p.varyColors = p.kind == PlotKind::Funnel;
         int plot = -1;
         for (int i = 0; i < m.plots.size(); ++i) if (m.plots[i].kind == p.kind) { plot = i; break; }
         if (plot < 0) { plot = int(m.plots.size()); m.plots.append(p); }

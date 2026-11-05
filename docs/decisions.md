@@ -385,6 +385,14 @@ copied connectors can still follow them. Source frame hyperlinks and unknown
 locks travel through the same validated relationship-copy path. Imported
 primary flags update in place without rewriting geometry or secondary objects.
 
+Native compatibility snapshots use the shared chart painter and are written
+after chart/theme carry, with a real MC picture fallback and contextual
+`chartSpace@fallbackImg` relationship. Both branches share one logical object
+ID. Generated image storage is bounded across repeated edits. Core-only hosts
+retain existing images with a warning because font rendering requires their
+own QGuiApplication; an unsupported native feature is never replaced with a
+partial success image. See [the compatibility contract](chart-compatibility.md).
+
 ## D-151: Edit pictures through stable identities and one document command path
 
 **Date:** 2026-11-04 · **Status:** implemented picture-editing component; M109 and full parity remain open.

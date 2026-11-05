@@ -24,7 +24,7 @@ public:
     bool references(const QString &owner, const Ooxml::XmlElement &element)
     {
         for (const auto &attribute : element.attributes)
-            if (Ooxml::isRelationshipIdAttribute(attribute) && !attribute.value.isEmpty()
+            if (Ooxml::isRelationshipIdAttribute(element, attribute) && !attribute.value.isEmpty()
                 && !relationship(owner, attribute.value)) return false;
         for (const auto &child : element.children)
             if (child.element && !references(owner, *child.element)) return false;

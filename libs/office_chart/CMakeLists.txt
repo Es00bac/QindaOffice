@@ -39,6 +39,8 @@ add_library(office_chart STATIC
     src/chart_new.h
     src/chart_numfmt.cpp
     src/chart_numfmt.h
+    src/chart_snapshot.h
+    src/chart_snapshot.cpp
     src/chart_paint_modern.cpp
     src/chart_paint.cpp
     src/chart_paint.h

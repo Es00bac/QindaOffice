@@ -2134,12 +2134,16 @@ are mapped; copied source frame links and unknown locks survive the move.
 
 This is an implementation checkpoint, not a declaration of complete M110
 parity. Remaining checks and work include richer native ChartEx elements,
-Excel-equivalent hierarchy packing/label placement, comprehensive
-fallback images for older consumers, and modern-chart editing through Show
+Excel-equivalent hierarchy packing/label placement and modern-chart editing through Show
 and Write's table projections. The shared native reader/painter is available
 there, but those apps' complete import/edit/export integration remains open.
-The generated drawing marks ChartEx content ignorable for consumers predating
-Office 2016; those consumers may omit the chart.
+XLSX saves include [real compatibility images](chart-compatibility.md) for
+older readers while retaining editable native charts. Images refresh from the
+saved data and current document theme, respect the frame and object flags, and
+do not accumulate across repeated edits. The funnel legend uses the stage
+colors, including explicit point overrides. Core-only library exports retain
+existing images with a warning when no GUI font service exists; unknown native
+feature versions retain their own compatibility image.
 ### Workbook appearance and properties
 
 Page Layout ▸ Themes edits the document's 12 theme colors and heading/body

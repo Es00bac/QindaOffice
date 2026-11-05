@@ -66,5 +66,8 @@ private:
 
 // True for attributes whose value is a relationship id.
 [[nodiscard]] bool isRelationshipIdAttribute(const XmlAttribute &attribute);
+// Contextual unqualified references (ChartEx chartSpace@fallbackImg) also
+// need remapping. An unrelated attribute with the same name is not a link.
+[[nodiscard]] bool isRelationshipIdAttribute(const XmlElement &owner, const XmlAttribute &attribute);
 
 } // namespace QindaOffice::Ooxml

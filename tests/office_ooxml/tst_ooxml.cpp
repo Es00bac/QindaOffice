@@ -35,6 +35,7 @@ private slots:
     void relativeTargets();
     void copierCarriesPartsOnceWithTheirRelationships();
     void copierDropsDanglingIds();
+    void copierRemapsNativeFallbackRelationship();
     void copierResolvesMappedParts();
     void resolvesThemeColours();
     void highlightNames();
@@ -339,6 +340,26 @@ void OoxmlTest::copierCarriesPartsOnceWithTheirRelationships()
     QVERIFY(writer.hasPart(QStringLiteral("word/embeddings/Book1.xlsx")));
     QCOMPARE(writer.contentTypeOf(QStringLiteral("word/charts/chart1.xml")),
              QStringLiteral("application/vnd.openxmlformats-officedocument.drawingml.chart+xml"));
+}
+
+void OoxmlTest::copierRemapsNativeFallbackRelationship()
+{
+    const QString native = QStringLiteral("http://schemas.microsoft.com/office/drawing/2014/chartex");
+    PackageWriter source;
+    source.addPart(QStringLiteral("chart.xml"), {}, QStringLiteral("application/vnd.ms-office.chartex+xml"));
+    source.addPart(QStringLiteral("image.png"), QByteArray("actual image bytes"), QStringLiteral("image/png"));
+    const auto old = source.addRelationship(QStringLiteral("chart.xml"), QString(Ns::R) + QStringLiteral("/image"), QStringLiteral("image.png"));
+    const auto package = Package::fromEntries(source.entries()); QVERIFY(package);
+    PackageWriter out; out.addPart(QStringLiteral("copy.xml"), {}, QStringLiteral("application/vnd.ms-office.chartex+xml"));
+    out.addRelationship(QStringLiteral("copy.xml"), QString(Ns::R) + QStringLiteral("/hyperlink"), QStringLiteral("https://example.org"), true);
+    XmlElement chart(native, QStringLiteral("chartSpace")); chart.setAttribute({}, QStringLiteral("fallbackImg"), old);
+    RelationshipCopier copier(package, &out); copier.rewrite(chart, QStringLiteral("chart.xml"), QStringLiteral("copy.xml"));
+    QVERIFY(chart.attr(u"fallbackImg") != old);
+    const auto copied = Package::fromEntries(out.entries()); QVERIFY(copied);
+    const auto rel = copied->relationship(QStringLiteral("copy.xml"), chart.attr(u"fallbackImg")); QVERIFY(rel);
+    QCOMPARE(copied->data(copied->targetPart(QStringLiteral("copy.xml"), *rel)), QByteArray("actual image bytes"));
+    XmlElement other(QStringLiteral("urn:example"), QStringLiteral("chartSpace")); other.setAttribute({}, QStringLiteral("fallbackImg"), old);
+    copier.rewrite(other, QStringLiteral("chart.xml"), QStringLiteral("copy.xml")); QCOMPARE(other.attr(u"fallbackImg"), old);
 }
 
 void OoxmlTest::copierDropsDanglingIds()

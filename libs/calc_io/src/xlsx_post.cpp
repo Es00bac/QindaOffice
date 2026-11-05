@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "drawing_order.h"
 #include "chart_ex.h"
+#include "xlsx_chart_fallback.h"
 #include "xlsx_post.h"
 #include "xlsx_theme_internal.h"
 #include "xlsx_background.h"
@@ -423,6 +424,7 @@ bool applyPatchManifest(QByteArray *package, const PatchManifest &requested, QSt
     }
     if (!applyThemeResources(&parts, manifest, error)) return false;
     drawingIds.restoreOrder(&parts, manifest);
+    if (!writeChartFallbacks(&parts, manifest.warnings, error)) return false;
     if (!applyThreadedComments(&parts, manifest, error)) return false;
     // M114 (D-131): a VBA project whose code changed, written from the model
     // (the carry stage left the source's behind).

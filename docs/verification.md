@@ -8707,6 +8707,35 @@ schemas (`tst_calc_io_chart_anchors`, `tst_calc_io_new_chartsheets`,
 No UI controls changed in this component. Fallback images and shared Show/Write
 modern-chart editing remain active M110 work.
 
+### M110 native compatibility images
+
+`tst_calc_io_chart_fallbacks` verifies real PNGs for all seven native kinds,
+correct `fallbackImg`/drawing relationships, one logical object ID across MC
+branches, native reopen without extra pictures, producer-shaped nested/outer
+alternatives, explicit worksheet dimensions, refreshed pixels and bounded media
+counts through repeated edits. A child QCoreApplication verifies the no-font
+warning contract. Unknown native features retain the existing image. The
+headless LibreOffice case selects the ECMA fallback branch, exports PDF and
+checks rendered color pixels. `tst_ooxml` separately verifies contextual
+unqualified fallback relationship remapping. The schema fixture uses the
+current Microsoft CT_ChartSpace optional version/featureList/fallbackImg fields.
+
+The visual check inspected all seven exported chart images and the older-reader
+LibreOffice PDF raster. It caught the funnel legend using one series color for
+all stages; the reader now sets per-point colors and the dedicated legend gate
+checks default and explicit point colors. Native model and anchor regressions
+remain companion gates. No window chrome changed in this component.
+
+Compatibility-image checkpoint verified on 2026-11-05: seven unique suites
+passed across the final runs (`tst_ooxml`, `tst_chart_modern_labels`,
+`tst_calc_io_chart_fallbacks`, `tst_calc_io_chart_anchors`,
+`tst_calc_io_modern_charts`, `tst_calc_io_chart_copy`,
+`tst_calc_io_new_chartsheets`). The final fallback suite includes the live
+LibreOffice PDF raster gate and the unknown-feature preservation case. All
+native IO gates used the current ECMA/ChartEx schemas. All seven PNGs plus the
+LibreOffice page were inspected. The first compilation failure was confined
+to a test include; production sources compiled cleanly.
+
 ## M113 editable Page Layout, native views and output preparation (D-130)
 
 `tst_calc_pagelayout` compares separable editable page bands with actual print

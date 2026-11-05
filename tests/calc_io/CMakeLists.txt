@@ -25,6 +25,7 @@ qqo_add_calc_io_test(tst_calc_io_rules)
 qqo_add_calc_io_test(tst_calc_io_charts)
 qqo_add_calc_io_test(tst_calc_io_chart_copy Qt6::Gui)
 qqo_add_calc_io_test(tst_calc_io_chart_anchors Qt6::Gui)
+qqo_add_calc_io_test(tst_calc_io_chart_fallbacks Qt6::Gui)
 qqo_add_calc_io_test(tst_calc_io_tables)
 qqo_add_calc_io_test(tst_calc_io_view)
 # Images need Qt6::Gui for QImage: the test encodes real PNG/JPEG bytes so

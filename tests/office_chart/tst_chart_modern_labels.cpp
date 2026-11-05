@@ -2,6 +2,7 @@
 #include "chart_doc.h"
 #include "chart_ex.h"
 #include "chart_paint.h"
+#include "chart_paint_internal.h"
 #include "chart_validate.h"
 #include <QGuiApplication>
 #include <QPainter>
@@ -38,7 +39,18 @@ private slots:
     void sourceLabelOverridesSurviveEdits();
     void visibleAndHiddenLabels();
     void boxStrokesAndPointInheritance();
+    void funnelLegendMatchesStages();
 };
+
+void ModernLabelsTest::funnelLegendMatchesStages()
+{
+    auto model = readModel(*newChartSpace(sample(QStringLiteral("funnel"))));
+    Paint::Env env; env.m = &model;
+    auto entries = Paint::legendEntries(env); QCOMPARE(entries.size(), 3);
+    for (int i = 0; i < entries.size(); ++i) QCOMPARE(entries[i].look.fill, automaticSeriesColor(model, i));
+    PointFormat point; point.index = 1; point.shape.fill.kind = Fill::Kind::Solid; point.shape.fill.color = QColor(Qt::magenta);
+    model.series[0].points.append(point); entries = Paint::legendEntries(env); QCOMPARE(entries[1].look.fill, QColor(Qt::magenta));
+}
 
 void ModernLabelsTest::sourceLabelOverridesSurviveEdits()
 {
