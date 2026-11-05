@@ -40,6 +40,7 @@ add_library(calc_engine STATIC
     src/hyperlink.cpp
     src/hyperlink.h
     src/image_spec.cpp
+    src/drawing_anchor.h src/drawing_geometry.h
     src/image_spec.h
     src/image_geometry.h src/image_geometry.cpp
     src/image_paint.h src/image_paint.cpp

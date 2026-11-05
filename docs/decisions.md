@@ -5,6 +5,30 @@ Durable cross-cutting choices, newest first. Each entry: context, decision,
 consequences. For desktop-level architecture see
 `container-wm/docs/wiki/adr/`.
 
+## D-153: Share placement and identity across native drawing objects
+
+**Date:** 2026-11-04 · **Status:** common placement prerequisite implemented; shape/text-box authoring and full M109 remain in progress.
+
+Pictures, shapes and charts must obey the same sparse worksheet geometry,
+placement modes, object identity and protection/provenance rules. Rebuilding
+absolute anchors as ordinary cell offsets would lose their behavior on later
+row and column edits. `DrawingAnchor` holds those shared values; `drawingFrame`
+and `setDrawingFrame` resolve them without scanning empty worksheet cells.
+`ImageSpec` inherits the contract and retains its immutable encoded media and
+crop. Existing picture geometry calls remain source-compatible adapters.
+
+The general setter explicitly permits a horizontal or vertical line when
+requested; picture calls continue to require positive width and height. Both
+paths reject invalid/nonfinite/out-of-grid frames before changing any marker.
+Native shape text/assets, editor transactions and chart adoption build on this
+prerequisite; this checkpoint does not claim those UI capabilities complete.
+
+Validation: the shared placement implementation passed the existing picture,
+carry, native chart-sheet, PivotChart and ChartEx IO gates, plus native shape
+connector/structural cases in the ongoing drawing branch. The combined drawing
+and shared presentation regression run passed12/12 suites with schemas enabled.
+No chrome changed in this prerequisite.
+
 ## D-152: Transfer editable pictures without carrying unrelated workbook data
 
 **Date:** 2026-11-04 · **Status:** implemented picture clipboard component; M109 and full parity remain open.

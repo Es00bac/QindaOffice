@@ -8354,3 +8354,14 @@ regressions passed seven QtTest cases with no skips. Reviewed the 1280/520
 box-options panes, grouped/ragged and seven-family contact sheets, fourteen
 styles, and the layout with minor grids. Pixel review caught the vertical
 axis-title clipping; the corrected title was rendered and inspected again.
+
+## Shared native drawing placement (D-153 prerequisite)
+
+`ImageSpec` now uses `DrawingAnchor`; its public picture geometry adapters keep
+positive-size validation and the existing picture behavior. Verify with
+`tst_calc_io_pictures`, `tst_calc_io_carry`, `tst_calc_io_carry_sheet` and native
+chart-sheet/ChartEx/PivotChart IO suites with `QQO_OOXML_SCHEMA_DIR` set. The
+ongoing native shape gate also exercises zero-height connectors, cross-sheet
+cell moves, sheet insertion/move/removal and placement policy. These checks
+verify the common contract, not completion of native drawing authoring or
+Excel parity. This prerequisite changes no window chrome or fixture.

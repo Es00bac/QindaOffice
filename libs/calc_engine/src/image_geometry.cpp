@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-#include "image_geometry.h"
+#include "drawing_geometry.h"
 #include "sheet.h"
 #include <cmath>
 
@@ -20,13 +20,13 @@ qreal imageAxisPosition(const Sheet &sheet, int index, bool vertical, const QSet
     return position;
 }
 
-QRectF imageFrame(const ImageSpec &image, const Sheet &sheet, const QSizeF &natural, const QSet<qint32> &filtered)
+QRectF drawingFrame(const DrawingAnchor &image, const Sheet &sheet, const QSizeF &natural, const QSet<qint32> &filtered)
 {
-    const QPointF start = image.placement == ImageSpec::Placement::Free
+    const QPointF start = image.placement == DrawingAnchor::Placement::Free
         ? QPointF(image.absoluteX, image.absoluteY)
         : QPointF(imageAxisPosition(sheet, image.anchorCol, false, filtered) + image.offsetX,
                   imageAxisPosition(sheet, image.anchorRow, true, filtered) + image.offsetY);
-    if (image.placement == ImageSpec::Placement::MoveAndSize && image.endRow >= 0 && image.endCol >= 0) {
+    if (image.placement == DrawingAnchor::Placement::MoveAndSize && image.endRow >= 0 && image.endCol >= 0) {
         const QPointF end(imageAxisPosition(sheet, image.endCol, false, filtered) + image.endOffsetX,
                           imageAxisPosition(sheet, image.endRow, true, filtered) + image.endOffsetY);
         return {start, QSizeF(qMax(0.0, end.x() - start.x()), qMax(0.0, end.y() - start.y()))};
@@ -35,10 +35,11 @@ QRectF imageFrame(const ImageSpec &image, const Sheet &sheet, const QSizeF &natu
                          image.heightPx > 0 ? image.heightPx : qMax(0.0, natural.height()))};
 }
 
-bool setImageFrame(ImageSpec &image, const Sheet &sheet, const QRectF &frame, const QSet<qint32> &filtered)
+bool setDrawingFrame(DrawingAnchor &image, const Sheet &sheet, const QRectF &frame, const QSet<qint32> &filtered, bool allowLine)
 {
     if (!std::isfinite(frame.x()) || !std::isfinite(frame.y()) || !std::isfinite(frame.width())
-        || !std::isfinite(frame.height()) || frame.x() < 0 || frame.y() < 0 || frame.width() <= 0 || frame.height() <= 0)
+        || !std::isfinite(frame.height()) || frame.x() < 0 || frame.y() < 0 || frame.width() < 0 || frame.height() < 0
+        || (frame.width() == 0 && frame.height() == 0) || (!allowLine && (frame.width() == 0 || frame.height() == 0)))
         return false;
     constexpr int rows = 1048576, cols = 16384;
     if (frame.right() > imageAxisPosition(sheet, cols, false, filtered)
