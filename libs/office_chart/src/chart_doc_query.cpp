@@ -78,6 +78,9 @@ bool allowsErrorBars(const Plot &plot)
 
 const Axis *axisOfRole(const Model &model, AxisRole role)
 {
+    if (!model.plots.isEmpty() && isModern(model.plots.first().kind) && role == AxisRole::SecondaryVertical) {
+        for (const auto &axis : model.axes) if (axis.position == u"r") return &axis;
+    }
     if (role == AxisRole::Depth) {
         for (const Axis &a : model.axes) {
             if (a.kind == Axis::Kind::Series) {

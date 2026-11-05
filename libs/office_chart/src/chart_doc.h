@@ -68,6 +68,7 @@ public:
     [[nodiscard]] Model model(const ReadOptions &options = {}) const { return readModel(*m_root, options); }
 
     // ---- Add Chart Element ----
+    bool setModernOptions(const ModernOptions &options);
     bool setChartTitle(TitleMode mode, const QString &text = QString());
     bool setAxisTitle(AxisRole role, const QString &text); // "" removes
     bool setAxisVisible(AxisRole role, bool visible);

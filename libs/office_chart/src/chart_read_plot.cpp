@@ -3,6 +3,7 @@
 // of every kind, axes, legend, data table and the chart space's own
 // formatting, with the series of every plot in c:order order.
 
+#include "chart_ex.h"
 #include "chart_read_internal.h"
 
 #include <algorithm>
@@ -219,6 +220,7 @@ QColor accentColor(const ReadOptions &options, int accent)
 
 Model readModel(const Ooxml::XmlElement &chartSpace, const ReadOptions &options)
 {
+    if (Ex::isChart(chartSpace)) return Ex::read(chartSpace, options);
     Model model;
     const XmlElement *chart = chartSpace.child(nsC(), u"chart");
     const XmlElement *plotArea = chart != nullptr ? chart->child(nsC(), u"plotArea") : nullptr;

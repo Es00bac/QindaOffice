@@ -5,6 +5,42 @@ Durable cross-cutting choices, newest first. Each entry: context, decision,
 consequences. For desktop-level architecture see
 `container-wm/docs/wiki/adr/`.
 
+## D-127: Use native ChartEx data and shared statistical chart layouts (M110, in progress)
+
+**Context.** Histogram, Pareto, box-and-whisker, waterfall, funnel, treemap and
+sunburst do not use the classic `c:chartSpace` vocabulary. Representing them
+as fixed classic bars would lose the observations, hierarchy and editing
+choices needed to recalculate after cell edits.
+
+**Decision.** Extend `office_chart`'s canonical XML and read model with native
+Office 2016 ChartEx, retaining formula-backed numeric/string dimensions and
+sparse caches. Keep statistics and hierarchy layout pure Core/Gui operations;
+the shared painter consumes their derived bins, quartiles, cumulative steps,
+rectangles and arcs. Calc's existing chart command path handles edits, undo,
+Select Data and Change Chart Type. The XLSX writer changes content types,
+relationships and graphic-frame namespaces together; imported native parts
+use the existing provenance/carry path. Recommendations inspect the selected
+data and offer ordinary chart kinds with explicit reasons.
+
+**References.** [Microsoft MS-ODRAWXML §5.22](https://learn.microsoft.com/en-us/openspecs/office_standards/ms-odrawxml/e2723b0a-9120-42a5-bd11-c252ccb13c1e)
+and the [Open XML SDK ChartEx schema metadata](https://github.com/dotnet/Open-XML-SDK/blob/main/data/schemas/schemas_microsoft_com_office_drawing_2014_chartex.json)
+define the native layout and package contracts. The primary
+[Apache POI chartEx.xsd](https://github.com/apache/poi/blob/trunk/poi-ooxml-full/src/main/xmlschema/org/apache/poi/schemas/chartEx.xsd)
+supplies an independent structural validation reference alongside the ECMA
+schemas. [Microsoft's Histogram reference](https://support.microsoft.com/en-us/excel/create-a-histogram)
+defines Scott binning, inclusive underflow and bin counts including the two
+special bins. Local schema validation adds the two standard imports and removes a trailing
+space from the schema's `CT_GeoHierarchyEntity` QName; no constraints change. Excel is not a verification prerequisite
+(D-120). Formula/cache and algorithm examples, XLSX reopen/carry/conversion
+checks and the real offscreen Calc window provide the local gates.
+
+**Status.** Native creation and editing for all seven families is implemented
+as an M110 checkpoint; do not equate the presence of a catalogue entry with
+complete Excel compatibility. The remaining scope is recorded in
+[the M110 page](qindacalc.md#m110-modern-charts-d-127-in-progress). No classic chart behavior
+or public action identity is replaced.
+
+
 ## D-151: Edit pictures through stable identities and one document command path
 
 **Date:** 2026-11-04 · **Status:** implemented picture-editing component; M109 and full parity remain open.

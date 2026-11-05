@@ -1890,3 +1890,46 @@ was created in QindaCalc and has no original Excel package. The file writer
 keeps pictures, shapes and their relationships already present in the drawing,
 with the chart behind them. Chart-sheet object editing controls remain a
 separate capability; this change prevents their file data from being dropped.
+
+
+## M110 modern charts (D-127, in progress)
+
+Insert Chart and Change Chart Type include native ChartEx Histogram, Pareto,
+Box and Whisker, Waterfall, Funnel, Treemap and Sunburst. Recommended Charts
+ranks candidates from the selected cells (numeric observations, dates,
+category levels, signed changes and part-to-whole data); the choices remain
+editable in the ordinary chart dialog and preview uses live cells.
+
+The shared `office_chart` library reads and writes `cx:chartSpace`, resolves
+formula-backed dimensions against the workbook, refreshes sparse caches on
+save, and keeps formulas attached through structural edits. Histogram bins
+use Scott's rule by default, with width/count/category and underflow/overflow
+controls. Box plots distinguish inclusive and exclusive median halves, draw
+1.5-IQR whiskers, and offer mean markers/lines and inner/outlier points.
+Waterfalls keep a running total and expose connector lines and numbered total
+columns. Funnel widths follow values; hierarchy charts use the category
+columns before the final numeric column, preserving parents and children.
+Treemap tiles preserve area and sunburst rings preserve each parent's angle.
+All are painted by the same Core/Gui chart renderer used elsewhere in the
+suite; there is no chart-specific Quick rendering engine.
+
+Native XLSX chart parts use the ChartEx content type and relationship, and
+can be created, reopened, edited, moved and saved. Imported untouched chart
+parts retain their bytes. Change Chart Type across classic/ChartEx formats
+updates the drawing reference together with its part type. On chart sheets,
+it preserves the original frame and other drawing objects; a retained picture
+survives native/classic conversion. Missing category dimensions get automatic
+1-based labels. The Format pane
+edits modern layout choices, series/point fills, titles, legend and labels;
+Select Data retains live workbook references. Each UI change uses the existing
+one-step chart undo command and chart sheet workflow.
+
+This is an implementation checkpoint, not a declaration of complete M110
+parity. Remaining checks and work include richer native ChartEx elements,
+per-series layouts and grouped statistical samples, all imported anchor
+variants, Excel-equivalent hierarchy packing/label placement, comprehensive
+fallback images for older consumers, and modern-chart editing through Show
+and Write's table projections. The shared native reader/painter is available
+there, but those apps' complete import/edit/export integration remains open.
+The generated drawing marks ChartEx content ignorable for consumers predating
+Office 2016; those consumers may omit the chart.

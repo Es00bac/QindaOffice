@@ -181,9 +181,28 @@ struct Series {
 
 // ---- plots -------------------------------------------------------------------
 
-enum class PlotKind { Bar, Line, Area, Pie, Doughnut, OfPie, Scatter, Bubble, Radar, Stock, Surface };
+enum class PlotKind { Bar, Line, Area, Pie, Doughnut, OfPie, Scatter, Bubble, Radar, Stock, Surface,
+                      Histogram, Pareto, BoxWhisker, Waterfall, Funnel, Treemap, Sunburst };
+
+// Native ChartEx layout options (M110, D-127). Raw observations stay in
+// Series::values; binning/quartiles are computed views, never baked caches.
+struct ModernOptions {
+    std::optional<double> binWidth, underflow, overflow;
+    int binCount = 0; // 0 = Scott's normal-reference rule
+    bool aggregateCategories = false;
+    bool closedRight = true;
+    bool inclusiveMedian = false;
+    bool showMean = true, showMeanLine = false, showOutliers = true, showInnerPoints = false;
+    bool connectors = true;
+    QList<int> totals;
+    QString parentLabels = QStringLiteral("banner");
+    bool operator==(const ModernOptions &) const = default;
+};
+
+[[nodiscard]] inline bool isModern(PlotKind kind) { return kind >= PlotKind::Histogram; }
 
 struct Plot {
+    ModernOptions modern;
     PlotKind kind = PlotKind::Bar;
     bool threeD = false;         // bar3DChart, line3DChart, ... (drawn flat, see chart_paint.h)
     QString element;             // "barChart", "lineChart", ...
@@ -225,7 +244,8 @@ struct Plot {
     [[nodiscard]] bool horizontal() const { return kind == PlotKind::Bar && barDir == u"bar"; }
     [[nodiscard]] bool hasAxes() const
     {
-        return kind != PlotKind::Pie && kind != PlotKind::Doughnut && kind != PlotKind::OfPie;
+        return kind != PlotKind::Pie && kind != PlotKind::Doughnut && kind != PlotKind::OfPie
+            && kind != PlotKind::Funnel && kind != PlotKind::Treemap && kind != PlotKind::Sunburst;
     }
 };
 

@@ -12,6 +12,13 @@
 # Core/Gui + office_ooxml only: no Quick, no desktop archives, no
 # calc_engine (QindaCalc hands in its number formatter).
 add_library(office_chart STATIC
+    src/chart_ex_axis.cpp
+    src/chart_ex_axis.h
+    src/chart_ex.cpp
+    src/chart_ex.h
+    src/chart_ex_write.cpp
+    src/chart_modern_stats.cpp
+    src/chart_modern_stats.h
     src/chart_build.cpp
     src/chart_build.h
     src/chart_catalog.cpp
@@ -30,6 +37,7 @@ add_library(office_chart STATIC
     src/chart_new.h
     src/chart_numfmt.cpp
     src/chart_numfmt.h
+    src/chart_paint_modern.cpp
     src/chart_paint.cpp
     src/chart_paint.h
     src/chart_paint_axes.cpp

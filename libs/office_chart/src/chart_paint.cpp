@@ -133,7 +133,9 @@ void paint(QPainter *painter, const QRectF &rect, const Model &model, const Pain
     }
     // ---- the plot ----
     const Plot &first = model.plots.first();
-    if (first.kind == PlotKind::Pie || first.kind == PlotKind::Doughnut || first.kind == PlotKind::OfPie) {
+    if (isModern(first.kind)) {
+        paintModern(env, inner);
+    } else if (first.kind == PlotKind::Pie || first.kind == PlotKind::Doughnut || first.kind == PlotKind::OfPie) {
         if (model.plotShape.present) {
             drawShape(env, inner, model.plotShape, Qt::transparent, Qt::transparent, 0.75);
         }

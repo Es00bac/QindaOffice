@@ -108,6 +108,16 @@ QList<ChartKind> build()
     add(make("surface.contour", "surface", "Contour", "target", "surfaceChart"), [](ChartKind &k) { k.contour = true; });
     add(make("surface.wireframeContour", "surface", "Wireframe Contour", "target", "surfaceChart"),
         [](ChartKind &k) { k.contour = true; k.wireframe = true; });
+    for (const auto &k : QList<ChartKind>{
+             make("histogram", "statistical", "Histogram", "chart-column", "clusteredColumn"),
+             make("pareto", "statistical", "Pareto", "chart-column", "paretoLine"),
+             make("boxWhisker", "statistical", "Box and Whisker", "chart-column", "boxWhisker"),
+             make("waterfall", "waterfall", "Waterfall", "chart-column", "waterfall"),
+             make("funnel", "waterfall", "Funnel", "filter", "funnel"),
+             make("treemap", "hierarchy", "Treemap", "layout-grid", "treemap"),
+             make("sunburst", "hierarchy", "Sunburst", "circle-dot", "sunburst")}) {
+        add(k, [](ChartKind &kind) { kind.extended = true; });
+    }
     return kinds;
 }
 
@@ -132,12 +142,16 @@ const ChartKind *kindById(const QString &id)
 QStringList chartFamilies()
 {
     return {QStringLiteral("column"), QStringLiteral("line"), QStringLiteral("pie"), QStringLiteral("bar"), QStringLiteral("area"),
-            QStringLiteral("scatter"), QStringLiteral("bubble"), QStringLiteral("stock"), QStringLiteral("surface"), QStringLiteral("radar")};
+            QStringLiteral("scatter"), QStringLiteral("bubble"), QStringLiteral("stock"), QStringLiteral("surface"), QStringLiteral("radar"), QStringLiteral("statistical"),
+            QStringLiteral("waterfall"), QStringLiteral("hierarchy")};
 }
 
 QString familyLabel(const QString &family)
 {
     static const QHash<QString, QString> labels{
+        {QStringLiteral("statistical"), QCoreApplication::translate("ChartKind", "Statistical")},
+        {QStringLiteral("waterfall"), QCoreApplication::translate("ChartKind", "Waterfall and Funnel")},
+        {QStringLiteral("hierarchy"), QCoreApplication::translate("ChartKind", "Hierarchy")},
         {QStringLiteral("column"), QCoreApplication::translate("ChartKind", "Column")},
         {QStringLiteral("bar"), QCoreApplication::translate("ChartKind", "Bar")},
         {QStringLiteral("line"), QCoreApplication::translate("ChartKind", "Line")},

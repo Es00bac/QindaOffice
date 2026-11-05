@@ -89,7 +89,7 @@ follows M109; AutoCorrect and advanced proofing settings remain in M113's
 Options scope. M109 is **in progress**: D-150 adds floating-picture geometry,
 source-detail preservation, crop/rotation/flip painting, zoom and page-break
 printing. D-151 adds picture selection, mouse/keyboard editing and Format Picture. Advanced picture operations and the other drawing tools remain open.
-M110, M112, M113, M115 and M116 remain **not started**. What each landed milestone still leaves open (each decision
+M110 is **in progress**: native ChartEx creation, statistical/hierarchy layouts, live references, XLSX interchange and format controls are implemented; richer ChartEx elements, import variants and Show/Write editing integration remain open. M112, M113, M115 and M116 remain **not started**. What each landed milestone still leaves open (each decision
 entry has the detail):
 
 | Milestone | State | Still open |

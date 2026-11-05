@@ -61,6 +61,9 @@ inline QString schemaForRoot(const Ooxml::XmlElement &root)
     if (root.ns == QStringView(Ns::S)) {
         return QStringLiteral("sml.xsd");
     }
+    if (root.ns == u"http://schemas.microsoft.com/office/drawing/2014/chartex") {
+        return QFileInfo::exists(ooxmlSchemaDir() + QStringLiteral("/chartEx.xsd")) ? QStringLiteral("chartEx.xsd") : QString();
+    }
     if (root.ns == QStringView(Ns::C)) {
         return QStringLiteral("dml-chart.xsd");
     }

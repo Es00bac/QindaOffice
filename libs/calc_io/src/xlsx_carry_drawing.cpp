@@ -13,6 +13,7 @@
 // renumbers all three. VML is carried as text, never re-serialized: Excel
 // reads it with a legacy parser that expects its own prefixes and layout.
 
+#include "chart_ex.h"
 #include "xlsx_carry_phases.h"
 #include "xlsx_drawing_info.h"
 #include "xlsx_vml_parts.h"
@@ -347,7 +348,9 @@ bool carryAnchors(Context &ctx, const DestSheet &dest, const QString &sourceDraw
             // The chart part just copied with its style, colour and data
             // parts: its references follow the edits, or an edited chart's
             // own bytes replace it.
-            if (const Ooxml::XmlElement *frame = anchor->descendant(QString::fromUtf16(Ooxml::Ns::C), u"chart")) {
+            const auto *frame = anchor->descendant(Chart::Ex::ns(), u"chart");
+            if (!frame) frame = anchor->descendant(QString::fromUtf16(Ooxml::Ns::C), u"chart");
+            if (frame) {
                 const QString destChart = ctx.relatedPart(destDrawing, frame->attribute(QString::fromUtf16(Ooxml::Ns::R), u"id"));
                 if (!destChart.isEmpty()) {
                     const QByteArray data = ctx.copiedData(destChart);

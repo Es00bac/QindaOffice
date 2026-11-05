@@ -7,6 +7,8 @@
 #include "chart_paint_internal.h"
 
 #include "chart_stats.h"
+#include "chart_modern_stats.h"
+#include <QCoreApplication>
 
 #include <QFontMetricsF>
 
@@ -23,7 +25,21 @@ QList<LegendEntry> legendEntries(const Env &env)
         return entries;
     }
     const Plot &first = m.plots.first();
-    const bool byPoint = first.kind == PlotKind::Pie || first.kind == PlotKind::Doughnut || first.kind == PlotKind::OfPie
+    if ((first.kind == PlotKind::Treemap || first.kind == PlotKind::Sunburst) && !m.series.isEmpty()) {
+        const auto nodes = Modern::hierarchy(m.series.first());
+        if (nodes.isEmpty()) return entries;
+        for (int i = 0; i < nodes[0].children.size(); ++i) {
+            LegendEntry e; e.text = nodes[nodes[0].children[i]].label;
+            e.look.fill = automaticSeriesColor(m, i); e.look.line = e.look.fill; entries.append(e);
+        }
+        return entries;
+    }
+    if (first.kind == PlotKind::Waterfall) {
+        const QStringList labels{QCoreApplication::translate("Chart", "Increase"), QCoreApplication::translate("Chart", "Decrease"), QCoreApplication::translate("Chart", "Total")};
+        for (int i = 0; i < labels.size(); ++i) { LegendEntry e; e.text = labels[i]; e.look.fill = automaticSeriesColor(m, i); e.look.line = e.look.fill; entries.append(e); }
+        return entries;
+    }
+    const bool byPoint = first.kind == PlotKind::Pie || first.kind == PlotKind::Doughnut || first.kind == PlotKind::OfPie || first.kind == PlotKind::Funnel
         || (first.varyColors && m.series.size() == 1 && first.kind != PlotKind::Line && first.kind != PlotKind::Scatter);
     if (first.kind == PlotKind::Surface) {
         // One entry per band of the value scale, lowest first.

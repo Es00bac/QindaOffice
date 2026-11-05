@@ -51,6 +51,7 @@ qqo_add_calc_io_test(tst_calc_io_chartsheets)
 # M105 (D-122): Excel's charts as DrawingML — read, drawn from cells, carried
 # byte for byte, edited as patched copies, made here, moved onto a chart sheet,
 # and rendered by LibreOffice.
+qqo_add_calc_io_test(tst_calc_io_modern_charts Qt6::Gui)
 qqo_add_calc_io_test(tst_calc_io_xlcharts Qt6::Gui)
 set_tests_properties(tst_calc_io_xlcharts PROPERTIES TIMEOUT 600)
 # M69 (D-078): the real-workbook gate, tst_docx_corpus's twin — open, save

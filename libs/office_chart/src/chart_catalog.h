@@ -11,8 +11,8 @@
 //
 // AGENT-CONTRACT: ids are stored nowhere in a file (the file holds the plot
 // element and its options); they are stable only inside the app's actions
-// and tests ("column.clustered", "line.markers", ...). The ChartEx kinds
-// (histogram, waterfall, treemap, ...) are not here: M110 adds them.
+// and tests ("column.clustered", "line.markers", ...). Modern kinds use
+// native ChartEx series layouts (M110, D-127).
 
 #include "chart_model.h"
 
@@ -23,6 +23,7 @@
 namespace QindaOffice::Chart {
 
 struct ChartKind {
+    bool extended = false; // native cx:chartSpace
     QString id;                  // "column.clustered"
     QString family;              // column bar line pie area scatter bubble radar stock surface
     QString label;               // "Clustered Column"

@@ -3,6 +3,7 @@
 // the series list as references into the workbook — and the hidden and
 // empty cells settings.
 
+#include "chart_ex.h"
 #include "chart_doc_internal.h"
 
 namespace QindaOffice::Chart {
@@ -69,8 +70,14 @@ XmlElementPtr newSeriesLike(const XmlElement &last, int idx, int colourIndex, co
 
 } // namespace
 
+bool Doc::setModernOptions(const ModernOptions &options)
+{
+    return Ex::isChart(*m_root) && Ex::setOptions(*m_root, options);
+}
+
 bool Doc::setSeries(const QList<SeriesRef> &refs)
 {
+    if (Ex::isChart(*m_root)) return Ex::setRefs(*m_root, refs);
     XmlElement *area = plotAreaEl(*m_root);
     if (area == nullptr || refs.isEmpty()) {
         return false;
@@ -183,6 +190,7 @@ bool Doc::setSeries(const QList<SeriesRef> &refs)
 
 bool Doc::setBlanks(const QString &mode)
 {
+    if (Ex::isChart(*m_root)) return mode == u"gap";
     static const QStringList allowed{QStringLiteral("gap"), QStringLiteral("zero"), QStringLiteral("span")};
     XmlElement *chart = chartEl(*m_root);
     if (chart == nullptr || !allowed.contains(mode)) {
@@ -194,6 +202,7 @@ bool Doc::setBlanks(const QString &mode)
 
 bool Doc::setPlotVisibleOnly(bool on)
 {
+    if (Ex::isChart(*m_root)) return on;
     XmlElement *chart = chartEl(*m_root);
     if (chart == nullptr) {
         return false;

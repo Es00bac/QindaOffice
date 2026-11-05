@@ -97,6 +97,7 @@ set(qindacalc_qml
     qml/ChartFormatAxis.qml
     qml/ChartFormatLines.qml
     qml/ChartFormatPane.qml
+    qml/ChartFormatModern.qml
     qml/ChartFormatSeries.qml
     qml/ChartMoveDialog.qml
     qml/PictureFormatDialog.qml

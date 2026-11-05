@@ -110,6 +110,7 @@ Chart::Resolver chartResolver(const Workbook &book)
                     data.allNumbers = false;
                 }
                 data.numbers.append(number);
+                data.rawNumbers.append(std::holds_alternative<double>(v) ? std::get<double>(v) : Chart::kNaN);
                 for (qint32 level = 0; level < levels - 1; ++level) {
                     const qint32 orow = r.topLeft.row + (vertical ? a : level);
                     const qint32 ocol = r.topLeft.col + (vertical ? level : a);
@@ -188,7 +189,7 @@ Chart::RangeText rangeOf(const QString &sheet, qint32 row1, qint32 col1, qint32 
     return range;
 }
 
-void fillCaches(Chart::NewSeries &s, const Chart::Resolver &resolve)
+void fillCaches(Chart::NewSeries &s, const Chart::Resolver &resolve, bool raw = false)
 {
     Chart::CellData d;
     if (!s.nameFormula.isEmpty() && resolve(s.nameFormula, true, &d)) {
@@ -196,6 +197,7 @@ void fillCaches(Chart::NewSeries &s, const Chart::Resolver &resolve)
     }
     if (!s.categoryFormula.isEmpty() && resolve(s.categoryFormula, true, &d)) {
         s.categories = d.texts;
+        s.outerLevels = d.outer;
         s.categoryFormat = d.formatCode;
         if (d.allNumbers && !d.numbers.isEmpty()) {
             s.categoriesNumeric = true;
@@ -206,7 +208,7 @@ void fillCaches(Chart::NewSeries &s, const Chart::Resolver &resolve)
         }
     }
     if (!s.valueFormula.isEmpty() && resolve(s.valueFormula, true, &d)) {
-        s.values = d.numbers;
+        s.values = raw && d.rawNumbers.size() == d.numbers.size() ? d.rawNumbers : d.numbers;
         s.valueFormat = d.formatCode;
     }
     if (!s.xFormula.isEmpty() && resolve(s.xFormula, true, &d)) {
@@ -417,6 +419,15 @@ ChartSpec makeChart(const Workbook &book, const QString &kindId, qint32 sheet, c
     chart.legendPosition = Chart::defaultLegendPosition(*kind);
     const bool xy = kind->family == u"scatter" || kind->family == u"bubble";
     const auto formula = [&sheetName](qint32 a, qint32 b, qint32 c, qint32 d) { return Chart::formatRange(rangeOf(sheetName, a, b, c, d)); };
+    if (kind->family == u"hierarchy" && c1 > c0) {
+        Chart::NewSeries s;
+        s.categoryFormula = formula(bodyR0, c0, r1, c1 - 1);
+        s.valueFormula = formula(bodyR0, c1, r1, c1);
+        if (layout.headerRow) s.nameFormula = formula(r0, c1, r0, c1);
+        fillCaches(s, resolve, kind->extended); chart.series.append(s);
+        setChartTree(spec, Chart::newChartSpace(chart), false); return spec;
+    }
+    chart.modern.aggregateCategories = kindId == u"pareto" && layout.headerColumn;
     const int lines = layout.seriesInColumns ? (c1 - bodyC0 + 1) : (r1 - bodyR0 + 1);
     for (int k = 0; k < lines; ++k) {
         Chart::NewSeries s;
@@ -477,7 +488,7 @@ ChartSpec makeChart(const Workbook &book, const QString &kindId, qint32 sheet, c
         }
     }
     for (Chart::NewSeries &s : chart.series) {
-        fillCaches(s, resolve);
+        fillCaches(s, resolve, kind->extended);
     }
     Ooxml::XmlElementPtr tree = Chart::newChartSpace(chart);
     if (!tree) {

@@ -42,11 +42,14 @@ Tk.Dialog {
     }
 
     function load(initialRange) {
-        families = tools.families()
         range.text = initialRange.length > 0 ? initialRange : tools.insertState().range
+        const suggested = tools.recommended(range.text)
+        families = [{id: "recommended", label: qsTr("Recommended"), kinds: suggested}].concat(tools.families())
+        if (suggested.length > 0) kindId = suggested[0].id
         chartTitle.text = ""
         headersChosen = false
         selectKind(kindId)
+        family = "recommended"
     }
     function guess() {
         if (dialog.headersChosen) return
@@ -70,21 +73,25 @@ Tk.Dialog {
         Tk.Flex {
             direction: Tk.Flex.Row
             gap: Tk.Theme.space.md
-            Tk.Flex {
-                direction: Tk.Flex.Column
-                gap: 0
-                Tk.Flex.basis: 150
+            Tk.Scroll {
+                implicitHeight: Tk.Theme.size.row * 8
+                Tk.Flex.basis: Tk.Theme.size.row * 5
                 Tk.Flex.shrink: 0
-                Repeater {
-                    model: dialog.families
-                    Tk.ListRow {
-                        required property var modelData
-                        objectName: "chartFamily_" + modelData.id
-                        text: modelData.label
-                        selected: dialog.family === modelData.id
-                        onClicked: {
-                            dialog.family = modelData.id
-                            if (modelData.kinds.length > 0) dialog.selectKind(modelData.kinds[0].id)
+                Tk.Flex {
+                    direction: Tk.Flex.Column
+                    gap: 0
+                    Repeater {
+                        model: dialog.families
+                        Tk.ListRow {
+                            required property var modelData
+                            objectName: "chartFamily_" + modelData.id
+                            text: modelData.label
+                            selected: dialog.family === modelData.id
+                            onClicked: {
+                                dialog.family = modelData.id
+                                if (modelData.kinds.length > 0) dialog.selectKind(modelData.kinds[0].id)
+                                dialog.family = modelData.id
+                            }
                         }
                     }
                 }
@@ -101,8 +108,8 @@ Tk.Dialog {
                         interactive: true
                         selected: dialog.kindId === modelData.id
                         padding: Tk.Theme.space.xs
-                        tooltip: modelData.label
-                        onClicked: dialog.selectKind(modelData.id)
+                        tooltip: modelData.reason || modelData.label
+                        onClicked: { const oldFamily = dialog.family; dialog.selectKind(modelData.id); if (oldFamily === "recommended") dialog.family = oldFamily }
                         Tk.Flex {
                             direction: Tk.Flex.Row
                             gap: Tk.Theme.space.xs

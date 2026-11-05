@@ -137,6 +137,13 @@ QString plotKindName(Chart::PlotKind kind)
     case Chart::PlotKind::Radar: return QStringLiteral("radar");
     case Chart::PlotKind::Stock: return QStringLiteral("stock");
     case Chart::PlotKind::Surface: return QStringLiteral("surface");
+    case Chart::PlotKind::Histogram: return QStringLiteral("histogram");
+    case Chart::PlotKind::Pareto: return QStringLiteral("pareto");
+    case Chart::PlotKind::BoxWhisker: return QStringLiteral("boxWhisker");
+    case Chart::PlotKind::Waterfall: return QStringLiteral("waterfall");
+    case Chart::PlotKind::Funnel: return QStringLiteral("funnel");
+    case Chart::PlotKind::Treemap: return QStringLiteral("treemap");
+    case Chart::PlotKind::Sunburst: return QStringLiteral("sunburst");
     }
     return {};
 }
@@ -182,6 +189,7 @@ QVariantMap CalcCharts::formatState(const QString &element) const
             const bool major = parts.value(2) == u"major";
             out.insert(QStringLiteral("visible"), major ? axis->majorGridlines : axis->minorGridlines);
         } else {
+            out.insert(QStringLiteral("modern"), Chart::isModern(model.plots.first().kind));
             out.insert(QStringLiteral("axisKind"), axis->kind == Chart::Axis::Kind::Value ? QStringLiteral("value")
                                                     : axis->kind == Chart::Axis::Kind::Date ? QStringLiteral("date") : QStringLiteral("category"));
             out.insert(QStringLiteral("visible"), !axis->deleted);
@@ -225,6 +233,18 @@ QVariantMap CalcCharts::formatState(const QString &element) const
             out.insert(QStringLiteral("firstSliceAngle"), plot.firstSliceAngle);
             out.insert(QStringLiteral("holeSize"), plot.holeSize);
             out.insert(QStringLiteral("explosion"), series.explosion);
+            out.insert(QStringLiteral("modernKind"), Chart::isModern(plot.kind) ? plotKindName(plot.kind) : QString());
+            const auto &o = plot.modern;
+            out.insert(QStringLiteral("binMode"), o.aggregateCategories ? 3 : o.binWidth ? 1 : o.binCount > 0 ? 2 : 0);
+            out.insert(QStringLiteral("binWidth"), o.binWidth.value_or(1));
+            out.insert(QStringLiteral("binCount"), o.binCount > 0 ? o.binCount : 10);
+            out.insert(QStringLiteral("underflow"), optionalNumber(o.underflow)); out.insert(QStringLiteral("overflow"), optionalNumber(o.overflow));
+            out.insert(QStringLiteral("inclusiveMedian"), o.inclusiveMedian);
+            out.insert(QStringLiteral("showMean"), o.showMean); out.insert(QStringLiteral("showMeanLine"), o.showMeanLine);
+            out.insert(QStringLiteral("showOutliers"), o.showOutliers); out.insert(QStringLiteral("showInnerPoints"), o.showInnerPoints);
+            out.insert(QStringLiteral("connectors"), o.connectors); out.insert(QStringLiteral("parentLabels"), o.parentLabels);
+            QStringList totals; for (int point : o.totals) totals.append(QString::number(point + 1));
+            out.insert(QStringLiteral("totals"), totals.join(QStringLiteral(", ")));
         } else if (kind == u"labels") {
             const Chart::LabelFormat &format = series.labels.format;
             out.insert(QStringLiteral("show"), series.labels.anyShown());
@@ -397,6 +417,32 @@ QString CalcCharts::applyFormat(const QString &element, const QVariantMap &chang
                 }
                 if (hasLineKeys(changes)) {
                     ok = doc.setSeriesLine(n, strokeFrom(series.shape.line, changes)) && ok;
+                }
+                if (Chart::isModern(plot.kind)) {
+                    auto o = plot.modern;
+                    if (has("binMode")) { o.binWidth.reset(); o.binCount = 0; o.aggregateCategories = int(number("binMode")) == 3;
+                        if (int(number("binMode")) == 1) o.binWidth = 1;
+                        if (int(number("binMode")) == 2) o.binCount = 10;
+                    }
+                    if (has("binWidth")) { o.binWidth = number("binWidth"); o.binCount = 0; }
+                    if (has("binCount")) { o.binCount = int(number("binCount")); o.binWidth.reset(); }
+                    if (has("underflow")) o.underflow = changes.value(QStringLiteral("underflow")).isNull() ? std::nullopt : std::optional<double>(number("underflow"));
+                    if (has("overflow")) o.overflow = changes.value(QStringLiteral("overflow")).isNull() ? std::nullopt : std::optional<double>(number("overflow"));
+                    if (has("inclusiveMedian")) o.inclusiveMedian = flag("inclusiveMedian");
+                    if (has("showMean")) o.showMean = flag("showMean");
+                    if (has("showMeanLine")) o.showMeanLine = flag("showMeanLine");
+                    if (has("showOutliers")) o.showOutliers = flag("showOutliers");
+                    if (has("showInnerPoints")) o.showInnerPoints = flag("showInnerPoints");
+                    if (has("connectors")) o.connectors = flag("connectors");
+                    if (has("parentLabels")) o.parentLabels = text("parentLabels");
+                    if (has("totals")) {
+                        o.totals.clear(); for (const auto &v : text("totals").split(u',', Qt::SkipEmptyParts)) {
+                            bool valid = false; const int point = v.trimmed().toInt(&valid);
+                            if (!valid || point < 1 || point > series.values.size()) return false;
+                            if (!o.totals.contains(point - 1)) o.totals.append(point - 1);
+                        }
+                    }
+                    ok = doc.setModernOptions(o) && ok;
                 }
                 if (has("markerSymbol") || has("markerSize")) {
                     const QString symbol = has("markerSymbol") ? (text("markerSymbol") == u"auto" ? QString() : text("markerSymbol")) : series.marker.symbol;

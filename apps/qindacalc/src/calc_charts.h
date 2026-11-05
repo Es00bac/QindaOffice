@@ -69,6 +69,7 @@ public:
     // ---- Insert Chart (calc_charts_dialogs.cpp) ----
     // [{id, label, kinds: [{id, label, icon}]}], in the dialog's order.
     Q_INVOKABLE QVariantList families() const;
+    Q_INVOKABLE QVariantList recommended(const QString &range) const;
     // {range, kindId}: the selection (or the data around the cursor).
     Q_INVOKABLE QVariantMap insertState() const;
     // {headerRow, headerColumn, seriesInColumns} Excel would pick for it.

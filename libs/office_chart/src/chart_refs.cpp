@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // A chart's formulas and caches (chart_refs.h; M105, D-122).
 
+#include "chart_ex.h"
 #include "chart_refs.h"
 
 #include "chart_read_internal.h"
@@ -20,7 +21,8 @@ namespace {
 
 bool isFormula(const XmlElement &e)
 {
-    return e.name == u"f" && (e.ns == nsC() || e.ns.contains(QLatin1String("drawing/2012/chart")));
+    return ((e.name == u"f" || e.name == u"nf") && e.ns == Ex::ns())
+        || (e.name == u"f" && (e.ns == nsC() || e.ns.contains(QLatin1String("drawing/2012/chart"))));
 }
 
 void collect(const XmlElement &e, QStringList *out)
@@ -222,6 +224,7 @@ Ooxml::XmlElementPtr mapFormulas(const Ooxml::XmlElement &chartSpace, const std:
 
 bool refreshCaches(Ooxml::XmlElement &chartSpace, const Resolver &resolve)
 {
+    if (Ex::isChart(chartSpace)) return Ex::refresh(chartSpace, resolve);
     const bool visibleOnly = boolVal(childOf(chartOf(chartSpace), u"plotVisOnly"), true);
     return refreshAll(chartSpace, resolve, visibleOnly);
 }
@@ -242,7 +245,7 @@ void applyData(Model &model, const Resolver &resolve)
             s.categoryFormat = d.formatCode;
         }
         if (!s.valueFormula.isEmpty() && resolve(s.valueFormula, visible, &d)) {
-            s.values = d.numbers;
+            s.values = isModern(model.plots.value(s.plot).kind) && d.rawNumbers.size() == d.numbers.size() ? d.rawNumbers : d.numbers;
             s.valueFormat = d.formatCode;
         }
         if (xy && !s.xFormula.isEmpty() && resolve(s.xFormula, visible, &d)) {
@@ -270,6 +273,8 @@ Ooxml::XmlElementPtr detachedFromParts(const Ooxml::XmlElement &chartSpace)
 {
     Ooxml::XmlElementPtr copy = chartSpace.clone();
     copy->removeChildren(nsC(), u"externalData");
+    if (auto *data = copy->child(Ex::ns(), u"chartData")) data->removeChildren(Ex::ns(), u"externalData");
+    copy->removeAttribute({}, u"fallbackImg");
     copy->removeChildren(nsC(), u"userShapes");
     std::function<void(XmlElement &)> walk = [&walk](XmlElement &e) {
         for (XmlChild &c : e.children) {
@@ -388,6 +393,7 @@ QString formatRange(const RangeText &range)
 
 QList<SeriesRef> seriesRefs(const Ooxml::XmlElement &chartSpace)
 {
+    if (Ex::isChart(chartSpace)) return Ex::refs(chartSpace);
     QList<SeriesRef> refs;
     const XmlElement *plotArea = plotAreaOf(chartSpace);
     if (plotArea == nullptr) {

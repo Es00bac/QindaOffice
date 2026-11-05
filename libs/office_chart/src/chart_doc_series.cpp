@@ -4,6 +4,7 @@
 // plot, and the formatting of series, points and plots.
 
 #include "chart_doc_internal.h"
+#include "chart_ex.h"
 
 namespace QindaOffice::Chart {
 
@@ -12,6 +13,28 @@ using namespace Build;
 
 bool Doc::setDataLabels(int series, const std::optional<DataLabelOptions> &options)
 {
+    if (Ex::isChart(*m_root)) {
+        const int count = int(model().series.size()); if (series >= count) return false;
+        for (int i = 0; i < count; ++i) {
+            if (series >= 0 && series != i) continue;
+            auto *s = Ex::series(*m_root, i); if (!s) continue;
+            if (!options) { Ex::put(*s, QStringLiteral("dataLabels"), nullptr); continue; }
+            auto labels = Ex::element(QStringLiteral("dataLabels"));
+            if (!options->position.isEmpty()) labels->setAttribute({}, QStringLiteral("pos"), options->position);
+            if (!options->numberFormat.isEmpty()) {
+                auto fmt = Ex::element(QStringLiteral("numFmt")); fmt->setAttribute({}, QStringLiteral("formatCode"), options->numberFormat);
+                fmt->setAttribute({}, QStringLiteral("sourceLinked"), QStringLiteral("0")); labels->appendElement(fmt);
+            }
+            auto visible = Ex::element(QStringLiteral("visibility"));
+            visible->setAttribute({}, QStringLiteral("value"), options->value ? QStringLiteral("1") : QStringLiteral("0"));
+            visible->setAttribute({}, QStringLiteral("categoryName"), options->category ? QStringLiteral("1") : QStringLiteral("0"));
+            visible->setAttribute({}, QStringLiteral("seriesName"), options->series ? QStringLiteral("1") : QStringLiteral("0"));
+            labels->appendElement(visible);
+            if (!options->separator.isEmpty()) { auto separator = Ex::element(QStringLiteral("separator")); separator->appendText(options->separator); labels->appendElement(separator); }
+            Ex::put(*s, QStringLiteral("dataLabels"), labels);
+        }
+        return true;
+    }
     const Model m = model();
     const QList<XmlElement *> targets = targetSeries(*m_root, m, series);
     if (targets.isEmpty()) {
@@ -298,6 +321,7 @@ bool Doc::setSeriesLines(bool on)
 
 bool Doc::setSeriesFill(int series, const Fill &fill)
 {
+    if (Ex::isChart(*m_root)) { auto *s = Ex::series(*m_root, series); if (!s) return false; setFill(*shapeOf(*s), fill); return true; }
     const Model m = model();
     XmlElement *plotEl = nullptr;
     XmlElement *ser = seriesAt(*m_root, m, series, &plotEl);
@@ -310,6 +334,7 @@ bool Doc::setSeriesFill(int series, const Fill &fill)
 
 bool Doc::setSeriesLine(int series, const Stroke &stroke)
 {
+    if (Ex::isChart(*m_root)) { auto *s = Ex::series(*m_root, series); if (!s) return false; setStroke(*shapeOf(*s), stroke); return true; }
     const Model m = model();
     XmlElement *plotEl = nullptr;
     XmlElement *ser = seriesAt(*m_root, m, series, &plotEl);
@@ -408,6 +433,13 @@ XmlElementPtr firstColour(const XmlElement &spPr, int index)
 
 bool Doc::setPointFill(int series, int point, const Fill &fill)
 {
+    if (Ex::isChart(*m_root)) {
+        auto *s = Ex::series(*m_root, series); if (!s || point < 0) return false;
+        XmlElement *target = nullptr;
+        for (auto &c : s->children) if (c.element && c.element->is(Ex::ns(), u"dataPt") && c.element->attr(u"idx").toInt() == point) target = c.element.get();
+        if (!target) { auto p = Ex::element(QStringLiteral("dataPt")); p->setAttribute({}, QStringLiteral("idx"), QString::number(point)); target = p.get(); s->insertElementBefore(p, {u"dataLabels", u"dataId", u"layoutPr", u"axisId", u"extLst"}); }
+        setFill(*shapeOf(*target), fill); return true;
+    }
     const Model m = model();
     XmlElement *plotEl = nullptr;
     XmlElement *ser = seriesAt(*m_root, m, series, &plotEl);

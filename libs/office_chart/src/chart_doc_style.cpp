@@ -10,9 +10,11 @@
 // stands for into the chart part itself (c:spPr, c:txPr, gap widths, lines),
 // which is what every consumer reads, so the chart looks the same everywhere.
 
+#include "chart_ex.h"
 #include "chart_doc_internal.h"
 
 #include <QCoreApplication>
+#include <algorithm>
 
 namespace QindaOffice::Chart {
 
@@ -214,6 +216,19 @@ QString quickLayoutName(int layout)
 
 bool Doc::applyColors(int paletteId)
 {
+    if (Ex::isChart(*m_root)) {
+        const auto m = model(); const auto palettes = colorPalettes(m.palette);
+        const auto it = std::find_if(palettes.cbegin(), palettes.cend(), [paletteId](const ColorPalette &p) { return p.id == paletteId; });
+        if (it == palettes.cend()) return false;
+        for (int i = 0; i < m.series.size(); ++i) {
+            Fill fill; fill.kind = Fill::Kind::Solid; fill.color = it->swatch.value(i % 6);
+            setSeriesFill(i, fill);
+            if (m.plots[m.series[i].plot].kind == PlotKind::Funnel || m.plots[m.series[i].plot].kind == PlotKind::Treemap || m.plots[m.series[i].plot].kind == PlotKind::Sunburst) {
+                for (int point = 0; point < m.series[i].pointCount(); ++point) { fill.color = it->swatch.value(point % 6); setPointFill(i, point, fill); }
+            }
+        }
+        return true;
+    }
     const PaletteDef *palette = nullptr;
     for (const PaletteDef &p : kPalettes) {
         if (p.id == paletteId) {

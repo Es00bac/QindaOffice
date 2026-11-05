@@ -25,6 +25,11 @@ Tk.Flex {
     direction: Tk.Flex.Column
     gap: Tk.Theme.space.sm
 
+    ChartFormatModern {
+        visible: page.kind === "series" && (page.form.modernKind || "").length > 0
+        form: page.form
+        onEdited: function(change) { page.edited(change) }
+    }
     // ---- series ----
     ChartFillEditor {
         visible: page.kind === "series"

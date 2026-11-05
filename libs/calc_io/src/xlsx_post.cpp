@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+#include "chart_ex.h"
 #include "xlsx_post.h"
 #include "xlsx_vba.h"
 #include "xlsx_threads.h"
@@ -343,9 +344,11 @@ bool applyPatchManifest(QByteArray *package, const PatchManifest &manifest, QStr
         // anchor merged into the sheet's drawing (created when absent).
         const QString chartPart = QStringLiteral("xl/charts/chart%1.xml").arg(++chartPartCount);
         parts.insert(chartPart, patch.partXml.isEmpty() ? chartPartXml(patch.spec) : patch.partXml);
+        const auto chartTree = Ooxml::parseXml(parts.value(chartPart));
+        const bool extended = chartTree && Chart::Ex::isChart(*chartTree);
         appendContentTypeOverride(
             &parts[QStringLiteral("[Content_Types].xml")], QStringLiteral("/") + chartPart,
-            QStringLiteral("application/vnd.openxmlformats-officedocument.drawingml.chart+xml"));
+            extended ? QStringLiteral("application/vnd.ms-office.chartex+xml") : QStringLiteral("application/vnd.openxmlformats-officedocument.drawingml.chart+xml"));
 
         QString drawingPart;
         if (!ensureDrawingPart(&parts, patch.sheetPart, &drawingPartCount, &drawingPart, error)) {
@@ -355,7 +358,7 @@ bool applyPatchManifest(QByteArray *package, const PatchManifest &manifest, QStr
         QByteArray drawingRelsXml = parts.value(drawingRelsPath);
         const QString chartRid = appendRelationship(
             &drawingRelsXml,
-            QStringLiteral("http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart"),
+            extended ? QStringLiteral("http://schemas.microsoft.com/office/2014/relationships/chartEx") : QStringLiteral("http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart"),
             // Relative to xl/drawings, chart parts live one level up.
             QStringLiteral("../charts/") + chartPart.mid(chartPart.lastIndexOf(QLatin1Char('/')) + 1));
         if (chartRid.isEmpty()) {
@@ -370,7 +373,7 @@ bool applyPatchManifest(QByteArray *package, const PatchManifest &manifest, QStr
         const QByteArray frame = graphicFrameAnchorXml(chartRid, nextShapeId(drawingXml),
                                                        patch.spec.anchorCol, patch.spec.anchorRow,
                                                        patch.toCol, patch.toRow, patch.fromColOff, patch.fromRowOff,
-                                                       patch.toColOff, patch.toRowOff, patch.spec.info);
+                                                       patch.toColOff, patch.toRowOff, patch.spec.info, extended);
         if (!insertBeforeFirst(&drawingXml, {QStringLiteral("</xdr:wsDr>")}, frame)) {
             if (error != nullptr) {
                 *error = QStringLiteral("post-pass: malformed drawing %1").arg(drawingPart);
