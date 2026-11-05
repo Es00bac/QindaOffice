@@ -190,7 +190,7 @@ void CalcHost::applyPatch(const StylePatch &patch, const QString &undoText)
 
 void CalcHost::applyFontFamily(const QString &family)
 {
-    if (family.isEmpty() || family == cellFontFamily()) {
+    if (family.isEmpty()) {
         return;
     }
     StylePatch patch;

@@ -13,6 +13,7 @@
 #include "scenario.h"
 #include "sheet_rules.h"
 #include "sheet_source.h"
+#include "sheet_background.h"
 #include "sparkline.h"
 
 #include <QSet>
@@ -149,6 +150,8 @@ public:
     };
     [[nodiscard]] const Display &display() const { return m_display; }
     void setDisplay(const Display &display) { m_display = display; }
+    [[nodiscard]] const SheetBackground &background() const { return m_background; }
+    void setBackground(SheetBackground background) { m_background = std::move(background); }
     [[nodiscard]] CellAddr cursor() const { return m_cursor; }
     void setCursor(const CellAddr &addr) { m_cursor = addr; }
     [[nodiscard]] const std::optional<CellRange> &printArea() const { return m_printArea; }
@@ -407,6 +410,7 @@ private:
     std::optional<StyleColor> m_tabColor; // M99
     CellAddr m_cursor{0, 0};
     Display m_display;
+    SheetBackground m_background;
     std::optional<CellRange> m_printArea;
     std::optional<CellRange> m_printTitleRows;
     std::optional<CellRange> m_printTitleCols;

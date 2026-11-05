@@ -8365,3 +8365,37 @@ ongoing native shape gate also exercises zero-height connectors, cross-sheet
 cell moves, sheet insertion/move/removal and placement policy. These checks
 verify the common contract, not completion of native drawing authoring or
 Excel parity. This prerequisite changes no window chrome or fixture.
+## M113 workbook appearance and metadata component (D-130)
+
+`tst_calc_io_themes` checks linked colors/fonts/rich text, explicit formatting,
+conditional scale/bar/dxf colors, saved color criteria, independently imported
+effects and their separate assets, asset-bearing theme
+XLSX/THMX round trips, missing resources and replacement-theme isolation.
+`tst_calc_io_background` checks multiple native backgrounds, deletion after
+reopen, older recovery hydration and invalid media names. Generated files run
+through the ECMA-376 schema gate.
+
+`tst_calc_workbook_ui` exercises staged properties, undo/save/recovery, document
+font changes without altering app defaults, background painting and nonprinting,
+editor drafts across display geometry changes, and real dialogs/ribbon at 1280
+and 520 pixels. Capture names begin `M113_layout_`, `M113_properties_`,
+`M113_theme_colors_`, `M113_theme_fonts_` and `M113_file_`. Run it with the existing display,
+structural, menu-export, print, formatting-data and conditional/filter IO suites.
+Verified on 2026-11-04: all 13 selected suites passed across the final runs:
+`tst_calc_io_themes`, `tst_calc_io_background`, `tst_calc_io_styles`,
+`tst_calc_io_rules`, `tst_calc_io_filter`, `tst_calc_io_kept`,
+`tst_calc_workbook_ui`, `tst_calc_display_ui`, `tst_calc_ui`,
+`tst_calc_menu_export`, `tst_calc_format_data_ui`, `tst_calc_print_ui`,
+and `tst_calc_clip_html_ui`. The final UI/workbook rerun passed 2/2 in
+128.31 seconds; its workbook suite passed eight feature cases (10 QtTest
+results including setup/cleanup). The theme IO suite covers seven feature
+cases and the background IO suite four. ECMA schemas were enabled. The
+structural fixtures remained unchanged, and the ribbon/menu gate verifies
+that every new command is reachable, including Properties on the File ribbon.
+
+Inspected all 12 captures at 1280/520: File, Page Layout, View, Properties,
+Theme Colors and Theme Fonts. Buttons remain visible in the narrow ribbons,
+the palette and font fields fit their dialogs, and the existing Show group
+is now distinct from Worksheet Display. All builds used the actual configured
+`-j24 -l24` limits. The installed ccache launcher uses its existing settings;
+no software was installed and no window was launched into the live session.

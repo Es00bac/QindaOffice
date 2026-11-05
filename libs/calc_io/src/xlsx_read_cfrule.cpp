@@ -7,6 +7,7 @@
 // nullopt, and the caller keeps the rule as written.
 
 #include "xlsx_formula.h"
+#include "xlsx_cf_theme.h"
 #include "xlsx_parts.h"
 #include "xlsx_rules_internal.h"
 
@@ -400,6 +401,7 @@ std::optional<CondFormatRule> modelCfRuleImpl(const RuleContext &r, const RawNod
     if (!prepareCondRule(rule)) {
         return std::nullopt;
     }
+    captureCfThemeColors(rule, node, r);
     return rule;
 }
 
@@ -430,6 +432,7 @@ std::optional<CondFormatRule> modelX14RuleImpl(const RuleContext &r, const RawNo
     } else {
         return std::nullopt; // x14 formula rules (other sheets) and the rest stay as written
     }
+    captureCfThemeColors(rule, node, r);
     return rule;
 }
 

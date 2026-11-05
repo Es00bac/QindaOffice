@@ -112,6 +112,7 @@ void SpreadsheetItem::paintGrid(QPainter &p)
             m_paintColPane = c;
             p.save();
             p.setClipRect(area, Qt::IntersectClip);
+            paintSheetBackground(p, rowPane, colPane);
             paintPaneCells(p, paneBands(rowPane, true), paneBands(colPane, false), colPane);
             paintPivotPlaceholders(p); // an empty PivotTable (M74)
             paintImages(p);

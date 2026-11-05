@@ -194,6 +194,7 @@ void applyStylePatch(CalcEng::CellStyle *target, const StylePatch &patch)
     }
     if (patch.fontFamily) {
         style.fontFamily = *patch.fontFamily;
+        style.fontTraits.scheme.clear(); // a chosen face is explicit, not a theme-font reference
     }
     if (patch.fontSize) {
         style.fontSize = *patch.fontSize;

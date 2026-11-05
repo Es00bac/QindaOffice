@@ -6,6 +6,7 @@
 // for a data bar's settings and for the icon sets Excel 2007 lacks.
 
 #include "xlsx_formula.h"
+#include "cond_theme.h"
 #include "xlsx_rules_internal.h"
 
 #include <cmath>
@@ -67,8 +68,12 @@ QString cfvoX14(const CfThreshold &threshold)
     return out + QStringLiteral("><xm:f>") + xmlEscaped(fileValue(threshold)) + QStringLiteral("</xm:f></x14:cfvo>");
 }
 
-QString colorElement(const QString &name, const Rgb &color)
+QString colorElement(const QString &name, const Rgb &color, const CondFormatRule &rule, const QString &key)
 {
+    if (const auto reference = conditionalThemeColor(rule, key)) {
+        return QStringLiteral("<%1 theme=\"%2\"%3/>").arg(name).arg(reference->index)
+            .arg(reference->tint == 0 ? QString() : QStringLiteral(" tint=\"%1\"").arg(reference->tint, 0, 'g', 17));
+    }
     return QStringLiteral("<%1 rgb=\"%2\"/>").arg(name, rgbText(color));
 }
 
@@ -263,7 +268,7 @@ QByteArray cfRuleXml(const CondFormatRule &rule, int priority, int dxfId, const 
             body += cfvo2007(threshold);
         }
         for (qsizetype i = 0; i < thresholds.size(); ++i) {
-            body += colorElement(QStringLiteral("color"), rule.colors.value(i, rule.colors.isEmpty() ? Rgb{} : rule.colors.last()));
+            body += colorElement(QStringLiteral("color"), rule.colors.value(i, rule.colors.isEmpty() ? Rgb{} : rule.colors.last()), rule, QStringLiteral("scale%1").arg(i));
         }
         body += QStringLiteral("</colorScale>");
         break;
@@ -283,7 +288,7 @@ QByteArray cfRuleXml(const CondFormatRule &rule, int priority, int dxfId, const 
             body += QStringLiteral(" showValue=\"0\"");
         }
         body += QLatin1Char('>') + cfvo2007(thresholds.value(0)) + cfvo2007(thresholds.value(1))
-            + colorElement(QStringLiteral("color"), rule.barColor) + QStringLiteral("</dataBar>");
+            + colorElement(QStringLiteral("color"), rule.barColor, rule, QStringLiteral("bar")) + QStringLiteral("</dataBar>");
         if (!x14Id.isEmpty()) {
             body += QStringLiteral("<extLst><ext uri=\"%1\" xmlns:x14=\"%2\"><x14:id>%3</x14:id></ext></extLst>")
                         .arg(QString::fromUtf16(kRuleIdExtUri), QString::fromUtf16(kX14Ns), x14Id);
@@ -362,13 +367,13 @@ QByteArray x14RuleXml(const CondFormatRule &rule, int priority, const QString &i
     }
     out += QLatin1Char('>') + cfvoX14(thresholds.value(0)) + cfvoX14(thresholds.value(1));
     if (bar.border.has_value()) {
-        out += colorElement(QStringLiteral("x14:borderColor"), *bar.border);
+        out += colorElement(QStringLiteral("x14:borderColor"), *bar.border, rule, QStringLiteral("border"));
     }
-    out += colorElement(QStringLiteral("x14:negativeFillColor"), bar.negativeColor);
+    out += colorElement(QStringLiteral("x14:negativeFillColor"), bar.negativeColor, rule, QStringLiteral("negative"));
     if (bar.border.has_value() && bar.negativeBorder.has_value()) {
-        out += colorElement(QStringLiteral("x14:negativeBorderColor"), *bar.negativeBorder);
+        out += colorElement(QStringLiteral("x14:negativeBorderColor"), *bar.negativeBorder, rule, QStringLiteral("negativeBorder"));
     }
-    out += colorElement(QStringLiteral("x14:axisColor"), bar.axisColor);
+    out += colorElement(QStringLiteral("x14:axisColor"), bar.axisColor, rule, QStringLiteral("axis"));
     return (out + QStringLiteral("</x14:dataBar></x14:cfRule>")).toUtf8();
 }
 

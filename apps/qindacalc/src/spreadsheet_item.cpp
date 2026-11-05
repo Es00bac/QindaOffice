@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "spreadsheet_item.h"
+#include "calc_document_style.h"
 
 #include "spreadsheet_document.h"
 #include "calc_clipboard.h"
@@ -16,6 +17,9 @@ using namespace CalcEng;
 SpreadsheetItem::SpreadsheetItem(QQuickItem *parent)
     : QQuickPaintedItem(parent)
 {
+    // Geometry changes must not reinitialize the QML editor's draft text.
+    // editingChanged is reserved for entering/leaving/changing that draft.
+    connect(this, &SpreadsheetItem::editingChanged, this, &SpreadsheetItem::editorGeometryChanged);
     setAcceptedMouseButtons(Qt::AllButtons);
     setAcceptHoverEvents(true);
     setFlag(ItemIsFocusScope, false);
@@ -67,10 +71,13 @@ const Sheet *SpreadsheetItem::activeSheet() const
 
 void SpreadsheetItem::refreshAll()
 {
+    const QFont effective = cellFont();
+    if (m_lastEffectiveFont != effective) { m_lastEffectiveFont = effective; emit cellFontChanged(); }
     syncSplitSheet(); // M82: the sheet on show may have changed
     updateScrollRanges();
     invalidatePictures();
     invalidateCharts(); // M105: the charts re-read their cells, then update()
+    if (m_editing) emit editorGeometryChanged();
     emit cursorChanged(); // the formula text may have changed under the cursor
 }
 
@@ -234,9 +241,14 @@ qreal SpreadsheetItem::frozenWidthPx() const
     return x;
 }
 
+QFont SpreadsheetItem::cellFont() const
+{
+    return m_document ? documentCellFont(*m_document->workbook(), m_font) : m_font;
+}
+
 QFont SpreadsheetItem::scaledFont() const
 {
-    QFont scaled = m_font;
+    QFont scaled = cellFont();
     const qreal points = scaled.pointSizeF() > 0 ? scaled.pointSizeF() : 10.0;
     scaled.setPointSizeF(points * m_zoom);
     return scaled;
@@ -351,7 +363,7 @@ void SpreadsheetItem::setScrollX(qreal value)
     update();
     emit scrollChanged();
     if (m_editing) {
-        emit editingChanged();
+        emit editorGeometryChanged();
     }
 }
 
@@ -365,7 +377,7 @@ void SpreadsheetItem::setScrollY(qreal value)
     update();
     emit scrollChanged();
     if (m_editing) {
-        emit editingChanged();
+        emit editorGeometryChanged();
     }
 }
 
@@ -404,7 +416,7 @@ void SpreadsheetItem::setZoom(qreal zoom)
     update();
     emit zoomChanged();
     if (m_editing) {
-        emit editingChanged();
+        emit editorGeometryChanged();
     }
 }
 

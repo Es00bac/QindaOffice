@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "calc_undo.h"
+#include "xlsx_theme.h"
+#include "xlsx_background.h"
 
 #include "eval.h"
 #include "pivot_edit.h"
@@ -46,6 +48,7 @@ WorkbookSnapshot takeSnapshot(const CalcEng::Workbook &workbook, qint32 activeSh
         ss.tabColor = sheet.tabColor();
         ss.cursor = sheet.cursor();
         ss.display = sheet.display();
+        ss.background = sheet.background();
         ss.printArea = sheet.printArea();
         ss.printTitleRows = sheet.printTitleRows();
         ss.printTitleCols = sheet.printTitleCols();
@@ -139,6 +142,7 @@ static void restoreSnapshotData(CalcEng::Workbook *workbook, const WorkbookSnaps
         sheet.setTabColor(ss.tabColor);
         sheet.setCursor(ss.cursor);
         sheet.setDisplay(ss.display);
+        sheet.setBackground(ss.background);
         sheet.setPrintArea(ss.printArea);
         sheet.setPrintTitles(ss.printTitleRows, ss.printTitleCols);
         sheet.setPageSetup(ss.pageSetup);
@@ -169,6 +173,8 @@ static void restoreSnapshotData(CalcEng::Workbook *workbook, const WorkbookSnaps
     // using a formula name depends on what the name's body references.
     fresh.setDefinedNames(snapshot.definedNames);
     fresh.source = snapshot.source;
+    CalcEng::IO::rehydrateThemeMetadata(fresh);
+    CalcEng::IO::rehydrateSheetBackgrounds(fresh);
     fresh.charts = snapshot.charts;
     fresh.images = snapshot.images;
     fresh.protection = snapshot.protection;

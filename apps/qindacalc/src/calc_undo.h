@@ -49,6 +49,7 @@ struct SheetSnapshot {
     std::optional<CalcEng::StyleColor> tabColor; // M99 (D-115)
     CalcEng::CellAddr cursor{0, 0};
     CalcEng::Sheet::Display display;
+    CalcEng::SheetBackground background;
     std::optional<CalcEng::CellRange> printArea;
     std::optional<CalcEng::CellRange> printTitleRows;
     std::optional<CalcEng::CellRange> printTitleCols;

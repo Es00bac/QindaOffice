@@ -1907,7 +1907,7 @@ open. See [D-152](decisions.md#d-152-transfer-editable-pictures-without-carrying
 
 ## Worksheet views and status statistics (M113, D-130)
 
-The View ribbon’s Show group offers Gridlines, Headings, Formula Bar and Zero Values. The first,
+The View ribbon’s Worksheet Display group offers Gridlines, Headings, Formula Bar and Zero Values. The first,
 second and fourth belong to the current worksheet and save with the workbook;
 Formula Bar is an app preference shared by its open windows. Print settings
 remain independent. Custom Views remember the worksheet display flags too.
@@ -2022,3 +2022,23 @@ and Write's table projections. The shared native reader/painter is available
 there, but those apps' complete import/edit/export integration remains open.
 The generated drawing marks ChartEx content ignorable for consumers predating
 Office 2016; those consumers may omit the chart.
+### Workbook appearance and properties
+
+Page Layout ▸ Themes edits the document's 12 theme colors and heading/body
+fonts, restores the Office theme, imports a theme from THMX/XML or an Office
+document, and exports the current theme to THMX. Linked colors/fonts update
+throughout the workbook; explicit colors and fonts remain unchanged. Imported
+bitmap fills and other theme resources survive save and recovery. Existing
+effects and non-Latin font schemes are retained when colors/fonts change.
+Browse for Theme Effects imports only the selected theme's effects; Office Theme
+Effects restores Office's style matrix while keeping current colors and fonts.
+These choices do not change the application's desktop theme.
+
+Page Layout ▸ Sheet Background tiles a local image behind worksheet cells.
+Delete Background removes it, including from files that originally supplied
+it. Backgrounds save with the worksheet and are excluded from Print/PDF.
+Protected objects prevent changing a background; choose a single worksheet.
+
+File ▸ Workbook Properties edits title, subject, author, keywords, category and
+description. Properties, themes and backgrounds each support Undo/Redo and
+crash recovery. Dialogs stage edits until Apply.

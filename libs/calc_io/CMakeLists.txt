@@ -27,6 +27,9 @@ add_library(calc_io STATIC
     src/xlsx_accessibility_edit.h src/xlsx_accessibility_edit.cpp
     src/xlsx_inventory.h src/xlsx_inventory.cpp src/xlsx_inventory_drawing.cpp src/xlsx_inventory_internal.h
     src/xlsx_bridge.h
+    src/xlsx_theme.cpp src/xlsx_theme.h src/xlsx_theme_internal.h
+    src/xlsx_cf_theme.cpp src/xlsx_cf_theme.h src/xlsx_theme_rules.cpp
+    src/xlsx_background.cpp src/xlsx_background.h
     src/xlsx_threads.h src/xlsx_read_threads.cpp src/xlsx_write_threads.cpp
     src/xlsx_print_assets.cpp
     src/xlsx_print_assets.h

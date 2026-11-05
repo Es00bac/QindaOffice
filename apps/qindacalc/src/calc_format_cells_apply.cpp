@@ -86,6 +86,7 @@ void applyFields(CellStyle *s, const QVariantMap &changes, const QVector<Rgb> &p
     }
     if (has("fontFamily")) {
         s->fontFamily = changes.value(QStringLiteral("fontFamily")).toString();
+        s->fontTraits.scheme.clear();
     }
     if (has("fontSize") && changes.value(QStringLiteral("fontSize")).toDouble() > 0) {
         // (0 is the selection's "no size of its own" in a dialog draft, never a size to write)

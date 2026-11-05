@@ -188,6 +188,9 @@ struct CondFormatRule {
     int priority = 0;
     int dxfId = -1;
     QString x14Id;
+    // M113: keep the theme identities of cached colors across edits/files/recovery.
+    QMap<QString, StyleColor> themeColors;
+    bool themeColorsInitialized = true;
     bool operator==(const CondFormatRule &) const = default;
 
     // Every range of the sqref.

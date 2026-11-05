@@ -101,9 +101,10 @@ void CalcHost::attachViewGrid(SpreadsheetItem *grid)
         return;
     }
     grid->setReadOnly(true);
+    connect(grid, &SpreadsheetItem::backgroundDecodeFailed, this, [this](const QString &message) { showStatusMessage(message, 8000); });
     grid->setDocument(m_document);
     if (m_grid != nullptr) {
-        grid->setCellFont(m_grid->cellFont());
+        grid->setCellFont(m_grid->configuredCellFont());
         grid->setZoom(m_grid->zoom());
     }
     // AGENT-GUARD: the view grid repaints on the document's own signals —

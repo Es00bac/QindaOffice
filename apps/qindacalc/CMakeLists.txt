@@ -11,6 +11,7 @@ set(qindacalc_qml
     qml/ChartDialog.qml
     qml/SpellingDialog.qml
     qml/WorkbookStatisticsDialog.qml
+    qml/WorkbookPropertiesDialog.qml qml/DocumentThemeDialog.qml qml/CalcWorkbookDialogs.qml
     qml/AccessibilityDialog.qml
     qml/EditRangesDialog.qml qml/EditRangeUnlockDialog.qml
     qml/EditRangePermissionsDialog.qml
@@ -241,6 +242,9 @@ qt_add_qml_module(qindacalc_app
         src/spreadsheet_item_panes.cpp
         src/calc_options.cpp src/calc_options.h
         src/calc_view_tools.cpp src/calc_view_tools.h
+        src/calc_workbook_tools.cpp src/calc_workbook_tools.h src/calc_workbook_themes.cpp
+        src/calc_document_style.cpp src/calc_document_style.h
+        src/spreadsheet_item_background.cpp
         src/calc_host_views.cpp
         # M82 (D-091): Custom Views
         src/calc_recovery_views.cpp src/calc_recovery_views.h

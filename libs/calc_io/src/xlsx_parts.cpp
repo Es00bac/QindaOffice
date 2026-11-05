@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "xlsx_parts.h"
+#include "theme_colors.h"
 
 #include <QDir>
 #include <QXmlStreamReader>
@@ -108,9 +109,12 @@ std::optional<Rgb> colorFromAttributes(const QXmlStreamAttributes &attributes,
         }
     }
     if (attributes.hasAttribute(QLatin1String("theme"))) {
-        const QXlsx::XlsxColor raw(attributes.value(QLatin1String("theme")).toString(),
-                                   attributes.value(QLatin1String("tint")).toString());
-        return resolveXlsxColor(raw, palette);
+        bool ok = false;
+        const int index = attributes.value(QLatin1String("theme")).toInt(&ok);
+        if (!ok || index < 0 || index >= palette.colors.size()) return {};
+        const auto color = palette.slot(index);
+        return tinted(Rgb{quint8(qRed(color)), quint8(qGreen(color)), quint8(qBlue(color))},
+                      attributes.value(QLatin1String("tint")).toDouble());
     }
     if (attributes.hasAttribute(QLatin1String("indexed"))) {
         bool ok = false;

@@ -62,6 +62,8 @@ struct PieceContext {
     const CalcEng::Sheet *sheet = nullptr;
     const CalcEng::Workbook *book = nullptr;
     QFont baseFont;                              // the grid font at the zoom
+    QColor baseInk = kInk;
+    QColor linkInk = kLinkInk;
     qreal zoom = 1.0;
     ColumnWidth width;                           // px, 0 for a hidden column
     qint32 minCol = 0;                           // the columns a text may spill over

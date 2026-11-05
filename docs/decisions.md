@@ -74,7 +74,7 @@ chart-sheet picture authoring. Other M109 drawing and ink tools remain open.
 
 ## D-130: Keep worksheet display state separate from application options
 
-**Date:** 2026-11-04 · **Status:** M113 in progress; display/statistics component implemented.
+**Date:** 2026-11-04 · **Status:** M113 in progress; display/statistics and workbook-appearance components implemented.
 
 **Decision.** Worksheet gridlines, row/column headings and zero-value visibility
 belong to `Sheet::Display`, independently of print gridlines and print headings.
@@ -92,13 +92,44 @@ rows, and do not double-count overlapping areas. Selecting a huge sparse range
 therefore still returns a result instead of suppressing statistics after an
 arbitrary range-size cutoff.
 
+Workbook themes are document state, never application chrome. `WorkbookSource.themeXml`
+contains the definition and `themeResources` contains the relationship owner and
+its resource graph. `IO::workbookThemeResources` returns that explicit owner,
+falling back to a carried source only for older documents. Even an asset-free
+replacement theme has an explicit resource package, so old bitmap relationship
+ids cannot leak into a new theme. Theme XML and resources travel together through
+undo/recovery, XLSX and THMX. Theme colors/fonts update only linked formatting,
+including rich text, named/custom table styles, conditional formats and saved
+color-filter/sort criteria. Changing a theme does not silently filter/sort rows.
+Choosing an explicit font name clears its old theme-font link, including a
+same-name choice through the ribbon, Format Cells or VBA. Explicit formatting
+remains explicit; old recovery data rehydrates conditional
+color identities from its source. Charts resolve the current theme at render time. Effects can be imported independently,
+rebinding their own bitmap assets while retaining current colors and fonts.
+The reader, engine and default writer now share the same fallback palette for
+files without a theme; retained theme references therefore keep their appearance
+when such a workbook is first saved.
+
+`SheetBackground` owns original image bytes and MIME/extension information. It
+tiles under worksheet cells, never prints, and is independent of floating
+pictures. Native deletion prevents source carry from resurrecting a background;
+older recovery payloads hydrate it from their carried worksheet. Unsupported
+imported image formats remain saved and produce a visible load warning.
+`CalcWorkbookTools` owns properties, backgrounds and theme commands; accepted
+changes are single undo steps and chooser results target the captured worksheet
+identity. Workbook properties edit document metadata without touching cells.
+
 **Sources.** Microsoft [SheetView attributes](https://learn.microsoft.com/en-us/dotnet/api/documentformat.openxml.linq.x.sheetview)
-and [Custom Views](https://support.microsoft.com/en-us/excel/create-apply-or-delete-a-custom-view).
+and [Custom Views](https://support.microsoft.com/en-us/excel/create-apply-or-delete-a-custom-view);
+Microsoft's [worksheet backgrounds](https://support.microsoft.com/en-us/excel/add-or-remove-a-sheet-background),
+[document themes](https://support.microsoft.com/en-us/office/foundations-experiences/change-a-theme-and-make-it-the-default-in-word-or-excel),
+and [explicit versus theme formatting](https://support.microsoft.com/en-gb/excel/ways-to-format-a-worksheet).
+The theme style-matrix structure follows ECMA-376 `dml-main.xsd`.
 
 **Remaining M113 scope.** Editable Page Layout view; remaining display options
-(rulers, worksheet tabs/scrollbars) and saved main-view zoom/mode; sheet backgrounds;
-document theme editing/import/export; Quick Analysis; workbook properties;
-user templates; remaining Options and AutoCorrect/proofing settings. This
+(rulers, worksheet tabs/scrollbars) and saved main-view zoom/mode; advanced/custom
+document properties; Quick Analysis; user templates; remaining Options and
+AutoCorrect/proofing settings. This
 component does not close the whole milestone or establish Excel parity.
 ## D-127: Use native ChartEx data and shared statistical chart layouts (M110, in progress)
 

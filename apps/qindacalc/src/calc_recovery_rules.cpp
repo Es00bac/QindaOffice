@@ -371,6 +371,7 @@ QJsonObject sourceToJson(const CalcEng::WorkbookSource &source)
 {
     return QJsonObject{
         {QStringLiteral("theme"), QString::fromLatin1(source.themeXml.toBase64())},
+        {QStringLiteral("themeResources"), QString::fromLatin1(source.themeResources.toBase64())},
         {QStringLiteral("title"), source.title},
         {QStringLiteral("subject"), source.subject},
         {QStringLiteral("creator"), source.creator},
@@ -405,6 +406,7 @@ CalcEng::WorkbookSource sourceFromJson(const QJsonObject &object)
 {
     CalcEng::WorkbookSource source;
     source.themeXml = QByteArray::fromBase64(object.value(QStringLiteral("theme")).toString().toLatin1());
+    source.themeResources = QByteArray::fromBase64(object.value(QStringLiteral("themeResources")).toString().toLatin1());
     source.title = object.value(QStringLiteral("title")).toString();
     source.subject = object.value(QStringLiteral("subject")).toString();
     source.creator = object.value(QStringLiteral("creator")).toString();

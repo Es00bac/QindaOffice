@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "xlsx_style.h"
+#include "theme_colors.h"
 
 #include "xlsx_styles_read.h"
 
@@ -47,11 +48,13 @@ std::optional<Rgb> defaultIndexedColor(int index)
 
 ThemePalette ThemePalette::officeDefault()
 {
-    // The stock Office scheme (2013+), in theme-index order (lt1/dk1 swapped
-    // out of file order, per the struct comment).
-    return {{0xFFFFFFFF, 0xFF000000, 0xFFE7E6E6, 0xFF44546A,
-             0xFF4472C4, 0xFFED7D31, 0xFFA5A5A5, 0xFFFFC000, 0xFF5B9BD5, 0xFF70AD47,
-             0xFF0563C1, 0xFF954F72}};
+    // AGENT-CONTRACT: a missing theme uses the same palette as calc_engine
+    // and QXlsx's authored Office theme. A separate 2013 fallback here made
+    // retained theme-color identities change appearance on the first save.
+    ThemePalette result;
+    for (const auto &color : QindaOffice::Calc::themePalette({}))
+        result.colors.append(qRgb(color.r, color.g, color.b));
+    return result;
 }
 
 ThemePalette themePaletteFromXml(const QByteArray &themeXml)

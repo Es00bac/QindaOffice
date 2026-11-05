@@ -243,6 +243,9 @@ void carryElements(Context &ctx, const CarryState &state, const DestSheet &dest,
         }
         const Ooxml::XmlElement &element = *child.element;
         QString name = element.name;
+        // Native background state owns deletion too. Old recovery payloads
+        // lacking this field keep their carried background until it is edited.
+        if (name == u"picture" && dest.patch->background.initialized) continue;
         if (element.is(QString::fromUtf16(Ooxml::Ns::MC), u"AlternateContent")) {
             const Ooxml::XmlElement *choice = element.elements().value(0);
             const Ooxml::XmlElement *inner = choice != nullptr ? choice->elements().value(0) : nullptr;
