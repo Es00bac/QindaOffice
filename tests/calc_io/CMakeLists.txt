@@ -26,6 +26,7 @@ qqo_add_calc_io_test(tst_calc_io_view)
 # the byte-for-byte media assertion means something.
 qqo_add_calc_io_test(tst_calc_io_images Qt6::Gui)
 qqo_add_calc_io_test(tst_calc_io_pictures Qt6::Gui)
+qqo_add_calc_io_test(tst_calc_picture_package Qt6::Gui)
 # M61 (D-069): Excel-shaped packages built by hand in the tests
 # (excel_package.h) — typed cells, future-function prefixes, honest strings,
 # unparseable and shared formulas — and the package-level interchange

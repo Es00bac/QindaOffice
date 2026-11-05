@@ -167,6 +167,20 @@ QByteArray buildCarriedPackage(const QString &packagePath, const Workbook &wb, Q
     bool richData = false;
     QStringList unreachable;
     for (const Relationship &rel : source->relationships(workbook)) {
+        // D-152: theme XML is parsed into WorkbookSource, but a picture's
+        // inherited fill/effects may refer to media owned by that theme part.
+        // Keep those assets for detached picture clipboard imports. They must
+        // be resolved from the theme owner, never the drawing's same-named id.
+        if (!rel.external && relKind(rel.type) == QLatin1String("theme")) {
+            const QString part = source->targetPart(workbook, rel);
+            const QByteArray xml = source->data(part);
+            copy.addShallow(part, xml);
+            for (const QString &id : idsIn(xml)) {
+                if (const auto asset = source->relationship(part, id); asset && !asset->external)
+                    copy.addClosure(source->targetPart(part, *asset));
+            }
+            continue;
+        }
         if (rel.external || workbookRelWritten(rel.type)) {
             continue;
         }

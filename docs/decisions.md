@@ -5,6 +5,49 @@ Durable cross-cutting choices, newest first. Each entry: context, decision,
 consequences. For desktop-level architecture see
 `container-wm/docs/wiki/adr/`.
 
+## D-152: Transfer editable pictures without carrying unrelated workbook data
+
+**Date:** 2026-11-04 · **Status:** implemented picture clipboard component; M109 and full parity remain open.
+
+**Context.** D-151 exposed picture editing but temporarily disabled Copy/Cut
+while a picture was selected. A raster-only clipboard would flatten the edit
+state. Copying a complete retained source archive would also disclose cells,
+properties, macros, caches and other objects unrelated to the copied picture.
+
+**Decision.** The native `application/x-qindacalc-picture` format is a small
+OPC fragment containing the selected current drawing, its encoded media and
+referenced picture assets/hyperlinks. The relationship traversal accepts
+picture media and external hyperlinks only. A detached import merges those
+assets into private source provenance in the destination; its existing
+workbook properties and other drawings remain intact. Geometry, crop,
+rotation, flips, placement, metadata and retained drawing details survive
+subsequent edits, recovery and XLSX saves. Copies receive a new runtime UUID.
+The clipboard also offers a bounded rendered image/PNG preview for other apps;
+native media is not resampled. Source theme colors, inherited fill/line/effect
+styles and theme-owned bitmap assets are resolved into the fragment before
+it crosses workbooks. Foreign raster/image clipboard data can be
+inserted as a floating picture.
+
+Generic Cut/Copy dispatch to the selected picture before cell commands.
+Paste inserts at the active cell and selects the result. Cell Paste Special
+operations refuse a picture instead of modifying cells beneath it. Native
+cell clips and foreign HTML tables retain priority over accompanying image previews.
+
+Cut keeps the source intact until successful Paste. Deletion authority lives
+in process-local document/UUID/sheet/token state and is tied to the captured
+payload and picture frame. Serialized clipboard bytes alone cannot authorize
+deletion. Edits, Undo, source destruction, Escape and clipboard replacement
+cancel the pending move. Protected destinations and stale cuts refuse without
+mutation. A same-workbook cut retains identity and creates one Undo step;
+a cross-window cut prepares both document histories before publishing any
+change notifications, with one independently undoable step per window.
+
+**Consequences.** This supersedes D-151's temporary Copy/Cut restriction.
+It does not implement cell-range Paste Picture/Linked Picture, multiple-object
+selection, arranging/mixed-object stacking, visual crop/Fit/Fill, further
+DrawingML locks, effects/custom-geometry editing, sheet-copy drawings or
+chart-sheet picture authoring. Other M109 drawing and ink tools remain open.
+
 ## D-151: Edit pictures through stable identities and one document command path
 
 **Date:** 2026-11-04 · **Status:** implemented picture-editing component; M109 and full parity remain open.
@@ -51,9 +94,8 @@ provide the interaction reference; file semantics use D-150's ECMA-backed model.
 provide the delegate-binding contract.
 
 **Consequences and remaining work.** D-150's imported styling and encoded
-bytes survive these edits. Clipboard Copy/Cut is disabled while a picture is
-selected so it cannot silently operate on underlying cells; native picture
-clipboard transport remains M106 work. Multiple-object selection, arrange /
+bytes survive these edits. D-152 supersedes the temporary selected-picture
+Copy/Cut restriction with native picture clipboard transport. Multiple-object selection, arrange /
 mixed-object stacking, visual crop/Fit/Fill handles, additional DrawingML
 locks, effects/custom-geometry editing, drawing sheet copies and picture
 authoring on chart sheets remain open,

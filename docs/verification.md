@@ -8144,8 +8144,51 @@ visible at 520 pixels. Size shows 6.350 × 3.969 cm for the 240 × 150 px draft,
 crop shows 12.50%, and the properties page and dialog footer fit both widths.
 The main-window structural fixtures passed without regeneration.
 
-M109 remains in progress. Picture clipboard, multi-selection, arrange and
+M109 remains in progress. D-152 below adds picture clipboard. Multi-selection, arrange and
 mixed-object stacking, visual crop/Fit/Fill, other DrawingML locks, advanced
 effects/custom geometry, drawing sheet copies and chart-sheet picture
 authoring remain open, along with the other drawing/ink/in-cell features.
 Native Excel is not a required gate (D-120).
+
+## M109 Picture clipboard gates (D-152)
+
+The native fragment gate `tst_calc_picture_package` exercises an imported
+picture with crop, rotation, hyperlink, shadow, extra lock attributes and an
+unknown extension. It proves the clipboard excludes unrelated cells/custom
+data, preserves destination properties, and survives two separate imports,
+XLSX schema validation and save/reopen. Internal document references refuse
+without changing the destination. The theme case checks inherited fills,
+partial line overrides and effects, including a theme-media relationship id
+deliberately colliding with a different image in the source drawing.
+
+`tst_calc_picture_clipboard` exercises detached Copy, same-workbook Cut across
+sheets, cross-window Cut with both Undo histories recorded before observers
+run, independent Undo/Redo, protected targets, stale identities, tampered and
+foreign Cut tokens, source-edit cancellation, Escape, foreign raster data,
+recovery, schema-checked file saves and the real menu commands at 1280/520.
+It asserts that picture commands leave underlying cells intact and reject
+cell-only Paste Special operations. Visual captures are
+`M109-picture-clipboard-{1280,520}.png` under the shared review directory.
+
+The existing `tst_calc_io_pictures`, `tst_calc_picture_edit_ui`, `tst_calc_ui`
+and `tst_calc_menu_export` cover picture fidelity, gestures/dialogs, unchanged
+structural fixtures and command export. The carry suites cover the source
+theme-asset retention used by the fragment importer. All tests run headlessly;
+package gates use `QQO_OOXML_SCHEMA_DIR=/home/cabewse/scratch/qqo/ecma-xsd`.
+
+Verification completed on 2026-11-04: all eight named suites passed. The final
+four native gates passed together in 11.29 seconds; the final clipboard gate
+passed in 28.85 seconds, including foreign HTML-table/image priority and both
+window widths. Earlier UI/menu/picture-editing regressions passed without
+fixture regeneration. Logs are `/tmp/qindacalc-picture-native-final-tests.log`,
+`/tmp/qindacalc-picture-clipboard-final-tests.log` and
+`/tmp/qindacalc-picture-clipboard-tests.log`. The final `qindacalc` executable
+built with no new compiler warnings. Both clipboard captures were inspected:
+three distinct pictures remain after Copy and cancelled Cut, the pasted
+picture retains rotation/crop and selection handles, and the strips wrap at
+520 pixels. No live desktop application was launched.
+
+Cell-range Paste Picture/Linked Picture, multiple-object selection,
+arranging, advanced drawing rendering and the remaining M109 objects stay
+open. A cross-window cut uses each document's independent Undo history;
+it does not introduce a process-wide coupled Undo command.

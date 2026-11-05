@@ -140,7 +140,7 @@ private slots:
         QCOMPARE(scene.doc->workbook()->images.first().rotation, 90.0);
         scene.doc->undoStack()->undo(); QCOMPARE(scene.doc->workbook()->images.first().rotation, 0.0);
         scene.grid->refreshAll();
-        QVERIFY(!scene.host.actions()->entry(QStringLiteral("editCopyAction"))->isEnabled());
+        QVERIFY(scene.host.actions()->entry(QStringLiteral("editCopyAction"))->isEnabled());
         scene.grid->selectPicture({}); QVERIFY(scene.host.actions()->entry(QStringLiteral("editCopyAction"))->isEnabled());
         auto &currentSheet = scene.doc->workbook()->sheetAt(0); // Undo replaced the earlier Sheet object.
         currentSheet.setProtection({}); currentSheet.setChartSheet(true); scene.grid->refreshAll();

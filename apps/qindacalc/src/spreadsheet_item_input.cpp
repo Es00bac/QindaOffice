@@ -503,7 +503,7 @@ void SpreadsheetItem::keyPressEvent(QKeyEvent *event)
     event->accept();
     if (!m_selectedPicture.isNull() && !m_readOnly) {
         if (event->key() == Qt::Key_Delete || event->key() == Qt::Key_Backspace) { emit pictureDeleteRequested(m_selectedPicture); return; }
-        if (event->key() == Qt::Key_Escape) { selectPicture({}); return; }
+        if (event->key() == Qt::Key_Escape) { selectPicture({}); cancelPendingCut(); emit escapePressed(); return; }
         if (event->key() >= Qt::Key_Left && event->key() <= Qt::Key_Down) {
             const int step = control ? 10 : 1;
             const int dx = event->key() == Qt::Key_Left ? -step : event->key() == Qt::Key_Right ? step : 0;

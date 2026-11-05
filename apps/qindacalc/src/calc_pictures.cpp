@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "calc_pictures.h"
 #include "calc_host.h"
+#include "calc_picture_clipboard.h"
 #include "image_geometry.h"
 #include "standard_actions.h"
 #include <QBuffer>
@@ -102,6 +103,7 @@ void CalcPictures::insertMenus()
 void CalcPictures::wireGrid()
 {
     auto *grid = m_host->m_grid.data();
+    connect(grid, &SpreadsheetItem::escapePressed, this, [] { cancelPendingPictureCut(); });
     connect(grid, &SpreadsheetItem::selectedPictureChanged, m_host, [this] { m_host->syncFromCursor(); });
     connect(grid, &SpreadsheetItem::pictureActivated, this, [this] { emit formatRequested(); });
     connect(grid, &SpreadsheetItem::pictureDeleteRequested, this, [this] { m_host->actions()->trigger(id(Id::kCalcPictureDelete)); });
@@ -133,10 +135,8 @@ void CalcPictures::sync()
     auto contexts = m_host->ribbonContexts(); contexts.removeAll(QStringLiteral("picture"));
     if (selected) contexts.append(QStringLiteral("picture"));
     m_host->setRibbonContexts(contexts);
-    // Until picture clipboard transport is implemented, these commands must
-    // not silently copy or cut the previously selected cells beneath a picture.
-    m_host->actions()->setEnabled(id(Id::kEditCopy), !selected);
-    m_host->actions()->setEnabled(id(Id::kEditCut), !selected);
+    m_host->actions()->setEnabled(id(Id::kEditCopy), true);
+    m_host->actions()->setEnabled(id(Id::kEditCut), !selected || editable);
     emit changed();
 }
 } // namespace QindaOffice::Apps::QindaCalc

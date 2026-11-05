@@ -1876,9 +1876,28 @@ includes hidden pictures. Each accepted edit is one Undo step. Protected,
 locked pictures refuse edits; unlocked pictures remain editable. A stale
 dialog or drag refuses to overwrite a newer object or geometry change.
 
-Picture clipboard Copy/Cut, multiple selection, arranging with other object
+Multiple selection, arranging with other object
 kinds, visual crop/Fit/Fill handles, advanced effects and other DrawingML locks
-remain open. Ordinary cell Copy/Cut is disabled during picture selection to
-prevent editing the underlying cells by accident. M109 remains in progress.
+remain open. Copy/Cut now operates on the selected picture (D-152 below).
+M109 remains in progress.
 See [D-151](decisions.md#d-151-edit-pictures-through-stable-identities-and-one-document-command-path)
 and [verification](verification.md#m109-picture-editing-gates-d-151).
+
+### Picture clipboard (M109 in progress, D-152)
+
+Copy a selected picture with Ctrl+C and paste it at the active cell with Ctrl+V,
+within a worksheet, on another sheet or in another QindaCalc window. Pictures
+retain their editable crop, rotation, flips, size, placement, alt text and
+imported drawing details. The clipboard shares only the selected picture's
+assets and also offers a rendered PNG for other applications. Pasting an image
+from another application creates a floating picture.
+
+Ctrl+X leaves the picture in place until Paste succeeds. Protected targets
+and stale cuts leave both workbooks unchanged. Escape cancels Cut; a source
+edit turns the captured clipboard picture into a copy. A same-workbook move
+is one Undo step. Across windows, each document has its own Undo step.
+Copying a locked picture is allowed; moving it on a protected worksheet is
+refused. Cell-specific Paste Special choices do not apply to pictures.
+
+Cell-range Paste Picture and Linked Picture are separate features and remain
+open. See [D-152](decisions.md#d-152-transfer-editable-pictures-without-carrying-unrelated-workbook-data).

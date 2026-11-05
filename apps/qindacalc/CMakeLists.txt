@@ -198,6 +198,7 @@ qt_add_qml_module(qindacalc_app
         src/calc_object_ops.cpp
         src/calc_picture_ops.cpp
         src/calc_pictures.h src/calc_pictures.cpp
+        src/calc_picture_clipboard.h src/calc_picture_clipboard.cpp
         src/calc_cell_ops.cpp
         src/calc_feature_ops.cpp
         src/calc_table_ops.cpp
