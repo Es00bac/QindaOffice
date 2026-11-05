@@ -8767,3 +8767,42 @@ final runs. The final six UI suites passed together in 172.42 seconds after the
 QML font-binding repair. The 1280/520 Page Layout, View ribbon and normal-window
 captures (six PNGs) were inspected; structural fixtures match. No live desktop
 window was launched and no software was installed.
+
+## M113 Options, AutoCorrect, proofing and personal templates (D-130)
+
+`tst_calc_autocorrect` covers token/case behavior, Unicode positions, symbols,
+capitalization exceptions, formula syntax/string literals, addresses and size
+limits. `tst_calc_options_ui` covers atomic invalid-draft refusal and settings
+reopen, dialog Cancel and propagation to two windows, formula-bar routing when
+in-cell editing is disabled, Enter/Shift+Enter, fixed decimal input/Undo, wheel
+zoom and personal-template command identity across folder changes. It captures
+all four Options categories at 1280 and 520 as `M113_options_<page>_<width>.png`.
+
+`tst_calc_spelling_ui` adds repeated-word deletion/Undo, shared dictionary add/
+remove and AutoCorrect commands. Native DrawingML fixtures check immutable
+published parts, preserved assets/body properties and formatting between two
+corrections, plus object-protection refusal. Native editor-draft Change All is checked through
+Spelling Undo and Ctrl+Z after the dialog closes, each restoring the original rich
+text in one step. Invalid NumberField drafts block OK and reset on reopening.
+The header-asset cache fixture
+counts its loader calls across 100 frames, unchanged cells/equal source bytes,
+worksheet source changes and replacement/cleared packages.
+
+The existing templates, Quick Analysis, grid/menu, display/custom-view, print,
+validation and formula-completion suites are regression gates for these input
+and preference changes. Structural fixtures and all Options/Spelling captures
+must be reviewed before committing. No live-session launch or software install
+is part of this verification.
+
+Verified 2026-11-05: all 13 targeted suites passed across their final runs:
+AutoCorrect, Options, spelling, templates, Quick Analysis, Calc UI, menu export,
+display, views, print, validation rules, completion and native shape editing.
+The final full Options suite passed in 63.19 seconds; its final capture-only
+pass took 18.031 seconds. The menu validator, ribbon squeeze and structural
+fixtures pass. The eight Options-category images, two File-ribbon images and
+eight dark/light Spelling images at 1280/520 were inspected under
+`/home/cabewse/scratch/qqo/xl/m113`. Final run logs are
+`/tmp/qinda-m113-options-{final,menu,reset,capture}-tests.log`; the reset and
+capture runs supersede the earlier Options NumberField-reopen failure, and
+the menu run supersedes the initial duplicate action/ribbon and spelling
+expectation failures. No live-session launch or software install occurred.

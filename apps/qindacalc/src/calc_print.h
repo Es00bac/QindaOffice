@@ -14,6 +14,7 @@
 
 #include "print_service.h"
 #include "page_layout.h"
+#include "xlsx_print_assets.h"
 
 #include <QFont>
 #include <QPageLayout>
@@ -37,7 +38,7 @@ struct SheetPrintContext {
 // picture renderer; coordinates are screen pixels at 96 dpi times zoom.
 void paintViewHeaderFooter(QPainter &p, const SpreadsheetDocument *document, qint32 sheet,
     const Calc::PrintLayout &layout, int number, int pages, bool first, const QPointF &origin,
-    qreal zoom, const QFont &font);
+    qreal zoom, const QFont &font, const Calc::IO::LegacyPrintAssets &assets);
 
 // The paper the sheet's Page Setup asks for (size and orientation; the
 // renderer draws its own margins).

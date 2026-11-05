@@ -2,6 +2,10 @@
 #include "calc_m78_support.h"
 #include "qindacalc/src/calc_spelling.h"
 #include "qindacalc/src/calc_proof_text.h"
+#include "qindacalc/src/calc_options.h"
+#include "drawing_doc.h"
+#include "drawing_text_edit.h"
+#include <QScopeGuard>
 #include "chart_data.h"
 #include "chart_read.h"
 #include "ooxml_namespaces.h"
@@ -29,6 +33,85 @@ QString run(Scene &scene, const char *id, const QString &replacement = {}) { ret
 class CalcSpellingUiTest : public QObject {
     Q_OBJECT
 private slots:
+    void nativeShapeCorrectionsPreserveRunsBodyAndAssets()
+    {
+        Calc::Workbook book; book.addSheet(QStringLiteral("Sheet1"));
+        auto drawing = QindaOffice::Drawing::Doc::create(QStringLiteral("rect"), true);
+        auto original = std::make_shared<QindaOffice::Drawing::Part>(*drawing.part()); original->tree = original->tree->clone();
+        auto *body = original->tree->child(original->tree->ns, u"txBody"); QVERIFY(body);
+        QindaOffice::Drawing::Edit::replaceText(*body, QStringLiteral("mispeling middle mispeling"));
+        QindaOffice::Drawing::Edit::formatText(*body, {{QStringLiteral("italic"), true}}, 10, 16);
+        body->child(QindaOffice::Ooxml::Ns::A, u"bodyPr")->setAttribute({}, QStringLiteral("vert"), QStringLiteral("vert270"));
+        original->assets.insert(QStringLiteral("rIdKeep"), {QStringLiteral("image"), QStringLiteral("image/png"), QByteArrayLiteral("untouched"), {}, false});
+        Calc::ShapeSpec shape; shape.sheet = 0; shape.widthPx = 200; shape.heightPx = 80; shape.part = original; book.shapes.append(shape);
+        const auto before = QindaOffice::Ooxml::serializeDocument(*original->tree);
+        const auto texts = App::collectProofTexts(book, {0}, {}, false);
+        const auto found = std::find_if(texts.cbegin(), texts.cend(), [](const auto &entry) { return entry.kind == App::ProofKind::Shape; });
+        QVERIFY(found != texts.cend()); QCOMPARE(found->id, shape.id.toString());
+        QVERIFY(App::applyProofChanges(book, {{*found, {{0, 9, QStringLiteral("misspelling")}, {17, 9, QStringLiteral("misspelling")}}}}).isEmpty());
+        const auto &edited = book.shapes.first();
+        QCOMPARE(QindaOffice::Drawing::Doc(edited.part).plainText(), QStringLiteral("misspelling middle misspelling"));
+        QCOMPARE(QindaOffice::Ooxml::serializeDocument(*original->tree), before); QCOMPARE(edited.part->assets, original->assets);
+        QCOMPARE(edited.part->tree->child(edited.part->tree->ns, u"txBody")->child(QindaOffice::Ooxml::Ns::A, u"bodyPr")->attr(u"vert"), QStringLiteral("vert270"));
+        const auto look = QindaOffice::Drawing::Doc(edited.part).read();
+        QVERIFY(std::any_of(look.text.first().runs.cbegin(), look.text.first().runs.cend(), [](const auto &run) { return run.text.contains(QStringLiteral("middle")) && run.italic; }));
+        // Sheet-object protection is checked before publishing any native part.
+        const auto nextTexts = App::collectProofTexts(book, {0}, {}, false);
+        const auto next = std::find_if(nextTexts.cbegin(), nextTexts.cend(), [](const auto &entry) { return entry.kind == App::ProofKind::Shape; });
+        auto protection = book.sheetAt(0).protection(); protection.enabled = true; protection.objects = true; book.sheetAt(0).setProtection(protection);
+        const auto part = book.shapes.first().part;
+        QVERIFY(!App::applyProofChanges(book, {{*next, {{0, 11, QStringLiteral("changed")}}}}).isEmpty());
+        QCOMPARE(book.shapes.first().part, part);
+    }
+    void nativeShapeDraftChangeAllIsOneRichUndo()
+    {
+        Scene scene; QVERIFY2(scene.ready(), qPrintable(scene.error)); QVERIFY(QTest::qWaitForWindowExposed(scene.window));
+        if (!english(scene)) QSKIP("The English dictionary is not installed.");
+        auto *shapes = scene.host.shapeTools(); QVERIFY(shapes->insert(QStringLiteral("rect"), true).isEmpty()); QVERIFY(shapes->beginText());
+        const QString original = QStringLiteral("mispeling middle mispeling"); shapes->editText(original);
+        QVERIFY(shapes->formatText({{QStringLiteral("italic"), true}}, 10, 16).isEmpty());
+        const auto originalHtml = shapes->editorHtml(); const int depth = shapes->textUndoDepth();
+        scene.host.spelling()->beginDraft(original, 0, 0, QStringLiteral("shape"));
+        QCOMPARE(word(scene), QStringLiteral("mispeling"));
+        QVERIFY(run(scene, ActionId::kCalcSpellChangeAll, QStringLiteral("misspelling")).isEmpty());
+        QCOMPARE(shapes->textUndoDepth(), depth + 1);
+        QCOMPARE(shapes->textStyle().value(QStringLiteral("text")).toString(), QStringLiteral("misspelling middle misspelling"));
+        shapes->textSelection(12, 18); QVERIFY(shapes->textStyle().value(QStringLiteral("italic")).toBool());
+        QVERIFY(run(scene, ActionId::kCalcSpellUndo).isEmpty()); QCOMPARE(shapes->textUndoDepth(), depth); QCOMPARE(shapes->editorHtml(), originalHtml);
+        QVERIFY(run(scene, ActionId::kCalcSpellChangeAll, QStringLiteral("misspelling")).isEmpty()); QCOMPARE(shapes->textUndoDepth(), depth + 1);
+        auto *dialog = popup(scene, "spellingDialog"); QVERIFY(dialog); QVERIFY(QMetaObject::invokeMethod(dialog, "close"));
+        QTRY_VERIFY(!dialog->property("opened").toBool());
+        auto *editor = scene.item(QStringLiteral("calcShapeTextEditor")); QVERIFY(editor); editor->forceActiveFocus(); QTRY_VERIFY(editor->hasActiveFocus());
+        QTest::keyClick(scene.window, Qt::Key_Z, Qt::ControlModifier);
+        QCOMPARE(shapes->textUndoDepth(), depth); QCOMPARE(shapes->editorHtml(), originalHtml);
+        QVERIFY(!shapes->replaceTextRanges(QStringLiteral("stale"), {}).isEmpty()); QCOMPARE(shapes->textUndoDepth(), depth);
+        QVERIFY(!shapes->replaceTextRanges(original, {QVariantMap{{QStringLiteral("start"), 0}, {QStringLiteral("length"), 9}, {QStringLiteral("text"), QStringLiteral("first")}},
+            QVariantMap{{QStringLiteral("start"), 3}, {QStringLiteral("length"), 2}, {QStringLiteral("text"), QStringLiteral("overlap")}}}).isEmpty());
+        QCOMPARE(shapes->editorHtml(), originalHtml); QCOMPARE(shapes->textUndoDepth(), depth);
+    }
+    void repeatedWordsDictionaryAndAutoCorrectAreShared()
+    {
+        const auto originalOptions = App::CalcOptions::instance().snapshot();
+        const auto restore = qScopeGuard([&] { static_cast<void>(App::CalcOptions::instance().apply(originalOptions)); });
+        Scene first, second; QVERIFY2(first.ready(), qPrintable(first.error)); QVERIFY2(second.ready(), qPrintable(second.error));
+        if (!english(first)) QSKIP("The English dictionary is not installed.");
+        first.doc->applyInput({0, 0}, QStringLiteral("word word word")); first.host.spelling()->begin(QStringLiteral("sheet"));
+        QCOMPARE(word(first), QStringLiteral("word")); QVERIFY(first.host.spelling()->state().value(QStringLiteral("repeated")).toBool());
+        QVERIFY(run(first, ActionId::kCalcSpellChangeAll).isEmpty()); QCOMPARE(first.doc->inputTextAt({0, 0}), QStringLiteral("word"));
+        QVERIFY(run(first, ActionId::kCalcSpellUndo).isEmpty()); QCOMPARE(first.doc->inputTextAt({0, 0}), QStringLiteral("word word word"));
+        QVERIFY(App::CalcOptions::instance().apply({{QStringLiteral("proofRepeated"), false}}).isEmpty()); QVERIFY(word(first).isEmpty());
+        first.doc->applyInput({0, 0}, QStringLiteral("zqndaax")); second.doc->applyInput({0, 0}, QStringLiteral("zqndaax"));
+        first.host.spelling()->begin(QStringLiteral("sheet")); second.host.spelling()->begin(QStringLiteral("sheet"));
+        QCOMPARE(word(first), QStringLiteral("zqndaax")); QCOMPARE(word(second), QStringLiteral("zqndaax"));
+        QVERIFY(run(first, ActionId::kCalcSpellAddWord).isEmpty()); QVERIFY(word(first).isEmpty()); QVERIFY(word(second).isEmpty());
+        auto dictionaries = App::CalcOptions::instance().snapshot().value(QStringLiteral("personalWords")).toMap();
+        auto words = dictionaries.value(QStringLiteral("en_US")).toStringList(); words.removeAll(QStringLiteral("zqndaax")); dictionaries[QStringLiteral("en_US")] = words;
+        QVERIFY(App::CalcOptions::instance().apply({{QStringLiteral("personalWords"), dictionaries}}).isEmpty());
+        QCOMPARE(word(first), QStringLiteral("zqndaax")); QCOMPARE(word(second), QStringLiteral("zqndaax"));
+        QVERIFY(run(first, ActionId::kCalcSpellAutoCorrect, QStringLiteral("office")).isEmpty());
+        QCOMPARE(first.doc->inputTextAt({0, 0}), QStringLiteral("office"));
+        QCOMPARE(App::CalcOptions::instance().correctedInput(QStringLiteral("zqndaax")), QStringLiteral("office"));
+    }
     void unicodeWordsExcludeHeaderFieldsAndInternetAddresses()
     {
         const QString text = QStringLiteral("&L&\"Mispeling Font,Bold\"&KFF0000Teh &P+2 &Rfootr && café https://mispeling.example/a me@mispeling.example");
@@ -144,6 +227,11 @@ private slots:
         QCOMPARE(scene.doc->workbook()->sheetAt(0).threadedComments().comments.first().text, QStringLiteral("misspelling"));
         QCOMPARE(scene.doc->workbook()->sheetAt(0).pageSetup().oddFooter, QStringLiteral("&Cmisspelling&P"));
         QCOMPARE(cell(scene, 1, 0, 0), Calc::Value(QStringLiteral("misspelling")));
+        // Correcting the spelling reveals the legitimate duplicate-word
+        // finding; ignoring it does not add a document Undo step.
+        QVERIFY(scene.host.spelling()->state().value(QStringLiteral("repeated")).toBool());
+        QCOMPARE(word(scene), QStringLiteral("misspelling"));
+        QVERIFY(run(scene, ActionId::kCalcSpellIgnoreAll).isEmpty());
         QVERIFY(scene.host.spelling()->state().value(QStringLiteral("finished")).toBool());
         QCOMPARE(run(scene, ActionId::kCalcSpellUndo), QString());
         QCOMPARE(scene.doc->undoStack()->index(), before);

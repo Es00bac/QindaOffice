@@ -231,13 +231,16 @@ OfficeWindow {
                             completion = ({ from: -1, to: -1, entries: [] })
                             closeSuggestions()
                         }
-                        onAccepted: { window.calc.commitFormulaBar(text); gridHost.grid.forceActiveFocus() }
+                        onAccepted: { if (window.calc.viewTools.applyFormulaEntry(text)) { text = window.calc.formulaText; gridHost.grid.forceActiveFocus() } }
                         // Ctrl+Shift+Enter: an array formula (M69, D-078).
                         Keys.onPressed: function(event) {
                             if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter)
                                     && (event.modifiers & Qt.ControlModifier) && (event.modifiers & Qt.ShiftModifier)) {
                                 window.calc.commitFormulaBar(gridHost.asArrayFormula(text))
                                 gridHost.grid.forceActiveFocus()
+                                event.accepted = true
+                            } else if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && (event.modifiers & Qt.ShiftModifier)) {
+                                if (window.calc.viewTools.applyFormulaEntry(text, true)) { text = window.calc.formulaText; gridHost.grid.forceActiveFocus() }
                                 event.accepted = true
                             }
                         }
@@ -469,6 +472,16 @@ OfficeWindow {
         function onPivotOptionsRequested() { pivotOptions.load(); pivotOptions.open() }
     }
 
+    property Connections formulaEntryRequests: Connections {
+        target: gridHost.grid
+        function onFormulaEditRequested(text, selectAll) {
+            window.calc.viewTools.showFormulaBar()
+            formulaField.text = text
+            formulaField.forceActiveFocus()
+            if (selectAll) formulaField.selectAll(); else formulaField.cursorPosition = text.length
+        }
+    }
+    property CalcOptionsDialog calcOptionsDialog: CalcOptionsDialog { host: window.calc; hostItem: window.contentItem }
     CalcWorkbookDialogs { host: window.calc; hostItem: window.contentItem }
     CalcTemplateDialogs { host: window.calc; hostItem: window.contentItem }
     SizeDialog { id: sizeDialog; onValueApplied: function(v) { if (forRows) window.calc.applyRowHeight(v); else window.calc.applyColumnWidth(v) } }

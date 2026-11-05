@@ -124,7 +124,7 @@ class CalcHost : public Quick::DocumentHost {
     Q_PROPERTY(QindaOffice::Apps::QindaCalc::CalcWorkbookTools *workbookTools READ workbookTools CONSTANT)
     Q_PROPERTY(QindaOffice::Apps::QindaCalc::CalcTemplates *templates READ templates CONSTANT)
     Q_PROPERTY(QindaOffice::Apps::QindaCalc::CalcQuickAnalysis *quickAnalysis READ quickAnalysis CONSTANT)
-    Q_PROPERTY(QStringList templateActionIds READ templateActionIds CONSTANT)
+    Q_PROPERTY(QStringList templateActionIds READ templateActionIds NOTIFY templatesChanged)
 public:
     CalcHost();
     ~CalcHost() override;
@@ -440,6 +440,7 @@ signals:
     void contextMenuRequested(qreal x, qreal y);
     void chartDialogRequested(const QString &initialRange);
     void flushEditorsRequested();
+    void templatesChanged();
     void imageDialogRequested();
     void findRequested(bool replace);
     // M66: the Link dialog, and the protection dialogs (`needsPassword`
@@ -546,6 +547,7 @@ private:
     void applyPatch(const StylePatch &patch, const QString &undoText);
     // calc_host_text.cpp
     void createTextActions();
+    void refreshTemplateActions();
     void loadTemplate(const QString &path);
     // calc_host_ai.cpp
     void createAssistant();
@@ -619,6 +621,7 @@ private:
     friend class CalcQueries;
     friend class CalcReview;
     friend class CalcViewTools;
+    friend class CalcTemplates;
     void createM90Actions();
     void insertM90Menus();
     void syncM90FromCursor();
@@ -665,6 +668,7 @@ private:
     CalcQuickAnalysis *m_quickAnalysis = nullptr;
     CalcTemplates *m_templates = nullptr;
     QStringList m_templateActionIds;
+    QHash<QString, QString> m_templateActionPaths;
     CalcSpelling *m_spelling = nullptr;
     CalcMacros *m_macros = nullptr;         // M114: macros and the Developer tab
     CalcPictures *m_pictures = nullptr;

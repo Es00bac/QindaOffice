@@ -253,7 +253,7 @@ void paintPage(const Canvas &canvas, const PrintContext &ctx, const PrintLayout 
 } // namespace
 
 void paintViewHeaderFooter(QPainter &p, const SpreadsheetDocument *document, qint32 sheet,
-    const PrintLayout &layout, int number, int pages, bool first, const QPointF &origin, qreal zoom, const QFont &font)
+    const PrintLayout &layout, int number, int pages, bool first, const QPointF &origin, qreal zoom, const QFont &font, const IO::LegacyPrintAssets &assets)
 {
     const auto &book = *document->workbook();
     const auto &setup = book.sheetAt(sheet).pageSetup();
@@ -266,7 +266,6 @@ void paintViewHeaderFooter(QPainter &p, const SpreadsheetDocument *document, qin
     const auto [header, footer] = headerFooterFor(setup, first ? 0 : 1, number);
     const QString variant = setup.differentFirst && first ? QStringLiteral("F")
         : setup.differentOddEven && number % 2 == 0 ? QStringLiteral("E") : QString();
-    const auto assets = IO::legacyPrintAssets(book, sheet);
     p.save(); p.translate(origin); p.scale(zoom, zoom);
     const Canvas canvas{&p, 96.0 / 72.0, {}};
     paintHeaderFooter(canvas, header, true, setup, layout, fields, font, assets, variant);

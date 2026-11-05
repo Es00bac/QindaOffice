@@ -8,6 +8,7 @@
 #include <QQuickTextDocument>
 #include <QTextBlock>
 #include <QTextDocument>
+#include <algorithm>
 namespace QindaOffice::Apps::QindaCalc {
 bool CalcShapes::currentTextSource() const
 {
@@ -105,6 +106,45 @@ void CalcShapes::editText(const QString &text)
     rememberText(); m_textDraft = draft; m_typingPosition = int(text.size()) - suffix;
     m_textStart = m_textEnd = m_typingPosition; m_problem.clear(); sync();
 }
+QString CalcShapes::replaceTextRanges(const QString &expectedText, const QVariantList &edits)
+{
+    if (!textEditing() || !currentTextSource() || m_textDraft.plainText() != expectedText)
+        return tr("The shape draft changed. Restart spelling before correcting it.");
+    struct Change { int start, length; QString text; };
+    QList<Change> sorted;
+    for (const auto &entry : edits) {
+        const auto values = entry.toMap(); bool validStart = false, validLength = false;
+        const int start = values.value(QStringLiteral("start")).toInt(&validStart);
+        const int length = values.value(QStringLiteral("length")).toInt(&validLength);
+        if (!validStart || !validLength || start < 0 || length <= 0 || qint64(start) + length > expectedText.size())
+            return tr("The spelling correction has invalid text positions.");
+        sorted.append({start, length, values.value(QStringLiteral("text")).toString()});
+    }
+    std::sort(sorted.begin(), sorted.end(), [](const Change &a, const Change &b) { return a.start < b.start; });
+    int end = 0;
+    for (const auto &change : sorted) {
+        if (change.start < end) return tr("The spelling corrections overlap.");
+        end = change.start + change.length;
+    }
+    auto draft = m_textDraft; QString text = expectedText, error;
+    int startPosition = m_textStart, endPosition = m_textEnd;
+    const auto &theme = m_theme.get(m_host->m_document->workbook()->source);
+    for (auto it = sorted.crbegin(); it != sorted.crend(); ++it) {
+        text.replace(it->start, it->length, it->text);
+        if (!draft.apply({{QStringLiteral("text"), text}}, &theme, &error)) return error;
+        const auto move = [&](int value) {
+            return value >= it->start + it->length ? value + int(it->text.size()) - it->length
+                : value > it->start ? it->start + int(it->text.size()) : value;
+        };
+        startPosition = move(startPosition); endPosition = move(endPosition);
+    }
+    if (text == expectedText) return {};
+    rememberText(); m_textDraft = std::move(draft); m_typingFormat.clear();
+    m_textStart = qBound(0, startPosition, int(text.size())); m_textEnd = qBound(0, endPosition, int(text.size()));
+    m_typingPosition = m_textEnd; m_problem.clear();
+    emit textReloadRequested(m_textStart, m_textEnd); sync(); return {};
+}
+
 void CalcShapes::textSelection(int start, int end)
 {
     if (!textEditing()) return;

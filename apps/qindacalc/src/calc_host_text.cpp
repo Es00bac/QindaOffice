@@ -42,6 +42,41 @@ QString sanitizedId(const QString &name)
 }
 } // namespace
 
+void CalcHost::refreshTemplateActions()
+{
+    const auto templates = CalcTemplates::catalogue();
+    const auto previous = m_templateActionIds;
+    for (const auto &id : previous) actions()->setEnabled(id, false);
+    m_templateActionIds.clear();
+    MenuNode submenu = MenuNode::submenu(QStringLiteral("fileTemplateMenu"), tr("New from &Template"));
+    QSet<QString> ids;
+    for (const auto &entry : templates) {
+        QString id;
+        for (auto it = m_templateActionPaths.cbegin(); it != m_templateActionPaths.cend(); ++it)
+            if (it.value() == entry.path) { id = it.key(); break; }
+        if (id.isEmpty()) {
+            id = QStringLiteral("calcTemplate_%1").arg(sanitizedId(entry.name));
+            if (ids.contains(id) || m_templateActionPaths.contains(id)) id += QLatin1Char('_') + QString::fromLatin1(
+                QCryptographicHash::hash(entry.path.toUtf8(), QCryptographicHash::Sha256).toHex().left(16));
+        }
+        if (ids.contains(id)) continue;
+        ids.insert(id); m_templateActionIds.append(id);
+        if (!actions()->entry(id)) {
+            connect(actions()->add(id, entry.name), &ActionEntry::triggered, this, [this, path = entry.path] { loadTemplate(path); });
+            m_templateActionPaths.insert(id, entry.path);
+        }
+        actions()->setEnabled(id, true); submenu.children.append(MenuNode::action(id));
+    }
+    if (!submenu.children.isEmpty()) {
+        if (!menuTree()->replaceSubmenu(submenu.id, submenu))
+            menuTree()->insertInto(QStringLiteral("fileMenu"), QString::fromLatin1(ActionId::kFileCloseWindow), submenu);
+    } else if (menuTree()->find(submenu.id) && actions()->entry(QString::fromLatin1(ActionId::kCalcNewFromTemplate))) {
+        submenu.children = {MenuNode::action(QString::fromLatin1(ActionId::kCalcNewFromTemplate)), MenuNode::action(QString::fromLatin1(ActionId::kCalcBrowseTemplate))};
+        menuTree()->replaceSubmenu(submenu.id, submenu);
+    }
+    if (previous != m_templateActionIds) emit templatesChanged();
+}
+
 void CalcHost::createTextActions()
 {
     for (const char *id : {ActionId::kEditFind, ActionId::kEditFindNext, ActionId::kEditFindPrevious,
@@ -55,30 +90,7 @@ void CalcHost::createTextActions()
     // Find Next/Previous re-open the bar; the bar itself answers them once
     // it is up (CalcWindow.qml wires the entries to its find bar).
 
-    // New from Template: one entry per local or shipped template, generated ids
-    // (calcTemplate_<name>) that stay stable (plan rule 4).
-    const QList<Quick::TemplateEntry> templates = Quick::templatesFor(QStringLiteral("QindaCalc"));
-    if (!templates.isEmpty()) {
-        MenuNode submenu = MenuNode::submenu(QStringLiteral("fileTemplateMenu"), tr("New from &Template"));
-        QSet<QString> ids, paths;
-        for (const Quick::TemplateEntry &entry : templates) {
-            const auto suffix = QFileInfo(entry.path).suffix().toLower();
-            if (suffix != u"xlsx" && suffix != u"xlsm" && suffix != u"xltx" && suffix != u"xltm" && suffix != u"csv" && suffix != u"tsv") continue;
-            if (paths.contains(entry.path)) continue;
-            paths.insert(entry.path);
-            QString id = QStringLiteral("calcTemplate_%1").arg(sanitizedId(entry.name));
-            if (ids.contains(id)) id += QLatin1Char('_') + QString::fromLatin1(
-                QCryptographicHash::hash(entry.path.toUtf8(), QCryptographicHash::Sha256).toHex().left(16));
-            if (ids.contains(id)) continue;
-            ids.insert(id);
-            m_templateActionIds.append(id);
-            connect(actions()->add(id, entry.name), &ActionEntry::triggered, this,
-                    [this, path = entry.path] { loadTemplate(path); });
-            submenu.children.append(MenuNode::action(id));
-        }
-        if (!submenu.children.isEmpty())
-            menuTree()->insertInto(QStringLiteral("fileMenu"), QString::fromLatin1(ActionId::kFileCloseWindow), submenu);
-    }
+    refreshTemplateActions();
     // Pictures. Unlike charts this needs no optional dependency — Qt's own
     // image plugins decode, and the engine only ever holds the bytes.
     connect(actions()->add(QString::fromLatin1(ActionId::kInsertImage), tr("&Image…"), {},

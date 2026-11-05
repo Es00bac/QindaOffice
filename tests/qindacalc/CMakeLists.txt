@@ -16,7 +16,7 @@
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(POPPLER_QT6 REQUIRED poppler-qt6)
 
-foreach(name IN ITEMS tst_calc_window tst_calc_sample tst_calc_ui tst_calc_rules_ui
+foreach(name IN ITEMS tst_calc_autocorrect tst_calc_options_ui tst_calc_window tst_calc_sample tst_calc_ui tst_calc_rules_ui
                       tst_calc_menu_export tst_calc_tools tst_calc_agent tst_calc_features_ui
                       tst_calc_tables_ui tst_calc_pivot_ui tst_calc_pivot_m112_ui tst_calc_pivot_protection tst_calc_pivot_items_ui
                       tst_calc_whatif_ui tst_calc_print_ui tst_calc_datatools_ui tst_calc_condformat_ui

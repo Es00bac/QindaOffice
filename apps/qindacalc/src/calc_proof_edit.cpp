@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "calc_proof_text.h"
+#include "drawing_doc.h"
+#include "drawing_text_edit.h"
 #include "chart_read.h"
 #include "ooxml_namespaces.h"
 #include "sheet_rules.h"
@@ -57,6 +59,13 @@ QString currentText(const Workbook &book, const ProofText &source)
         for (const auto *leaf : leaves) text += leaf->text();
         return text;
     }
+    case ProofKind::Shape: {
+        for (const auto &shape : book.shapes) if (shape.id == QUuid(source.id) && shape.sheet == source.sheet && shape.isValid()) {
+            const auto *body = shape.part->tree->child(shape.part->tree->ns, u"txBody");
+            return body ? Drawing::Edit::plainText(*body) : QString();
+        }
+        return {};
+    }
     case ProofKind::Draft: return {};
     }
     return {};
@@ -79,6 +88,11 @@ QString refusal(const Workbook &book, const ProofText &source, const QString &af
         if (const auto *rule = sheet.validationAt(source.cell); rule && rule->showError
             && !validationAcceptsValue(*rule, source.cell, Value(after), book, source.sheet))
             return tr("This correction does not meet the cell's data validation: %1.").arg(validationDescription(*rule));
+    } else if (source.kind == ProofKind::Shape) {
+        const auto found = std::find_if(book.shapes.cbegin(), book.shapes.cend(), [&](const auto &shape) { return shape.id == QUuid(source.id); });
+        if (found == book.shapes.cend() || !found->isValid()) return tr("The shape no longer exists.");
+        if ((found->locked && sheet.protection().isProtected() && sheet.protection().objects)
+            || Drawing::Doc(found->part).hasLock(u"noTextEdit")) return tr("Unlock the shape's text before correcting it.");
     } else if (source.kind != ProofKind::HeaderFooter && sheet.protection().isProtected() && sheet.protection().objects)
         return tr("Unprotect the sheet before correcting comments or chart text.");
     if (source.kind == ProofKind::Thread || source.kind == ProofKind::Note) {
@@ -201,6 +215,21 @@ QString applyProofChanges(Workbook &book, const QList<ProofChange> &changes, con
             chart.title = QindaOffice::Chart::readModel(*part->tree).title.text;
             chart.part = std::move(part);
             break;
+        }
+        case ProofKind::Shape: {
+            auto found = std::find_if(book.shapes.begin(), book.shapes.end(), [&](const auto &shape) { return shape.id == QUuid(source.id); });
+            auto part = std::make_shared<Drawing::Part>(*found->part); part->tree = part->tree->clone();
+            auto *body = part->tree->child(part->tree->ns, u"txBody");
+            auto replacements = change.replacements;
+            std::sort(replacements.begin(), replacements.end(), [](const auto &a, const auto &b) { return a.start > b.start; });
+            // Each native edit preserves its untouched prefix/suffix. Applying
+            // disjoint corrections separately retains the formatting between
+            // them, instead of treating their entire span as replacement text.
+            for (const auto &replacement : replacements) {
+                auto text = Drawing::Edit::plainText(*body); text.replace(replacement.start, replacement.length, replacement.text);
+                Drawing::Edit::replaceText(*body, text);
+            }
+            found->part = std::move(part); break;
         }
         case ProofKind::Draft: return tr("An editor draft is not workbook content.");
         }

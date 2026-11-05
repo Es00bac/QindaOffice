@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "spreadsheet_item.h"
 #include "calc_document_style.h"
+#include "calc_options.h"
 
 #include "spreadsheet_document.h"
 #include "calc_clipboard.h"
@@ -449,6 +450,7 @@ void SpreadsheetItem::startEditor()
     if (m_editing || m_document == nullptr || m_readOnly) {
         return;
     }
+    if (!CalcOptions::instance().inCellEditing()) { emit formulaEditRequested(inputTextAt(m_cursor), true); return; }
     m_editing = true;
     m_editorText = inputTextAt(m_cursor);
     m_editorSelectAll = true;
@@ -460,6 +462,7 @@ void SpreadsheetItem::startEditorWith(const QString &text)
     if (m_document == nullptr || m_readOnly) {
         return;
     }
+    if (!CalcOptions::instance().inCellEditing()) { emit formulaEditRequested(text, false); return; }
     m_editing = true;
     m_editorText = text;
     m_editorSelectAll = false;
@@ -483,7 +486,7 @@ void SpreadsheetItem::commitEditor(const QString &text, bool moveDown)
     if (!accepted) { m_editing = true; m_editorText = text; emit editorGeometryChanged(); return; }
     emit editingChanged();
     if (moveDown) {
-        setCursorCell(CellAddr{m_cursor.row + 1, m_cursor.col});
+        enterStep();
     } else {
         update();
         emit cursorChanged();
@@ -498,6 +501,20 @@ void SpreadsheetItem::cancelEditor()
     m_editing = false;
     emit editingChanged();
     update();
+}
+
+void SpreadsheetItem::enterStep(bool reverse)
+{
+    const auto &options = CalcOptions::instance(); if (!options.enterMoves()) return;
+    const auto direction = options.enterDirection();
+    const bool rows = direction == u"down" || direction == u"up";
+    int step = direction == u"up" || direction == u"left" ? -1 : 1; if (reverse) step = -step;
+    auto next = m_cursor; auto &line = rows ? next.row : next.col;
+    const int limit = rows ? CalcEng::Sheet::kMaxRows : CalcEng::Sheet::kMaxCols;
+    const auto *sheet = activeSheet();
+    do { if (line + step < 0 || line + step >= limit) return; line += step; }
+    while (sheet && (rows ? sheet->isRowHidden(line) || sheet->filteredOutRows().contains(line) : sheet->isColumnHidden(line)));
+    setCursorCell(next);
 }
 
 void SpreadsheetItem::stepCursor(int rowDelta, int colDelta)

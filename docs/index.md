@@ -56,7 +56,7 @@ lists what exists today.
   vCard/CSV, recipient autocomplete, safe HTML reading with blocked remote
   pictures, printing, and .eml / .mbox / Outlook .msg files; M76/D-085:
   Outlook data files (.pst, .ost), contact groups and CardDAV address books.
-- [Calc views and status statistics](qindacalc.md#worksheet-views-and-status-statistics-m113-d-130) — M113/D-130: saved display flags, formula bar, Zoom to Selection, configurable selection statistics, document themes/resources, sheet backgrounds, workbook properties, native workbook templates, Quick Analysis and editable Page Layout with native view settings.
+- [Calc views and status statistics](qindacalc.md#worksheet-views-and-status-statistics-m113-d-130) — M113/D-130: saved display flags, formula bar, Zoom to Selection, configurable selection statistics, document themes/resources, sheet backgrounds, workbook properties, native workbook templates, Quick Analysis, editable Page Layout with native view settings, and Calc Options/AutoCorrect/proofing/personal templates.
 - [Google accounts](google.md) — D-114: one Google sign-in for Gmail,
   Calendar, Contacts, Tasks and Drive; registering your own Google client in
   about ten minutes, importing its file, and troubleshooting.

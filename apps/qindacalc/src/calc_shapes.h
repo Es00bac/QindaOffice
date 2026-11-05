@@ -41,6 +41,10 @@ public:
     Q_INVOKABLE QString editorHtml() const;
     Q_INVOKABLE QVariantMap textStyle() const;
     Q_INVOKABLE void editText(const QString &text);
+    // GUI-thread atomic native draft edit. Original UTF-16 ranges are
+    // disjoint; one successful batch is one native-text Undo step.
+    Q_INVOKABLE QString replaceTextRanges(const QString &expectedText, const QVariantList &edits);
+    int textUndoDepth() const { return int(m_textUndo.size()); }
     Q_INVOKABLE void updateEditor(QObject *editor);
     QString pasteText(const QString &text);
     Q_INVOKABLE QString formatText(const QVariantMap &changes, int start = -1, int end = -1);

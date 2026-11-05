@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "calc_host.h"
+#include "calc_options.h"
 #include "calc_spelling.h"
 #include "calc_macros.h"
 
@@ -292,8 +293,9 @@ void CalcHost::syncFromCursor()
     m_quickAnalysis->sync();
 }
 
-void CalcHost::commitInput(const CellAddr &addr, const QString &input)
+void CalcHost::commitInput(const CellAddr &addr, const QString &typed)
 {
+    const QString input = CalcOptions::instance().correctedInput(typed);
     const qsizetype links = m_document->workbook()->externalLinks.size();
     if (!commitArrayInput(addr, input)) { // "{=…}" (M69, calc_host_tables.cpp)
         m_document->applyInput(addr, input);

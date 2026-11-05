@@ -29,6 +29,7 @@
 // spreadsheet_item_cells.cpp (the cells of a pane), spreadsheet_item_input.cpp.
 
 #include "calc_audit_view.h"
+#include "calc_header_assets.h"
 #include "error_check.h"
 #include "chart_model.h"
 #include "pivot_style.h"
@@ -138,6 +139,7 @@ public:
     [[nodiscard]] QString selectionText() const;
     [[nodiscard]] QString formulaText() const;
     Q_INVOKABLE void setCursorCell(int row, int col, bool extendSelection = false);
+    Q_INVOKABLE void enterStep(bool reverse = false);
     void setCursorCell(const CalcEng::CellAddr &addr, bool extendSelection = false);
     // Active area's rectangle, independent of an imported interior cursor.
     [[nodiscard]] CalcEng::CellRange selectionRange() const;
@@ -427,6 +429,7 @@ signals:
     void zoomChanged();
     void pageViewChanged();
     void pageHeaderFooterRequested();
+    void formulaEditRequested(const QString &text, bool selectAll);
     void scrollChanged();
     void splitChanged();
     void viewSheetChanged();
@@ -484,6 +487,7 @@ private:
     bool m_pageLayout = false;
     qreal m_pageGap = 0; // supplied by Tk.Theme
     CalcEng::PageAxesLayout m_pageAxes;
+    HeaderAssetsCache m_headerAssets;
     [[nodiscard]] QVector<Band> paneBands(const AxisPane &pane, bool rows) const;
     // The pane `line` is measured in: by index under a freeze, the pane
     // being painted (else the active one) under a split.

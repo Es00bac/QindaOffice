@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 #include <QObject>
+#include "template_loader.h"
 #include <QUrl>
 #include <QVariantList>
 #include <QtQml/qqmlregistration.h>
@@ -15,6 +16,7 @@ class CalcTemplates final : public QObject {
     QML_UNCREATABLE("Owned by CalcHost.")
 public:
     explicit CalcTemplates(CalcHost *host);
+    static QList<Quick::TemplateEntry> catalogue();
     void createActions();
     void insertMenus();
     // Preserve native local data sources when a loaded template becomes untitled;

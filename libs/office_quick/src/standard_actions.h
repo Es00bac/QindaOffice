@@ -317,6 +317,8 @@ inline const char kCalcSaveTheme[] = "calcSaveThemeAction";
 inline const char kCalcBackground[] = "calcBackgroundAction";
 inline const char kCalcDeleteBackground[] = "calcDeleteBackgroundAction";
 // M113 (D-130): worksheet display and selection statistics.
+inline const char kCalcOptions[] = "calcOptionsAction";
+inline const char kCalcSpellAutoCorrect[] = "calcSpellAutoCorrectAction";
 inline const char kCalcViewPageLayout[] = "calcViewPageLayoutAction";
 inline const char kCalcViewRuler[] = "calcViewRulerAction";
 inline const char kCalcViewWhiteSpace[] = "calcViewWhiteSpaceAction";

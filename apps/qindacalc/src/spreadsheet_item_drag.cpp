@@ -10,6 +10,7 @@
 
 #include "spreadsheet_item.h"
 #include "calc_clipboard.h"
+#include "calc_options.h"
 
 #include "range_math.h"
 #include "sheet.h"
@@ -41,7 +42,7 @@ bool SpreadsheetItem::editGesturesAllowed() const
 
 bool SpreadsheetItem::overFillHandle(const QPointF &gridPos) const
 {
-    if (!editGesturesAllowed()) {
+    if (!editGesturesAllowed() || !CalcOptions::instance().fillHandle()) {
         return false;
     }
     const QRectF frame = selectionGridRect();
@@ -50,7 +51,7 @@ bool SpreadsheetItem::overFillHandle(const QPointF &gridPos) const
 
 bool SpreadsheetItem::overSelectionBorder(const QPointF &gridPos) const
 {
-    if (!editGesturesAllowed() || overFillHandle(gridPos)) {
+    if (!editGesturesAllowed() || !CalcOptions::instance().cellDragDrop() || overFillHandle(gridPos)) {
         return false;
     }
     const QRectF frame = selectionGridRect();
@@ -174,7 +175,7 @@ void SpreadsheetItem::paintSelectionFrame(QPainter &p)
         p.setBrush(Qt::NoBrush);
         p.drawRect(QRectF(cellRect(area.topLeft).topLeft(), cellRect(area.bottomRight).bottomRight()));
     }
-    if (editGesturesAllowed()) {
+    if (editGesturesAllowed() && CalcOptions::instance().fillHandle()) {
         const QRectF frame = selectionGridRect();
         const QRectF handle(frame.right() - kHandle / 2, frame.bottom() - kHandle / 2, kHandle, kHandle);
         p.setPen(QPen(QColor(Qt::white), 1));

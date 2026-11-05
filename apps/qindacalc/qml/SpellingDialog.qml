@@ -20,7 +20,7 @@ Tk.Dialog {
         const key = (state.location || "") + ":" + state.from + ":" + (state.word || "")
         if (state.hasIssue && key !== issueKey) {
             issueKey = key
-            replacement.text = (state.suggestions || [])[0] || state.word
+            replacement.text = state.repeated ? "" : (state.suggestions || [])[0] || state.word
             Qt.callLater(function() {
                 context.select(state.from, state.to)
                 if (dialog.opened && state.hasIssue) { replacement.forceActiveFocus(Qt.TabFocusReason); replacement.selectAll() }
@@ -81,7 +81,7 @@ Tk.Dialog {
         Tk.Notice { objectName: "spellingComplete"; visible: dialog.state.finished === true; text: qsTr("Spell check complete.") }
         Tk.Label { objectName: "spellingLocation"; text: dialog.state.location || ""; visible: dialog.state.hasIssue; textFormat: Text.PlainText; wrapMode: Text.Wrap }
         Tk.PropertyRow {
-            label: qsTr("Not in dictionary")
+            label: dialog.state.repeated ? qsTr("Repeated word") : qsTr("Not in dictionary")
             visible: dialog.state.hasIssue
             Tk.Label { objectName: "spellingWord"; text: dialog.state.word || ""; textFormat: Text.PlainText; wrapMode: Text.Wrap }
         }
@@ -111,18 +111,19 @@ Tk.Dialog {
             Tk.TextField {
                 id: replacement
                 objectName: "spellingReplacement"
-                onAccepted: if (text.trim().length) dialog.run("calcSpellChangeAction")
+                onAccepted: if (dialog.state.repeated || text.trim().length) dialog.run("calcSpellChangeAction")
             }
         }
         Tk.Flex {
             gap: Tk.Theme.space.sm
             wrap: Tk.Flex.Wrap
             visible: dialog.state.hasIssue
-            Tk.Button { objectName: "spellChange"; text: qsTr("Change"); enabled: replacement.text.trim().length > 0; onClicked: dialog.run("calcSpellChangeAction") }
-            Tk.Button { objectName: "spellChangeAll"; text: qsTr("Change All"); enabled: replacement.text.trim().length > 0; onClicked: dialog.run("calcSpellChangeAllAction") }
+            Tk.Button { objectName: "spellChange"; text: dialog.state.repeated && !replacement.text.length ? qsTr("Delete") : qsTr("Change"); enabled: dialog.state.repeated || replacement.text.trim().length > 0; onClicked: dialog.run("calcSpellChangeAction") }
+            Tk.Button { objectName: "spellChangeAll"; text: dialog.state.repeated && !replacement.text.length ? qsTr("Delete All Repeats") : qsTr("Change All"); enabled: dialog.state.repeated || replacement.text.trim().length > 0; onClicked: dialog.run("calcSpellChangeAllAction") }
             Tk.Button { objectName: "spellIgnoreOnce"; text: qsTr("Ignore Once"); onClicked: dialog.run("calcSpellIgnoreOnceAction") }
             Tk.Button { objectName: "spellIgnoreAll"; text: qsTr("Ignore All"); onClicked: dialog.run("calcSpellIgnoreAllAction") }
-            Tk.Button { objectName: "spellAddWord"; text: qsTr("Add to Dictionary"); onClicked: dialog.run("calcSpellAddWordAction") }
+            Tk.Button { objectName: "spellAutoCorrect"; text: qsTr("AutoCorrect"); enabled: !dialog.state.repeated && replacement.text.trim().length > 0; onClicked: dialog.run("calcSpellAutoCorrectAction") }
+            Tk.Button { objectName: "spellAddWord"; text: qsTr("Add to Dictionary"); enabled: !dialog.state.repeated; onClicked: dialog.run("calcSpellAddWordAction") }
         }
         Tk.Flex {
             gap: Tk.Theme.space.sm

@@ -5,8 +5,8 @@
 // Corrections preflight the entire batch, preserve formatting and stay text.
 #include "workbook.h"
 namespace QindaOffice::Apps::QindaCalc {
-enum class ProofKind { Cell, Note, Thread, HeaderFooter, ChartParagraph, ChartLiteral, Draft };
-struct ProofSpan { int start = 0; int length = 0; };
+enum class ProofKind { Cell, Note, Thread, HeaderFooter, ChartParagraph, ChartLiteral, Shape, Draft };
+struct ProofSpan { int start = 0; int length = 0; int removalStart = -1; };
 struct ProofText {
     ProofKind kind = ProofKind::Cell;
     qint32 sheet = 0;
@@ -23,7 +23,8 @@ struct ProofChange { ProofText source; QList<ProofReplacement> replacements; };
     const QList<qint32> &sheets, const QList<QindaOffice::Calc::CellRange> &areas, bool cellsOnly);
 [[nodiscard]] QString proofVisibleText(const ProofText &text);
 // Unicode words; fields/font/colour codes, URLs and email addresses are skipped.
-[[nodiscard]] QList<ProofSpan> proofWords(const QString &text, bool headerFooter = false);
+[[nodiscard]] QList<ProofSpan> proofWords(const QString &text, bool headerFooter = false, bool ignoreAddresses = true);
+[[nodiscard]] QList<ProofSpan> proofRepeatedWords(const QString &text, bool headerFooter = false, bool ignoreAddresses = true);
 // Replacements use original UTF-16 positions and must be disjoint.
 [[nodiscard]] QString replacedProofText(QString text, QList<ProofReplacement> replacements);
 // Empty error on success. Caller owns rollback, undo and document notification.

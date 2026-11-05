@@ -195,7 +195,8 @@ QtObject {
             { id: "workbookProperties", label: qsTr("Workbook"), items: [
                 { action: "calcPropertiesAction", size: "large", label: qsTr("Properties") },
                 { action: "calcNewFromTemplateAction", label: qsTr("Templates") },
-                { action: "calcSaveTemplateAction", label: qsTr("Save Template") }] }
+                { action: "calcSaveTemplateAction", label: qsTr("Save Template") },
+                { action: "calcOptionsAction", label: qsTr("Options"), iconName: "settings" }] }
         ], layout.host && layout.host.templateActionIds.length
             ? layout.host.templateActionIds.concat(["|", "calcNewFromTemplateAction", "calcBrowseTemplateAction"])
             : ["calcNewFromTemplateAction", "calcBrowseTemplateAction"], []),

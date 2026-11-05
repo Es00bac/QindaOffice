@@ -32,6 +32,8 @@ bool CalcViewTools::formulaBar() const { return CalcOptions::instance().formulaB
 void CalcViewTools::createActions()
 {
     auto *model = m_host->actions();
+    auto *options = model->add(QString::fromLatin1(ActionId::kCalcOptions), tr("Calc Options…"), {}, QStringLiteral("settings"));
+    connect(options, &Quick::ActionEntry::triggered, this, &CalcViewTools::optionsRequested);
     const auto display = [this, model](const char *id, const QString &label, const QString &icon,
                                       bool Sheet::Display::*member) {
         auto *action = model->add(QString::fromLatin1(id), label, {}, icon);
@@ -85,6 +87,7 @@ void CalcViewTools::createActions()
 void CalcViewTools::insertMenus()
 {
     using Quick::MenuNode;
+    m_host->menuTree()->insertInto(QStringLiteral("fileMenu"), QString::fromLatin1(ActionId::kFileCloseWindow), MenuNode::action(QString::fromLatin1(ActionId::kCalcOptions)));
     QList<MenuNode> status;
     for (const auto &stat : statistics) status.append(MenuNode::action(QString::fromLatin1(stat.id)));
     auto *tree = m_host->menuTree();

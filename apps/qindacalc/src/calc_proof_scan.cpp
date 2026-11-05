@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "calc_proof_text.h"
+#include "calc_proof_addresses.h"
+#include "drawing_doc.h"
+#include "drawing_text_edit.h"
 #include "ooxml_namespaces.h"
 #include <QCoreApplication>
 #include <QRegularExpression>
@@ -74,15 +77,11 @@ void chartTexts(const QindaOffice::Ooxml::XmlElement &node, const ProofText &bas
 }
 }
 QString proofVisibleText(const ProofText &text) { return text.kind == ProofKind::HeaderFooter ? maskedHeader(text.text) : text.text; }
-QList<ProofSpan> proofWords(const QString &text, bool headerFooter)
+QList<ProofSpan> proofWords(const QString &text, bool headerFooter, bool ignoreAddresses)
 {
     QString visible = headerFooter ? maskedHeader(text) : text;
-    static const QRegularExpression addresses(QStringLiteral(R"((?:https?://|www\.)\S+|[\p{L}\p{N}._%+\-]+@[\p{L}\p{N}.\-]+\.[\p{L}]{2,})"), QRegularExpression::CaseInsensitiveOption);
-    auto urls = addresses.globalMatch(visible);
-    while (urls.hasNext()) {
-        const auto url = urls.next();
-        for (auto at = url.capturedStart(); at < url.capturedEnd(); ++at) visible[at] = QLatin1Char(' ');
-    }
+    if (ignoreAddresses) for (const auto &address : proofAddressSpans(visible))
+        for (qsizetype at = address.start; at < address.start + address.length; ++at) visible[at] = QLatin1Char(' ');
     static const QRegularExpression words(QStringLiteral(R"([\p{L}\p{M}\p{N}]+(?:['’][\p{L}\p{M}\p{N}]+)*)"), QRegularExpression::UseUnicodePropertiesOption);
     QList<ProofSpan> out;
     auto matches = words.globalMatch(visible);
@@ -93,6 +92,21 @@ QList<ProofSpan> proofWords(const QString &text, bool headerFooter)
         out.append({int(match.capturedStart()), int(match.capturedLength())});
     }
     return out;
+}
+QList<ProofSpan> proofRepeatedWords(const QString &text, bool headerFooter, bool ignoreAddresses)
+{
+    QList<ProofSpan> result;
+    const auto visible = headerFooter ? maskedHeader(text) : text;
+    const auto words = proofWords(text, headerFooter, ignoreAddresses);
+    for (int i = 1; i < words.size(); ++i) {
+        const auto previous = words.at(i - 1), current = words.at(i);
+        const int end = previous.start + previous.length;
+        const auto gap = text.mid(end, current.start - end);
+        if (gap.isEmpty() || !std::all_of(gap.cbegin(), gap.cend(), [](QChar ch) { return ch.isSpace(); })) continue;
+        if (visible.mid(previous.start, previous.length).compare(visible.mid(current.start, current.length), Qt::CaseInsensitive) == 0)
+            result.append({current.start, current.length, end});
+    }
+    return result;
 }
 QList<ProofText> collectProofTexts(const Workbook &book, const QList<qint32> &sheets, const QList<CellRange> &areas, bool cellsOnly)
 {
@@ -127,6 +141,14 @@ QList<ProofText> collectProofTexts(const Workbook &book, const QList<qint32> &sh
             if (i >= 4 && !sheet.pageSetup().differentFirst) continue;
             if (i >= 2 && i < 4 && !sheet.pageSetup().differentOddEven) continue;
             out.append({ProofKind::HeaderFooter, s, {}, {}, i, {}, sheet.pageSetup().*headers.at(i), sheet.name() + (i % 2 == 0 ? tr(" — header") : tr(" — footer"))});
+        }
+        for (const auto &shape : book.shapes) {
+            if (shape.sheet != s || !shape.isValid()) continue;
+            const auto *body = shape.part->tree->child(shape.part->tree->ns, u"txBody");
+            if (!body) continue;
+            const auto text = Drawing::Edit::plainText(*body);
+            if (!text.isEmpty()) out.append({ProofKind::Shape, s, {shape.anchorRow, shape.anchorCol}, shape.id.toString(), -1, {}, text,
+                sheet.name() + tr(" — %1").arg(shape.info.name.isEmpty() ? tr("shape") : shape.info.name)});
         }
         for (int i = 0; i < book.charts.size(); ++i) {
             const auto &chart = book.charts.at(i);

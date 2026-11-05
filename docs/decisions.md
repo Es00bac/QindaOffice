@@ -157,7 +157,7 @@ chart-sheet picture authoring. Other M109 drawing and ink tools remain open.
 
 ## D-130: Keep worksheet display state separate from application options
 
-**Date:** 2026-11-04 · **Status:** M113 in progress; display/statistics, workbook appearance, native templates, Quick Analysis and editable Page Layout implemented.
+**Date:** 2026-11-04 · **Status:** M113 in progress; display/statistics, workbook appearance, native templates, Quick Analysis, editable Page Layout and the Options/proofing component implemented.
 
 **Decision.** Worksheet gridlines, row/column headings and zero-value visibility
 belong to `Sheet::Display`, independently of print gridlines and print headings.
@@ -263,6 +263,28 @@ side effects in the const renderer capability probe. Reentrant output requests
 and validation/permission refusals fail before writing; refused cell drafts
 remain editable. Accepted pending edits use their ordinary undo transactions.
 
+Calc-specific Options use one validated `CalcOptions::apply` transaction over
+per-app JSON settings. Failed writes restore the previous in-memory options;
+windows update only after success. Spelling reads its previous language/word
+settings compatibly, but all new edits use the shared Calc store. Options have
+real consumers in grid entry/navigation/gestures, fixed-decimal entry, template
+catalogues, Quick Analysis visibility and proofing. Template action identities
+remain bound to their original paths even when the configured folder changes.
+
+AutoCorrect is an entry transformation, before the ordinary cell validation/
+transaction. It does not modify pasted/imported/programmatic values. Formula
+syntax and file addresses stay intact; only formula string literals are text.
+Repeated-word corrections carry original UTF-16 ranges and delete duplicate
+spacing atomically. Native DrawingML proofing addresses immutable shape parts by
+stable identity and applies disjoint replacements separately through the shared
+native text editor, preserving intervening formatting and unknown properties.
+
+Page Layout's header/footer asset cache is owned by each grid and keyed by
+immutable carried-package bytes and worksheet source part. It keeps only header
+pictures; note positions remain per-print-job data because they depend on
+structural edits. Scrolling/zoom/cell edits do not repeatedly unzip the source,
+and source replacement invalidates the cached assets.
+
 **Sources.** Microsoft [SheetView attributes](https://learn.microsoft.com/en-us/dotnet/api/documentformat.openxml.linq.x.sheetview)
 and [Custom Views](https://support.microsoft.com/en-us/excel/create-apply-or-delete-a-custom-view);
 Microsoft's [worksheet backgrounds](https://support.microsoft.com/en-us/excel/add-or-remove-a-sheet-background),
@@ -275,10 +297,15 @@ define the copy workflow and path behavior. Microsoft
 [Quick Analysis](https://support.microsoft.com/en-US/Excel/basic-tasks-in-excel)
 and [conditional-format previews](https://support.microsoft.com/en-us/excel/use-conditional-formatting-to-highlight-information-in-excel)
 define the selection workflow.
+Microsoft [AutoCorrect](https://support.microsoft.com/en-us/excel/autocorrect-features-in-excel),
+[advanced options](https://support.microsoft.com/en-us/excel/advanced-options)
+and [worksheet spelling](https://support.microsoft.com/en-us/excel/check-spelling-in-a-worksheet)
+describe the input and proofing controls.
 
-**Remaining M113 scope.** Advanced/custom document properties; personal
-template-folder options; remaining Options and AutoCorrect/proofing settings;
-ordinary Save As/Undo source-base repair. This
+**Remaining M113 scope.** Advanced/custom document properties; ordinary
+Save As/Undo source-base repair; additional editor-time AutoCorrect feedback/Undo,
+AutoFormat and Math AutoCorrect settings; replacing Page Break Preview's existing
+Cartesian page-list overlay for enormous sparse worksheets. This
 component does not close the whole milestone or establish Excel parity.
 ## D-127: Use native ChartEx data and shared statistical chart layouts (M110, in progress)
 

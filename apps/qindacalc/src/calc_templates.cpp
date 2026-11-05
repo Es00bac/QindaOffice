@@ -3,6 +3,7 @@
 #include "calc_host.h"
 #include "calc_links.h"
 #include "calc_undo.h"
+#include "calc_options.h"
 #include "standard_actions.h"
 #include "template_loader.h"
 #include "xlsx_bridge.h"
@@ -18,7 +19,27 @@ bool supported(const QString &path)
     return suffix == u"xltx" || suffix == u"xltm" || suffix == u"xlsx" || suffix == u"xlsm" || suffix == u"csv" || suffix == u"tsv";
 }
 }
-CalcTemplates::CalcTemplates(CalcHost *host) : QObject(host), m_host(host) {}
+CalcTemplates::CalcTemplates(CalcHost *host) : QObject(host), m_host(host)
+{
+    connect(&CalcOptions::instance(), &CalcOptions::changed, this,
+        [this, folder = CalcOptions::instance().personalTemplateFolder()]() mutable {
+            const auto next = CalcOptions::instance().personalTemplateFolder();
+            if (next != folder) { folder = next; m_host->refreshTemplateActions(); }
+        });
+}
+QList<Quick::TemplateEntry> CalcTemplates::catalogue()
+{
+    auto candidates = Quick::templatesFor(QStringLiteral("QindaCalc"));
+    const auto folder = CalcOptions::instance().personalTemplateFolder();
+    if (!folder.isEmpty()) candidates += Quick::templatesIn(folder);
+    QList<Quick::TemplateEntry> result; QSet<QString> paths;
+    for (const auto &entry : candidates) {
+        const auto canonical = QFileInfo(entry.path).canonicalFilePath();
+        if (canonical.isEmpty() || paths.contains(canonical) || !supported(entry.path)) continue;
+        paths.insert(canonical); result.append({entry.name, canonical});
+    }
+    return result;
+}
 void CalcTemplates::createActions()
 {
     namespace Id = Quick::ActionId;
@@ -61,9 +82,10 @@ void CalcTemplates::anchorSources(Calc::Workbook &book, const QString &sourcePat
 }
 QVariantList CalcTemplates::entries() const
 {
+    m_host->refreshTemplateActions();
     QVariantList result;
     QSet<QString> paths;
-    for (const auto &entry : Quick::templatesFor(QStringLiteral("QindaCalc"))) {
+    for (const auto &entry : catalogue()) {
         if (paths.contains(entry.path) || !supported(entry.path)) continue;
         paths.insert(entry.path);
         result.append(QVariantMap{{QStringLiteral("name"), entry.name},
@@ -101,13 +123,15 @@ QString CalcTemplates::save(const QUrl &file) const
     anchorSources(exported, document->canonicalPath());
     QString error; QStringList warnings;
     if (!Calc::IO::writeXlsxFile(exported, file.toLocalFile(), &error, &warnings)) return error;
+    m_host->refreshTemplateActions();
     m_host->showStatusMessage(warnings.isEmpty() ? tr("Template saved to %1").arg(file.toLocalFile()) : warnings.join(QLatin1Char(' ')), 12000);
     return {};
 }
 QUrl CalcTemplates::directory() const
 {
-    const auto path = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation)
-        + QStringLiteral("/qindaoffice/templates/QindaCalc");
+    const auto configured = CalcOptions::instance().personalTemplateFolder();
+    const auto path = configured.isEmpty() ? QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation)
+        + QStringLiteral("/qindaoffice/templates/QindaCalc") : configured;
     QDir().mkpath(path);
     return QUrl::fromLocalFile(path);
 }

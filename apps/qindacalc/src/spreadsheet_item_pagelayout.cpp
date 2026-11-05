@@ -156,7 +156,7 @@ void SpreadsheetItem::paintPageFurniture(QPainter &p)
         if (whiteSpace && (area.printedArea.isValid() || m_pageAxes.printedPages == 0))
             paintViewHeaderFooter(p, m_document, sheetIndex(), m_pageAxes.geometry,
                 int(area.firstPage + offset), int(qMax<qint64>(1, m_pageAxes.printedPages)), offset == 0 && row.pageArea == 0,
-                paper.topLeft(), m_zoom, cellFont());
+                paper.topLeft(), m_zoom, cellFont(), m_headerAssets.get(*m_document->workbook(), sheetIndex()));
         else if (!area.printedArea.isValid()) {
             p.setPen(m_headerLineColor); p.setFont(scaledFont());
             p.drawText(paper.adjusted(0, 0, 0, -m_pageGap), Qt::AlignBottom | Qt::AlignHCenter, tr("Outside Print Area"));

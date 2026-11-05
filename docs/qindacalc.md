@@ -1502,9 +1502,10 @@ change definitions or unlock ranges.
 M111 remains in progress for advanced Windows rule coverage and mention/cloud
 notification authoring. M114 still requires the remaining multi-area
 copy/paste and structural integration described below.
-Spelling of unmodelled drawing-object text
-follows M109; AutoCorrect and the remaining advanced proofing options belong
-to M113's Options work. See [the parity tracker](plans/excel-parity.md).
+Native DrawingML shape/text-box spelling and the implemented AutoCorrect,
+address-skipping, repeated-word and personal-dictionary options are described
+under Calc Options below. Text in unmodelled drawing objects still follows M109.
+See [the parity tracker](plans/excel-parity.md).
 
 
 ### Worksheet and workbook protection from VBA (D-138)
@@ -2209,3 +2210,58 @@ spills, merges and sparklines are never silently replaced. The formatting choice
 the existing Recommended Charts analysis. The other choices use editable
 conditional rules, charts, tables and sparkline groups; More Charts,
 New Rule and Recommended PivotTables open the corresponding full tools.
+
+## Calc Options, AutoCorrect and proofing (M113, D-130)
+
+File ▸ Calc Options opens the staged dialog; the File ribbon exposes the same command.
+Cancel leaves preferences unchanged. OK validates the complete draft and saves
+one atomic per-app settings file; open Calc windows follow the changes together.
+Window/font/recovery preferences remain available through the existing shared
+Preferences command. Document themes continue to affect document content only.
+
+Editing options control whether Enter moves the selection and its direction,
+editing directly in cells, fill handles, cell drag and drop, mouse-wheel zoom,
+and fixed decimal entry. Shift+Enter reverses the chosen direction and hidden
+lines are skipped. Turning off in-cell editing routes typing/F2 to a visible
+formula bar. Fixed decimal entry affects typed whole numbers only: with two
+places, `123` enters `1.23`; an explicit decimal point or a leading text apostrophe
+keeps the value as typed. Imports, clipboard transfers and VBA assignments are
+not AutoCorrect or fixed-decimal input.
+
+AutoCorrect edits whole tokens when cell/formula-bar entries are committed.
+Its replacement list supports words, phrases and symbols, with capitalization
+controls and separate word/abbreviation exceptions. Formula operators,
+references and single-quoted identifiers stay exact; corrections can affect
+only the formula's double-quoted text literals. File/internet addresses are
+always protected from automatic replacement. Corrections share the normal
+validated cell edit and its Undo step. The Spelling dialog's AutoCorrect command
+remembers a replacement and corrects the current issue.
+
+Proofing options select an installed dictionary, ignore uppercase words, words
+with numbers and file/internet addresses, and flag repeated words. Repeated
+words offer Delete/Delete All Repeats, including their extra whitespace. Each
+language has an editable personal word list; Add to Dictionary and Options use
+the same store, and changes reach other open windows. Previously saved Calc
+spelling preferences are read compatibly. No dictionary is installed implicitly.
+
+Workbook spelling now scans native DrawingML shape/text-box bodies. Corrections
+retain native runs, paragraphs, body properties and assets; multiple corrections
+preserve the formatting between them. Sheet object protection and native text
+locks refuse corrections before any part changes. Native editor-draft Change All is also one rich-text Undo step, including
+Ctrl+Z after closing Spelling. Editor-draft checking remains available, alongside cells, notes/comments, chart literals and headers/footers.
+
+A personal templates folder supplements the shipped/default templates. Changing
+it refreshes the gallery and its commands; a command identity is never reassigned
+to a different file during a window's lifetime. Save as Template starts in that
+folder. The Quick Analysis selection button can be hidden while its menu and
+keyboard command remain available. Formula-bar visibility is also configurable.
+
+Page Layout caches header/footer image assets per grid and source package, so
+scrolling and zooming do not repeatedly parse the retained workbook archive.
+Changing the package or worksheet source invalidates that cache; print jobs
+continue to read their own assets once per job.
+
+Advanced/custom document properties, ordinary Save As source rebasing across
+Undo/Redo, and additional editor-time/AutoFormat/Math AutoCorrect behavior remain
+open in the parity tracker. These implemented Options do not establish complete
+Excel parity.

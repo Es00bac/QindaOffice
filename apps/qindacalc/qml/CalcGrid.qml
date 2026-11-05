@@ -95,7 +95,8 @@ Item {
                     sheet.commitEditor(root.asArrayFormula(editor.text), true)
                     event.accepted = true
                 } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
-                    sheet.commitEditor(editor.text, !(event.modifiers & Qt.ShiftModifier))
+                    sheet.commitEditor(editor.text, false)
+                    if (!sheet.editing) sheet.enterStep(!!(event.modifiers & Qt.ShiftModifier))
                     event.accepted = true
                 } else if (event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab) {
                     sheet.commitEditor(editor.text, false)
@@ -253,7 +254,7 @@ Item {
         readonly property var selected: root.host.quickAnalysis.selection
         readonly property rect box: (sheet.scrollX + sheet.scrollY + sheet.zoom,
             sheet.rangeItemRect(selected.row0 || 0, selected.col0 || 0, selected.row1 || 0, selected.col1 || 0))
-        visible: !root.viewOnly && root.host.quickAnalysis.available && !sheet.editing
+        visible: !root.viewOnly && root.host.viewTools.quickAnalysis && root.host.quickAnalysis.available && !sheet.editing
             && box.width > 0 && box.right > 0 && box.bottom > 0
             && box.right < sheet.width && box.bottom < sheet.height - height
         x: box.right + Tk.Theme.space.xs

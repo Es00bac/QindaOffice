@@ -8,6 +8,7 @@
 
 #include "spreadsheet_document.h"
 #include "calc_clipboard.h"
+#include "calc_options.h"
 
 #include "filter_apply.h"
 #include "sheet.h"
@@ -467,7 +468,7 @@ void SpreadsheetItem::wheelEvent(QWheelEvent *event)
     // win over the angle steps.
     const QPoint pixels = event->pixelDelta();
     const QPoint angle = event->angleDelta();
-    if (event->modifiers() & Qt::ControlModifier) {
+    if ((event->modifiers() & Qt::ControlModifier) || CalcOptions::instance().wheelZoom()) {
         const int steps = angle.y() / 120;
         if (steps != 0) {
             setZoom(m_zoom * (steps > 0 ? 1.25 : 0.8));
@@ -593,10 +594,11 @@ void SpreadsheetItem::keyPressEvent(QKeyEvent *event)
         setCursorCell(CellAddr{visibleStep(m_cursor.row, -1, true), m_cursor.col}, extend);
         return;
     case Qt::Key_Down:
-    case Qt::Key_Return:
-    case Qt::Key_Enter:
         setCursorCell(CellAddr{visibleStep(m_cursor.row, 1, true), m_cursor.col}, extend);
         return;
+    case Qt::Key_Return:
+    case Qt::Key_Enter:
+        enterStep(extend); return;
     case Qt::Key_PageDown:
         setCursorCell(CellAddr{m_cursor.row + 20, m_cursor.col}, extend);
         return;

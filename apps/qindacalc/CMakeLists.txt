@@ -11,6 +11,7 @@ set(qindacalc_qml
     qml/ChartDialog.qml
     qml/SpellingDialog.qml
     qml/WorkbookStatisticsDialog.qml
+    qml/CalcOptionsDialog.qml
     qml/WorkbookPropertiesDialog.qml qml/DocumentThemeDialog.qml qml/CalcWorkbookDialogs.qml
     qml/QuickAnalysisPopover.qml
     qml/CalcTemplateDialogs.qml qml/TemplateGalleryDialog.qml
@@ -258,9 +259,10 @@ qt_add_qml_module(qindacalc_app
         src/spreadsheet_item_text.cpp
         src/spreadsheet_item_panes.cpp
         src/spreadsheet_item_pagelayout.cpp
-        src/calc_options.cpp src/calc_options.h
+        src/calc_options.cpp src/calc_options.h src/calc_option_tools.cpp
+        src/calc_autocorrect.cpp src/calc_autocorrect.h src/calc_proof_addresses.cpp src/calc_proof_addresses.h
         src/calc_view_tools.cpp src/calc_view_tools.h
-        src/calc_view_state.cpp
+        src/calc_view_state.cpp src/calc_header_assets.h
         src/calc_workbook_tools.cpp src/calc_workbook_tools.h src/calc_workbook_themes.cpp
         src/calc_quick_analysis.h src/calc_quick_analysis.cpp src/calc_quick_analysis_totals.cpp
         src/calc_quick_analysis_preview.cpp src/calc_input_batch.cpp

@@ -37,17 +37,20 @@ QtObject {
                 root.host.spelling.beginDraft(root.formulaField.text, root.formulaField.selectionStart, root.formulaField.selectionEnd, "formula")
             else if (root.gridHost && root.gridHost.editorActiveFocus) {
                 const draft = root.gridHost.spellingDraft()
-                root.host.spelling.beginDraft(draft.text, draft.from, draft.to, "cell")
+                root.host.spelling.beginDraft(draft.text, draft.from, draft.to, root.host.shapeTools.textEditing ? "shape" : "cell")
             } else root.host.spelling.begin("auto")
         }
         function onDialogRequested() { root.spelling.load(); root.spelling.open() }
         function onDraftUpdated(source, text) {
             if (source === "formula" && root.formulaField) root.formulaField.text = text
-            else if (source === "cell" && root.gridHost) root.gridHost.applySpellingDraft(text)
+            else if ((source === "cell" || source === "shape") && root.gridHost) root.gridHost.applySpellingDraft(text)
         }
         function onDraftFinished(source) {
             if (source === "formula" && root.formulaField) root.formulaField.forceActiveFocus()
-            else if (source === "cell" && root.gridHost) root.gridHost.focusSpellingDraft()
+            else if ((source === "cell" || source === "shape") && root.gridHost) {
+                if (source === "shape" && !root.host.shapeTools.textEditing) root.gridHost.grid.forceActiveFocus()
+                else root.gridHost.focusSpellingDraft()
+            }
         }
     }
     property Connections requests: Connections {
