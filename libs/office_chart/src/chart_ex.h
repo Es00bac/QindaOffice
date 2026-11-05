@@ -13,7 +13,7 @@ namespace QindaOffice::Chart::Ex {
 bool refresh(Ooxml::XmlElement &root, const Resolver &resolve);
 [[nodiscard]] QList<SeriesRef> refs(const Ooxml::XmlElement &root);
 bool setRefs(Ooxml::XmlElement &root, const QList<SeriesRef> &refs);
-bool setOptions(Ooxml::XmlElement &root, const ModernOptions &options);
+bool setOptions(Ooxml::XmlElement &root, const ModernOptions &options, int seriesIndex = -1);
 bool setTitle(Ooxml::XmlElement &root, const QString &text, bool overlay = false);
 bool setLegend(Ooxml::XmlElement &root, const QString &position, bool overlay = false);
 // Ordered ChartEx child replacement; nullptr removes. Only its named

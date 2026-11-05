@@ -1986,6 +1986,12 @@ save, and keeps formulas attached through structural edits. Histogram bins
 use Scott's rule by default, with width/count/category and underflow/overflow
 controls. Box plots distinguish inclusive and exclusive median halves, draw
 1.5-IQR whiskers, and offer mean markers/lines and inner/outlier points.
+A box series with categories computes one distribution per category path;
+without categories each numeric column is one sample. Quartiles and marker
+visibility belong to the selected series, so formatting one series cannot
+change another series' statistical choices. Uneven-depth hierarchy rows end
+at their last nonempty label; a parent with a direct value and child rows
+retains both contributions.
 Waterfalls keep a running total and expose connector lines and numbered total
 columns. Funnel widths follow values; hierarchy charts use the category
 columns before the final numeric column, preserving parents and children.
@@ -2000,14 +2006,17 @@ updates the drawing reference together with its part type. On chart sheets,
 it preserves the original frame and other drawing objects; a retained picture
 survives native/classic conversion. Missing category dimensions get automatic
 1-based labels. The Format pane
-edits modern layout choices, series/point fills, titles, legend and labels;
+edits modern layout choices, series/point fills, titles, legend and labels.
+The existing fourteen Chart Styles and eleven Quick Layout commands also
+apply to native charts, using explicit DrawingML formatting and readable
+text on dark backgrounds. A fill/line edit preserves imported layout choices
+and extension markup; selecting the existing chart kind is a no-op.
 Select Data retains live workbook references. Each UI change uses the existing
 one-step chart undo command and chart sheet workflow.
 
 This is an implementation checkpoint, not a declaration of complete M110
 parity. Remaining checks and work include richer native ChartEx elements,
-per-series layouts and grouped statistical samples, all imported anchor
-variants, Excel-equivalent hierarchy packing/label placement, comprehensive
+all imported anchor variants, Excel-equivalent hierarchy packing/label placement, comprehensive
 fallback images for older consumers, and modern-chart editing through Show
 and Write's table projections. The shared native reader/painter is available
 there, but those apps' complete import/edit/export integration remains open.

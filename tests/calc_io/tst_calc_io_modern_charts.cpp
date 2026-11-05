@@ -21,6 +21,7 @@ private slots:
     void importedEditsAndKindConversions();
     void nativeChartSheet();
     void statisticsIgnoreNonNumericCells();
+    void perSeriesFormattingRoundTrip();
 };
 namespace {
 Workbook bookWithChart(const QString &kind)
@@ -43,6 +44,31 @@ QStringList chartParts(const Ooxml::Package &p)
     return out;
 }
 }
+void ModernChartIoTest::perSeriesFormattingRoundTrip()
+{
+    Workbook wb; wb.addSheet(QStringLiteral("Data"));
+    wb.setCellInput(0, {0, 0}, QStringLiteral("North")); wb.setCellInput(0, {0, 1}, QStringLiteral("South"));
+    for (int row = 1; row <= 5; ++row) for (int col = 0; col < 2; ++col) wb.setCellInput(0, {row, col}, QString::number(row * (col + 1)));
+    const CellRange range{{0, 0}, {5, 1}};
+    wb.charts.append(makeChart(wb, QStringLiteral("boxWhisker"), 0, range, guessChartLayout(wb, 0, range, QStringLiteral("boxWhisker")), QStringLiteral("Distributions"), 8, 0));
+    Chart::Doc doc(*wb.charts[0].part->tree);
+    QCOMPARE(doc.model().series.size(), 2); QVERIFY(doc.model().series[0].categories.isEmpty());
+    Chart::ModernOptions options; options.inclusiveMedian = true; options.showMean = false;
+    QVERIFY(doc.setModernOptions(options, 1)); QVERIFY(doc.applyStyle(5));
+    setChartTree(wb.charts[0], doc.tree(), false);
+    QTemporaryDir dir; QString error; const QString path = dir.filePath(QStringLiteral("native-format.xlsx"));
+    QVERIFY2(IO::writeXlsxFile(wb, path, &error), qPrintable(error)); QQO_VERIFY_XLSX_SCHEMA(path);
+    Workbook back; QVERIFY2(IO::readXlsxFile(path, &back, &error), qPrintable(error));
+    const auto model = chartModel(back.charts[0], back);
+    QVERIFY(!model.series[0].modern->inclusiveMedian); QVERIFY(model.series[1].modern->inclusiveMedian);
+    QVERIFY(model.series[0].modern->showMean); QVERIFY(!model.series[1].modern->showMean);
+    QCOMPARE(model.series[0].shape.fill.kind, Chart::Fill::Kind::Gradient);
+    QCOMPARE(model.series[1].shape.fill.kind, Chart::Fill::Kind::Gradient);
+    wb.setCellInput(0, {5, 1}, QStringLiteral("99"));
+    const auto live = chartModel(wb.charts[0], wb); QCOMPARE(live.series[1].values.last(), 99.0);
+    QVERIFY(live.series[1].modern->inclusiveMedian);
+}
+
 void ModernChartIoTest::everyKindRoundTrips()
 {
     QTemporaryDir dir; QVERIFY(dir.isValid());

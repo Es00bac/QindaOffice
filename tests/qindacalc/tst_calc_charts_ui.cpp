@@ -8,6 +8,7 @@
 
 #include "chart_data.h"
 #include "chart_doc.h"
+#include "chart_ex.h"
 #include "chart_paint.h"
 #include "office_chart/chart_validate.h"
 
@@ -253,6 +254,35 @@ private slots:
         QTRY_VERIFY(!modelOf(scene).plots.first().modern.connectors);
         QVERIFY(waitItem(scene, "chartWaterfallTotals"));
         grab(scene, QStringLiteral("qindacalc_m110_waterfall_%1").arg(width));
+    }
+
+    void modernFormattingPreservesSeriesOptions_data() { modernChartControls_data(); }
+    void modernFormattingPreservesSeriesOptions()
+    {
+        QFETCH(int, width);
+        Scene scene(QSize(width, 800));
+        QVERIFY2(scene.ready(), qPrintable(scene.error));
+        QVERIFY(QTest::qWaitForWindowExposed(scene.window));
+        type(scene, 0, 0, QStringLiteral("North")); type(scene, 0, 1, QStringLiteral("South"));
+        for (int r = 1; r <= 5; ++r) { type(scene, r, 0, QString::number(r)); type(scene, r, 1, QString::number(r * 2)); }
+        auto *tools = scene.host.chartTools();
+        QVERIFY(tools->insertChart({{QStringLiteral("kindId"), QStringLiteral("boxWhisker")}, {QStringLiteral("range"), QStringLiteral("A1:B6")}}).isEmpty());
+        QCOMPARE(modelOf(scene).series.size(), 2);
+        auto &chart = scene.doc->workbook()->charts[0];
+        auto tree = chart.part->tree->clone();
+        auto *layout = Chart::Ex::series(*tree, 1)->child(Chart::Ex::ns(), u"layoutPr");
+        layout->child(Chart::Ex::ns(), u"statistics")->setAttribute({}, QStringLiteral("quartileMethod"), QStringLiteral("inclusive"));
+        const auto original = Ooxml::serializeFragment(*layout);
+        Calc::setChartTree(chart, tree, false);
+        QVERIFY(tools->applyFormat(QStringLiteral("series:1"), {{QStringLiteral("fillMode"), QStringLiteral("solid")}, {QStringLiteral("fillColor"), QStringLiteral("#d32f2f")}}).isEmpty());
+        QCOMPARE(Ooxml::serializeFragment(*Chart::Ex::series(*scene.doc->workbook()->charts[0].part->tree, 1)->child(Chart::Ex::ns(), u"layoutPr")), original);
+        QVERIFY(modelOf(scene).series[1].modern->inclusiveMedian); QVERIFY(!modelOf(scene).series[0].modern->inclusiveMedian);
+        QVERIFY(tools->applyFormat(QStringLiteral("series:1"), {{QStringLiteral("showMean"), false}}).isEmpty());
+        QVERIFY(!modelOf(scene).series[1].modern->showMean); QVERIFY(modelOf(scene).series[0].modern->showMean);
+        tools->selectElement(QStringLiteral("series:1")); trigger(scene, ActionId::kCalcChartFormatSelection);
+        grab(scene, QStringLiteral("qindacalc_m110_box_options_%1").arg(width));
+        scene.doc->undoStack()->undo(); QVERIFY(modelOf(scene).series[1].modern->showMean);
+        scene.doc->undoStack()->redo(); QVERIFY(!modelOf(scene).series[1].modern->showMean);
     }
 
     void selectDataChangesTheSeries()

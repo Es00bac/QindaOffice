@@ -101,6 +101,9 @@ void put(XmlElement &parent, const QString &name, XmlElementPtr child)
         {QStringLiteral("chart"), {QStringLiteral("title"), QStringLiteral("plotArea"), QStringLiteral("legend"), QStringLiteral("extLst")}},
         {QStringLiteral("series"), {QStringLiteral("tx"), QStringLiteral("spPr"), QStringLiteral("valueColors"), QStringLiteral("valueColorPositions"), QStringLiteral("dataPt"), QStringLiteral("dataLabels"), QStringLiteral("dataId"), QStringLiteral("layoutPr"), QStringLiteral("axisId"), QStringLiteral("extLst")}},
         {QStringLiteral("plotArea"), {QStringLiteral("plotAreaRegion"), QStringLiteral("axis"), QStringLiteral("spPr"), QStringLiteral("extLst")}},
+        {QStringLiteral("layoutPr"), {QStringLiteral("parentLabelLayout"), QStringLiteral("regionLabelLayout"), QStringLiteral("visibility"), QStringLiteral("aggregation"), QStringLiteral("binning"), QStringLiteral("geography"), QStringLiteral("statistics"), QStringLiteral("subtotals"), QStringLiteral("extLst")}},
+        {QStringLiteral("axis"), {QStringLiteral("catScaling"), QStringLiteral("valScaling"), QStringLiteral("title"), QStringLiteral("units"), QStringLiteral("majorGridlines"), QStringLiteral("minorGridlines"), QStringLiteral("majorTickMarks"), QStringLiteral("minorTickMarks"), QStringLiteral("tickLabels"), QStringLiteral("numFmt"), QStringLiteral("spPr"), QStringLiteral("txPr"), QStringLiteral("extLst")}},
+        {QStringLiteral("legend"), {QStringLiteral("spPr"), QStringLiteral("txPr"), QStringLiteral("extLst")}},
         {QStringLiteral("dataPt"), {QStringLiteral("spPr"), QStringLiteral("extLst")}}
     };
     parent.removeChildren(ns(), name);
@@ -119,6 +122,7 @@ XmlElement *series(XmlElement &root, int index)
     auto *r = region(root); if (!r) return nullptr;
     int i = 0;
     for (auto &c : r->children) if (c.element && c.element->is(ns(), u"series") && c.element->attr(u"layoutId") != u"paretoLine") {
+        if (c.element->attr(u"layoutId") == u"regionMap" || c.element->attr(u"hidden") == u"1" || c.element->attr(u"hidden") == u"true") continue;
         if (i++ == index) return c.element.get();
     }
     return nullptr;
@@ -140,7 +144,7 @@ bool setLegend(XmlElement &root, const QString &position, bool overlay)
     attribute(*e, QStringLiteral("overlay"), overlay ? QStringLiteral("1") : QStringLiteral("0"));
     put(*c, QStringLiteral("legend"), position.isEmpty() ? nullptr : e); return true;
 }
-bool setOptions(XmlElement &root, const ModernOptions &o)
+bool setOptions(XmlElement &root, const ModernOptions &o, int seriesIndex)
 {
     if ((o.binWidth && (!std::isfinite(*o.binWidth) || *o.binWidth <= 0)) || o.binCount < 0 || o.binCount > 10000
         || (o.underflow && !std::isfinite(*o.underflow)) || (o.overflow && !std::isfinite(*o.overflow))
@@ -149,12 +153,42 @@ bool setOptions(XmlElement &root, const ModernOptions &o)
     if (o.parentLabels != u"none" && o.parentLabels != u"banner" && o.parentLabels != u"overlapping") return false;
     for (int point : o.totals) if (point < 0) return false;
     auto *r = region(root); if (!r) return false;
+    if (seriesIndex < -1 || (seriesIndex >= 0 && !series(root, seriesIndex))) return false;
+    int index = 0;
+    bool changed = false;
     for (auto &c : r->children) if (c.element && c.element->is(ns(), u"series") && c.element->attr(u"layoutId") != u"paretoLine") {
-        auto updated = layout(c.element->attr(u"layoutId"), o);
-        if (const auto *old = c.element->child(ns(), u"layoutPr")) if (const auto *ext = old->child(ns(), u"extLst")) updated->appendElement(ext->clone());
+        if (c.element->attr(u"layoutId") == u"regionMap" || c.element->attr(u"hidden") == u"1" || c.element->attr(u"hidden") == u"true") continue;
+        if (seriesIndex >= 0 && index++ != seriesIndex) continue;
+        const QString kind = c.element->attr(u"layoutId");
+        const auto generated = layout(kind, o);
+        const auto *old = c.element->child(ns(), u"layoutPr");
+        auto updated = old ? old->clone() : element(QStringLiteral("layoutPr"));
+        // Only the layout fields this editor owns change. Region labels,
+        // geography and extension markup belong to their producer and survive.
+        QStringList owned;
+        if (kind == u"treemap") owned.append(QStringLiteral("parentLabelLayout"));
+        if (kind == u"boxWhisker" || kind == u"waterfall") owned.append(QStringLiteral("visibility"));
+        if (kind == u"clusteredColumn") owned << QStringLiteral("aggregation") << QStringLiteral("binning");
+        if (kind == u"boxWhisker") owned.append(QStringLiteral("statistics"));
+        if (kind == u"waterfall") owned.append(QStringLiteral("subtotals"));
+        for (const auto &name : owned) {
+            const auto *replacement = generated->child(ns(), name);
+            const auto *existing = updated->child(ns(), name);
+            auto merged = replacement ? replacement->clone() : nullptr;
+            if (merged && existing) {
+                // Leaf settings carry producer extensions too. Binning owns
+                // its size/count choice, but never its extension list.
+                for (const auto &a : existing->attributes) if (!merged->hasAttribute(a.ns, a.name)
+                    && !(name == u"binning" && a.ns.isEmpty() && (a.name == u"underflow" || a.name == u"overflow"))) merged->setAttribute(a.ns, a.name, a.value);
+                for (const auto &child : existing->children) if (child.element
+                    && (child.element->ns != ns() || child.element->name == u"extLst")) merged->appendElement(child.element->clone());
+            }
+            put(*updated, name, merged);
+        }
         put(*c.element, QStringLiteral("layoutPr"), updated);
+        changed = true;
     }
-    return true;
+    return changed;
 }
 XmlElementPtr create(const NewChart &spec)
 {
@@ -173,7 +207,7 @@ XmlElementPtr create(const NewChart &spec)
         attribute(*ser, QStringLiteral("formatIdx"), QString::number(i));
         ser->appendElement(tx(s.name, s.nameFormula));
         ser->appendElement(value(QStringLiteral("dataId"), QString::number(i)));
-        ser->appendElement(layout(ser->attr(u"layoutId"), spec.modern));
+        ser->appendElement(layout(ser->attr(u"layoutId"), s.modern.value_or(spec.modern)));
         if (axes) { ser->appendElement(literal(QStringLiteral("axisId"), QStringLiteral("0"))); ser->appendElement(literal(QStringLiteral("axisId"), QStringLiteral("1"))); }
         r->appendElement(ser);
         if (spec.kindId == u"pareto") {

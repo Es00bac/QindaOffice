@@ -39,6 +39,7 @@ struct NewSeries {
     QString valueFormat;
     QList<double> xValues;
     QList<double> sizes;
+    std::optional<ModernOptions> modern; // absent inherits NewChart::modern
 };
 
 struct NewChart {

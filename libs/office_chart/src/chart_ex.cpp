@@ -126,7 +126,7 @@ Model read(const XmlElement &root, const ReadOptions &options)
         int plot = -1;
         for (int i = 0; i < m.plots.size(); ++i) if (m.plots[i].kind == p.kind) { plot = i; break; }
         if (plot < 0) { plot = int(m.plots.size()); m.plots.append(p); }
-        Series s; s.index = int(m.series.size()); s.order = s.index; s.plot = plot;
+        Series s; s.index = int(m.series.size()); s.order = s.index; s.plot = plot; s.modern = p.modern;
         s.name = titleText(ser, &s.nameFormula);
         s.shape = Read::shapeFormat(child(ser, u"spPr"), ctx);
         for (const auto *pt : ser->elements(ns(), u"dataPt")) {
@@ -154,6 +154,10 @@ Model read(const XmlElement &root, const ReadOptions &options)
         a.min = number(scale, u"min"); a.max = number(scale, u"max"); a.majorUnit = number(scale, u"majorUnit");
         a.title.text = titleText(child(ax, u"title")); a.title.present = !a.title.text.isEmpty();
         a.majorGridlines = child(ax, u"majorGridlines"); a.minorGridlines = child(ax, u"minorGridlines");
+        a.majorGridFormat = Read::shapeFormat(child(child(ax, u"majorGridlines"), u"spPr"), ctx);
+        a.minorGridFormat = Read::shapeFormat(child(child(ax, u"minorGridlines"), u"spPr"), ctx);
+        a.text = Read::textStyle(child(ax, u"txPr"), ctx);
+        a.title.style = Read::textStyle(child(child(ax, u"title"), u"txPr"), ctx);
         a.numFmt = Read::numberFormat(child(ax, u"numFmt"));
         m.axes.append(a);
     }

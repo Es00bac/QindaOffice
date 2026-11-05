@@ -284,7 +284,10 @@ bool Doc::applyStyle(int styleNumber)
         return false;
     }
     const StyleDef &s = kStyles[styleNumber - 1];
-    XmlElement *area = plotAreaEl(*m_root);
+    const bool native = Ex::isChart(*m_root);
+    const QString chartNs = native ? Ex::ns() : nsC();
+    XmlElement *chart = native ? m_root->child(chartNs, u"chart") : chartEl(*m_root);
+    XmlElement *area = native && chart ? chart->child(chartNs, u"plotArea") : plotAreaEl(*m_root);
     if (area == nullptr) {
         return false;
     }
@@ -302,25 +305,49 @@ bool Doc::applyStyle(int styleNumber)
     plotShape->insertElementBefore(s.plotFill == 0 ? aEl(QStringLiteral("noFill")) : solid(scheme(QStringLiteral("bg1"), {{"lumMod", s.plotFill == 2 ? 95000 : 100000}})),
                                    {u"ln", u"effectLst", u"extLst"});
     // Text.
-    XmlElement *chart = chartEl(*m_root);
-    for (XmlElement *target : {chart != nullptr ? chart->child(nsC(), u"title") : nullptr, chart != nullptr ? chart->child(nsC(), u"legend") : nullptr}) {
+    QList<XmlElement *> styleAxes;
+    if (native) {
+        for (auto &child : area->children) if (child.element && child.element->is(chartNs, u"axis")) styleAxes.append(child.element.get());
+        // Native charts may carry only literal titles. Supply DrawingML text
+        // defaults before recolouring so dark styles remain readable.
+        auto styleText = [&](XmlElement *target, int size) {
+            if (!target) return;
+            if (!target->child(chartNs, u"txPr")) { auto tx = textProps(size); tx->ns = chartNs; Ex::put(*target, QStringLiteral("txPr"), tx); }
+            recolourText(*target, textColourFill(dark));
+            if (s.textSize > 0) resizeText(*target, s.textSize);
+        };
+        styleText(m_root.get(), 1000);
+        styleText(chart->child(chartNs, u"title"), 1400); styleText(chart->child(chartNs, u"legend"), 1000);
+        for (auto *axis : styleAxes) { styleText(axis, 1000); styleText(axis->child(chartNs, u"title"), 1000); }
+    } else styleAxes = axesOf(*area);
+    for (XmlElement *target : {chart != nullptr ? chart->child(chartNs, u"title") : nullptr, chart != nullptr ? chart->child(chartNs, u"legend") : nullptr}) {
         if (target != nullptr) {
             recolourText(*target, textColourFill(dark));
         }
     }
-    for (XmlElement *axis : axesOf(*area)) {
+    for (XmlElement *axis : styleAxes) {
         recolourText(*axis, textColourFill(dark));
         if (s.textSize > 0) {
             resizeText(*axis, s.textSize);
         }
     }
-    if (XmlElement *legend = chart != nullptr ? chart->child(nsC(), u"legend") : nullptr) {
+    if (XmlElement *legend = chart != nullptr ? chart->child(chartNs, u"legend") : nullptr) {
         if (s.textSize > 0) {
             resizeText(*legend, s.textSize);
         }
     }
     // Gridlines on the value axes.
-    for (XmlElement *axis : axesOf(*area)) {
+    for (XmlElement *axis : styleAxes) {
+        if (native) {
+            if (!axis->child(chartNs, u"valScaling")) continue;
+            Ex::put(*axis, QStringLiteral("majorGridlines"), nullptr);
+            if (s.gridlines && axis->attr(u"hidden") != u"1") {
+                auto grid = Ex::element(QStringLiteral("majorGridlines"));
+                auto sp = shape({line(9525, solid(dark ? grey(50000, 50000) : grey(15000, 85000)), false, true)}); sp->ns = chartNs;
+                grid->appendElement(sp); Ex::put(*axis, QStringLiteral("majorGridlines"), grid);
+            }
+            continue;
+        }
         if (axis->name != u"valAx") {
             continue;
         }
@@ -330,7 +357,9 @@ bool Doc::applyStyle(int styleNumber)
         }
     }
     // Series.
-    const QList<XmlElement *> plots = plotsOf(*area);
+    QList<XmlElement *> plots;
+    if (native) { if (auto *region = area->child(chartNs, u"plotAreaRegion")) plots.append(region); }
+    else plots = plotsOf(*area);
     int index = 0;
     for (XmlElement *plot : plots) {
         const QString name = plot->name;
@@ -339,10 +368,11 @@ bool Doc::applyStyle(int styleNumber)
             setValued(*plot, QStringLiteral("gapWidth"), QString::number(s.gapWidth), name);
         }
         for (XmlChild &c : plot->children) {
-            if (!c.element || !c.element->is(nsC(), u"ser")) {
+            if (!c.element || !c.element->is(chartNs, native ? u"series" : u"ser")) {
                 continue;
             }
             XmlElement &ser = *c.element;
+            if (native && (ser.attr(u"layoutId") == u"paretoLine" || ser.attr(u"layoutId") == u"regionMap" || ser.attr(u"hidden") == u"1" || ser.attr(u"hidden") == u"true")) continue;
             const int idx = int(numVal(ser.child(nsC(), u"idx"), index));
             if (lineKind) {
                 if (s.lineWidthEmu > 0) {
@@ -409,7 +439,10 @@ bool Doc::applyStyle(int styleNumber)
                 spPr->insertElementBefore(outline, {u"effectLst", u"effectDag", u"scene3d", u"sp3d", u"extLst"});
             }
             // Data labels on or off.
-            if (s.labels && name != u"surfaceChart" && name != u"surface3DChart" && name != u"stockChart") {
+            if (native) {
+                if (s.labels) setDataLabels(index, DataLabelOptions{});
+                else if (styleNumber == 1) setDataLabels(index, std::nullopt);
+            } else if (s.labels && name != u"surfaceChart" && name != u"surface3DChart" && name != u"stockChart") {
                 if (ser.child(nsC(), u"dLbls") == nullptr) {
                     XmlElementPtr labels = dataLabelsOff();
                     labels->removeChildren(nsC(), u"showVal");
@@ -427,7 +460,7 @@ bool Doc::applyStyle(int styleNumber)
             ++index;
         }
     }
-    setValued(*m_root, QStringLiteral("style"), QString::number(styleNumber + 1));
+    if (!native) setValued(*m_root, QStringLiteral("style"), QString::number(styleNumber + 1));
     return true;
 }
 

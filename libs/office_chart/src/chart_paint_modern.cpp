@@ -9,11 +9,11 @@
 namespace QindaOffice::Chart::Paint {
 namespace {
 QColor accent(const Env &e, int i) { return e.m->palette.value(i % 6, QColor(68, 114, 196)); }
-void label(const Env &e, const QRectF &r, const QString &s, const QColor &color = kInk, qreal size = 9)
+void label(const Env &e, const QRectF &r, const QString &s, const QColor &color = QColor(), qreal size = 9)
 {
-    const auto font = e.font({}, size);
+    const auto font = e.font(e.m->text, size);
     const QString text = QFontMetricsF(font).elidedText(s, Qt::ElideRight, qMax(0.0, r.width() - e.pt(3)));
-    drawText(e, r, text, font, color);
+    drawText(e, r, text, font, color.isValid() ? color : e.textColor(e.m->text));
 }
 ShapeFormat pointShape(const Series &s, int index)
 {
@@ -72,7 +72,7 @@ void hierarchical(const Env &e, const QRectF &rect, const Series &s, PlotKind ki
 void paintModern(const Env &e, const QRectF &rect)
 {
     if (e.m->series.isEmpty() || e.m->plots.isEmpty()) return;
-    const auto &p = e.m->plots.first(); const auto &s = e.m->series.first(); const auto &o = p.modern;
+    const auto &p = e.m->plots.first(); const auto &s = e.m->series.first(); const auto o = s.modern.value_or(p.modern);
     if (p.kind == PlotKind::Treemap || p.kind == PlotKind::Sunburst) { hierarchical(e, rect, s, p.kind, o); return; }
     if (p.kind == PlotKind::Funnel) {
         double max = 0; for (double v : s.values) if (std::isfinite(v)) max = qMax(max, v);
@@ -83,11 +83,11 @@ void paintModern(const Env &e, const QRectF &rect)
             const double width = rect.width() * 0.75 * s.values[i] / max;
             const QRectF bar(rect.center().x() - width / 2, rect.top() + i * h + 1, width, qMax(1.0, h - 2));
             drawShape(e, bar, pointShape(s, i), accent(e, i), kPaper);
-            label(e, QRectF(rect.left(), bar.top(), rect.width(), bar.height()), Modern::categoryLabel(s, i) + QStringLiteral("  ") + e.format(s.values[i], s.valueFormat), kInk);
+            label(e, QRectF(rect.left(), bar.top(), rect.width(), bar.height()), Modern::categoryLabel(s, i) + QStringLiteral("  ") + e.format(s.values[i], s.valueFormat));
         }
         return;
     }
-    QList<double> heights; QStringList categories; QList<Modern::Step> steps; QList<Modern::Box> boxes; QList<Modern::Ranked> ranked;
+    QList<double> heights; QStringList categories; QList<Modern::Step> steps; QList<Modern::BoxGroup> boxes; QList<Modern::Ranked> ranked;
     double lo = 0, hi = 1;
     if (p.kind == PlotKind::Histogram && !o.aggregateCategories) {
         for (const auto &b : Modern::histogram(s.values, o)) { heights.append(b.count); categories.append(b.label); }
@@ -98,9 +98,11 @@ void paintModern(const Env &e, const QRectF &rect)
         steps = Modern::waterfall(s, o);
         for (const auto &step : steps) { heights.append(step.end); categories.append(Modern::categoryLabel(s, step.index)); lo = qMin(lo, qMin(step.start, step.end)); hi = qMax(hi, qMax(step.start, step.end)); }
     } else if (p.kind == PlotKind::BoxWhisker) {
-        for (const auto &ser : e.m->series) {
-            const auto b = Modern::box(ser.values, o.inclusiveMedian); boxes.append(b); categories.append(ser.name.isEmpty() ? QStringLiteral("Series%1").arg(categories.size() + 1) : ser.name);
-            if (b.valid) { lo = qMin(lo, b.low); hi = qMax(hi, b.high); for (double out : b.outliers) if (o.showOutliers) { lo = qMin(lo, out); hi = qMax(hi, out); } }
+        boxes = Modern::boxGroups(e.m->series, o.inclusiveMedian);
+        for (const auto &group : boxes) {
+            const auto &b = group.distribution; categories.append(group.label);
+            const auto groupOptions = e.m->series[group.series].modern.value_or(o);
+            if (b.valid) { lo = qMin(lo, b.low); hi = qMax(hi, b.high); for (double out : b.outliers) if (groupOptions.showOutliers) { lo = qMin(lo, out); hi = qMax(hi, out); } }
         }
     }
     for (double v : heights) if (std::isfinite(v)) hi = qMax(hi, v);
@@ -112,39 +114,49 @@ void paintModern(const Env &e, const QRectF &rect)
     const QRectF area = rect.adjusted(e.pt(valueTitle ? 52 : 38), e.pt(5), -e.pt(p.kind == PlotKind::Pareto ? 35 : 5), -e.pt(categoryTitle ? 46 : 32));
     if (area.width() <= 0 || area.height() <= 0) return;
     if (e.m->plotShape.present) drawShape(e, area, e.m->plotShape, Qt::transparent, Qt::transparent);
-    if (valueTitle) drawText(e, QRectF(rect.left(), area.top(), e.pt(14), area.height()), axis->title.text, e.font(axis->title.style, 10), e.textColor(axis->title.style), Qt::AlignCenter, -90);
+    if (valueTitle) {
+        // drawText rotates its rectangle as well as its glyphs. Lay the
+        // title out horizontally first so rotation does not clip every word.
+        const QRectF titleBox(rect.left() + e.pt(7) - area.height() / 2, area.center().y() - e.pt(7), area.height(), e.pt(14));
+        drawText(e, titleBox, axis->title.text, e.font(axis->title.style, 10), e.textColor(axis->title.style), Qt::AlignCenter, -90);
+    }
     if (categoryTitle) label(e, QRectF(area.left(), rect.bottom() - e.pt(14), area.width(), e.pt(14)), categoryAxis->title.text);
     const Axis fallback;
     const auto scale = makeScale(lo, hi, axis ? *axis : fallback, area.height(), true);
     auto y = [&](double v) { return area.bottom() - scale.fraction(v) * area.height(); };
     const double dx = area.width() / count;
-    e.p->setPen(QPen(kGridline, e.pt(0.5)));
+    if (axis && axis->minorGridlines) {
+        e.p->setPen(QPen(axis->minorGridFormat.line.color.isValid() ? axis->minorGridFormat.line.color : kGridline, e.pt(0.3)));
+        for (double tick : scale.minorTicks()) e.p->drawLine(QPointF(area.left(), y(tick)), QPointF(area.right(), y(tick)));
+    }
+    e.p->setPen(QPen(axis && axis->majorGridFormat.line.color.isValid() ? axis->majorGridFormat.line.color : kGridline, e.pt(0.5)));
     for (double tick : scale.majorTicks()) {
         if (!axis || axis->majorGridlines) e.p->drawLine(QPointF(area.left(), y(tick)), QPointF(area.right(), y(tick)));
         if (!axis || !axis->deleted) label(e, QRectF(rect.left() + e.pt(valueTitle ? 14 : 0), y(tick) - e.pt(6), e.pt(33), e.pt(12)), e.format(tick, axis ? axis->numFmt.code : QString()));
     }
     if (p.kind == PlotKind::Pareto) for (int i = 0; i <= 4; ++i) label(e, QRectF(area.right(), area.bottom() - area.height() * i / 4 - e.pt(6), e.pt(32), e.pt(12)), QString::number(i * 25) + u'%');
     QPointF previousMean;
+    int previousMeanSeries = -1;
     for (int i = 0; i < count; ++i) {
         const qreal cx = area.left() + dx * (i + 0.5), width = dx * (p.kind == PlotKind::Histogram ? 0.96 : 0.65);
         e.p->save();
         e.p->setClipRect(area, Qt::IntersectClip); // explicit axis bounds also clip bars, whiskers and outliers
         if (!boxes.isEmpty()) {
-            const auto &b = boxes[i]; if (!b.valid) { e.p->restore(); continue; }
-            const auto &ser = e.m->series[i]; const QColor color = accent(e, i);
+            const auto &b = boxes[i].distribution; if (!b.valid) { e.p->restore(); continue; }
+            const auto &ser = e.m->series[boxes[i].series]; const auto groupOptions = ser.modern.value_or(o); const QColor color = accent(e, boxes[i].series);
             e.p->setPen(QPen(color.darker(130), e.pt(1)));
             e.p->drawLine(QPointF(cx, y(b.low)), QPointF(cx, y(b.high)));
             for (double v : {b.low, b.high}) e.p->drawLine(QPointF(cx - width / 4, y(v)), QPointF(cx + width / 4, y(v)));
-            drawShape(e, QRectF(cx - width / 2, y(b.q3), width, qMax(e.pt(0.5), y(b.q1) - y(b.q3))), ser.shape, color, color.darker(130));
+            drawShape(e, QRectF(cx - width / 2, y(b.q3), width, qMax(e.pt(0.5), y(b.q1) - y(b.q3))), pointShape(ser, boxes[i].category), color, color.darker(130));
             e.p->setPen(QPen(color.darker(160), e.pt(1)));
             e.p->drawLine(QPointF(cx - width / 2, y(b.median)), QPointF(cx + width / 2, y(b.median)));
             const QPointF mean(cx, y(b.mean));
-            if (o.showMeanLine && !previousMean.isNull()) e.p->drawLine(previousMean, mean);
-            previousMean = mean;
-            if (o.showMean) { const qreal d = e.pt(2); e.p->drawLine(mean + QPointF(-d, -d), mean + QPointF(d, d)); e.p->drawLine(mean + QPointF(-d, d), mean + QPointF(d, -d)); }
+            if (groupOptions.showMeanLine && previousMeanSeries == boxes[i].series && !previousMean.isNull()) e.p->drawLine(previousMean, mean);
+            previousMean = mean; previousMeanSeries = boxes[i].series;
+            if (groupOptions.showMean) { const qreal d = e.pt(2); e.p->drawLine(mean + QPointF(-d, -d), mean + QPointF(d, d)); e.p->drawLine(mean + QPointF(-d, d), mean + QPointF(d, -d)); }
             e.p->setBrush(Qt::NoBrush);
-            if (o.showOutliers) for (double v : b.outliers) e.p->drawEllipse(QPointF(cx, y(v)), e.pt(2), e.pt(2));
-            if (o.showInnerPoints) for (double v : b.inner) e.p->drawEllipse(QPointF(cx, y(v)), e.pt(1), e.pt(1));
+            if (groupOptions.showOutliers) for (double v : b.outliers) e.p->drawEllipse(QPointF(cx, y(v)), e.pt(2), e.pt(2));
+            if (groupOptions.showInnerPoints) for (double v : b.inner) e.p->drawEllipse(QPointF(cx, y(v)), e.pt(1), e.pt(1));
         } else {
             const double start = steps.isEmpty() ? 0 : steps[i].start, end = heights[i];
             const int point = steps.isEmpty() ? (ranked.isEmpty() ? i : ranked[i].index) : steps[i].index;
@@ -161,7 +173,7 @@ void paintModern(const Env &e, const QRectF &rect)
             }
         }
         e.p->restore();
-        if (!categoryAxis || !categoryAxis->deleted) label(e, QRectF(cx - dx / 2, area.bottom() + e.pt(3), dx, e.pt(26)), categories[i], kInk, 8);
+        if (!categoryAxis || !categoryAxis->deleted) label(e, QRectF(cx - dx / 2, area.bottom() + e.pt(3), dx, e.pt(26)), categories[i], e.textColor(e.m->text), 8);
     }
     if (p.kind == PlotKind::Pareto && !ranked.isEmpty()) {
         QPainterPath line;

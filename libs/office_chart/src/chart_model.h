@@ -131,6 +131,21 @@ struct PointFormat {
     bool operator==(const PointFormat &) const = default;
 };
 
+// Native ChartEx layout options (M110, D-127). Raw observations stay in
+// Series::values; binning/quartiles are computed views, never baked caches.
+struct ModernOptions {
+    std::optional<double> binWidth, underflow, overflow;
+    int binCount = 0; // 0 = Scott's normal-reference rule
+    bool aggregateCategories = false;
+    bool closedRight = true;
+    bool inclusiveMedian = false;
+    bool showMean = true, showMeanLine = false, showOutliers = true, showInnerPoints = false;
+    bool connectors = true;
+    QList<int> totals;
+    QString parentLabels = QStringLiteral("banner");
+    bool operator==(const ModernOptions &) const = default;
+};
+
 // ---- series ------------------------------------------------------------------
 
 struct Series {
@@ -152,6 +167,9 @@ struct Series {
     QString xFormula;
     QList<double> sizes;         // bubble sizes
     QString sizeFormula;
+    // ChartEx layoutPr belongs to the individual series. Classic charts leave
+    // this unset; Plot::modern remains the first-series default for callers.
+    std::optional<ModernOptions> modern;
     // How it looks.
     ShapeFormat shape;
     Marker marker;
@@ -183,21 +201,6 @@ struct Series {
 
 enum class PlotKind { Bar, Line, Area, Pie, Doughnut, OfPie, Scatter, Bubble, Radar, Stock, Surface,
                       Histogram, Pareto, BoxWhisker, Waterfall, Funnel, Treemap, Sunburst };
-
-// Native ChartEx layout options (M110, D-127). Raw observations stay in
-// Series::values; binning/quartiles are computed views, never baked caches.
-struct ModernOptions {
-    std::optional<double> binWidth, underflow, overflow;
-    int binCount = 0; // 0 = Scott's normal-reference rule
-    bool aggregateCategories = false;
-    bool closedRight = true;
-    bool inclusiveMedian = false;
-    bool showMean = true, showMeanLine = false, showOutliers = true, showInnerPoints = false;
-    bool connectors = true;
-    QList<int> totals;
-    QString parentLabels = QStringLiteral("banner");
-    bool operator==(const ModernOptions &) const = default;
-};
 
 [[nodiscard]] inline bool isModern(PlotKind kind) { return kind >= PlotKind::Histogram; }
 
