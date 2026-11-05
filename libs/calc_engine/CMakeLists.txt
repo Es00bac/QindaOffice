@@ -124,6 +124,9 @@ add_library(calc_engine STATIC
     src/pivot_filters.cpp
     src/pivot_dates.cpp
     src/pivot_calculated.cpp
+    src/pivot_item_formula.h src/pivot_item_formula.cpp
+    src/pivot_item.h src/pivot_item_compute.h src/pivot_item_compute.cpp
+    src/pivot_items.h src/pivot_items.cpp
     src/pivot_acc.cpp
     src/pivot_group.cpp
     src/pivot_remap.cpp

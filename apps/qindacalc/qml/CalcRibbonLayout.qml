@@ -652,7 +652,7 @@ QtObject {
             { id: "pivotActiveField", label: qsTr("Active Field"), items: [
                 { action: "calcPivotFieldSettingsAction", label: qsTr("Field Settings") },
                 { action: "calcPivotValueFieldSettingsAction", label: qsTr("Value Field Settings") }] },
-            { id: "pivotCalculations", label: qsTr("Calculations"), items: ["calcPivotCalculatedFieldAction"] },
+            { id: "pivotCalculations", label: qsTr("Calculations"), items: ["calcPivotCalculatedFieldAction", "calcPivotCalculatedItemAction", "calcPivotSolveOrderAction", "calcPivotListFormulasAction"] },
             { id: "pivotGroup", label: qsTr("Group"), items: ["calcPivotGroupAction", "calcPivotUngroupAction"] },
             { id: "pivotSortFilter", label: qsTr("Sort & Filter"), items: [
                 "calcPivotSortAscendingAction", "calcPivotSortDescendingAction",

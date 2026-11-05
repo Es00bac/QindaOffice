@@ -253,9 +253,17 @@ QByteArray pivotCacheFingerprint(const PivotCache &cache)
         for (const Value &item : f.items) {
             writeValue(out, item);
         }
+        auto calculated = f.calculated.values();
+        std::sort(calculated.begin(), calculated.end());
+        out << calculated;
         const PivotGroup &g = f.group;
         out << qint32(g.by) << g.base << g.start << g.end << g.interval << g.autoStart << g.autoEnd << g.discrete
             << g.names;
+    }
+    out << qint32(cache.calculatedItems.size());
+    for (const auto &rule : cache.calculatedItems) {
+        out << rule.dataField << rule.formula << qint32(rule.scope.size());
+        for (const auto &scope : rule.scope) out << scope.field << scope.items << scope.selected;
     }
     return digest(bytes);
 }

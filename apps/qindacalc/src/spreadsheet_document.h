@@ -272,6 +272,13 @@ public:
     CalcEng::PivotRef insertPivotTable(const CalcEng::PivotSource &source, bool newSheet, qint32 sheet,
                                        const CalcEng::CellAddr &at, qint32 recommendation = -1);
     bool showPivotReportPages(const CalcEng::PivotRef &ref, qint32 field);
+    bool setPivotCalculatedItem(const CalcEng::PivotRef &ref, qint32 field, qint32 item,
+                                 const QString &name, const QString &formula);
+    bool removePivotCalculatedItem(const CalcEng::PivotRef &ref, qint32 field, qint32 item);
+    bool setPivotItemCellFormulas(const CalcEng::PivotRef &ref,
+                                   const QList<QPair<CalcEng::CellAddr, QString>> &edits);
+    bool movePivotItemRule(const CalcEng::PivotRef &ref, qint32 from, qint32 to);
+    bool listPivotFormulas(const CalcEng::PivotRef &ref);
     // Any change to a pivot's definition — the field list, Field and Value
     // Field Settings, layout, totals, style, sort and filters — laid out at
     // once. `replace` answers Excel's "There's already data … replace it?".
@@ -476,6 +483,8 @@ private:
     // on sheets other than the active sheet. The query emits no reentrant signal.
     [[nodiscard]] QString pivotProtectionProblem(const CalcEng::PivotRef &ref, bool sharedCache) const;
     bool refusePivotOperation(const CalcEng::PivotRef &ref, bool sharedCache = false);
+    bool finishPivotCacheEdit(const WorkbookSnapshot &before, bool done, const QString &text, const QString &error);
+    bool tryPivotItemInput(const QList<QPair<CalcEng::CellAddr, QString>> &edits);
     // restyleRange's work without its undo step (a link's look joins the
     // link's step).
     void restyleCells(const CalcEng::CellRange &range, const StylePatch &patch,

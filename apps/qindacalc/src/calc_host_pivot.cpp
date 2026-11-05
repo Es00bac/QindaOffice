@@ -151,6 +151,13 @@ void CalcHost::createPivotActions()
         });
         return entry;
     };
+    make(ActionId::kCalcPivotCalculatedItem, tr("Calculated &Item…"), "sigma", [this] { emit pivotCalculatedItemRequested(); });
+    make(ActionId::kCalcPivotSolveOrder, tr("&Solve Order…"), "list-ordered", [this] { emit pivotSolveOrderRequested(); });
+    make(ActionId::kCalcPivotListFormulas, tr("List &Formulas"), "list", [this] {
+        if (m_document->listPivotFormulas(currentPivot()) && m_grid) m_grid->setCursorCell({0, 0});
+        refreshGrid();
+        syncFromCursor();
+    });
     make(ActionId::kCalcInsertPivotTable, tr("&PivotTable…"), "table-2", [this] { emit pivotCreateRequested(QStringLiteral("create")); });
     make(ActionId::kCalcRecommendedPivots, tr("&Recommended PivotTables…"), "table-2",
          [this] { emit pivotCreateRequested(QStringLiteral("recommended")); });
@@ -348,6 +355,8 @@ void CalcHost::insertPivotMenus()
                                {a(ActionId::kCalcPivotRowHeaders), a(ActionId::kCalcPivotColumnHeaders),
                                 a(ActionId::kCalcPivotBandedRows), a(ActionId::kCalcPivotBandedColumns)}),
              MenuNode::submenu(QStringLiteral("calcPivotStylesMenu"), tr("PivotTable S&tyles"), styles),
+             MenuNode::submenu(QStringLiteral("calcPivotCalculationsMenu"), tr("&Fields, Items && Sets"),
+                 {a(ActionId::kCalcPivotCalculatedItem), a(ActionId::kCalcPivotSolveOrder), a(ActionId::kCalcPivotListFormulas)}),
              MenuNode::separator(), a(ActionId::kCalcPivotChart), a(ActionId::kCalcPivotReportPages),
              a(ActionId::kCalcPivotMove), a(ActionId::kCalcPivotClear)}));
 }
@@ -359,6 +368,13 @@ void CalcHost::syncPivotFromCursor()
     const PivotRef ref = currentPivot();
     const PivotTable *pivot = pivotOf(*m_document->workbook(), ref);
     const bool active = pivot != nullptr && pivot->modelled;
+    const auto *cache = active ? pivotCacheOf(*m_document->workbook(), pivot->cacheId) : nullptr;
+    bool itemField = false;
+    if (cache) for (const qint32 field : pivot->rowFields + pivot->colFields)
+        itemField = itemField || (field >= 0 && field < cache->fields.size() && cache->fields.at(field).database && !cache->fields.at(field).grouped());
+    model->setEnabled(QString::fromLatin1(ActionId::kCalcPivotCalculatedItem), itemField);
+    model->setEnabled(QString::fromLatin1(ActionId::kCalcPivotSolveOrder), cache && !cache->calculatedItems.isEmpty());
+    model->setEnabled(QString::fromLatin1(ActionId::kCalcPivotListFormulas), active);
     model->setEnabled(QString::fromLatin1(ActionId::kCalcInsertPivotTable), pivot == nullptr && !sheet().isChartSheet());
     model->setEnabled(QString::fromLatin1(ActionId::kCalcRecommendedPivots), pivot == nullptr && !sheet().isChartSheet());
     model->setEnabled(QString::fromLatin1(ActionId::kCalcPivotReportPages), active && !pivot->pageFields.isEmpty());

@@ -32,6 +32,17 @@ void PivotAcc::add(const Value &value)
 
 Value pivotFinalize(const PivotAcc &acc, PivotFunction function)
 {
+    if (acc.calculatedValues) {
+        switch (function) {
+        case PivotFunction::Sum: return acc.calculatedValues->at(size_t(PivotItemStat::Sum));
+        case PivotFunction::Count: return acc.calculatedValues->at(size_t(PivotItemStat::Count));
+        case PivotFunction::CountNums: return acc.calculatedValues->at(size_t(PivotItemStat::CountNums));
+        case PivotFunction::Min: return acc.calculatedValues->at(size_t(PivotItemStat::Min));
+        case PivotFunction::Max: return acc.calculatedValues->at(size_t(PivotItemStat::Max));
+        case PivotFunction::Product: return acc.calculatedValues->at(size_t(PivotItemStat::Product));
+        default: return Err::Value; // Excel excludes averages/variance when calculated items exist.
+        }
+    }
     if (function == PivotFunction::Count) {
         return double(acc.count);
     }

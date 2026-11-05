@@ -15,8 +15,10 @@
 #include "pivot_compute.h"
 #include "pivot_dates.h"
 #include "pivot_calculated.h"
+#include "pivot_item_compute.h"
 
 #include "number_format.h"
+#include <QObject>
 
 #include <algorithm>
 #include <cmath>
@@ -34,6 +36,40 @@ struct Builder {
     QList<QVector<qint32>> dataRecords;
     QVector<qint32> rowLeaf;
     QVector<qint32> colLeaf;
+    PivotComputedItemRecords computed;
+    const PivotResult *positionDomain = nullptr;
+
+    Builder(const PivotCache &input, const PivotTable &report, PivotResult &output, const PivotResult *domain)
+        : cache(input), pivot(report), result(output), positionDomain(domain) {}
+
+    [[nodiscard]] qint32 recordCount() const { return cache.recordCount + qint32(computed.records.size()); }
+
+    bool prepareComputed()
+    {
+        computed = computePivotItemRecords(cache, pivot, positionDomain);
+        result.calculationProblem = computed.problem;
+        if (!computed.problem.isEmpty()) return false;
+        for (auto it = items.begin(); it != items.end(); ++it) {
+            const qsizetype coordinate = computed.fields.indexOf(it.key());
+            // Virtual records have already passed the report's page filters.
+            // Give each unplotted page field an allowed member so the shared
+            // filter pipeline preserves that decision without counting twice.
+            qint32 pageItem = 0;
+            if (coordinate < 0) {
+                const auto &settings = pivot.fields.at(it.key());
+                if (!settings.multipleSelection && settings.pageItem >= 0) pageItem = settings.pageItem;
+                else {
+                    const qsizetype count = pivotDisplayItems(cache, it.key()).size();
+                    while (pageItem < count && settings.hidden.contains(pageItem)) ++pageItem;
+                }
+            }
+            it.value().resize(cache.recordCount);
+            it.value().reserve(recordCount());
+            for (const auto &record : computed.records)
+                it.value().append(coordinate >= 0 ? record.items.at(coordinate) : pageItem);
+        }
+        return true;
+    }
 
     void prepareData()
     {
@@ -72,8 +108,8 @@ struct Builder {
         for (const qint32 f : std::as_const(axis.fields)) {
             fieldItems.append(items.value(f));
         }
-        leafOf.fill(-1, cache.recordCount);
-        for (qint32 r = 0; r < cache.recordCount; ++r) {
+        leafOf.fill(-1, recordCount());
+        for (qint32 r = 0; r < recordCount(); ++r) {
             if (!result.included.at(r)) {
                 continue;
             }
@@ -104,15 +140,27 @@ struct Builder {
     {
         result.accs.clear();
         QHash<quint64, QVector<PivotAcc>> sourceSums;
+        QHash<quint64, QVector<PivotItemAccumulators>> calculatedItems;
         const bool calculated = std::any_of(cache.fields.begin(), cache.fields.end(), [](const auto &f) { return !f.formula.isEmpty(); });
         const qsizetype dataCount = pivot.dataFields.size();
-        for (qint32 r = 0; r < cache.recordCount; ++r) {
+        for (qint32 r = 0; r < recordCount(); ++r) {
             if (!result.included.at(r)) {
                 continue;
             }
             for (qint32 ra = rowLeaf.at(r); ra >= 0; ra = result.rows.nodes.at(ra).parent) {
                 for (qint32 ca = colLeaf.at(r); ca >= 0; ca = result.cols.nodes.at(ca).parent) {
                     const quint64 key = PivotResult::key(ra, ca);
+                    QVector<PivotAcc> &accs = result.accs[key];
+                    if (accs.size() != dataCount) accs.resize(dataCount);
+                    if (r >= cache.recordCount) {
+                        auto &extra = calculatedItems[key];
+                        extra.resize(dataCount);
+                        const auto &values = computed.records.at(r - cache.recordCount).values;
+                        for (qsizetype d = 0; d < dataCount; ++d)
+                            for (size_t statistic = 0; statistic < kPivotItemFunctions.size(); ++statistic)
+                                extra[d][statistic].add(values.at(d).at(statistic));
+                        continue;
+                    }
                     if (calculated) {
                         auto &sums = sourceSums[key];
                         sums.resize(cache.fields.size());
@@ -120,10 +168,6 @@ struct Builder {
                             const auto &field = cache.fields.at(f);
                             if (field.database) sums[f].add(field.items.value(field.records.value(r, -1)));
                         }
-                    }
-                    QVector<PivotAcc> &accs = result.accs[key];
-                    if (accs.size() != dataCount) {
-                        accs.resize(dataCount);
                     }
                     for (qsizetype d = 0; d < dataCount; ++d) {
                         accs[d].add(dataValue(d, r));
@@ -139,6 +183,11 @@ struct Builder {
                     result.accs[key][d].add(pivotCalculatedValue(cache, field, sums));
                 }
             }
+        }
+        for (const auto &[key, extra] : calculatedItems.asKeyValueRange()) {
+            auto &accs = result.accs[key];
+            for (qsizetype d = 0; d < dataCount; ++d)
+                accs[d].calculatedValues = std::make_shared<const PivotItemValues>(combinePivotItemTotals(accs.at(d), extra.at(d)));
         }
     }
 
@@ -204,7 +253,7 @@ struct Builder {
             return false;
         }
         const QVector<qint32> &leaves = rowsAxis ? rowLeaf : colLeaf;
-        for (qint32 r = 0; r < cache.recordCount; ++r) {
+        for (qint32 r = 0; r < recordCount(); ++r) {
             for (qint32 node = leaves.at(r); result.included.at(r) && node > 0; node = axis.nodes.at(node).parent) {
                 if (removed.contains(node)) {
                     result.included[r] = false;
@@ -326,14 +375,17 @@ void setupAxis(const QList<qint32> &fields, qint32 dataCount, qsizetype fieldCou
 
 } // namespace
 
-PivotResult computePivot(const PivotCache &cache, const PivotTable &pivot)
+static PivotResult computePivotPass(const PivotCache &cache, const PivotTable &pivot,
+                                     const PivotResult *positionDomain, bool *hasPositions = nullptr)
 {
     PivotResult result;
     result.dataCount = qint32(pivot.dataFields.size());
-    Builder builder{cache, pivot, result, {}, {}, {}, {}, {}};
+    Builder builder{cache, pivot, result, positionDomain};
     const qsizetype fieldCount = qMin(cache.fields.size(), pivot.fields.size());
     setupAxis(pivot.rowFields, result.dataCount, fieldCount, result.rows);
     setupAxis(pivot.colFields, result.dataCount, fieldCount, result.cols);
+    result.rows.nodes.append(PivotAxisNode{});
+    result.cols.nodes.append(PivotAxisNode{});
     if (result.dataCount >= 2 && result.rows.valuesAt < 0 && result.cols.valuesAt < 0) {
         result.cols.valuesAt = qint32(result.cols.fields.size()); // Σ Values joins the columns, as in Excel
     }
@@ -349,12 +401,14 @@ PivotResult computePivot(const PivotCache &cache, const PivotTable &pivot)
             builder.items.insert(f, pivotRecordItems(cache, f));
         }
     }
+    if (!builder.prepareComputed()) return result;
+    if (hasPositions) *hasPositions = builder.computed.positionReferences;
     builder.prepareData();
     // Page fields, hidden items and label filters drop records first.
-    result.included = QVector<bool>(cache.recordCount, true);
+    result.included = QVector<bool>(builder.recordCount(), true);
     const auto dropItems = [&](qint32 f, const QSet<qint32> &dropped) {
         const QVector<qint32> records = builder.items.value(f);
-        for (qint32 r = 0; r < cache.recordCount && r < records.size(); ++r) {
+        for (qint32 r = 0; r < builder.recordCount() && r < records.size(); ++r) {
             if (dropped.contains(records.at(r))) {
                 result.included[r] = false;
             }
@@ -426,6 +480,33 @@ PivotResult computePivot(const PivotCache &cache, const PivotTable &pivot)
         result.raw.insert(it.key(), values);
     }
     applyPivotShowAs(result, cache, pivot);
+    return result;
+}
+
+PivotResult computePivot(const PivotCache &cache, const PivotTable &pivot)
+{
+    bool positions = false;
+    auto result = computePivotPass(cache, pivot, nullptr, &positions);
+    if (!positions || !result.calculationProblem.isEmpty()) return result;
+    const auto order = [](const PivotAxis &axis) {
+        QHash<QVector<qint32>, QVector<qint32>> paths;
+        for (const auto &node : axis.nodes) {
+            QVector<qint32> children;
+            for (const qint32 child : node.children) children.append(axis.nodes.at(child).item);
+            paths.insert(node.path, children);
+        }
+        return paths;
+    };
+    // Positional operands use the displayed order, after value filters and
+    // value sorting. Re-evaluate against that domain until it is stable; do
+    // not silently bind to an item a filter removed or an earlier sort moved.
+    for (int pass = 0; pass < 16; ++pass) {
+        auto next = computePivotPass(cache, pivot, &result);
+        if (!next.calculationProblem.isEmpty()) return next;
+        if (order(result.rows) == order(next.rows) && order(result.cols) == order(next.cols)) return next;
+        result = std::move(next);
+    }
+    result.calculationProblem = QObject::tr("The positional item formulas do not settle with this filter and sort order.");
     return result;
 }
 

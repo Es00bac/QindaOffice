@@ -82,6 +82,7 @@ std::optional<Prepared> prepare(const Workbook &book, const PivotRef &ref, const
                           .arg(pivot.name, pivot.note));
     }
     auto result = std::make_shared<PivotResult>(computePivot(cache, pivot));
+    if (!result->calculationProblem.isEmpty()) return refuse(result->calculationProblem);
     auto render = std::make_shared<PivotRender>(layoutPivot(cache, pivot, *result, pivot.location));
     if (render->extent.bottomRight.row >= Sheet::kMaxRows || render->extent.bottomRight.col >= Sheet::kMaxCols) {
         return refuse(QObject::tr("The PivotTable does not fit on the sheet."));
@@ -393,6 +394,12 @@ void rebuildPivotRender(Workbook &book, const PivotRef &ref)
         return;
     }
     auto result = std::make_shared<PivotResult>(computePivot(*cache, *pivot));
+    if (!result->calculationProblem.isEmpty()) {
+        auto &target = book.sheetAt(ref.sheet).mutablePivots()[ref.index];
+        target.result = result;
+        target.render.reset();
+        return;
+    }
     auto render = std::make_shared<PivotRender>(layoutPivot(*cache, *pivot, *result, pivot->location));
     PivotTable &target = book.sheetAt(ref.sheet).mutablePivots()[ref.index];
     target.result = result;

@@ -1564,12 +1564,26 @@ work is complete. No successful cache refresh means no Undo/dirty/content
 notification. Local edits authorize the actual report sheet rather than the
 active sheet; Move checks its destination too. The same protection query
 guards refresh, grouping and calculated fields.
-Calculated items and authored slicers/timelines remain M112 work. This decision
-does not assert complete Excel parity. Verification remains headless under
+Calculated items are cache-owned ordered rules with explicit member scopes
+and optional value-field scope. Their formulas compile through a pivot-name
+resolver into the existing scalar evaluator; no worksheet dependency is
+introduced. A leaf-coordinate cube supplies six independent aggregation
+statistics, then synthetic members enter the existing filter/sort/layout
+pipeline. Named operands read the unhidden source cube; positional operands
+use the displayed member domain. Every cache mutation prepares all connected
+reports and their future extents before committing. Renaming rewrites only
+symbolic item operands, and deleting an operand leaves an explicit `#NAME?`.
+The document command path owns shared-cache authorization, one-step Undo and
+recovery for both dialogs and formula-bar entry. Native calculated-item rules
+are modeled instead of replaced by opaque carry-through.
+
+Authored slicers/timelines, ordinary-item captions/collapse, scoped formatting
+and broader native calculated-item area compatibility remain active M112 work.
+This decision does not assert complete Excel parity. Verification remains headless under
 [D-120](#d-120-office-interchange-is-verified-without-microsoft-office).
 
 Semantics: [Microsoft's PivotTable/PivotChart overview](https://support.microsoft.com/en-us/excel/overview-of-pivottables-and-pivotcharts)
-and [the OOXML PivotSource definition](https://learn.microsoft.com/en-us/dotnet/api/documentformat.openxml.drawing.charts.pivotsource), with [Office’s required source-name format](https://learn.microsoft.com/en-us/openspecs/office_standards/ms-oi29500/3a82b89e-7264-40c1-a09f-d569374fe6a9).
+and [the OOXML PivotSource definition](https://learn.microsoft.com/en-us/dotnet/api/documentformat.openxml.drawing.charts.pivotsource), with [Office’s required source-name format](https://learn.microsoft.com/en-us/openspecs/office_standards/ms-oi29500/3a82b89e-7264-40c1-a09f-d569374fe6a9). Calculated-item names, intersections and positional references follow [MS-OI29500 calculated item formulas](https://learn.microsoft.com/en-us/openspecs/office_standards/ms-oi29500/4f7eca6a-309a-4694-aad9-18b5e4e30124); summary restrictions follow [Microsoft’s PivotTable calculation guidance](https://learn.microsoft.com/en-gb/excel/calculate-values-in-a-pivottable?nochrome=true).
 
 ## D-131: Workbook macros run in a bounded VBA runtime, only with the owner's consent
 
@@ -4810,7 +4824,7 @@ verification.md.
 **M112 follow-up (D-129).** Editable PivotCharts, Recommended PivotTables and
 report filter pages supersede the original PivotChart creation/read-only
 restriction. Native chart parts retain their pivot-source association and format
-ID when rewritten. Calculated items and authored slicers/timelines remain open.
+ID when rewritten. Calculated items now have a modeled engine/editor/native path; authored slicers/timelines and remaining ordinary-pivot gaps stay open.
 
 ## D-082: QindaWrite: Word's lists, numbering and styles
 

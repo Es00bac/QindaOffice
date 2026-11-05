@@ -8272,8 +8272,45 @@ The protection follow-up passed all 18 focused cases plus the existing
 `tst_calc_pivot_ui`, `tst_calc_pivot_m112_ui`, `tst_calc_m90_ui` and
 `tst_calc_pivot_workflows` suites offscreen with the software backend.
 
-Calculated items and creation/editing of slicers and timelines remain open;
-these component gates do not close M112 or Excel parity.
+### Calculated-item component
+
+`tst_calc_pivot_item_formula` checks pivot names/quotes, intersections,
+positions, scalar functions and invalid worksheet/array expressions.
+`tst_calc_pivot_items` uses hand-computed source values for six summary
+functions, fractional counts, hidden named inputs, member/value-field scoped
+rules, solve order, sorting/filtering positions, source refresh, dependencies,
+rename/delete and atomic shared-report collision refusal.
+`tst_calc_io_pivot_items` reads an Excel-shaped native cache/table fixture,
+checks untouched part bytes, authors/edits/deletes native rules, validates
+ECMA schemas and reopens the resulting values. `authored-items.xlsx` is saved
+in `QQO_GRAB_DIR` when configured.
+
+`tst_calc_pivot_items_ui` exercises the real editor, direct cell formulas,
+multi-cell overrides, solve order, List Formulas, Undo/Redo, recovery and native
+save/reopen at 1280 and 520 pixels. Its captures are
+`qindacalc_m112_{item_ribbon,item_editor,item_cells,solve_order,formula_list}_{1280,520}.png`.
+The protection suite also covers item add/delete against connected protected
+reports. Six engine suites, three native IO suites with ECMA schemas and seven
+app suites passed: the new formula/item engine and native tests; existing
+pivot, values, edit, workflows and IO gates; item editor, shared-cache
+protection, prior pivot/workflow/M90 UI, baseline structure and menu export.
+All ten new 1280/520 captures were inspected. Commands remain visible in the
+wrapped narrow ribbon, both dialogs fit, and the selected cell scope and
+solve-order results are readable. Pixel review prompted the formula list to
+open at A1 and store its order as numeric cells. The four affected suites passed again after those changes (57 QtTest cases),
+including insertion at the formula caret and quoted reserved item/field names;
+the six changed dialog/list captures were inspected again. The baseline
+structural fixtures remain unchanged.
+
+LibreOffice 25.2.7.2 accepted the authored XLSX and exported a two-page PDF
+headlessly. The inspected pivot page omitted the calculated member and showed
+the source-only grand total 80 instead of the authored total 165. This is an
+external-consumer limitation, not a successful calculated-item semantic gate.
+The native schema/round-trip and hand-calculated value checks remain separate.
+
+Creation/editing of slicers and timelines, ordinary captions/collapse and
+scoped formatting remain active M112 work; these component gates do not close
+M112 or Excel parity.
 
 ## Native chart sheets without a source package (M112 follow-up)
 

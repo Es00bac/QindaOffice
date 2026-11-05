@@ -37,6 +37,7 @@
 // pivotField's <items>, so rowItems / colItems <x v> are positions in it.
 
 #include "value.h"
+#include "pivot_item.h"
 
 #include <QHash>
 #include <QList>
@@ -76,6 +77,7 @@ struct PivotCacheField {
     QString numberFormat;     // the source column's format (cacheField numFmtId)
     QList<Value> items;       // shared items in cache order; records point here
     QVector<qint32> records;  // per record: index into items (database fields)
+    QSet<qint32> calculated;  // sharedItems f="1"; no source record points to these members
     bool database = true;     // false: made by grouping another field, no records
     PivotGroup group;         // by != None: grouped (in place, or a made field)
     bool operator==(const PivotCacheField &) const = default;
@@ -93,10 +95,13 @@ struct PivotCache {
     qint32 id = 0; // unique in the workbook; the file's cacheId
     PivotSource source;
     QList<PivotCacheField> fields;
+    // Ordered from first to last solve order. The last applicable scoped rule
+    // supplies a calculated cell's formula; dependent cells resolve recursively.
+    QList<PivotCalculatedItem> calculatedItems;
     qint32 recordCount = 0;
     bool refreshOnLoad = false;
     // false: a cache the engine does not model (OLAP, external, consolidation,
-    // calculated items) — its parts are carried as they were (D-075).
+    // unsupported calculation rules) — its parts are carried as they were (D-075).
     bool modelled = true;
     // ---- file round trip (calc_io) ----
     QString sourcePart;         // the cache definition part it was read from

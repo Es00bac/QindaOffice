@@ -144,3 +144,5 @@ qqo_add_calc_test(tst_calc_cross_move)
 
 qqo_add_calc_test(tst_calc_line_edits)
 qqo_add_calc_test(tst_calc_pivot_workflows)
+qqo_add_calc_test(tst_calc_pivot_item_formula)
+qqo_add_calc_test(tst_calc_pivot_items)

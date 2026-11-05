@@ -18,6 +18,7 @@ namespace QindaOffice::Apps::QindaCalc {
 
 void SpreadsheetDocument::applyInput(const CalcEng::CellAddr &addr, const QString &input)
 {
+    if (tryPivotItemInput({{addr, input}})) return;
     WorkbookEditPlan plan;
     const auto sheets = editingSheets();
     for (const auto index : sheets) {
@@ -81,6 +82,7 @@ void SpreadsheetDocument::applyInputs(const QList<QPair<CalcEng::CellAddr, QStri
                                      const QString &undoText)
 {
     if (edits.isEmpty()) return;
+    if (tryPivotItemInput(edits)) return;
     WorkbookEditPlan plan;
     for (const auto index : editingSheets()) {
         for (const auto &[addr, input] : edits) {

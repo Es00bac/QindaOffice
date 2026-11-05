@@ -19,6 +19,8 @@
 #include "xlsx_xml.h"
 
 #include "pivot_cache.h"
+#include "pivot_item_formula.h"
+#include "xlsx_pivot_items.h"
 
 #include <cmath>
 
@@ -140,8 +142,10 @@ QByteArray sharedItemsXml(const PivotCacheField &field, bool listed)
         return xml + "/>";
     }
     xml += " count=\"" + QByteArray::number(field.items.size()) + "\">";
-    for (const Value &item : field.items) {
-        xml += itemXml(item, dates);
+    for (qsizetype item = 0; item < field.items.size(); ++item) {
+        QByteArray value = itemXml(field.items.at(item), dates);
+        if (field.calculated.contains(qint32(item))) value.insert(value.size() - 2, QByteArrayLiteral(" f=\"1\""));
+        xml += value;
     }
     return xml + "</sharedItems>";
 }
@@ -233,6 +237,7 @@ QSet<qint32> pivotListedFields(const PivotCache &cache, const QList<const PivotT
     }
     for (qsizetype f = 0; f < cache.fields.size(); ++f) {
         const PivotCacheField &field = cache.fields.at(f);
+        if (!field.calculated.isEmpty()) listed.insert(qint32(f));
         for (const Value &item : field.items) {
             if (!isNumber(item)) {
                 listed.insert(qint32(f)); // text, booleans, errors, blanks: always listed
@@ -243,6 +248,11 @@ QSet<qint32> pivotListedFields(const PivotCache &cache, const QList<const PivotT
             listed.insert(field.group.base >= 0 ? field.group.base : qint32(f));
             listed.insert(qint32(f));
         }
+    }
+    for (const auto &rule : cache.calculatedItems) {
+        for (const auto &scope : rule.scope) listed.insert(scope.field);
+        const auto program = compilePivotItemFormula(cache, rule.formula);
+        for (const auto &tuple : program.references) for (const auto &reference : tuple) listed.insert(reference.field);
     }
     return listed;
 }
@@ -279,6 +289,7 @@ QByteArray pivotCacheDefinitionXml(const PivotCache &cache, const QSet<qint32> &
         xml += "</cacheField>";
     }
     xml += "</cacheFields>";
+    xml += pivotCalculatedItemsXml(cache);
     xml += cache.extensions; // the source's extLst (slicers name its x14 id)
     return xml + "</pivotCacheDefinition>";
 }

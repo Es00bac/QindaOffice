@@ -7,6 +7,7 @@
 
 #include "xlsx_read_pivot.h"
 #include "pivot_calculated.h"
+#include "xlsx_pivot_items.h"
 
 #include "xlsx_parts.h"
 #include "xlsx_pivot_names.h"
@@ -239,7 +240,7 @@ PivotCache readPivotCachePart(const Ooxml::Package &package, const QString &part
             cache.source.range = *range;
         }
     }
-    for (const char16_t *olap : {u"cacheHierarchies", u"kpis", u"tupleCache", u"calculatedItems", u"calculatedMembers",
+    for (const char16_t *olap : {u"cacheHierarchies", u"kpis", u"tupleCache", u"calculatedMembers",
                                  u"dimensions", u"measureGroups", u"maps"}) {
         if (root->child(sml(), olap) != nullptr) {
             refuse(QObject::tr("is an OLAP or Data Model PivotTable"));
@@ -260,6 +261,7 @@ PivotCache readPivotCachePart(const Ooxml::Package &package, const QString &part
         }
         if (const Ooxml::XmlElement *items = element->child(sml(), u"sharedItems")) {
             for (const Ooxml::XmlElement *item : items->elements()) {
+                if (flag(*item, u"f", false)) field.calculated.insert(qint32(field.items.size()));
                 field.items.append(itemValue(item->name, item->attr(u"v")));
             }
         }
@@ -280,6 +282,8 @@ PivotCache readPivotCachePart(const Ooxml::Package &package, const QString &part
         if (!cache.fields.at(f).formula.isEmpty() && !pivotCalculatedProblem(cache, qint32(f)).isEmpty())
             refuse(QObject::tr("has unsupported calculated fields"));
     }
+    QString itemProblem;
+    if (!readPivotCalculatedItems(*root, cache, &itemProblem)) refuse(itemProblem);
     cache.recordCount = root->attr(u"recordCount").toInt();
     QString records;
     for (const Ooxml::Relationship &rel : package.relationships(part)) {

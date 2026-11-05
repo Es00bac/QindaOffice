@@ -336,6 +336,13 @@ QList<qint32> pivotUngroupField(PivotCache &cache, qint32 field)
     if (field < 0 || field >= cache.fields.size()) {
         return removed;
     }
+    if (cache.fields.at(field).database && cache.fields.at(field).grouped()) {
+        // Group-item indices cannot be reinterpreted as raw record items.
+        // The caller prepares a detached cache and will refuse this scope
+        // until its override is removed, preserving the original report.
+        for (auto &rule : cache.calculatedItems)
+            for (auto &scope : rule.scope) if (scope.field == field) scope.field = -1;
+    }
     if (!cache.fields.at(field).database) {
         cache.fields.removeAt(field);
         removed.append(field);
@@ -354,6 +361,14 @@ QList<qint32> pivotUngroupField(PivotCache &cache, qint32 field)
     }
     // Groupings based on a field after a removed one now name it one lower.
     for (const qint32 gone : std::as_const(removed)) {
+        for (auto &rule : cache.calculatedItems) {
+            if (rule.dataField == gone) rule.dataField = -2;
+            else if (rule.dataField > gone) --rule.dataField;
+            for (auto &scope : rule.scope) {
+                if (scope.field == gone) scope.field = -1;
+                else if (scope.field > gone) --scope.field;
+            }
+        }
         for (PivotCacheField &f : cache.fields) {
             if (f.group.base > gone) {
                 --f.group.base;

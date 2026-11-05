@@ -233,6 +233,13 @@ public:
     [[nodiscard]] QString tableName() const;
     Q_INVOKABLE QVariantList pivotCalculatedFields() const;
     Q_INVOKABLE QString applyPivotCalculatedField(const QString &name, const QString &formula);
+    Q_INVOKABLE QVariantList pivotItemFields() const;
+    Q_INVOKABLE QVariantList pivotItemRules() const;
+    Q_INVOKABLE QVariantMap pivotItemSelection() const;
+    Q_INVOKABLE QString applyPivotCalculatedItem(int field, int item, const QString &name, const QString &formula);
+    Q_INVOKABLE QString deletePivotCalculatedItem(int field, int item);
+    Q_INVOKABLE QString applyPivotItemCellFormula(const QString &formula);
+    Q_INVOKABLE QString movePivotItemFormula(int from, int to);
     Q_INVOKABLE QVariantList recommendedPivots(const QString &source) const;
     Q_INVOKABLE QVariantList pivotReportFields() const;
     Q_INVOKABLE bool showPivotReportPages(int field);
@@ -456,6 +463,8 @@ signals:
     void customViewsRequested(); // M82
     void tableRenameRequested();
     void pivotCalculatedRequested(); // M90: Table Design ▸ Rename / Resize Table
+    void pivotCalculatedItemRequested();
+    void pivotSolveOrderRequested();
     void tableResizeRequested();
     void viewWindowRequested();  // M82: View ▸ New Window
     void tabColorDialogRequested();    // M99: Tab Color ▸ More Colors…
@@ -546,6 +555,7 @@ private:
     [[nodiscard]] qint32 pivotFieldAtCursor() const;
     void changeCurrentPivot(const SpreadsheetDocument::PivotChange &change, const QString &undoText);
     void sortPivot(bool ascending);
+    QString runPivotItemCommand(const std::function<bool()> &operation);
     void groupAtCursor();
     [[nodiscard]] std::optional<CalcEng::PivotSource> pivotSourceFrom(const QString &text) const;
     [[nodiscard]] std::optional<QPair<qint32, CalcEng::CellAddr>> pivotPlaceFrom(const QString &text) const;

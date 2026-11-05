@@ -149,6 +149,7 @@ QByteArray pivotFieldXml(const PivotTable &pivot, const PivotCache &cache, qint3
         xml += "<items" + num("count", s.order.size() + subtotals) + '>';
         for (const qint32 item : s.order) {
             xml += QByteArrayLiteral("<item") + (s.hidden.contains(item) ? QByteArrayLiteral(" h=\"1\"") : QByteArray())
+                + (cache.fields.at(f).calculated.contains(item) ? QByteArrayLiteral(" f=\"1\"") : QByteArray())
                 + num("x", item) + "/>";
         }
         if (custom.isEmpty() && s.subtotals) {

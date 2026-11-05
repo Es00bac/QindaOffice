@@ -64,6 +64,8 @@ set(qindacalc_qml
     # M90 (D-098): sparklines, Table Design.
     qml/CalcSparklineDialogs.qml
         qml/PivotCalculatedDialog.qml
+        qml/PivotCalculatedItemDialog.qml
+        qml/PivotSolveOrderDialog.qml
         qml/PivotReportPagesDialog.qml
         qml/PivotChartDialog.qml
     qml/SparklineColorsDialog.qml
@@ -261,6 +263,8 @@ qt_add_qml_module(qindacalc_app
         # M90 (D-098): Solver, sparklines, table design, calculated fields
         src/calc_host_m90.cpp
     src/calc_pivot_calculated.cpp
+    src/calc_pivot_items.cpp
+    src/calc_host_pivot_items.cpp
         src/calc_solver.cpp src/calc_solver.h
         src/calc_m90_ops.cpp
         src/calc_recovery_sparklines.cpp src/calc_recovery_sparklines.h

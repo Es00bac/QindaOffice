@@ -6,6 +6,7 @@
 #include "calc_recovery_pivots.h"
 
 #include <QJsonObject>
+#include <algorithm>
 
 namespace QindaOffice::Apps::QindaCalc {
 
@@ -300,12 +301,15 @@ QJsonArray pivotCachesToJson(const QList<PivotCache> &caches)
                 items.append(valueToJson(item));
             }
             const PivotGroup &g = f.group;
+            auto calculated = f.calculated.values();
+            std::sort(calculated.begin(), calculated.end());
             fields.append(QJsonObject{
                 {QStringLiteral("name"), f.name},
                 {QStringLiteral("format"), f.numberFormat},
                 {QStringLiteral("formula"), f.formula}, {QStringLiteral("database"), f.database},
                 {QStringLiteral("items"), items},
                 {QStringLiteral("records"), ints(f.records)},
+                {QStringLiteral("calculated"), ints(calculated)},
                 {QStringLiteral("group"), QJsonObject{{QStringLiteral("by"), int(g.by)}, {QStringLiteral("base"), g.base},
                                                       {QStringLiteral("start"), g.start}, {QStringLiteral("end"), g.end},
                                                       {QStringLiteral("interval"), g.interval},
@@ -314,11 +318,23 @@ QJsonArray pivotCachesToJson(const QList<PivotCache> &caches)
                                                       {QStringLiteral("discrete"), ints(g.discrete)},
                                                       {QStringLiteral("names"), QJsonArray::fromStringList(g.names)}}}});
         }
+        QJsonArray calculatedItems;
+        for (const auto &rule : c.calculatedItems) {
+            QJsonArray scope;
+            for (const auto &one : rule.scope) {
+                scope.append(QJsonObject{{QStringLiteral("field"), one.field}, {QStringLiteral("items"), ints(one.items)},
+                                         {QStringLiteral("selected"), one.selected}});
+            }
+            calculatedItems.append(QJsonObject{{QStringLiteral("dataField"), rule.dataField},
+                {QStringLiteral("formula"), rule.formula}, {QStringLiteral("scope"), scope},
+                {QStringLiteral("extensions"), bytes(rule.extensions)}});
+        }
         out.append(QJsonObject{{QStringLiteral("id"), c.id},
                                {QStringLiteral("sheet"), c.source.sheet},
                                {QStringLiteral("range"), rangeToJson(c.source.range)},
                                {QStringLiteral("sourceName"), c.source.name},
                                {QStringLiteral("fields"), fields},
+                               {QStringLiteral("calculatedItems"), calculatedItems},
                                {QStringLiteral("records"), c.recordCount},
                                {QStringLiteral("refreshOnLoad"), c.refreshOnLoad},
                                {QStringLiteral("modelled"), c.modelled},
@@ -351,6 +367,8 @@ QList<PivotCache> pivotCachesFromJson(const QJsonArray &array)
             }
             const QList<qint32> records = intList(fo.value(QStringLiteral("records")));
             f.records = QVector<qint32>(records.begin(), records.end());
+            const auto calculated = intList(fo.value(QStringLiteral("calculated")));
+            f.calculated = QSet<qint32>(calculated.begin(), calculated.end());
             const QJsonObject g = fo.value(QStringLiteral("group")).toObject();
             f.group.by = PivotGroupBy(g.value(QStringLiteral("by")).toInt());
             f.group.base = g.value(QStringLiteral("base")).toInt(-1);
@@ -364,6 +382,19 @@ QList<PivotCache> pivotCachesFromJson(const QJsonArray &array)
                 f.group.names.append(name.toString());
             }
             c.fields.append(f);
+        }
+        for (const auto &valueRule : o.value(QStringLiteral("calculatedItems")).toArray()) {
+            const auto ruleObject = valueRule.toObject();
+            PivotCalculatedItem rule;
+            rule.dataField = ruleObject.value(QStringLiteral("dataField")).toInt(-1);
+            rule.formula = ruleObject.value(QStringLiteral("formula")).toString();
+            rule.extensions = fromBytes(ruleObject.value(QStringLiteral("extensions")));
+            for (const auto &valueScope : ruleObject.value(QStringLiteral("scope")).toArray()) {
+                const auto scopeObject = valueScope.toObject();
+                rule.scope.append({scopeObject.value(QStringLiteral("field")).toInt(-1),
+                    intList(scopeObject.value(QStringLiteral("items"))), scopeObject.value(QStringLiteral("selected")).toBool(true)});
+            }
+            c.calculatedItems.append(rule);
         }
         c.recordCount = o.value(QStringLiteral("records")).toInt();
         c.refreshOnLoad = o.value(QStringLiteral("refreshOnLoad")).toBool(false);

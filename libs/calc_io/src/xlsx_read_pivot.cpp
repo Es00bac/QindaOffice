@@ -18,6 +18,7 @@
 #include "ooxml_namespaces.h"
 #include "ooxml_package.h"
 #include "pivot_cache.h"
+#include "pivot_compute.h"
 #include "pivot_edit.h"
 #include "sheet.h"
 #include "workbook.h"
@@ -163,8 +164,12 @@ ReadPivot readDefinition(const Ooxml::XmlElement &root, const PivotCache &cache,
                     continue; // the subtotal items: the field's flags say them
                 }
                 const qint32 x = item->attr(u"x", QStringLiteral("-1")).toInt();
-                if (x < 0 || x >= count || item->hasAttribute(QStringView(), u"f")) {
-                    refuse(QObject::tr("has calculated items"));
+                if (x < 0 || x >= count) {
+                    refuse(QObject::tr("has an invalid cache item"));
+                    continue;
+                }
+                if (flag(*item, u"f", false) && !cache.fields.at(f).calculated.contains(x)) {
+                    refuse(QObject::tr("has a calculated item missing from its cache"));
                     continue;
                 }
                 if (item->hasAttribute(QStringView(), u"n")) {
@@ -427,6 +432,10 @@ void readPivotTables(const QString &packagePath, Workbook *out, QStringList *war
             continue;
         }
         rebuildPivotRender(*out, ref);
+        if (const auto &result = pivotOf(*out, ref)->result; result && !result->calculationProblem.isEmpty()) {
+            cacheReason.insert(pivotOf(*out, ref)->cacheId, result->calculationProblem);
+            continue;
+        }
         if (!matchesFile(*out, ref.sheet, *pivotOf(*out, ref), one)) {
             cacheReason.insert(pivot->cacheId, QObject::tr("is laid out in a way QindaCalc does not reproduce"));
         }

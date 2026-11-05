@@ -66,6 +66,8 @@ private slots:
         QTest::newRow("numeric-group") << 3;
         QTest::newRow("item-group") << 4;
         QTest::newRow("ungroup") << 5;
+        QTest::newRow("calculated-item") << 6;
+        QTest::newRow("delete-calculated-item") << 7;
     }
     void sharedCacheRefusal()
     {
@@ -73,6 +75,7 @@ private slots:
         SpreadsheetDocument doc;
         QVERIFY(seed(doc));
         if (command == 5) QVERIFY(doc.groupPivotItems(original, 1, {0, 1}));
+        if (command == 7) QVERIFY(doc.setPivotCalculatedItem(original, 1, -1, QStringLiteral("All products"), QStringLiteral("Apple+Pear")));
         protect(doc, east.sheet);
         doc.workbook()->setCellValue(0, {1, 2}, 100.0);
         doc.undoStack()->clear();
@@ -88,6 +91,8 @@ private slots:
         case 3: done = doc.groupPivot(original, 2, {PivotGroupBy::Range}, 0, 100, 10); break;
         case 4: done = doc.groupPivotItems(original, 1, {0, 1}); break;
         case 5: done = doc.ungroupPivot(original, 1); break;
+        case 6: done = doc.setPivotCalculatedItem(original, 1, -1, QStringLiteral("All products"), QStringLiteral("Apple+Pear")); break;
+        case 7: done = doc.removePivotCalculatedItem(original, 1, 2); break;
         }
         QVERIFY(!done);
         QCOMPARE(denied.size(), 1);

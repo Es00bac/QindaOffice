@@ -58,6 +58,49 @@ PivotFieldSettings defaultSettings(const PivotCache &cache, qint32 field)
     return settings;
 }
 
+void carryCalculatedItems(const PivotCache &old, PivotCache &fresh)
+{
+    if (old.calculatedItems.isEmpty()) return;
+    QVector<qint32> fieldMap(old.fields.size(), -1);
+    QList<QVector<qint32>> itemMaps;
+    for (qsizetype f = 0; f < old.fields.size(); ++f) {
+        const auto &before = old.fields.at(f);
+        const qint32 after = fieldNamed(fresh, before.name);
+        fieldMap[f] = after;
+        if (after < 0) { itemMaps.append(QVector<qint32>{}); continue; }
+        auto &field = fresh.fields[after];
+        QHash<QString, qint32> present;
+        for (qsizetype item = 0; item < field.items.size(); ++item) present.insert(keyOf(field.items.at(item)), qint32(item));
+        for (qsizetype item = 0; item < before.items.size(); ++item) {
+            const QString key = keyOf(before.items.at(item));
+            // Named formula operands remain cache members when their last
+            // source record disappears. Their value becomes zero; their names
+            // must not accidentally bind to a different refreshed index.
+            if (!present.contains(key) || before.calculated.contains(qint32(item))) {
+                const qint32 added = qint32(field.items.size());
+                field.items.append(before.items.at(item));
+                present.insert(key, added);
+                if (before.calculated.contains(qint32(item))) field.calculated.insert(added);
+            }
+        }
+        itemMaps.append(mapItems(pivotDisplayItems(old, qint32(f)), pivotDisplayItems(fresh, after)));
+    }
+    fresh.calculatedItems = old.calculatedItems;
+    for (auto &rule : fresh.calculatedItems) {
+        if (rule.dataField >= 0) {
+            const qint32 mapped = rule.dataField < fieldMap.size() ? fieldMap.at(rule.dataField) : -1;
+            rule.dataField = mapped >= 0 ? mapped : -2;
+        }
+        for (auto &scope : rule.scope) {
+            const qint32 before = scope.field;
+            scope.field = before >= 0 && before < fieldMap.size() ? fieldMap.at(before) : -1;
+            for (auto &item : scope.items)
+                item = before >= 0 && before < itemMaps.size() && item >= 0 && item < itemMaps.at(before).size()
+                    ? itemMaps.at(before).at(item) : -1;
+        }
+    }
+}
+
 } // namespace
 
 PivotCache pivotRegroup(const PivotCache &old, PivotCache fresh)
@@ -107,6 +150,7 @@ PivotCache pivotRegroup(const PivotCache &old, PivotCache fresh)
             fresh.fields.append(made);
         }
     }
+    carryCalculatedItems(old, fresh);
     return fresh;
 }
 

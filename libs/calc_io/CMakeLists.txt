@@ -91,6 +91,7 @@ add_library(calc_io STATIC
     src/xlsx_read_pivot.cpp
     src/xlsx_read_pivot.h
     src/xlsx_read_pivot_cache.cpp
+    src/xlsx_pivot_items.h src/xlsx_pivot_items.cpp
     src/xlsx_read_xml.cpp
     src/xlsx_read_xml.h
     src/xlsx_sparklines.cpp

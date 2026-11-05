@@ -149,6 +149,7 @@ QList<PivotRef> createPivotReportPages(Workbook &book, const PivotRef &ref, qint
         do { pivot.name = QStringLiteral("PivotTable%1").arg(n++); } while (pivotNames.contains(pivot.name.toCaseFolded()));
         pivotNames.insert(pivot.name.toCaseFolded());
         auto result = std::make_shared<PivotResult>(computePivot(savedCache, pivot));
+        if (!result->calculationProblem.isEmpty()) return refuse(result->calculationProblem);
         auto render = std::make_shared<PivotRender>(layoutPivot(savedCache, pivot, *result, pivot.location));
         if (render->extent.bottomRight.row >= Sheet::kMaxRows || render->extent.bottomRight.col >= Sheet::kMaxCols)
             return refuse(QObject::tr("A report filter page does not fit on a worksheet."));

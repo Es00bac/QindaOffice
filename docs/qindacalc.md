@@ -1977,7 +1977,38 @@ Reading protected source data is allowed. Layout, clear, move, source and
 report-page commands check the actual pivot sheet; Move also checks its
 destination, even when the active sheet is elsewhere.
 
-Calculated items and creation/editing of slicers and timelines remain open.
+PivotTable Analyze ▸ Fields, Items & Sets now includes Calculated Item,
+Solve Order and List Formulas alongside Calculated Field. Choose an ungrouped
+row or column field to add, rename, modify or delete one of its calculated
+items. Formulas can use named members, qualified `Field[Item]` references,
+item intersections and absolute or relative positions in the displayed order.
+Named hidden operands remain available; positional references skip hidden or
+filtered items and follow sorting. Formulas use the existing scalar function
+engine and reject worksheet references, arrays and circular dependencies.
+
+Selecting a calculated item's value cells enables cell-specific formulas in
+the dialog. Entering a formula directly in such a cell uses the same command;
+a multi-cell edit is one Undo step. Solve Order moves formulas up or down,
+with later matching rules taking precedence at intersections. List Formulas
+creates a worksheet with fields, item scopes, formulas and solve order.
+Cache edits prepare all connected reports, refuse protected targets or
+colliding future extents, and preserve Undo/Redo and crash recovery.
+
+Calculated items retain separate Sum, Count, Count Numbers, Minimum, Maximum
+and Product semantics; Count formulas can produce fractional values. Excel's
+restrictions on Average, variance, standard deviation, custom subtotals,
+grouped target fields and report-filter target fields are enforced. Native
+XLSX writes cache calculated-item rules and the shared/table item flags,
+including per-value-field and member-specific overrides. Refresh remaps
+identities, retains missing named operands as zero and refuses a newly
+introduced source member that collides with a calculated item's name.
+
+Authored slicers/timelines, ordinary-item captions and collapse state, scoped
+pivot formatting, and additional imported calculated-item area modes remain
+active M112 work. Group changes that invalidate a calculated-item scope are
+refused until scope conversion is implemented. Calculated-item expansion is
+bounded to one million measure combinations and dependency depth 128; positional
+formulas must stabilize with the current filter/sort order within 16 passes.
 The full Excel parity program is not complete.
 
 ### Native chart-sheet saves (M112 follow-up)

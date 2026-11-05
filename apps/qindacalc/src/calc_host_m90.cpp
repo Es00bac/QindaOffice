@@ -46,7 +46,8 @@ void CalcHost::createM90Actions()
 
 void CalcHost::insertM90Menus()
 {
-    menuTree()->appendTo(QStringLiteral("calcPivotMenu"), MenuNode::action(QString::fromLatin1(ActionId::kCalcPivotCalculatedField)));
+    menuTree()->insertInto(QStringLiteral("calcPivotCalculationsMenu"), QString::fromLatin1(ActionId::kCalcPivotCalculatedItem),
+        MenuNode::action(QString::fromLatin1(ActionId::kCalcPivotCalculatedField)));
     m_solver->insertMenus(menuTree());
     m_sparklines->insertMenus(menuTree());
     menuTree()->appendTo(QStringLiteral("calcDataMenu"), MenuNode::action(QString::fromLatin1(ActionId::kCalcTableRename)));

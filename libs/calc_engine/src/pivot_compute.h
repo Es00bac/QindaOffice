@@ -28,6 +28,7 @@ struct PivotAcc {
     double m2 = 0;
     bool hasError = false;
     Err error = Err::NA;
+    std::shared_ptr<const PivotItemValues> calculatedValues;
     void add(const Value &value);
 };
 [[nodiscard]] Value pivotFinalize(const PivotAcc &acc, PivotFunction function);
@@ -58,6 +59,7 @@ struct PivotResult {
     QHash<quint64, QVector<Value>> raw;    // each data field's own summary
     QHash<quint64, QVector<Value>> values; // after Show Values As
     QVector<bool> included;                // per record: passed every filter
+    QString calculationProblem; // a rule or layout the authoring transaction must refuse
     [[nodiscard]] static quint64 key(qint32 row, qint32 col) { return (quint64(quint32(row)) << 32) | quint32(col); }
     [[nodiscard]] const QVector<Value> *valuesAt(qint32 row, qint32 col) const
     {

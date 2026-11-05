@@ -6,6 +6,7 @@
 #include "calc_undo.h"
 #include "csv.h"
 #include "number_format.h"
+#include "pivot_items.h"
 #include "structure.h"
 
 #include "libre_office_converter.h"
@@ -374,6 +375,11 @@ void SpreadsheetDocument::pushUndo(const WorkbookSnapshot &before, const QString
 
 QString SpreadsheetDocument::inputTextAt(const CalcEng::CellAddr &addr) const
 {
+    if (!m_workbook.isFormulaHidden(m_activeSheet, addr)) {
+        const auto ref = CalcEng::pivotAt(m_workbook, m_activeSheet, addr);
+        if (const auto rule = CalcEng::pivotItemCellRule(m_workbook, ref, addr); rule && !rule->formula.isEmpty())
+            return rule->formula.startsWith(QLatin1Char('=')) ? rule->formula : QLatin1Char('=') + rule->formula;
+    }
     // Every cell of a legacy array formula shows it in braces, as Excel's
     // formula bar does (M69, D-078); committing the braces re-enters it.
     if (const auto block = m_workbook.arrayBlockAt(m_activeSheet, addr)) {
