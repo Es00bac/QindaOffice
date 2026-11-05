@@ -163,6 +163,12 @@ QString addCustomView(Workbook &wb, const QString &name, bool printSettings, boo
             part.splitTopLeft = {0, 0};
         }
         part.sheetHidden = sheet.isHidden();
+        for (const auto &entry : {qMakePair(QStringLiteral("showGridLines"), sheet.display().gridLines),
+                                  qMakePair(QStringLiteral("showRowCol"), sheet.display().headings),
+                                  qMakePair(QStringLiteral("zeroValues"), sheet.display().zeros)}) {
+            part.attributes.removeIf([&entry](const auto &attribute) { return attribute.first == entry.first; });
+            part.attributes.append({entry.first, entry.second ? QStringLiteral("1") : QStringLiteral("0")});
+        }
         if (hiddenRowsCols) {
             part.hiddenRows = hiddenLines(sheet, OutlineAxis::Rows);
             part.hiddenColumns = hiddenLines(sheet, OutlineAxis::Columns);
@@ -198,6 +204,12 @@ bool showCustomView(Workbook &wb, const QString &guid, qint32 *activeSheet)
         if (part == nullptr) {
             continue;
         }
+        const auto shown = [part](QStringView key) {
+            for (const auto &attribute : part->attributes) if (attribute.first == key)
+                return attribute.second != u"0" && attribute.second != u"false";
+            return true;
+        };
+        sheet.setDisplay({shown(u"showGridLines"), shown(u"showRowCol"), shown(u"zeroValues")});
         sheet.setFreeze(part->freezeRows, part->freezeCols);
         sheet.setHidden(part->sheetHidden);
         if (spec->includeHiddenRowCol) {

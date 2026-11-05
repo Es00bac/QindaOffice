@@ -45,6 +45,7 @@ WorkbookSnapshot takeSnapshot(const CalcEng::Workbook &workbook, qint32 activeSh
         ss.tabSelected = sheet.isTabSelected();
         ss.tabColor = sheet.tabColor();
         ss.cursor = sheet.cursor();
+        ss.display = sheet.display();
         ss.printArea = sheet.printArea();
         ss.printTitleRows = sheet.printTitleRows();
         ss.printTitleCols = sheet.printTitleCols();
@@ -137,6 +138,7 @@ static void restoreSnapshotData(CalcEng::Workbook *workbook, const WorkbookSnaps
         sheet.setTabSelected(ss.tabSelected);
         sheet.setTabColor(ss.tabColor);
         sheet.setCursor(ss.cursor);
+        sheet.setDisplay(ss.display);
         sheet.setPrintArea(ss.printArea);
         sheet.setPrintTitles(ss.printTitleRows, ss.printTitleCols);
         sheet.setPageSetup(ss.pageSetup);

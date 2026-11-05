@@ -30,7 +30,7 @@ namespace {
 // AGENT-NOTE: Excel keeps a split's bars in twips (1/20 pt) on the screen,
 // measured from the cell area's edge as LibreOffice reads them; the grid's
 // are px of the cell area at 96 dpi — 15 twips a px. A view's zoom is
-// Excel's percent (10–400); the grid's zoom runs 50–300 %.
+// Excel's percent (10–400), as does the grid's zoom (M113).
 constexpr double kTwipsPerPx = 15.0;
 
 SpreadsheetItem::SheetWindow windowOf(const Sheet::CustomView &part)

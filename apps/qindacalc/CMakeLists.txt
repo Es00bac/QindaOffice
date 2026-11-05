@@ -234,6 +234,8 @@ qt_add_qml_module(qindacalc_app
         src/spreadsheet_item_cells.cpp src/spreadsheet_item_cells.h
         src/spreadsheet_item_text.cpp
         src/spreadsheet_item_panes.cpp
+        src/calc_options.cpp src/calc_options.h
+        src/calc_view_tools.cpp src/calc_view_tools.h
         src/calc_host_views.cpp
         # M82 (D-091): Custom Views
         src/calc_recovery_views.cpp src/calc_recovery_views.h

@@ -5,6 +5,35 @@ Durable cross-cutting choices, newest first. Each entry: context, decision,
 consequences. For desktop-level architecture see
 `container-wm/docs/wiki/adr/`.
 
+## D-130: Keep worksheet display state separate from application options
+
+**Date:** 2026-11-04 · **Status:** M113 in progress; display/statistics component implemented.
+
+**Decision.** Worksheet gridlines, row/column headings and zero-value visibility
+belong to `Sheet::Display`, independently of print gridlines and print headings.
+They travel through native undo/recovery, XLSX `sheetView`, and Custom Views.
+The grid reads these flags for painting and hit geometry; hiding zero values
+never changes cell data. Window zoom accepts Excel's 10–400% range; Zoom to
+Selection measures visible geometry, including hidden lines and frozen/split
+panes.
+
+`CalcViewTools` owns persistent view and statistics actions. `CalcOptions`
+shares atomic per-app preferences between document windows: formula-bar
+visibility and enabled statistics. These preferences do not modify workbooks.
+The six statistics scan populated selected cells once, ignore filtered-out
+rows, and do not double-count overlapping areas. Selecting a huge sparse range
+therefore still returns a result instead of suppressing statistics after an
+arbitrary range-size cutoff.
+
+**Sources.** Microsoft [SheetView attributes](https://learn.microsoft.com/en-us/dotnet/api/documentformat.openxml.linq.x.sheetview)
+and [Custom Views](https://support.microsoft.com/en-us/excel/create-apply-or-delete-a-custom-view).
+
+**Remaining M113 scope.** Editable Page Layout view; remaining display options
+(rulers, worksheet tabs/scrollbars) and saved main-view zoom/mode; sheet backgrounds;
+document theme editing/import/export; Quick Analysis; workbook properties;
+user templates; remaining Options and AutoCorrect/proofing settings. This
+component does not close the whole milestone or establish Excel parity.
+
 ## D-151: Edit pictures through stable identities and one document command path
 
 **Date:** 2026-11-04 · **Status:** implemented picture-editing component; M109 and full parity remain open.

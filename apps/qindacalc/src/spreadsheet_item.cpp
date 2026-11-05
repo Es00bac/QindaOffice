@@ -238,7 +238,7 @@ QFont SpreadsheetItem::scaledFont() const
 {
     QFont scaled = m_font;
     const qreal points = scaled.pointSizeF() > 0 ? scaled.pointSizeF() : 10.0;
-    scaled.setPointSizeF(qMax(4.0, points * m_zoom));
+    scaled.setPointSizeF(points * m_zoom);
     return scaled;
 }
 
@@ -395,7 +395,7 @@ CalcEng::CellAddr SpreadsheetItem::frozen() const
 
 void SpreadsheetItem::setZoom(qreal zoom)
 {
-    const qreal next = qBound(0.5, zoom, 3.0);
+    const qreal next = qBound(0.1, zoom, 4.0);
     if (qFuzzyCompare(next, m_zoom)) {
         return;
     }

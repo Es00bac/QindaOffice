@@ -160,7 +160,7 @@ bool applyPatchManifest(QByteArray *package, const PatchManifest &manifest, QStr
         // Frozen panes and the selection cell live inside <sheetView> —
         // QXlsx writes it self-closed, so expand it.
         if (patch.freezeRows != 0 || patch.freezeCols != 0 || !patch.activeCell.isEmpty() || patch.showFormulas
-            || patch.tabSelected) {
+            || patch.tabSelected || !(patch.display == Sheet::Display{})) {
             QByteArray &xml = parts[patch.sheetPart];
             QByteArray view = QByteArrayLiteral("<sheetView showRuler=\"0\" workbookViewId=\"0\"/>");
             if (!xml.contains(view)) {
@@ -191,6 +191,9 @@ bool applyPatchManifest(QByteArray *package, const PatchManifest &manifest, QStr
             xml.replace(view, QByteArrayLiteral("<sheetView")
                                   + (patch.tabSelected ? QByteArrayLiteral(" tabSelected=\"1\"") : QByteArray())
                                   + (patch.showFormulas ? QByteArrayLiteral(" showFormulas=\"1\"") : QByteArray())
+                                  + (patch.display.gridLines ? QByteArray() : QByteArrayLiteral(" showGridLines=\"0\""))
+                                  + (patch.display.headings ? QByteArray() : QByteArrayLiteral(" showRowColHeaders=\"0\""))
+                                  + (patch.display.zeros ? QByteArray() : QByteArrayLiteral(" showZeros=\"0\""))
                                   + QByteArrayLiteral(" showRuler=\"0\" workbookViewId=\"0\">")
                                   + inner + QByteArrayLiteral("</sheetView>"));
         }
