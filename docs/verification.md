@@ -8399,3 +8399,26 @@ the palette and font fields fit their dialogs, and the existing Show group
 is now distinct from Worksheet Display. All builds used the actual configured
 `-j24 -l24` limits. The installed ccache launcher uses its existing settings;
 no software was installed and no window was launched into the live session.
+
+### M110 native labels and point styling
+
+- `tst_chart_modern_labels` reads an independent source-shaped label
+  collection with a hidden point, inherited text color and per-point format;
+  checks preservation during edits/hide/show; validates native schemas; and
+  compares visible/hidden output for six layouts. Its contact sheet is
+  `modern-labels.png`. The box stroke gate checks that a point fill retains
+  the series outline and that whiskers follow the chosen stroke.
+- `tst_calc_io_modern_charts::nativeLabelsRoundTrip` saves/reopens label
+  content, separators, formats and hidden points, then hides the collection
+  and checks the second reopen.
+- `tst_calc_charts_ui::nativeLabelControls` clicks the real show checkbox,
+  checks undo/redo and the hierarchy defaults, and captures label options at
+  1280/520. Native controls omit the unsupported classic legend-key option.
+
+Native labels/point styling passed five core/native IO suites with ChartEx
+and ECMA schemas. Final wide/narrow native-label and per-series-option UI
+rows passed six QtTest cases; the classic element/style UI regression also
+passed. The label test now checks that Hide keeps the editor selected and
+undo/redo updates the visible checkbox. Reviewed the 1280/520 label panes,
+box formatting, the six-layout visible/hidden contact sheet and corrected
+multiline treemap banner/full-circle sunburst output.

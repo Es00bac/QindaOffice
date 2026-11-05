@@ -23,6 +23,8 @@ void CalcCharts::addLabels(const QString &position)
         // A position keeps what the labels already show; none yet: the value.
         Chart::DataLabelOptions options;
         const Chart::Model model = doc.model();
+        const bool hierarchy = !model.plots.isEmpty() && (model.plots.first().kind == Chart::PlotKind::Treemap || model.plots.first().kind == Chart::PlotKind::Sunburst);
+        options.category = hierarchy; options.value = !hierarchy;
         for (const Chart::Series &s : model.series) {
             if ((series < 0 || &s == &model.series.at(qMin(series, int(model.series.size()) - 1))) && s.labels.anyShown()) {
                 options.value = s.labels.format.showValue;
@@ -32,6 +34,7 @@ void CalcCharts::addLabels(const QString &position)
                 options.bubbleSize = s.labels.format.showBubbleSize;
                 options.legendKey = s.labels.format.showLegendKey;
                 options.separator = s.labels.format.separator;
+                options.numberFormat = s.labels.format.numFmt.code;
                 options.leaderLines = s.labels.leaderLines;
                 break;
             }

@@ -149,7 +149,7 @@ Tk.Flex {
             objectName: "chartLabelBubble"; visible: page.form.hasBubble === true
             text: qsTr("Bubble size"); checked: page.form.bubbleSize === true; onToggled: page.edited({ bubbleSize: checked })
         }
-        Tk.CheckBox { objectName: "chartLabelKey"; text: qsTr("Legend key"); checked: page.form.legendKey === true; onToggled: page.edited({ legendKey: checked }) }
+        Tk.CheckBox { objectName: "chartLabelKey"; visible: page.form.modern !== true; text: qsTr("Legend key"); checked: page.form.legendKey === true; onToggled: page.edited({ legendKey: checked }) }
         Tk.CheckBox {
             objectName: "chartLabelLeader"; visible: page.form.hasPercent === true
             text: qsTr("Show leader lines"); checked: page.form.leaderLines === true; onToggled: page.edited({ leaderLines: checked })

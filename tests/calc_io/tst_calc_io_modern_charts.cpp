@@ -22,6 +22,7 @@ private slots:
     void nativeChartSheet();
     void statisticsIgnoreNonNumericCells();
     void perSeriesFormattingRoundTrip();
+    void nativeLabelsRoundTrip();
 };
 namespace {
 Workbook bookWithChart(const QString &kind)
@@ -44,6 +45,29 @@ QStringList chartParts(const Ooxml::Package &p)
     return out;
 }
 }
+void ModernChartIoTest::nativeLabelsRoundTrip()
+{
+    auto wb = bookWithChart(QStringLiteral("treemap"));
+    Chart::Doc doc(*wb.charts[0].part->tree);
+    Chart::DataLabelOptions options; options.category = true; options.value = true; options.numberFormat = QStringLiteral("0.00"); options.separator = QStringLiteral("\n");
+    QVERIFY(doc.setDataLabels(0, options));
+    auto *labels = Chart::Ex::series(*doc.tree(), 0)->child(Chart::Ex::ns(), u"dataLabels");
+    auto hidden = Chart::Ex::element(QStringLiteral("dataLabelHidden")); hidden->setAttribute({}, QStringLiteral("idx"), QStringLiteral("1"));
+    Chart::Ex::put(*labels, QStringLiteral("dataLabelHidden"), hidden);
+    setChartTree(wb.charts[0], doc.tree());
+    QTemporaryDir dir; QString error; const QString path = dir.filePath(QStringLiteral("native-labels.xlsx"));
+    QVERIFY2(IO::writeXlsxFile(wb, path, &error), qPrintable(error)); QQO_VERIFY_XLSX_SCHEMA(path);
+    Workbook back; QVERIFY2(IO::readXlsxFile(path, &back, &error), qPrintable(error));
+    const auto shown = chartModel(back.charts[0], back).series[0].labels;
+    QVERIFY(shown.anyShown()); QVERIFY(shown.format.showCategory); QVERIFY(shown.format.showValue);
+    QCOMPARE(shown.format.numFmt.code, QStringLiteral("0.00")); QCOMPARE(shown.format.separator, QStringLiteral("\n"));
+    QCOMPARE(shown.points.size(), 1); QCOMPARE(shown.points[0].index, 1); QVERIFY(shown.points[0].deleted);
+    Chart::Doc remove(*back.charts[0].part->tree); QVERIFY(remove.setDataLabels(0, std::nullopt)); setChartTree(back.charts[0], remove.tree());
+    QVERIFY2(IO::writeXlsxFile(back, path, &error), qPrintable(error));
+    Workbook reopened; QVERIFY2(IO::readXlsxFile(path, &reopened, &error), qPrintable(error));
+    QVERIFY(!chartModel(reopened.charts[0], reopened).series[0].labels.anyShown());
+}
+
 void ModernChartIoTest::perSeriesFormattingRoundTrip()
 {
     Workbook wb; wb.addSheet(QStringLiteral("Data"));

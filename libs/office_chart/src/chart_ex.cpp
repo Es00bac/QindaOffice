@@ -43,6 +43,61 @@ ModernOptions optionsOf(const XmlElement *layout)
     o.parentLabels = attr(child(layout, u"parentLabelLayout"), u"val", QStringLiteral("banner"));
     return o;
 }
+LabelFormat labelFormat(const XmlElement *element, const Read::Ctx &ctx, LabelFormat base)
+{
+    if (!element) return base;
+    if (const auto *fmt = child(element, u"numFmt")) base.numFmt = Read::numberFormat(fmt);
+    if (const auto *shape = child(element, u"spPr")) {
+        const auto own = Read::shapeFormat(shape, ctx);
+        base.shape.present = true;
+        if (!own.fill.isAuto()) base.shape.fill = own.fill;
+        if (own.line.kind != Stroke::Kind::Auto || own.line.width >= 0) base.shape.line = own.line;
+        base.shape.shadow = base.shape.shadow || own.shadow;
+    }
+    if (const auto *style = child(element, u"txPr")) {
+        const auto own = Read::textStyle(style, ctx); base.text.present = true;
+        if (!own.family.isEmpty()) base.text.family = own.family;
+        if (own.size > 0) base.text.size = own.size;
+        if (own.bold >= 0) base.text.bold = own.bold;
+        if (own.italic >= 0) base.text.italic = own.italic;
+        if (!own.underline.isEmpty()) base.text.underline = own.underline;
+        if (own.color.isValid()) base.text.color = own.color;
+        if (own.rotation) base.text.rotation = own.rotation;
+        if (!own.vert.isEmpty()) base.text.vert = own.vert;
+    }
+    if (element->hasAttribute({}, u"pos")) base.position = element->attr(u"pos");
+    if (const auto *separator = child(element, u"separator")) base.separator = separator->text();
+    const auto *visible = child(element, u"visibility");
+    base.showValue = flag(visible, u"value", base.showValue);
+    base.showCategory = flag(visible, u"categoryName", base.showCategory);
+    base.showSeries = flag(visible, u"seriesName", base.showSeries);
+    return base;
+}
+DataLabels labelsOf(const XmlElement *element, const Read::Ctx &ctx, bool hierarchy)
+{
+    DataLabels labels;
+    if (!element) return labels;
+    labels.present = true;
+    LabelFormat defaults; defaults.showCategory = hierarchy; defaults.showValue = !hierarchy;
+    labels.format = labelFormat(element, ctx, defaults);
+    for (const auto *item : element->elements(ns(), u"dataLabel")) {
+        bool valid = false; const int index = item->attr(u"idx").toInt(&valid);
+        if (!valid || index < 0) continue;
+        PointLabel point; point.index = index; point.format = labelFormat(item, ctx, labels.format); labels.points.append(point);
+    }
+    for (const auto *item : element->elements(ns(), u"dataLabelHidden")) {
+        bool valid = false; const int index = item->attr(u"idx").toInt(&valid);
+        if (!valid || index < 0) continue;
+        bool found = false;
+        for (auto &point : labels.points) if (point.index == index) { point.deleted = true; found = true; }
+        if (!found) { PointLabel point; point.index = index; point.deleted = true; labels.points.append(point); }
+    }
+    const auto shown = [](const LabelFormat &format) { return format.showValue || format.showCategory || format.showSeries; };
+    bool any = shown(labels.format);
+    for (const auto &point : labels.points) any |= !point.deleted && shown(point.format);
+    labels.deleted = !any;
+    return labels;
+}
 PlotKind kind(const QString &id)
 {
     if (id == u"boxWhisker") return PlotKind::BoxWhisker;
@@ -132,15 +187,7 @@ Model read(const XmlElement &root, const ReadOptions &options)
         for (const auto *pt : ser->elements(ns(), u"dataPt")) {
             PointFormat f; f.index = pt->attr(u"idx").toInt(); f.shape = Read::shapeFormat(child(pt, u"spPr"), ctx); s.points.append(f);
         }
-        const auto *labels = child(ser, u"dataLabels");
-        if (labels) {
-            s.labels.present = true; s.labels.format.position = labels->attr(u"pos");
-            s.labels.format.numFmt = Read::numberFormat(child(labels, u"numFmt"));
-            s.labels.format.separator = text(child(labels, u"separator"));
-            const auto *v = child(labels, u"visibility");
-            s.labels.format.showValue = flag(v, u"value", true); s.labels.format.showCategory = flag(v, u"categoryName", false);
-            s.labels.format.showSeries = flag(v, u"seriesName", false);
-        }
+        s.labels = labelsOf(child(ser, u"dataLabels"), ctx, p.kind == PlotKind::Treemap || p.kind == PlotKind::Sunburst);
         dataOf(data.value(attr(child(ser, u"dataId"), u"val").toInt()), s);
         m.series.append(s);
     }

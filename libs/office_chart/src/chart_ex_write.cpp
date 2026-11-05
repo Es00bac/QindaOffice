@@ -104,6 +104,8 @@ void put(XmlElement &parent, const QString &name, XmlElementPtr child)
         {QStringLiteral("layoutPr"), {QStringLiteral("parentLabelLayout"), QStringLiteral("regionLabelLayout"), QStringLiteral("visibility"), QStringLiteral("aggregation"), QStringLiteral("binning"), QStringLiteral("geography"), QStringLiteral("statistics"), QStringLiteral("subtotals"), QStringLiteral("extLst")}},
         {QStringLiteral("axis"), {QStringLiteral("catScaling"), QStringLiteral("valScaling"), QStringLiteral("title"), QStringLiteral("units"), QStringLiteral("majorGridlines"), QStringLiteral("minorGridlines"), QStringLiteral("majorTickMarks"), QStringLiteral("minorTickMarks"), QStringLiteral("tickLabels"), QStringLiteral("numFmt"), QStringLiteral("spPr"), QStringLiteral("txPr"), QStringLiteral("extLst")}},
         {QStringLiteral("legend"), {QStringLiteral("spPr"), QStringLiteral("txPr"), QStringLiteral("extLst")}},
+        {QStringLiteral("dataLabels"), {QStringLiteral("numFmt"), QStringLiteral("spPr"), QStringLiteral("txPr"), QStringLiteral("visibility"), QStringLiteral("separator"), QStringLiteral("dataLabel"), QStringLiteral("dataLabelHidden"), QStringLiteral("extLst")}},
+        {QStringLiteral("dataLabel"), {QStringLiteral("numFmt"), QStringLiteral("spPr"), QStringLiteral("txPr"), QStringLiteral("visibility"), QStringLiteral("separator"), QStringLiteral("extLst")}},
         {QStringLiteral("dataPt"), {QStringLiteral("spPr"), QStringLiteral("extLst")}}
     };
     parent.removeChildren(ns(), name);
@@ -206,6 +208,14 @@ XmlElementPtr create(const NewChart &spec)
         attribute(*ser, QStringLiteral("layoutId"), spec.kindId == u"pareto" ? QStringLiteral("clusteredColumn") : kind->element);
         attribute(*ser, QStringLiteral("formatIdx"), QString::number(i));
         ser->appendElement(tx(s.name, s.nameFormula));
+        // Explicit defaults keep the preview and the saved file aligned;
+        // removing labels later is represented by visibility, not lost XML.
+        if (kind->family == u"hierarchy" || spec.kindId == u"funnel") {
+            auto labels = element(QStringLiteral("dataLabels")); auto visible = element(QStringLiteral("visibility"));
+            attribute(*visible, QStringLiteral("categoryName"), kind->family == u"hierarchy" ? QStringLiteral("1") : QStringLiteral("0"));
+            attribute(*visible, QStringLiteral("value"), spec.kindId == u"funnel" ? QStringLiteral("1") : QStringLiteral("0"));
+            attribute(*visible, QStringLiteral("seriesName"), QStringLiteral("0")); labels->appendElement(visible); ser->appendElement(labels);
+        }
         ser->appendElement(value(QStringLiteral("dataId"), QString::number(i)));
         ser->appendElement(layout(ser->attr(u"layoutId"), s.modern.value_or(spec.modern)));
         if (axes) { ser->appendElement(literal(QStringLiteral("axisId"), QStringLiteral("0"))); ser->appendElement(literal(QStringLiteral("axisId"), QStringLiteral("1"))); }

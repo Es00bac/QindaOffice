@@ -14,6 +14,9 @@ namespace DocImpl {
 QStringList labelPositions(const Plot &plot)
 {
     switch (plot.kind) {
+    case PlotKind::Histogram:
+    case PlotKind::Pareto:
+    case PlotKind::Waterfall:
     case PlotKind::Bar:
         return plot.stacked() ? QStringList{QStringLiteral("ctr"), QStringLiteral("inEnd"), QStringLiteral("inBase")}
                               : QStringList{QStringLiteral("ctr"), QStringLiteral("inEnd"), QStringLiteral("inBase"), QStringLiteral("outEnd")};

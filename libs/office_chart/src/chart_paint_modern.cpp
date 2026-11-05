@@ -15,10 +15,60 @@ void label(const Env &e, const QRectF &r, const QString &s, const QColor &color 
     const QString text = QFontMetricsF(font).elidedText(s, Qt::ElideRight, qMax(0.0, r.width() - e.pt(3)));
     drawText(e, r, text, font, color.isValid() ? color : e.textColor(e.m->text));
 }
+QColor fillColor(const ShapeFormat &shape, const QColor &fallback)
+{
+    if (shape.fill.kind == Fill::Kind::Solid && shape.fill.color.isValid()) return shape.fill.color;
+    if (shape.fill.kind == Fill::Kind::Gradient && !shape.fill.stops.isEmpty()) return shape.fill.stops.first().color;
+    return fallback;
+}
+QColor contrastText(const QColor &background)
+{
+    const auto linear = [](double value) { return value <= 0.04045 ? value / 12.92 : std::pow((value + 0.055) / 1.055, 2.4); };
+    const double luminance = 0.2126 * linear(background.redF()) + 0.7152 * linear(background.greenF()) + 0.0722 * linear(background.blueF());
+    return luminance > 0.179 ? QColor(Qt::black) : QColor(Qt::white);
+}
+struct NativeLabel { QString text; LabelFormat format; };
+std::optional<NativeLabel> nativeLabel(const Env &e, int series, int point, const QString &category, double value, bool count = false)
+{
+    LabelFormat format; QString custom; bool deleted = false;
+    if (!labelFor(*e.m, series, point, &format, &custom, &deleted) || deleted) return {};
+    const auto &s = e.m->series[series]; QStringList parts;
+    if (format.showSeries) parts.append(s.name);
+    if (format.showCategory) parts.append(category);
+    if (format.showValue && std::isfinite(value)) {
+        const QString code = format.numFmt.present && !format.numFmt.sourceLinked ? format.numFmt.code : count ? QStringLiteral("General") : s.valueFormat;
+        parts.append(e.format(value, code));
+    }
+    const QString text = custom.isEmpty() ? parts.join(format.separator.isEmpty() ? QStringLiteral(", ") : format.separator) : custom;
+    if (text.isEmpty()) return {};
+    return NativeLabel{text, format};
+}
+qreal nativeLabelHeight(const Env &e, const NativeLabel &label)
+{
+    auto text = label.format.text; if (text.size <= 0) text.size = 9;
+    return QFontMetricsF(e.font(text, 9)).lineSpacing() * (label.text.count(u'\n') + 1) + e.pt(2);
+}
+void drawNativeLabel(const Env &e, const QRectF &rect, NativeLabel label, const QColor &automatic = QColor())
+{
+    if (rect.width() <= 0 || rect.height() <= 0) return;
+    if (!label.format.text.color.isValid() && automatic.isValid()) label.format.text.color = automatic;
+    if (label.format.text.size <= 0) label.format.text.size = 9;
+    const QFontMetricsF metrics(e.font(label.format.text, 9));
+    QStringList lines = label.text.split(u'\n');
+    for (auto &line : lines) line = metrics.elidedText(line, Qt::ElideRight, qMax(0.0, rect.width() - e.pt(3)));
+    paintLabelBox(e, rect, lines.join(u'\n'), label.format);
+}
 ShapeFormat pointShape(const Series &s, int index)
 {
-    for (const auto &p : s.points) if (p.index == index) return p.shape;
-    return s.shape;
+    ShapeFormat shape = s.shape;
+    for (const auto &p : s.points) if (p.index == index) {
+        shape.present = shape.present || p.shape.present;
+        if (!p.shape.fill.isAuto()) shape.fill = p.shape.fill;
+        if (p.shape.line.kind != Stroke::Kind::Auto || p.shape.line.width >= 0) shape.line = p.shape.line;
+        shape.shadow = shape.shadow || p.shape.shadow;
+        break;
+    }
+    return shape;
 }
 void hierarchical(const Env &e, const QRectF &rect, const Series &s, PlotKind kind, const ModernOptions &o)
 {
@@ -36,13 +86,19 @@ void hierarchical(const Env &e, const QRectF &rect, const Series &s, PlotKind ki
             if (!nodes[tile.node].children.isEmpty()) continue;
             const QRectF r = tile.rect.adjusted(1, 1, -1, -1);
             drawShape(e, r, pointShape(s, nodes[tile.node].point), color(tile.node), kPaper);
-            if (r.width() > e.pt(18) && r.height() > e.pt(12)) label(e, r, nodes[tile.node].label, kPaper);
+            if (r.width() > e.pt(18) && r.height() > e.pt(12))
+                if (const auto text = nativeLabel(e, 0, nodes[tile.node].point, nodes[tile.node].label, nodes[tile.node].value)) drawNativeLabel(e, r, *text, contrastText(fillColor(pointShape(s, nodes[tile.node].point), color(tile.node))));
         }
         if (o.parentLabels != u"none") for (const auto &tile : tiles) {
             if (nodes[tile.node].depth != 1 || nodes[tile.node].children.isEmpty() || tile.rect.height() < e.pt(24)) continue;
-            const QRectF banner(tile.rect.left() + 1, tile.rect.top() + 1, tile.rect.width() - 2, e.pt(15));
-            if (o.parentLabels == u"banner") e.p->fillRect(banner, color(tile.node).darker(130));
-            label(e, banner, nodes[tile.node].label, kPaper);
+            if (const auto text = nativeLabel(e, 0, nodes[tile.node].point, nodes[tile.node].label, nodes[tile.node].value)) {
+                const qreal height = nativeLabelHeight(e, *text) + e.pt(2);
+                if (tile.rect.height() < height + e.pt(12)) continue;
+                const QRectF banner(tile.rect.left() + 1, tile.rect.top() + 1, tile.rect.width() - 2, height);
+                const QColor background = o.parentLabels == u"banner" ? color(tile.node).darker(130) : color(tile.node);
+                if (o.parentLabels == u"banner") e.p->fillRect(banner, background);
+                drawNativeLabel(e, banner, *text, contrastText(background));
+            }
         }
         return;
     }
@@ -56,15 +112,21 @@ void hierarchical(const Env &e, const QRectF &rect, const Series &s, PlotKind ki
         const QRectF ro(center.x() - outer, center.y() - outer, 2 * outer, 2 * outer);
         const QRectF ri(center.x() - inner, center.y() - inner, 2 * inner, 2 * inner);
         QPainterPath path;
-        path.arcMoveTo(ro, arc.start); path.arcTo(ro, arc.start, -arc.sweep);
-        if (inner > 0) { const double angle = (arc.start - arc.sweep) * std::numbers::pi / 180; path.lineTo(center + QPointF(inner * std::cos(angle), -inner * std::sin(angle))); path.arcTo(ri, arc.start - arc.sweep, arc.sweep); }
-        else path.lineTo(center);
-        path.closeSubpath();
+        if (arc.sweep >= 360 - 1e-9) {
+            // A full circle/ring has no radial boundary to stroke.
+            path.addEllipse(ro); if (inner > 0) path.addEllipse(ri); path.setFillRule(Qt::OddEvenFill);
+        } else {
+            path.arcMoveTo(ro, arc.start); path.arcTo(ro, arc.start, -arc.sweep);
+            if (inner > 0) { const double angle = (arc.start - arc.sweep) * std::numbers::pi / 180; path.lineTo(center + QPointF(inner * std::cos(angle), -inner * std::sin(angle))); path.arcTo(ri, arc.start - arc.sweep, arc.sweep); }
+            else path.lineTo(center);
+            path.closeSubpath();
+        }
         drawShape(e, path, pointShape(s, nodes[arc.node].point), color(arc.node), kPaper);
         if (arc.sweep > 18 && ring > e.pt(12)) {
             const double angle = (arc.start - arc.sweep / 2) * std::numbers::pi / 180;
             const QPointF p = center + QPointF((inner + outer) / 2 * std::cos(angle), -(inner + outer) / 2 * std::sin(angle));
-            label(e, QRectF(p.x() - ring / 2, p.y() - e.pt(7), ring, e.pt(14)), nodes[arc.node].label, kPaper, 8);
+            if (const auto text = nativeLabel(e, 0, nodes[arc.node].point, nodes[arc.node].label, nodes[arc.node].value))
+                drawNativeLabel(e, QRectF(p.x() - ring / 2, p.y() - e.pt(12), ring, e.pt(24)), *text, contrastText(fillColor(pointShape(s, nodes[arc.node].point), color(arc.node))));
         }
     }
 }
@@ -78,12 +140,17 @@ void paintModern(const Env &e, const QRectF &rect)
         double max = 0; for (double v : s.values) if (std::isfinite(v)) max = qMax(max, v);
         if (max <= 0) return;
         const double h = rect.height() / qMax(1, s.values.size());
+        const qreal gutter = rect.width() * 0.24;
+        const QRectF bars = rect.adjusted(gutter, 0, 0, 0);
         for (int i = 0; i < s.values.size(); ++i) {
             if (!std::isfinite(s.values[i]) || s.values[i] < 0) continue;
-            const double width = rect.width() * 0.75 * s.values[i] / max;
-            const QRectF bar(rect.center().x() - width / 2, rect.top() + i * h + 1, width, qMax(1.0, h - 2));
+            const double width = bars.width() * 0.92 * s.values[i] / max;
+            const QRectF bar(bars.center().x() - width / 2, rect.top() + i * h + 1, width, qMax(1.0, h - 2));
             drawShape(e, bar, pointShape(s, i), accent(e, i), kPaper);
-            label(e, QRectF(rect.left(), bar.top(), rect.width(), bar.height()), Modern::categoryLabel(s, i) + QStringLiteral("  ") + e.format(s.values[i], s.valueFormat));
+            // Funnel stage names are category labels; the value labels are
+            // separately controlled by the native dataLabels collection.
+            label(e, QRectF(rect.left(), bar.top(), gutter, bar.height()), Modern::categoryLabel(s, i));
+            if (const auto text = nativeLabel(e, 0, i, Modern::categoryLabel(s, i), s.values[i])) drawNativeLabel(e, QRectF(bars.left(), bar.top(), bars.width(), bar.height()), *text, contrastText(fillColor(pointShape(s, i), accent(e, i))));
         }
         return;
     }
@@ -111,7 +178,19 @@ void paintModern(const Env &e, const QRectF &rect)
     const Axis *categoryAxis = e.m->categoryAxisOf(0);
     const bool valueTitle = axis && axis->title.present && !axis->deleted;
     const bool categoryTitle = categoryAxis && categoryAxis->title.present && !categoryAxis->deleted;
-    const QRectF area = rect.adjusted(e.pt(valueTitle ? 52 : 38), e.pt(5), -e.pt(p.kind == PlotKind::Pareto ? 35 : 5), -e.pt(categoryTitle ? 46 : 32));
+    qreal topLabels = e.pt(5), bottomLabels = 0;
+    if (boxes.isEmpty()) for (int i = 0; i < count; ++i) {
+        const int point = steps.isEmpty() ? (ranked.isEmpty() ? i : ranked[i].index) : steps[i].index;
+        const auto text = nativeLabel(e, 0, point, categories[i], steps.isEmpty() ? heights[i] : s.values.value(point), p.kind == PlotKind::Histogram && !o.aggregateCategories);
+        if (!text) continue;
+        const auto position = text->format.position;
+        const bool outside = position.isEmpty() || position == u"outEnd";
+        const double change = heights[i] - (steps.isEmpty() ? 0 : steps[i].start);
+        const qreal height = nativeLabelHeight(e, *text) + e.pt(4);
+        if (position == u"t" || (outside && change >= 0)) topLabels = qMax(topLabels, height);
+        if (position == u"b" || (outside && change < 0)) bottomLabels = qMax(bottomLabels, height);
+    }
+    const QRectF area = rect.adjusted(e.pt(valueTitle ? 52 : 38), topLabels, -e.pt(p.kind == PlotKind::Pareto ? 35 : 5), -e.pt(categoryTitle ? 46 : 32) - bottomLabels);
     if (area.width() <= 0 || area.height() <= 0) return;
     if (e.m->plotShape.present) drawShape(e, area, e.m->plotShape, Qt::transparent, Qt::transparent);
     if (valueTitle) {
@@ -139,16 +218,20 @@ void paintModern(const Env &e, const QRectF &rect)
     int previousMeanSeries = -1;
     for (int i = 0; i < count; ++i) {
         const qreal cx = area.left() + dx * (i + 0.5), width = dx * (p.kind == PlotKind::Histogram ? 0.96 : 0.65);
+        std::optional<NativeLabel> annotation;
+        QRectF annotationBox;
         e.p->save();
         e.p->setClipRect(area, Qt::IntersectClip); // explicit axis bounds also clip bars, whiskers and outliers
         if (!boxes.isEmpty()) {
             const auto &b = boxes[i].distribution; if (!b.valid) { e.p->restore(); continue; }
-            const auto &ser = e.m->series[boxes[i].series]; const auto groupOptions = ser.modern.value_or(o); const QColor color = accent(e, boxes[i].series);
-            e.p->setPen(QPen(color.darker(130), e.pt(1)));
+            const auto &ser = e.m->series[boxes[i].series]; const auto groupOptions = ser.modern.value_or(o);
+            const auto shape = pointShape(ser, boxes[i].category);
+            const QColor color = shape.fill.kind == Fill::Kind::Solid && shape.fill.color.isValid() ? shape.fill.color : seriesColor(*e.m, boxes[i].series);
+            e.p->setPen(penOf(e, shape.line, color.darker(130), 1));
             e.p->drawLine(QPointF(cx, y(b.low)), QPointF(cx, y(b.high)));
             for (double v : {b.low, b.high}) e.p->drawLine(QPointF(cx - width / 4, y(v)), QPointF(cx + width / 4, y(v)));
-            drawShape(e, QRectF(cx - width / 2, y(b.q3), width, qMax(e.pt(0.5), y(b.q1) - y(b.q3))), pointShape(ser, boxes[i].category), color, color.darker(130));
-            e.p->setPen(QPen(color.darker(160), e.pt(1)));
+            drawShape(e, QRectF(cx - width / 2, y(b.q3), width, qMax(e.pt(0.5), y(b.q1) - y(b.q3))), shape, color, color.darker(130));
+            e.p->setPen(penOf(e, shape.line, color.darker(160), 1));
             e.p->drawLine(QPointF(cx - width / 2, y(b.median)), QPointF(cx + width / 2, y(b.median)));
             const QPointF mean(cx, y(b.mean));
             if (groupOptions.showMeanLine && previousMeanSeries == boxes[i].series && !previousMean.isNull()) e.p->drawLine(previousMean, mean);
@@ -164,16 +247,25 @@ void paintModern(const Env &e, const QRectF &rect)
             const QRectF bar(cx - width / 2, qMin(y(start), y(end)), width, qMax(e.pt(0.5), std::abs(y(end) - y(start))));
             drawShape(e, bar, pointShape(s, point), color, kPaper);
             if (!steps.isEmpty() && o.connectors && i + 1 < count) { e.p->setPen(QPen(kAxisLine, e.pt(0.7))); e.p->drawLine(QPointF(cx + width / 2, y(end)), QPointF(cx + dx - width / 2, y(end))); }
-            if (s.labels.anyShown()) {
-                const auto &format = s.labels.format; QStringList parts;
-                if (format.showSeries) parts.append(s.name);
-                if (format.showCategory) parts.append(categories[i]);
-                if (format.showValue) parts.append(e.format(steps.isEmpty() ? end : s.values.value(point), format.numFmt.present ? format.numFmt.code : s.valueFormat));
-                label(e, QRectF(cx - dx / 2, bar.top() - e.pt(13), dx, e.pt(12)), parts.join(format.separator.isEmpty() ? QStringLiteral(", ") : format.separator));
+            annotation = nativeLabel(e, 0, point, categories[i], steps.isEmpty() ? end : s.values.value(point), p.kind == PlotKind::Histogram && !o.aggregateCategories);
+            if (annotation) {
+                const qreal height = nativeLabelHeight(e, *annotation);
+                const QString position = annotation->format.position;
+                const qreal direction = end >= start ? -1 : 1;
+                qreal center = y(end) + direction * (height / 2 + e.pt(2));
+                if (position == u"ctr" || position == u"bestFit") center = bar.center().y();
+                else if (position == u"inEnd") center = y(end) - direction * (height / 2 + e.pt(2));
+                else if (position == u"inBase") center = y(start) + direction * (height / 2 + e.pt(2));
+                else if (position == u"t") center = bar.top() - height / 2 - e.pt(2);
+                else if (position == u"b") center = bar.bottom() + height / 2 + e.pt(2);
+                annotationBox = QRectF(cx - dx / 2, center - height / 2, dx, height);
+                if (position == u"l") annotationBox.moveRight(bar.left() - e.pt(2));
+                if (position == u"r") annotationBox.moveLeft(bar.right() + e.pt(2));
             }
         }
         e.p->restore();
-        if (!categoryAxis || !categoryAxis->deleted) label(e, QRectF(cx - dx / 2, area.bottom() + e.pt(3), dx, e.pt(26)), categories[i], e.textColor(e.m->text), 8);
+        if (annotation) { e.p->save(); e.p->setClipRect(rect, Qt::IntersectClip); drawNativeLabel(e, annotationBox, *annotation); e.p->restore(); }
+        if (!categoryAxis || !categoryAxis->deleted) label(e, QRectF(cx - dx / 2, area.bottom() + bottomLabels + e.pt(3), dx, e.pt(26)), categories[i], e.textColor(e.m->text), 8);
     }
     if (p.kind == PlotKind::Pareto && !ranked.isEmpty()) {
         QPainterPath line;

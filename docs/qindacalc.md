@@ -2011,8 +2011,16 @@ The existing fourteen Chart Styles and eleven Quick Layout commands also
 apply to native charts, using explicit DrawingML formatting and readable
 text on dark backgrounds. A fill/line edit preserves imported layout choices
 and extension markup; selecting the existing chart kind is a no-op.
-Select Data retains live workbook references. Each UI change uses the existing
-one-step chart undo command and chart sheet workflow.
+Select Data retains live workbook references. Native label collections keep
+per-point text/number formats, positions, explicit hides and extension markup.
+Histogram/Pareto/waterfall labels use derived counts/amounts and their selected
+inside/outside positions; hierarchy label visibility controls both leaf and
+parent annotations. Funnel stage names are separate category labels, so
+hiding value labels does not erase stage names. Point fills inherit the
+series outline, and box whiskers/medians follow the series or point stroke.
+Hiding native labels keeps their Format editor available, and restored
+formatting refreshes the pane during undo/redo. Each UI change uses the
+existing one-step chart undo command and chart sheet workflow.
 
 This is an implementation checkpoint, not a declaration of complete M110
 parity. Remaining checks and work include richer native ChartEx elements,

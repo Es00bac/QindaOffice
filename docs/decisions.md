@@ -169,6 +169,16 @@ writes the same DrawingML fill/text vocabulary into both chart namespaces.
 [Microsoft's statistical-chart introduction](https://www.microsoft.com/en-us/copilot/blog/2015/08/18/visualize-statistics-with-histogram-pareto-and-box-and-whisker-charts/)
 provides the grouped-box and default exclusive-median behavior.
 
+**Native labels.** Author explicit label defaults for hierarchy/funnel charts
+instead of baking labels into the painter. Read per-point native formatting
+and hidden-label records with inheritance from the collection. Hiding labels
+changes their visibility while retaining imported formatting/extensions;
+source number formats keep their source-link setting when unchanged. The
+shared renderer uses the collection for annotation content and placement.
+[MS-ODRAWXML CT_DataLabels](https://learn.microsoft.com/en-us/openspecs/office_standards/ms-odrawxml/ab25525c-374c-46c9-997e-cee7cc73436e)
+and [CT_DataLabel](https://learn.microsoft.com/en-us/openspecs/office_standards/ms-odrawxml/b35bbd84-1663-401d-addf-b1cabe61a54f)
+define the collection, individual overrides, hidden records and order.
+
 **Copy contract.** A duplicated chart clears its source drawing-anchor
 ownership while retaining its source part as the origin of linked assets.
 New chart parts and new chart-sheet parts carry that graph through the
