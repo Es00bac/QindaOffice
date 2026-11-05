@@ -1882,3 +1882,11 @@ remain open. Ordinary cell Copy/Cut is disabled during picture selection to
 prevent editing the underlying cells by accident. M109 remains in progress.
 See [D-151](decisions.md#d-151-edit-pictures-through-stable-identities-and-one-document-command-path)
 and [verification](verification.md#m109-picture-editing-gates-d-151).
+
+### Native chart-sheet saves (M112 follow-up)
+
+A chart moved to a new chart sheet now saves correctly even when the workbook
+was created in QindaCalc and has no original Excel package. The file writer
+keeps pictures, shapes and their relationships already present in the drawing,
+with the chart behind them. Chart-sheet object editing controls remain a
+separate capability; this change prevents their file data from being dropped.

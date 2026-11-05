@@ -24,6 +24,8 @@
 
 #include <QObject>
 #include <QRegularExpression>
+#include <QSet>
+#include <functional>
 
 namespace QindaOffice::Calc::IO::Carry {
 
@@ -140,17 +142,48 @@ namespace {
 
 constexpr const char *kMainNs = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
 constexpr const char *kRelNs = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+constexpr const char *kDrawingNs = "http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing";
+
+QString preparedDrawing(const Context &ctx, const DestSheet &dest)
+{
+    const auto sheet = parse(ctx.part(dest.part));
+    const auto *drawing = sheet ? sheet->child(QString::fromLatin1(kMainNs), u"drawing") : nullptr;
+    if (!drawing) return {};
+    const QString id = drawing->attribute(QString::fromLatin1(kRelNs), u"id");
+    const auto relationships = parse(ctx.part(relsPathFor(dest.part)));
+    if (!relationships) return {};
+    for (const auto *rel : relationships->elements()) {
+        if (rel->attr(u"Id") == id && rel->attr(u"Type").endsWith(QLatin1String("/drawing"))
+            && rel->attr(u"TargetMode") != QLatin1String("External"))
+            return Ooxml::Package::resolveTarget(dest.part, rel->attr(u"Target"));
+    }
+    return {};
+}
 
 // A chart sheet made here (Move Chart ▸ New sheet): the chart part, a drawing
 // with one absolute anchor holding it as Excel's chart sheets do, and the
 // chartsheet part naming the drawing. Returns the chartsheet part, or empty.
-QString makeChartSheet(Context &ctx, const QByteArray &chartXml, const DrawingInfo &info, QString *error)
+QString makeChartSheet(Context &ctx, const DestSheet &dest, const QByteArray &chartXml, const DrawingInfo &info, QString *error)
 {
-    Q_UNUSED(error)
+    QString drawing = preparedDrawing(ctx, dest);
+    const bool reuse = !drawing.isEmpty();
+    const auto existing = reuse ? parse(ctx.part(drawing)) : Ooxml::XmlElementPtr{};
+    if (reuse && !existing) {
+        if (error) *error = QObject::tr("The chart sheet's prepared drawing cannot be read.");
+        return {};
+    }
+    QSet<int> usedIds;
+    const auto collect = [&](auto &&self, const Ooxml::XmlElement &element) -> void {
+        if (element.name == u"cNvPr") usedIds.insert(element.attr(u"id").toInt());
+        for (const auto &child : element.children) if (child.element) self(self, *child.element);
+    };
+    if (existing) collect(collect, *existing);
+    int objectId = 2;
+    while (usedIds.contains(objectId)) ++objectId;
     const QString chart = ctx.addNewPart(QStringLiteral("xl/charts/chart"), QStringLiteral(".xml"), chartXml,
                                          QStringLiteral("application/vnd.openxmlformats-officedocument.drawingml.chart+xml"));
-    const QString drawing = ctx.addNewPart(QStringLiteral("xl/drawings/drawing"), QStringLiteral(".xml"), QByteArray(),
-                                           QStringLiteral("application/vnd.openxmlformats-officedocument.drawing+xml"));
+    if (!reuse) drawing = ctx.addNewPart(QStringLiteral("xl/drawings/drawing"), QStringLiteral(".xml"), QByteArray(),
+                                       QStringLiteral("application/vnd.openxmlformats-officedocument.drawing+xml"));
     const QString chartRid = ctx.addRelationship(drawing, QStringLiteral("http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart"), chart);
     // 9334500 × 6076950 EMU: the size Excel gives a chart sheet's frame.
     const QByteArray drawingXml = QByteArrayLiteral("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n"
@@ -158,7 +191,7 @@ QString makeChartSheet(Context &ctx, const QByteArray &chartXml, const DrawingIn
                                                     " xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\">"
                                                     "<xdr:absoluteAnchor><xdr:pos x=\"0\" y=\"0\"/><xdr:ext cx=\"9334500\" cy=\"6076950\"/>"
                                                     "<xdr:graphicFrame macro=\"\"><xdr:nvGraphicFramePr>")
-        + drawingInfoXml(2, QStringLiteral("Chart 1"), info)
+        + drawingInfoXml(objectId, QStringLiteral("Chart 1"), info)
         + QByteArrayLiteral("<xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr><xdr:xfrm><a:off x=\"0\" y=\"0\"/>"
                                                     "<a:ext cx=\"0\" cy=\"0\"/></xdr:xfrm><a:graphic>"
                                                     "<a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/chart\">"
@@ -166,7 +199,18 @@ QString makeChartSheet(Context &ctx, const QByteArray &chartXml, const DrawingIn
                                                     " xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" r:id=\"")
         + chartRid.toUtf8()
         + QByteArrayLiteral("\"/></a:graphicData></a:graphic></xdr:graphicFrame><xdr:clientData/></xdr:absoluteAnchor></xdr:wsDr>");
-    ctx.replaceCopied(drawing, drawingXml);
+    if (existing) {
+        const auto generated = parse(drawingXml);
+        const auto *anchor = generated ? generated->child(QString::fromLatin1(kDrawingNs), u"absoluteAnchor") : nullptr;
+        if (!anchor) {
+            if (error) *error = QObject::tr("The chart sheet's chart frame cannot be written.");
+            return {};
+        }
+        // Retain every authored picture/shape and its relationship IDs.
+        // The chart is the background; existing objects keep their z-order.
+        existing->children.prepend({anchor->clone(), {}});
+        ctx.setPart(drawing, Ooxml::serializeDocument(*existing));
+    } else ctx.replaceCopied(drawing, drawingXml);
     const QString sheet = ctx.addNewPart(QStringLiteral("xl/chartsheets/sheet"), QStringLiteral(".xml"), QByteArray(),
                                          QStringLiteral("application/vnd.openxmlformats-officedocument.spreadsheetml.chartsheet+xml"));
     const QString drawingRid = ctx.addRelationship(sheet, QStringLiteral("http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing"), drawing);
@@ -192,7 +236,7 @@ void carryChartSheets(Context &ctx, QList<ChartSheetSwap> *swaps)
             // M105 (D-122): a chart sheet made here has its chart's bytes.
             if (dest.patch->chartSheetNew && !dest.patch->chartSheetPartXml.isEmpty()) {
                 QString error;
-                const QString made = makeChartSheet(ctx, dest.patch->chartSheetPartXml, dest.patch->chartSheetInfo, &error);
+                const QString made = makeChartSheet(ctx, dest, dest.patch->chartSheetPartXml, dest.patch->chartSheetInfo, &error);
                 if (!made.isEmpty()) {
                     swaps->append({dest.part, made, dest.relId});
                     continue;

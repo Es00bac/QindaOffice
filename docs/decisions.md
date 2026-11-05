@@ -1457,6 +1457,13 @@ commands are not in the command palette (it lists the menu tree); ChartEx (M110)
 and PivotChart creation (M112) are out of this lane — their parts are
 carried byte for byte.
 
+**Native chart-sheet follow-up (M112).** Chart-sheet generation also runs for
+a workbook created here, with no retained input package. The conversion
+reuses any drawing already generated for the worksheet placeholder, keeps
+all its picture/shape children and relationships, and inserts the primary
+chart behind them with an unused object ID. This is a file-format contract;
+it does not by itself enable picture/shape editing on chart sheets.
+
 ## D-123: QindaCalc's everyday editing: Paste Special, AutoFill, cell shifts, selections, Find and Replace, groups (M106)
 
 **Date:** 2026-11-03 · **Status:** accepted (owner request: "finish adding the

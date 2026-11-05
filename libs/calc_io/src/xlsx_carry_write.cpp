@@ -11,6 +11,22 @@
 #include <QObject>
 
 namespace QindaOffice::Calc::IO {
+namespace {
+bool writeNewChartSheets(QHash<QString, QByteArray> *parts, const PatchManifest &manifest, QString *error)
+{
+    bool needed = false;
+    for (const auto &sheet : manifest.sheets) needed |= sheet.chartSheetNew && !sheet.chartSheetPartXml.isEmpty();
+    if (!needed) return true;
+    // Native chart sheets are authored by this stage even when the workbook
+    // was created here and has no original package to carry from.
+    const auto empty = Ooxml::Package::fromEntries(Ooxml::PackageWriter{}.entries(), error);
+    if (!empty) return false;
+    Carry::Context context(parts, manifest, empty);
+    QList<Carry::ChartSheetSwap> swaps;
+    Carry::carryChartSheets(context, &swaps);
+    return context.flush(error) && Carry::finishChartSheets(parts, swaps, error);
+}
+}
 
 bool applyCarry(QHash<QString, QByteArray> *parts, const PatchManifest &manifest,
                 const QList<QPair<QString, QString>> &tableSources, int *drawingPartCount, QString *error)
@@ -18,7 +34,8 @@ bool applyCarry(QHash<QString, QByteArray> *parts, const PatchManifest &manifest
     // M103 (D-119): the external links are written last, from the model,
     // whether or not a package was carried (a link typed here has none).
     if (manifest.source.carried.isEmpty()) {
-        return writeExternalLinks(parts, manifest, nullptr, error) && writeTextQueries(parts, manifest, nullptr, error);
+        return writeNewChartSheets(parts, manifest, error) && writeExternalLinks(parts, manifest, nullptr, error)
+            && writeTextQueries(parts, manifest, nullptr, error);
     }
     QString loadError;
     const std::shared_ptr<const Ooxml::Package> source = Ooxml::Package::fromData(manifest.source.carried, &loadError);
@@ -30,7 +47,8 @@ bool applyCarry(QHash<QString, QByteArray> *parts, const PatchManifest &manifest
                                                   "they were not saved (%1).")
                                           .arg(loadError));
         }
-        return writeExternalLinks(parts, manifest, nullptr, error) && writeTextQueries(parts, manifest, nullptr, error);
+        return writeNewChartSheets(parts, manifest, error) && writeExternalLinks(parts, manifest, nullptr, error)
+            && writeTextQueries(parts, manifest, nullptr, error);
     }
     Carry::Context ctx(parts, manifest, source);
     Carry::CarryState state;
