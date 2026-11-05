@@ -1356,8 +1356,14 @@ all three workflows through QindaTK dialogs.
 **Consequences.** Recommendations need no model service and report pages
 refresh together. Editing a selected PivotChart uses its source pivot's field
 list; chart data-range editing and unsupported chart kinds are refused.
-Calculated items, authored slicers/timelines and shared-cache refresh
-protection remain M112 work. This decision
+Cache-wide edits preflight every dependent report's sheet protection.
+Refresh All treats each cache as a transaction, refreshes independent allowed
+caches in one Undo step, and emits combined refusals only after the permitted
+work is complete. No successful cache refresh means no Undo/dirty/content
+notification. Local edits authorize the actual report sheet rather than the
+active sheet; Move checks its destination too. The same protection query
+guards refresh, grouping and calculated fields.
+Calculated items and authored slicers/timelines remain M112 work. This decision
 does not assert complete Excel parity. Verification remains headless under
 [D-120](#d-120-office-interchange-is-verified-without-microsoft-office).
 

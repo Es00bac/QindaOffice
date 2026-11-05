@@ -8196,9 +8196,23 @@ omitted the literal category labels in its PDF even though the XLSX contains
 them and QindaCalc displays them. This consumer difference is recorded;
 native Excel is not a gate under D-120.
 
-Calculated items, creation/editing of slicers and timelines, and shared-cache
-refresh protection remain open; these component gates do not close M112 or
-Excel parity.
+`tst_calc_pivot_protection` checks shared-cache refresh/group/calculated-field
+refusal against a protected report page, including an unchanged recovery
+snapshot (cache, all report output and linked chart). It checks explicit
+PivotTable permission on protected sheets, read-only use of a protected data
+source, partial Refresh All with an independent cache, one Undo/Redo, and
+refusal observers seeing the completed permitted transaction. Empty or wholly
+failed Refresh All does not dirty the document. Local commands authorize their
+actual target sheet; Move also authorizes its destination. A report used as
+another cache's data source refreshes in the existing stored-cache order even
+when its dependent worksheet moves before it. This follow-up
+changes the document contract, with no new screen or structural fixture.
+The protection follow-up passed all 18 focused cases plus the existing
+`tst_calc_pivot_ui`, `tst_calc_pivot_m112_ui`, `tst_calc_m90_ui` and
+`tst_calc_pivot_workflows` suites offscreen with the software backend.
+
+Calculated items and creation/editing of slicers and timelines remain open;
+these component gates do not close M112 or Excel parity.
 
 ## Native chart sheets without a source package (M112 follow-up)
 
