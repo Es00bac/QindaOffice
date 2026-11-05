@@ -241,7 +241,8 @@ bool CalcHost::insertPivotTableFrom(const QVariantMap &choice)
         showStatusMessage(tr("Destination reference is not valid."), 8000);
         return false;
     }
-    const PivotRef ref = m_document->insertPivotTable(*source, newSheet, place->first, place->second);
+    const PivotRef ref = m_document->insertPivotTable(*source, newSheet, place->first, place->second,
+                                                     choice.value(QStringLiteral("recommendation"), -1).toInt());
     if (!ref.isValid()) {
         return false;
     }

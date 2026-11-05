@@ -8150,6 +8150,56 @@ effects/custom geometry, drawing sheet copies and chart-sheet picture
 authoring remain open, along with the other drawing/ink/in-cell features.
 Native Excel is not a required gate (D-120).
 
+
+## M112 recommendation, report-page and PivotChart gates (D-129, in progress)
+
+`tst_calc_pivot_workflows` checks data-derived recommendations and their
+hand-computed previews; text-only Count recommendations; report-filter
+selection, hidden items, unique sheet/pivot names, no mutation on invalid
+fields, shared-cache refresh and resulting totals. PivotChart cases exclude
+subtotals/grand totals, retain hierarchical category captions, update after
+filtering, refresh, relocation, sheet rename and line insertion, preserve
+chart styles and keep static displayed data after deleting the source.
+
+`tst_calc_io_pivot_m112` writes a native PivotChart and report pages, validates
+the complete package against the ECMA-376 schemas, reopens it, filters the
+pivot, edits the chart's style, saves/reopens again and verifies chart deletion
+removes its drawing part. `tst_calc_io_pivot` retains its imported, untouched
+PivotChart byte-preservation gate and verifies edited PivotCharts stay linked.
+
+`tst_calc_pivot_m112_ui` uses the real window at 1280 and 520 pixels. It opens
+Recommended PivotTables and Report Filter Pages from persistent actions,
+checks actual summary values, creates pages and a PivotChart, tests Undo/Redo
+and crash recovery and checks the PivotChart's data-range commands stay
+unavailable. With `QQO_GRAB_DIR`, inspect
+`qindacalc_m112_{recommended,pages,chart_dialog,chart}_{1280,520}.png`.
+`tst_calc_ui` checks the baseline structural fixtures and
+`tst_calc_menu_export` validates every exported action against the desktop's
+menu validator. The native XLSX artifact is `pivot-edited.xlsx` in the grab
+directory for a headless LibreOffice interoperability check.
+
+Verified for the first component: ten relevant suites passed across the
+pivot engine, native PivotChart/report-page IO, carry/chart regressions,
+menu export and real-window UI, including `tst_calc_io_new_chartsheets` from
+the shared chart-sheet fix. The baseline `qindacalc_{1280,520}` structural
+fixtures were unchanged. Inspected recommendation, report-page, PivotChart
+dialog and chart captures at both widths in
+`/home/cabewse/scratch/qqo/xl/m112`; narrow-window insertion reveals the chart
+inside the scrollable document viewport with the field pane open. The UI
+gate also moves a PivotChart onto a chart sheet, renames its source pivot,
+undoes that rename, saves/reopens native XLSX and restores crash recovery.
+
+LibreOffice 25.2.7.2 opened `pivot-edited.xlsx` headlessly and exported its
+six-page PDF; pages 2–3 were inspected. The bars retained values 18 and 30.
+The floating chart crossed the default portrait page break, and LibreOffice
+omitted the literal category labels in its PDF even though the XLSX contains
+them and QindaCalc displays them. This consumer difference is recorded;
+native Excel is not a gate under D-120.
+
+Calculated items, creation/editing of slicers and timelines, and shared-cache
+refresh protection remain open; these component gates do not close M112 or
+Excel parity.
+
 ## Native chart sheets without a source package (M112 follow-up)
 
 `tst_calc_io_new_chartsheets` checks a chart sheet created in a brand-new

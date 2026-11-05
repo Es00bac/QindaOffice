@@ -1030,8 +1030,11 @@ only rewrites the references inside them, and a changed cell refreshes only
 the caches that show it. A chart changed here is a patched copy of its part
 (an edit touches only the elements it names, so extensions and formatting it
 did not touch survive); a chart made here is written as Excel writes one.
-3-D charts, ChartEx charts (M110) and PivotCharts (M112) are read, drawn as
-well as the model allows, and written back byte for byte when untouched.
+3-D charts and ChartEx charts (M110) are read, drawn as well as the model
+allows, and written back byte for byte when untouched. M112 adds editable
+PivotCharts, including filtering/refresh, source renames and chart sheets.
+Their native source association follows Save As; same-filename untouched
+imports retain their original chart part.
 
 **Limits, said plainly.** 3-D charts are drawn flat (no 3-D renderer) and a
 surface chart is drawn as its contour; picture fills draw as a colour;
@@ -1882,6 +1885,39 @@ remain open. Ordinary cell Copy/Cut is disabled during picture selection to
 prevent editing the underlying cells by accident. M109 remains in progress.
 See [D-151](decisions.md#d-151-edit-pictures-through-stable-identities-and-one-document-command-path)
 and [verification](verification.md#m109-picture-editing-gates-d-151).
+
+
+### M112 advanced PivotTables (in progress, D-129)
+
+Insert ▸ Recommended PivotTables examines the chosen source, offers useful
+category/value combinations and shows their actual summarized values before
+insertion. It prefers concise category fields, excludes date columns from
+numeric measures and suggests counts for text-only data. These are ordinary
+editable PivotTables; choosing another source updates the recommendations.
+
+PivotTable Analyze ▸ Show Report Filter Pages creates one worksheet per
+visible report-filter item. Each page retains the layout, other filters and
+style, shares the original cache and selects that item. Names are sanitized,
+limited to Excel's 31 characters and made unique. All pages are prepared
+before any is inserted; creation is one Undo step and respects workbook
+structure protection. Refreshing the shared cache updates every report page.
+
+PivotTable Analyze ▸ PivotChart creates a chart linked to the selected pivot.
+It uses the existing chart editor for formatting, placement and chart-type
+changes. The field list, filters and layouts remain available while its chart
+is selected. Chart points exclude subtotal and grand-total lines, include
+hierarchical item captions and follow pivot filtering, movement and refresh.
+The chart’s modeled styles and formatting survive those updates. Existing
+pivot-specific format rules still follow the earlier preservation contract:
+untouched rules are carried, while rewriting a pivot can drop unmodeled rules
+with a save warning. Scatter, stock, bubble and ChartEx
+kinds are excluded. Select Data and Switch Row/Column are unavailable for a
+PivotChart; change the pivot's fields to change what it plots. Native XLSX
+saves retain `c:pivotSource` with the actual output workbook filename, so
+Save As keeps the association. Imported PivotCharts can be edited or deleted.
+
+This is the first M112 slice. Calculated items, creation/editing of slicers
+and timelines, and shared-cache refresh protection remain open. The full Excel parity program is not complete.
 
 ### Native chart-sheet saves (M112 follow-up)
 

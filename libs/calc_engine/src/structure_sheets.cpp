@@ -12,6 +12,7 @@
 #include "chart_data.h"
 #include "chart_spec.h"
 #include "pivot_edit.h"
+#include "pivot_chart.h"
 #include "sheet.h"
 #include "structure_internal.h"
 #include "table_refs.h"
@@ -154,6 +155,9 @@ void requalifyWorkbook(Workbook &book, const QString &from, const QString &to)
     // Chart series name their sheet too (M69): they follow a rename, and a
     // series whose sheet is removed goes (a chart sheet keeps its chart).
     for (ChartSpec &chart : book.charts) {
+        // A removed pivot source becomes a static chart after the sheet is
+        // removed. Keep its cached series here for detachOrphanPivotCharts.
+        if (to.isEmpty() && !chart.pivotSource.isEmpty()) continue;
         if (chart.part && chart.part->tree) {
             // M105 (D-122): a DrawingML chart's formulas follow the rename too.
             chart.part = mappedPart(*chart.part, [&](const QString &text) -> QString {
@@ -197,6 +201,7 @@ bool removeSheet(Workbook &book, qint32 index)
         return false;
     }
     const QString gone = book.sheetName(index);
+    for (qint32 p = 0; p < book.sheetAt(index).pivots().size(); ++p) refreshPivotCharts(book, {index, p});
     // A 3-D reference that ends on the sheet ends one sheet inward (M103).
     StructureMath::shrinkSpansForRemoval(book, index);
     // Formulas are requalified while the sheet still exists, so every
@@ -251,6 +256,7 @@ bool removeSheet(Workbook &book, qint32 index)
     if (!book.removeSheetAt(index)) {
         return false;
     }
+    detachOrphanPivotCharts(book);
     book.reindexAll();
     return true;
 }

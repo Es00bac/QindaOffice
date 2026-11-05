@@ -4,6 +4,7 @@
 #include "chart_data.h"
 #include "chart_spec.h"
 #include "pivot_edit.h"
+#include "pivot_chart.h"
 #include "sparkline.h"
 #include "structure_internal.h"
 #include "sheet.h"
@@ -195,7 +196,7 @@ void rewriteCharts(Workbook &book, const StructureEdit &edit)
         }
         // M105 (D-122): a DrawingML chart's formulas — series, names, error
         // bar ranges, linked titles — move with the edit; they are the data.
-        if (spec.part && spec.part->tree) {
+        if (spec.part && spec.part->tree && spec.pivotSource.isEmpty()) {
             spec.part = mappedPart(*spec.part, [&](const QString &text) -> QString {
                 const ParseResult parsed = parseFormula(text);
                 if (!parsed.root || parsed.root->kind != Node::Kind::Ref || parsed.root->ref.sheet.isEmpty()) {
@@ -492,6 +493,12 @@ void applyStructureEdit(Workbook &book, const StructureEdit &edit)
     // the calculated columns (M69); endBulkLoad then reindexes once.
     fillTablesAfterEdit(book, edit);
     book.endBulkLoad();
+    // PivotChart ranges follow the final rendered coordinates, including
+    // noncontiguous data rows around subtotals. Do this after cells move;
+    // regenerating from a half-moved sheet would cache unrelated values.
+    for (qint32 s = 0; s < book.sheetCount(); ++s)
+        for (qint32 p = 0; p < book.sheetAt(s).pivots().size(); ++p) refreshPivotCharts(book, {s, p});
+    detachOrphanPivotCharts(book);
 }
 
 } // namespace QindaOffice::Calc

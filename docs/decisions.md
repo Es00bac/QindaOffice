@@ -1327,6 +1327,43 @@ as displayed writes through `ensureCell()`. The desktop's menu validator takes
 1,024 items and each id once in a whole tree, so a later lane that adds menu
 items shares that budget with the Formulas menu.
 
+## D-129: Pivot workflows share the pivot engine and chart model (M112, in progress)
+
+**Context.** The pivot engine already models caches, fields, filtering,
+grouping, calculated fields and layout. Recommendations, report filter pages
+and PivotChart authoring were missing; imported PivotCharts were carried
+without permitting model edits.
+
+**Decision.** `pivot_workflows` produces data-derived recommendations and
+prepares every report page before adding worksheets. Report pages share the
+cache, keep the normal pivot settings and use unique Excel-valid sheet names.
+The document layer owns protection and one-step Undo.
+
+`pivot_chart` binds the shared `office_chart` document to its PivotTable via
+`c:pivotSource`. Series come from the pivot's data lines, excluding subtotals
+and grand totals. Value formulas are live worksheet references (unions when
+subtotal rows intervene); category literals retain complete member paths.
+Refresh replaces series data through the public chart API and preserves its
+formatting. Pivot-specific format rules remain under M74’s existing
+preservation/drop-warning contract when a pivot definition is rewritten.
+The chart writer handles PivotCharts through the same edited/tree
+path as other classic charts and writes `[filename]sheet!pivot` using the
+actual destination filename, as required by MS-OI29500 2.1.1503. Save As
+updates this association; an untouched imported chart retains its exact part
+when its destination filename is unchanged. Stable actions in the menu and ribbon expose
+all three workflows through QindaTK dialogs.
+
+**Consequences.** Recommendations need no model service and report pages
+refresh together. Editing a selected PivotChart uses its source pivot's field
+list; chart data-range editing and unsupported chart kinds are refused.
+Calculated items, authored slicers/timelines and shared-cache refresh
+protection remain M112 work. This decision
+does not assert complete Excel parity. Verification remains headless under
+[D-120](#d-120-office-interchange-is-verified-without-microsoft-office).
+
+Semantics: [Microsoft's PivotTable/PivotChart overview](https://support.microsoft.com/en-us/excel/overview-of-pivottables-and-pivotcharts)
+and [the OOXML PivotSource definition](https://learn.microsoft.com/en-us/dotnet/api/documentformat.openxml.drawing.charts.pivotsource), with [Office’s required source-name format](https://learn.microsoft.com/en-us/openspecs/office_standards/ms-oi29500/3a82b89e-7264-40c1-a09f-d569374fe6a9).
+
 ## D-131: Workbook macros run in a bounded VBA runtime, only with the owner's consent
 
 **Date:** 2026-11-03 · **Status:** accepted · **Milestone:** M114
@@ -4562,6 +4599,11 @@ DragHandler and DropArea, and the styles are a ribbon dropdown. Microsoft
 Excel itself is not available here: written pivots are checked against the
 ECMA-376 schemas and LibreOffice's import; the owner's check in Excel is in
 verification.md.
+
+**M112 follow-up (D-129).** Editable PivotCharts, Recommended PivotTables and
+report filter pages supersede the original PivotChart creation/read-only
+restriction. Native chart parts retain their pivot-source association and format
+ID when rewritten. Calculated items and authored slicers/timelines remain open.
 
 ## D-082: QindaWrite: Word's lists, numbering and styles
 

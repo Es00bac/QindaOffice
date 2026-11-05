@@ -11,6 +11,8 @@
 #include "calc_undo.h"
 
 #include "pivot_cache.h"
+#include "pivot_workflows.h"
+#include "pivot_chart.h"
 #include "sheet.h"
 #include "structure.h"
 #include "table_edit.h"
@@ -58,7 +60,7 @@ bool SpreadsheetDocument::finishPivotEdit(const WorkbookSnapshot &before, bool d
 }
 
 PivotRef SpreadsheetDocument::insertPivotTable(const CalcEng::PivotSource &source, bool newSheet, qint32 sheet,
-                                               const CellAddr &at)
+                                               const CellAddr &at, qint32 recommendation)
 {
     QString error;
     if (!CalcEng::readPivotSource(m_workbook, source, &error).has_value()) {
@@ -68,11 +70,34 @@ PivotRef SpreadsheetDocument::insertPivotTable(const CalcEng::PivotSource &sourc
     if (newSheet && refuseStructureChange()) {
         return {};
     }
+    if (!newSheet && sheet >= 0 && sheet < m_workbook.sheetCount()) {
+        const auto &targetSheet = m_workbook.sheetAt(sheet);
+        if (targetSheet.protection().isProtected() && targetSheet.protection().pivotTables) {
+            emit editRefused(tr("“%1” is protected: you cannot insert a PivotTable there.").arg(targetSheet.name()));
+            return {};
+        }
+    }
+    const auto suggestions = recommendation >= 0 ? CalcEng::recommendPivots(m_workbook, source, &error)
+                                                 : QList<CalcEng::PivotRecommendation>{};
+    if (recommendation >= suggestions.size()) {
+        emit editRefused(error.isEmpty() ? tr("Choose an available recommended PivotTable.") : error);
+        return {};
+    }
     const WorkbookSnapshot before = takeSnapshot(m_workbook, m_activeSheet);
     const qint32 target = newSheet ? insertSheetBeforeActive() : sheet;
     const CellAddr place = newSheet ? CellAddr{2, 0} : at; // A3, where Excel puts a new sheet's pivot
     const PivotRef ref = CalcEng::createPivotTable(m_workbook, source, target, place, &error);
-    if (!ref.isValid()) {
+    bool ready = ref.isValid();
+    if (ready && recommendation >= 0) {
+        auto &pivot = m_workbook.sheetAt(ref.sheet).mutablePivots()[ref.index];
+        const auto &layout = suggestions.at(recommendation).layout;
+        pivot.fields = layout.fields;
+        pivot.rowFields = layout.rowFields;
+        pivot.colFields = layout.colFields;
+        pivot.dataFields = layout.dataFields;
+        ready = CalcEng::renderPivotTable(m_workbook, ref, &error);
+    }
+    if (!ready) {
         restoreSnapshot(&m_workbook, before);
         m_activeSheet = before.activeSheet;
         emit editRefused(error);
@@ -84,6 +109,19 @@ PivotRef SpreadsheetDocument::insertPivotTable(const CalcEng::PivotSource &sourc
         emit structureChanged();
     }
     return ref;
+}
+
+bool SpreadsheetDocument::showPivotReportPages(const PivotRef &ref, qint32 field)
+{
+    if (refuseStructureChange()) return false;
+    const WorkbookSnapshot before = takeSnapshot(m_workbook, m_activeSheet);
+    QString error;
+    const auto pages = CalcEng::createPivotReportPages(m_workbook, ref, field, &error);
+    if (pages.isEmpty()) return finishPivotEdit(before, false, {}, error);
+    setActiveSheet(pages.first().sheet);
+    finishPivotEdit(before, true, tr("Show Report Filter Pages"), {});
+    emit structureChanged();
+    return true;
 }
 
 bool SpreadsheetDocument::changePivot(const PivotRef &ref, const PivotChange &change, const QString &undoText,
@@ -98,7 +136,9 @@ bool SpreadsheetDocument::changePivot(const PivotRef &ref, const PivotChange &ch
         emit editRefused(tr("PivotTable “%1” %2; QindaCalc keeps it as it is, read-only.").arg(pivot->name, pivot->note));
         return false;
     }
-    if (refuseOnProtectedSheet(m_workbook.sheetAt(ref.sheet).protection().pivotTables, tr("change PivotTables"))) {
+    const auto &targetSheet = m_workbook.sheetAt(ref.sheet);
+    if (targetSheet.protection().isProtected() && targetSheet.protection().pivotTables) {
+        emit editRefused(tr("“%1” is protected: you cannot change its PivotTables.").arg(targetSheet.name()));
         return false;
     }
     const WorkbookSnapshot before = takeSnapshot(m_workbook, m_activeSheet);
@@ -113,6 +153,7 @@ bool SpreadsheetDocument::changePivot(const PivotRef &ref, const PivotChange &ch
         emit editRefused(error);
         return false;
     }
+    if (changed.name != original.name) CalcEng::refreshPivotCharts(m_workbook, ref, original.name);
     return finishPivotEdit(before, true, undoText, {});
 }
 

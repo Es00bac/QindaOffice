@@ -4,6 +4,7 @@
 // Chart. The dialogs are QML; every rule they enforce is here.
 
 #include "calc_charts.h"
+#include "pivot_chart.h"
 
 #include "calc_host.h"
 #include "spreadsheet_document.h"
@@ -341,6 +342,13 @@ QVariantMap CalcCharts::changeTypeState() const
 
 QString CalcCharts::applyChangeType(const QString &kindId, const QVariantList &perSeries)
 {
+    const auto &charts = m_host->spreadsheetDocument()->workbook()->charts;
+    const bool pivot = current() >= 0 && current() < charts.size() && !charts.at(current()).pivotSource.isEmpty();
+    if (pivot) {
+        bool allowed = perSeries.isEmpty() ? pivotChartKindAllowed(kindId) : true;
+        for (const auto &series : perSeries) allowed &= pivotChartKindAllowed(series.toMap().value(QStringLiteral("kindId")).toString());
+        if (!allowed) return tr("PivotCharts cannot use scatter, stock or bubble chart types.");
+    }
     if (perSeries.isEmpty() && Chart::kindById(kindId) == nullptr) {
         return tr("Choose a chart type.");
     }

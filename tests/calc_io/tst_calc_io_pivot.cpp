@@ -274,9 +274,9 @@ private slots:
         QVERIFY(warnings.first().contains(QStringLiteral("cell formatting")));
     }
 
-    // A PivotChart is shown (its series read) but saved as Excel wrote it,
-    // c:pivotSource and all — untouched and after its pivot changed — and
-    // never written a second time as a plain chart.
+    // An untouched PivotChart is saved as Excel wrote it. M112 edits its
+    // linked series after a pivot change while retaining its pivot source.
+    // It is never duplicated as a plain chart.
     void pivotChartsStayPivotCharts()
     {
         Workbook wb;
@@ -296,19 +296,23 @@ private slots:
             if (editFirst) {
                 QVERIFY(edit(wb, [](PivotTable &p, const PivotCache &) { p.options.form = PivotForm::Tabular; }));
             }
-            const QString name = editFirst ? QStringLiteral("pivot-chart-edited.xlsx") : QStringLiteral("pivot-chart-saved.xlsx");
+            const QString name = editFirst ? QStringLiteral("pivot-chart-edited.xlsx") : QStringLiteral("regions.xlsx");
             const auto saved = save(wb, name);
             QVERIFY(saved);
             const QStringList charts = chartsOf(*saved);
-            QCOMPARE(charts.size(), 1); // carried, not written again from the model
+            QCOMPARE(charts.size(), 1);
             const QByteArray chart = saved->data(charts.first());
-            QVERIFY(chart.contains("<c:pivotSource><c:name>[regions.xlsx]Pivot!PivotTable1</c:name>"));
-            QCOMPARE(chart, source); // byte for byte
+            const auto tree = saved->xml(charts.first());
+            const auto *pivotSource = tree->child(QString::fromUtf16(QindaOffice::Ooxml::Ns::C), u"pivotSource");
+            QVERIFY(pivotSource);
+            const QString expectedSource = QLatin1Char('[') + name + QStringLiteral("]Pivot!PivotTable1");
+            QCOMPARE(pivotSource->child(QString::fromUtf16(QindaOffice::Ooxml::Ns::C), u"name")->text(), expectedSource);
+            if (!editFirst) QCOMPARE(chart, source);
             Workbook back;
             QString error;
             QVERIFY2(IO::readXlsxFile(path(name), &back, &error), qPrintable(error));
             QCOMPARE(back.charts.size(), 1);
-            QCOMPARE(back.charts.first().pivotSource, wb.charts.first().pivotSource);
+            QCOMPARE(back.charts.first().pivotSource, expectedSource);
         }
     }
 

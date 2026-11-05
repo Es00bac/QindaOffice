@@ -263,7 +263,8 @@ public:
     // Insert ▸ PivotTable: a pivot over `source`, on a new sheet before the
     // active one (at A3, Excel's place) or at `at` on `sheet`.
     CalcEng::PivotRef insertPivotTable(const CalcEng::PivotSource &source, bool newSheet, qint32 sheet,
-                                       const CalcEng::CellAddr &at);
+                                       const CalcEng::CellAddr &at, qint32 recommendation = -1);
+    bool showPivotReportPages(const CalcEng::PivotRef &ref, qint32 field);
     // Any change to a pivot's definition — the field list, Field and Value
     // Field Settings, layout, totals, style, sort and filters — laid out at
     // once. `replace` answers Excel's "There's already data … replace it?".

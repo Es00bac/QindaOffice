@@ -70,9 +70,8 @@ struct ChartSpec {
     int widthPx = 480;
     int heightPx = 320;
     // A PivotChart's PivotTable as Excel names it ("[Book1.xlsx]Pivot!
-    // PivotTable1", c:pivotSource; M74, D-083). Such a chart is shown but
-    // never written from the model: the save carries its anchor and chart
-    // part as read, so Excel still finds a PivotChart (xlsx_read_drawings).
+    // PivotTable1", c:pivotSource). M112: pivot_chart regenerates its series
+    // after a pivot edit; the DrawingML document retains its formatting.
     QString pivotSource;
     // M105 (D-122): the chart as DrawingML. Set for every chart read from a
     // file and every chart made by the Insert Chart dialog; the fields above

@@ -265,6 +265,9 @@ bool CalcCharts::sync(Quick::ActionModel *model)
     // A chart sheet's chart cannot be deleted (the sheet is); Move Chart is its way back.
     const Workbook *book = m_host->spreadsheetDocument()->workbook();
     const bool onChartSheet = on && book->sheetAt(book->charts.at(index).sheet).isChartSheet();
+    const bool pivot = on && !book->charts.at(index).pivotSource.isEmpty();
+    model->setEnabled(id(ActionId::kCalcChartSwitchRowColumn), on && !pivot);
+    model->setEnabled(id(ActionId::kCalcChartSelectData), on && !pivot);
     model->setEnabled(id(ActionId::kCalcChartDelete), on && !onChartSheet);
     // Every element command is off without a chart.
     const Chart::Model chart = on ? currentModel() : Chart::Model();

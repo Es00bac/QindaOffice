@@ -340,6 +340,9 @@ inline const char kCalcSparklineClearGroup[] = "calcSparklineClearGroupAction";
 inline const char kCalcTableRename[] = "calcTableRenameAction";
 inline const char kCalcTableResize[] = "calcTableResizeAction";
 inline const char kCalcPivotCalculatedField[] = "calcPivotCalculatedFieldAction";
+inline const char kCalcRecommendedPivots[] = "calcRecommendedPivotsAction";
+inline const char kCalcPivotReportPages[] = "calcPivotReportPagesAction";
+inline const char kCalcPivotChart[] = "calcPivotChartAction";
 // M103 (D-119): Data ▸ Queries & Connections ▸ Edit Links.
 inline const char kCalcEditLinks[] = "calcEditLinksAction";
 // M104 (D-121): the Formulas tab. A function of the Function Library's

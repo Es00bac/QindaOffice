@@ -30,7 +30,7 @@ QJsonObject chartToJson(const CalcEng::ChartSpec &chart)
         {QStringLiteral("col"), chart.anchorCol},
         {QStringLiteral("w"), chart.widthPx},
         {QStringLiteral("h"), chart.heightPx},
-        {QStringLiteral("pivotSource"), chart.pivotSource}, // M74: carried, not written
+        {QStringLiteral("pivotSource"), chart.pivotSource}, // M112: linked editable PivotChart
         {QStringLiteral("offsetX"), chart.offsetX},         // M105 (D-122): the DrawingML chart and where it sits
         {QStringLiteral("offsetY"), chart.offsetY},
         {QStringLiteral("geometryEdited"), chart.geometryEdited},

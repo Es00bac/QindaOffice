@@ -375,13 +375,9 @@ void readSheetDrawings(const QString &packagePath, Workbook *wb, qint32 sheetInd
         }
         if (!spec.series.isEmpty()) {
             wb->charts.append(spec);
-            // AGENT-GUARD (M74, D-083): a PivotChart is shown but stays out
-            // of `modelled`, so the save carries its anchor and chart part
-            // (c:pivotSource and all) instead of writing a plain chart; the
-            // writer skips it (xlsx_write.cpp writeCharts).
-            if (spec.pivotSource.isEmpty()) {
-                modelled.append(topIndex);
-            }
+            // M112: the editable chart tree retains c:pivotSource. Mark its
+            // anchor modelled so deleting a PivotChart also removes it on save.
+            modelled.append(topIndex);
         }
     }
     SheetSource source = sheet.source();

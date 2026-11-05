@@ -6,6 +6,7 @@
 // sources. Called by structure.cpp and structure_sheets.cpp.
 
 #include "pivot_edit.h"
+#include "pivot_chart.h"
 
 #include "sheet.h"
 #include "structure_internal.h"
@@ -96,6 +97,10 @@ void requalifyPivotSources(Workbook &book, const QString &from, const QString &t
             && !to.isEmpty()) {
             cache.source.sheet = to;
         }
+    }
+    if (!to.isEmpty()) {
+        for (qint32 s = 0; s < book.sheetCount(); ++s)
+            for (qint32 p = 0; p < book.sheetAt(s).pivots().size(); ++p) refreshPivotCharts(book, {s, p});
     }
 }
 
