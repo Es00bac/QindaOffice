@@ -86,14 +86,14 @@ bool applyWorkbookFeatures(QHash<QString, QByteArray> *parts, const PatchManifes
     }
     parts->insert(QStringLiteral("xl/workbook.xml"), workbookXml);
     QByteArray types = parts->value(QStringLiteral("[Content_Types].xml"));
-    if (manifest.macroEnabled) {
-        // An .xlsm's main part says so, VBA project or not (Excel checks
-        // the extension against it).
+    if (manifest.macroEnabled || manifest.templateWorkbook) {
         const QByteArray plain = QByteArrayLiteral("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml");
-        if (!types.contains(plain)) {
-            return fail(error, QStringLiteral("post-pass: no workbook content type to make macro-enabled"));
-        }
-        types.replace(plain, QByteArrayLiteral("application/vnd.ms-excel.sheet.macroEnabled.main+xml"));
+        if (!types.contains(plain)) return fail(error, QStringLiteral("post-pass: no workbook content type to update"));
+        const auto type = manifest.templateWorkbook
+            ? (manifest.macroEnabled ? QByteArrayLiteral("application/vnd.ms-excel.template.macroEnabled.main+xml")
+                                     : QByteArrayLiteral("application/vnd.openxmlformats-officedocument.spreadsheetml.template.main+xml"))
+            : QByteArrayLiteral("application/vnd.ms-excel.sheet.macroEnabled.main+xml");
+        types.replace(plain, type);
     }
     if (manifest.dynamicArrays) {
         appendContentTypeOverride(&types, QStringLiteral("/xl/metadata.xml"),

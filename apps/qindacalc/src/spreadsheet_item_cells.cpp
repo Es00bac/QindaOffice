@@ -100,7 +100,9 @@ void SpreadsheetItem::paintPaneCells(QPainter &p, const QVector<Band> &rows, con
         look.conditional = sheet.condFormats().isEmpty() ? CondFormat{} : wb.condFormatFor(shownSheet, addr);
         // A PivotTable's style (M74): drawn from its name, like a table's.
         look.pivot = sheet.pivots().isEmpty() ? std::nullopt : pivotLookAt(sheet, addr);
-        look.selected = isSelected(addr);
+        // Live previews keep the selection outline, while their fills and
+        // text colors must remain visible underneath the selected cells.
+        look.selected = isSelected(addr) && m_visualPreview.isNull();
         look.cursor = addr == m_cursor;
         look.table = tables.at(addr);
         return look;

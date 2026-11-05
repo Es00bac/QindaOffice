@@ -92,10 +92,35 @@ DocumentHost *OfficeApplication::newWindow(const QString &path)
         return nullptr;
     }
     present(host);
-    if (!path.isEmpty() && !host->loadPath(path)) {
-        host->requestClose();
-        return nullptr;
+    if (!path.isEmpty()) {
+        QString error;
+        const bool loaded = host->opensAsTemplate(path) ? host->loadTemplatePath(path, &error) : host->loadPath(path);
+        if (!loaded) {
+            if (!error.isEmpty()) emit diagnosticReported(error);
+            host->requestClose();
+            return nullptr;
+        }
     }
+    return host;
+}
+
+DocumentHost *OfficeApplication::newTemplateWindow(const QString &path, QString *diagnostic)
+{
+    const auto fail = [this, diagnostic](const QString &message) -> DocumentHost * {
+        if (diagnostic) *diagnostic = message;
+        emit diagnosticReported(message);
+        return nullptr;
+    };
+    if (m_hosts.size() >= kMaxWindows)
+        return fail(tr("Window limit reached: %1 documents are already open in this process.").arg(kMaxWindows));
+    auto *host = createHost();
+    if (!host) return fail(tr("A new template window could not be created."));
+    QString error;
+    if (!host->loadTemplatePath(path, &error)) {
+        host->deleteLater();
+        return fail(tr("Could not create a document from %1: %2").arg(path, error));
+    }
+    present(host);
     return host;
 }
 
@@ -142,6 +167,11 @@ void OfficeApplication::wireHost(DocumentHost *host)
     host->setAppServices(this);
     connect(host, &DocumentHost::newWindowRequested, this,
             [this] { static_cast<void>(newWindow()); });
+    connect(host, &DocumentHost::newTemplateWindowRequested, this, [this, host](const QString &path) {
+        QString error;
+        if (!newTemplateWindow(path, &error))
+            emit host->messageRequested(tr("Template failed"), error, QStringLiteral("danger"));
+    });
     connect(host, &DocumentHost::openPathsRequested, this,
             [this, host](const QStringList &paths) {
                 static_cast<void>(openPaths(paths, nullptr, host));
@@ -191,8 +221,11 @@ bool OfficeApplication::openPaths(const QStringList &paths, QString *diagnostic,
     bool allOpened = true;
     for (const QString &path : paths) {
         const QString canon = canonical(path);
+        const auto existing = hosts();
+        const bool asTemplate = requestingHost ? requestingHost->opensAsTemplate(path)
+            : (!existing.isEmpty() && existing.first()->opensAsTemplate(path));
         bool alreadyOpen = false;
-        if (!canon.isEmpty()) {
+        if (!asTemplate && !canon.isEmpty()) {
             for (DocumentHost *host : hosts()) {
                 if (host->document() != nullptr && host->document()->canonicalPath() == canon) {
                     activate(host);
@@ -231,7 +264,15 @@ bool OfficeApplication::openPaths(const QStringList &paths, QString *diagnostic,
             }
             present(target);
         }
-        if (!target->loadPath(path)) {
+        if (target->opensAsTemplate(path)) {
+            QString error;
+            if (!target->loadTemplatePath(path, &error)) {
+                allOpened = false;
+                if (diagnostic) *diagnostic = error;
+                emit target->messageRequested(tr("Template failed"), error, QStringLiteral("danger"));
+                continue;
+            }
+        } else if (!target->loadPath(path)) {
             allOpened = false;
             continue;
         }

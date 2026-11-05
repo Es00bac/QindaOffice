@@ -35,6 +35,7 @@ QQuickRootItem#CalcWindow
             Flex#dockZone_overlay [hidden]
             IconButton#autoFillOptionsButton [hidden]
             IconButton#pasteOptionsButton [hidden]
+            IconButton#quickAnalysisButton [hidden]
             MacroNoticeBar#macroNoticeBar [hidden]
               Button#enableContentButton [hidden]
               Button#trustDocumentButton [hidden]

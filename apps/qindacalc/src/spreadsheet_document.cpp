@@ -43,6 +43,8 @@ bool SpreadsheetDocument::loadCanRunOnWorker(const QString &path) const
 {
     return path.endsWith(QLatin1String(".xlsx"), Qt::CaseInsensitive)
         || path.endsWith(QLatin1String(".xlsm"), Qt::CaseInsensitive)
+        || path.endsWith(QLatin1String(".xltx"), Qt::CaseInsensitive)
+        || path.endsWith(QLatin1String(".xltm"), Qt::CaseInsensitive)
         || path.endsWith(QLatin1String(".csv"), Qt::CaseInsensitive)
         || path.endsWith(QLatin1String(".tsv"), Qt::CaseInsensitive);
 }
@@ -61,7 +63,9 @@ bool SpreadsheetDocument::loadStaged(const QString &path, QString *error)
     // .xlsm is the same package with a VBA project (D-075; read, edited and
     // run with the owner's consent since M114, D-131).
     if (path.endsWith(QLatin1String(".xlsx"), Qt::CaseInsensitive)
-        || path.endsWith(QLatin1String(".xlsm"), Qt::CaseInsensitive)) {
+        || path.endsWith(QLatin1String(".xlsm"), Qt::CaseInsensitive)
+        || path.endsWith(QLatin1String(".xltx"), Qt::CaseInsensitive)
+        || path.endsWith(QLatin1String(".xltm"), Qt::CaseInsensitive)) {
         ok = CalcEng::IO::readXlsxFile(path, &fresh, error, &m_stagedWarnings);
     } else {
         QFile file(path);
@@ -146,7 +150,9 @@ bool SpreadsheetDocument::save(const QString &path, QString *error)
         emit contentChanged();
     }
     if (path.endsWith(QLatin1String(".xlsx"), Qt::CaseInsensitive)
-        || path.endsWith(QLatin1String(".xlsm"), Qt::CaseInsensitive)) {
+        || path.endsWith(QLatin1String(".xlsm"), Qt::CaseInsensitive)
+        || path.endsWith(QLatin1String(".xltx"), Qt::CaseInsensitive)
+        || path.endsWith(QLatin1String(".xltm"), Qt::CaseInsensitive)) {
         // What this save could not carry (a thread whose note was edited,
         // macros in an .xlsx) is said, never silent (D-069, D-075).
         QStringList warnings;
@@ -253,6 +259,8 @@ QStringList SpreadsheetDocument::mimeTypes() const
     // actually open. ods/xls go through the LibreOffice bridge.
     return {QStringLiteral("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"),
             QStringLiteral("application/vnd.ms-excel.sheet.macroEnabled.12"),
+            QStringLiteral("application/vnd.openxmlformats-officedocument.spreadsheetml.template"),
+            QStringLiteral("application/vnd.ms-excel.template.macroEnabled.12"),
             QStringLiteral("application/vnd.oasis.opendocument.spreadsheet"),
             QStringLiteral("application/vnd.ms-excel"),
             QStringLiteral("text/csv")};

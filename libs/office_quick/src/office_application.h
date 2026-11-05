@@ -74,6 +74,9 @@ public:
                                      const QStringList &discardKeys);
 
     [[nodiscard]] DocumentHost *newWindow(const QString &path = {});
+    // Every invocation creates an independent untitled document, including
+    // when the template source is already open in another ordinary window.
+    [[nodiscard]] DocumentHost *newTemplateWindow(const QString &path, QString *diagnostic = nullptr);
     // `requestingHost` is the window the Open came from; a pristine
     // untitled requesting window absorbs the first path (ADR-0110 reuse,
     // aimed at the window the user is looking at). Null falls back to any

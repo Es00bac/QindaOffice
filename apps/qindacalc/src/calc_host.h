@@ -32,6 +32,8 @@
 #include "calc_review.h"
 #include "calc_view_tools.h"
 #include "calc_workbook_tools.h"
+#include "calc_templates.h"
+#include "calc_quick_analysis.h"
 #include "document_host.h"
 #include "filter_apply.h"
 #include "spreadsheet_document.h"
@@ -120,6 +122,9 @@ class CalcHost : public Quick::DocumentHost {
     Q_PROPERTY(QindaOffice::Apps::QindaCalc::CalcReview *review READ review CONSTANT)
     Q_PROPERTY(QindaOffice::Apps::QindaCalc::CalcViewTools *viewTools READ viewTools CONSTANT)
     Q_PROPERTY(QindaOffice::Apps::QindaCalc::CalcWorkbookTools *workbookTools READ workbookTools CONSTANT)
+    Q_PROPERTY(QindaOffice::Apps::QindaCalc::CalcTemplates *templates READ templates CONSTANT)
+    Q_PROPERTY(QindaOffice::Apps::QindaCalc::CalcQuickAnalysis *quickAnalysis READ quickAnalysis CONSTANT)
+    Q_PROPERTY(QStringList templateActionIds READ templateActionIds CONSTANT)
 public:
     CalcHost();
     ~CalcHost() override;
@@ -203,6 +208,8 @@ public:
     // step. Takes the QML file URL, which is not a path until it is.
     Q_INVOKABLE void insertImageChosen(const QUrl &file);
     Q_INVOKABLE void loadTemplateResolved(const QString &path, const QString &choice);
+    bool loadTemplatePath(const QString &path, QString *error) override;
+    bool opensAsTemplate(const QString &path) const override;
     // ---- charts ----
     [[nodiscard]] bool chartsAvailable() const;
     [[nodiscard]] QVariantList charts() const;
@@ -229,6 +236,9 @@ public:
     [[nodiscard]] CalcReview *review() const { return m_review; }
     [[nodiscard]] CalcViewTools *viewTools() const { return m_viewTools; }
     [[nodiscard]] CalcWorkbookTools *workbookTools() const { return m_workbookTools; }
+    [[nodiscard]] CalcQuickAnalysis *quickAnalysis() const { return m_quickAnalysis; }
+    [[nodiscard]] CalcTemplates *templates() const { return m_templates; }
+    [[nodiscard]] QStringList templateActionIds() const { return m_templateActionIds; }
     // ---- M90: Table Design (calc_host_m90.cpp): "" or Excel's message ----
     [[nodiscard]] QString tableName() const;
     Q_INVOKABLE QVariantList pivotCalculatedFields() const;
@@ -427,7 +437,6 @@ signals:
     void contextMenuRequested(qreal x, qreal y);
     void chartDialogRequested(const QString &initialRange);
     void imageDialogRequested();
-    void templateConsentRequested(const QString &path);
     void findRequested(bool replace);
     // M66: the Link dialog, and the protection dialogs (`needsPassword`
     // false: unprotect at once, nothing to ask).
@@ -629,7 +638,6 @@ private:
     std::unique_ptr<Ai::DocumentContextProvider> m_aiContext;
     std::unique_ptr<Ai::EditApplier> m_aiApplier;
     std::unique_ptr<Ai::DocumentTools> m_aiTools; // D-058, calc_tools.h
-    QString m_pendingTemplate;
     std::function<bool(const QUrl &)> m_openUrl;
     bool m_syncing = false;
     CalcEng::PivotRef m_lastPivot;          // the pivot the cursor was in (pivotChanged)
@@ -648,6 +656,9 @@ private:
     CalcReview *m_review = nullptr;
     CalcViewTools *m_viewTools = nullptr;
     CalcWorkbookTools *m_workbookTools = nullptr;
+    CalcQuickAnalysis *m_quickAnalysis = nullptr;
+    CalcTemplates *m_templates = nullptr;
+    QStringList m_templateActionIds;
     CalcSpelling *m_spelling = nullptr;
     CalcMacros *m_macros = nullptr;         // M114: macros and the Developer tab
     CalcPictures *m_pictures = nullptr;

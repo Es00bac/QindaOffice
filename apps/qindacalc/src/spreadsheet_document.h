@@ -91,9 +91,13 @@ public:
     // uniform for journaling and title updates.
     void applyInput(const CalcEng::CellAddr &addr, const QString &input);
     void clearCells(const CalcEng::CellRange &range);
-    // Applies many cell inputs as ONE undo step. Replace All would otherwise
-    // push a command per cell, so undoing it would take as many Ctrl+Z
-    // presses as there were matches.
+    // Insert calculated results into a still-empty target as one transaction;
+    // preflight is repeated after permission prompts, including formatting.
+    bool applyInputsToEmptyRange(const QList<QPair<CalcEng::CellAddr, QString>> &edits,
+        const CalcEng::CellRange &target, const QString &numberFormat, const QString &undoText, QString *error = nullptr);
+    bool appendSparklinesToEmptyRange(const CalcEng::CellRange &target,
+        const CalcEng::SparklineGroup &group, QString *error = nullptr);
+    // Applies many cell inputs as ONE undo step, including Replace All.
     void applyInputs(const QList<QPair<CalcEng::CellAddr, QString>> &edits,
                      const QString &undoText);
     void pasteCells(const CalcEng::CellAddr &at, const QStringList &rows);

@@ -88,7 +88,7 @@ chart-sheet picture authoring. Other M109 drawing and ink tools remain open.
 
 ## D-130: Keep worksheet display state separate from application options
 
-**Date:** 2026-11-04 · **Status:** M113 in progress; display/statistics and workbook-appearance components implemented.
+**Date:** 2026-11-04 · **Status:** M113 in progress; display/statistics, workbook appearance, native templates and Quick Analysis implemented.
 
 **Decision.** Worksheet gridlines, row/column headings and zero-value visibility
 belong to `Sheet::Display`, independently of print gridlines and print headings.
@@ -133,16 +133,59 @@ imported image formats remain saved and produce a visible load warning.
 changes are single undo steps and chooser results target the captured worksheet
 identity. Workbook properties edit document metadata without touching cells.
 
+Templates use ordinary document windows. `CalcTemplates` requests a new host
+through `DocumentHost::newTemplateWindowRequested`; `OfficeApplication` owns its
+lifetime and reports creation/load errors to the requester. A loaded copy drops
+its source path, remains dirty even after undoing its first edit, and journals
+under an untitled identity. Ordinary Open of `.xltx`/`.xltm` also creates copies;
+an in-flight asynchronous Open is never a pristine reusable window. Existing
+`calcTemplate_*` identities remain stable, with path-derived suffixes only for
+name collisions.
+
+Native templates use their actual OPC workbook content types. `.xltm` keeps
+VBA projects without enabling macros; `.xltx` is macro-free. Save as Template
+exports a detached workbook without changing the current path or history and
+requires `.xltm` when macros are present. Template detachment/export anchors
+native local external-workbook and text-query sources against the original
+folder without fetching them; unsupported URI schemes and opaque connection
+kinds remain untouched. Cell hyperlinks retain their ordinary relative-to-active-
+workbook meaning. The separate [ordinary Save As + Undo source-base repair](plans/excel-parity.md#ordinary-save-as-and-undo-source-base-repro)
+remains active: it needs a shared contract spanning current state and snapshots.
+
+`CalcQuickAnalysis` owns persistent actions for formatting, charts, totals,
+tables and sparklines. The selection button and a QindaTK popover share those
+actions with the ribbon/menu command. Its shortcut is Ctrl+Shift+Q; Ctrl+Q keeps
+the mandated current-window close behavior. Calculated totals and percentage
+formats commit together; destination occupancy, merges and permissions are
+checked before every write and again after permission prompts. Sparkline output
+uses the same transaction discipline.
+
+Hover/focus previews use a detached copy's cached input values, with no live VBA
+provider. The grid substitutes that document only during painting; its input
+pointer, selection, source workbook, undo stack and recovery state stay intact.
+Permission checks for previews read existing session grants without unlocking,
+refreshing external data or querying Windows identity. Leaving the popover,
+changing selection or editing the real workbook clears the preview. Native
+results remain formulas, conditional rules, tables, charts and sparkline groups
+when applied/saved. The font picker includes an unavailable current family by
+name rather than falsely displaying the first installed font.
+
 **Sources.** Microsoft [SheetView attributes](https://learn.microsoft.com/en-us/dotnet/api/documentformat.openxml.linq.x.sheetview)
 and [Custom Views](https://support.microsoft.com/en-us/excel/create-apply-or-delete-a-custom-view);
 Microsoft's [worksheet backgrounds](https://support.microsoft.com/en-us/excel/add-or-remove-a-sheet-background),
 [document themes](https://support.microsoft.com/en-us/office/foundations-experiences/change-a-theme-and-make-it-the-default-in-word-or-excel),
 and [explicit versus theme formatting](https://support.microsoft.com/en-gb/excel/ways-to-format-a-worksheet).
 The theme style-matrix structure follows ECMA-376 `dml-main.xsd`.
+Microsoft [Save a workbook as a template](https://support.microsoft.com/en-us/excel/save-a-workbook-as-a-template)
+and [workbook link storage](https://support.microsoft.com/en-us/excel/description-of-workbook-link-management-and-storage-in-excel)
+define the copy workflow and path behavior. Microsoft
+[Quick Analysis](https://support.microsoft.com/en-US/Excel/basic-tasks-in-excel)
+and [conditional-format previews](https://support.microsoft.com/en-us/excel/use-conditional-formatting-to-highlight-information-in-excel)
+define the selection workflow.
 
 **Remaining M113 scope.** Editable Page Layout view; remaining display options
 (rulers, worksheet tabs/scrollbars) and saved main-view zoom/mode; advanced/custom
-document properties; Quick Analysis; user templates; remaining Options and
+document properties; personal template-folder options; remaining Options and
 AutoCorrect/proofing settings. This
 component does not close the whole milestone or establish Excel parity.
 ## D-127: Use native ChartEx data and shared statistical chart layouts (M110, in progress)

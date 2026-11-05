@@ -2111,3 +2111,48 @@ Protected objects prevent changing a background; choose a single worksheet.
 File ▸ Workbook Properties edits title, subject, author, keywords, category and
 description. Properties, themes and backgrounds each support Undo/Redo and
 crash recovery. Dialogs stage edits until Apply.
+
+
+## Native workbook templates (M113, D-130)
+
+File ▸ New from Template creates an independent unsaved workbook in a new
+ordinary window. Browse accepts local `.xltx`, `.xltm`, `.xlsx` and `.xlsm`
+sources, plus CSV/TSV text starters. The shipped Budget and Invoice commands
+keep their existing identities and now create new windows. Opening a native
+template through ordinary Open also creates an
+untitled copy. Save asks for a new filename; it never silently overwrites the
+template. Copy creation preserves existing unsaved windows and recovery uses
+the new copy's untitled identity.
+
+File ▸ Save as Template exports `.xltx` or `.xltm` without changing the open
+workbook's filename, dirty state or undo history. Macro-bearing workbooks require
+`.xltm` in this command. Projects remain disabled until the existing macro
+security workflow enables them. Native template types and project bytes survive
+save/reopen; ordinary Save As retains its explicit macro-loss consent.
+
+The gallery lists user and installed templates under the XDG data directories'
+`qindaoffice/templates/QindaCalc` folder. The save chooser starts in the user's
+folder; saved entries appear immediately in the gallery and in new windows'
+New dropdown. Local external-workbook and text-query source paths stay anchored
+to the template's original folder without fetching data. Relative cell hyperlinks
+keep their ordinary active-workbook meaning. Personal folder selection remains
+part of the pending Options work.
+
+
+## Quick Analysis (M113, D-130)
+
+Select a rectangular data range and use the button below its lower-right corner,
+Insert ▸ Quick Analysis, or Ctrl+Shift+Q. Formatting, Charts, Totals, Tables and
+Sparklines provide native edits. Point to a choice or focus it with the keyboard
+to preview it on the worksheet; leaving the popover restores the original look.
+Previews use cached values and do not run workbook macros, refresh links or
+change the workbook's history. Existing range permissions are respected; unlock
+a protected destination before previewing an option that writes there.
+
+Totals can be inserted below columns or beside rows: sum, average, numerical
+and nonempty counts, percentage of the overall selected total and cumulative total. Percentage
+formulas and their number formats are one undo step. Existing data, formulas,
+spills, merges and sparklines are never silently replaced. The formatting choices follow text or numeric data, and chart suggestions use
+the existing Recommended Charts analysis. The other choices use editable
+conditional rules, charts, tables and sparkline groups; More Charts,
+New Rule and Recommended PivotTables open the corresponding full tools.

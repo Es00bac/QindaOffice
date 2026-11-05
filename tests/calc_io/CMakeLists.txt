@@ -168,3 +168,5 @@ qqo_add_calc_io_test(tst_calc_io_accessibility Qt6::Gui)
 qqo_add_calc_io_test(tst_calc_io_themes)
 
 qqo_add_calc_io_test(tst_calc_io_background Qt6::Gui)
+
+qqo_add_calc_io_test(tst_calc_io_templates)

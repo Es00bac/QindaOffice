@@ -8545,3 +8545,50 @@ histogram, then their complete suites passed. Baseline structural fixtures and
 menu export stayed green. Both 1280/520 placement captures were inspected;
 controls are visible/readable at the narrow width. Native fallback-image
 generation and the wider M110 scope remain open.
+
+## M113 native template component (D-130)
+
+`tst_calc_io_templates` checks native `.xltx`/`.xltm` content types (including
+uppercase extensions), workbook/formula/theme preservation, macro-enabled
+project byte retention and explicit macro-free export warnings. Every written
+fixture is checked against the configured OOXML schemas.
+
+`tst_calc_templates_ui` exercises the real OfficeApplication/CalcWindow path:
+independent ordinary windows; source-file and dirty-origin preservation; Undo
+and untitled recovery; ordinary Save after template creation; repeated template
+Open beside an in-flight ordinary Open; failure feedback; local-source anchoring
+without fetching or rewriting opaque targets; detached export history; and VBA
+retention without automatic execution, stable colliding names and CSV starter
+compatibility. The File ribbon and gallery are captured
+at 1280 and 520 pixels as `M113_templates_{file,gallery}_{1280,520}.png`.
+Run these with Calc UI/menu, DocumentHost, OfficeWindow and recovery-flow
+regressions. The first five gates passed on 2026-11-05: native template IO
+(with schemas), VBA IO, DocumentHost, OfficeWindow and recovery flow (89.96 s).
+All component targets compile. The final template UI suite passes all nine
+feature cases, including the shipped CSV-starter compatibility path. Gallery and
+File captures were inspected at both widths; controls and file paths fit.
+
+
+## M113 Quick Analysis and current-font follow-up (D-130)
+
+`tst_calc_quick_analysis_ui` verifies numeric totals in both directions,
+percentage values/formats as one Undo, cumulative totals, occupied/merged/
+protected output refusal, detached preview pixels with source/undo/recovery
+preservation, zero calls to a live counting UDF during previews, and native
+conditional rules/charts/tables/sparklines after XLSX schema checking and reopen.
+The actual selection button and all five popover categories are exercised at
+1280 and 520 pixels; formatting/totals/live-preview captures use `M113_quick_*` names. Button bounds
+are asserted inside the popover, including its initial category.
+`tst_calc_workbook_ui::missingCurrentFontRemainsHonestInRibbon` checks that an
+unavailable current font retains its real name in the Home picker and after Undo.
+Calc UI/menu fixtures and the relevant formatting/chart/sparkline regressions
+remain companion gates. All 14 selected suites passed across the final runs on
+2026-11-05. The last four-suite rerun (Calc UI, menu export, templates and Quick
+Analysis) passed in 132.35 s. Quick Analysis passes six feature cases; the
+workbook UI passes nine, including unavailable-font display. Structural fixtures
+add only the hidden selection button at each width. Inspected all 12 current
+captures: File, template gallery, Quick Analysis formatting/totals/live preview,
+and the main window at 1280/520. Initial popover clipping was repaired and the
+final controls are contained; preview fills remain visible inside the selection
+frame. Runtime checks use offscreen/software rendering and configured OOXML
+schemas. No live-session application launch was used.

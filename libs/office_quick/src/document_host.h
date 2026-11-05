@@ -133,6 +133,16 @@ public:
     void setAppServices(AppServices *services);
     void setJournalKey(const QString &key) { m_journalKey = key; }
     [[nodiscard]] bool loadPath(const QString &path);
+    // OfficeApplication calls this only on a fresh host. A supporting app
+    // loads a copy, clears its source path and marks it unsaved before return.
+    [[nodiscard]] virtual bool loadTemplatePath(const QString &path, QString *error)
+    {
+        Q_UNUSED(path)
+        if (error) *error = tr("This application cannot create a document from a template.");
+        return false;
+    }
+    // Ordinary Open creates an untitled copy for native template formats.
+    [[nodiscard]] virtual bool opensAsTemplate(const QString &path) const { Q_UNUSED(path) return false; }
     [[nodiscard]] bool restoreFromJournal(const QString &path, bool untitled,
                                           const QByteArray &payload, const QString &journalKey);
     [[nodiscard]] bool isPristineUntitled() const;
@@ -242,6 +252,7 @@ protected:
 signals:
     void agentAccessChanged();
     void newWindowRequested();
+    void newTemplateWindowRequested(const QString &path);
     void openPathsRequested(const QStringList &paths);
     // Emitted from an ACCEPTED close, while everything is still alive.
     void closing(DocumentHost *host);

@@ -21,9 +21,9 @@ QString CalcHost::saveFormatQuestion(const QString &path) const
     if (!m_document->workbook()->vba.present()) return {};
     const QString suffix = QFileInfo(path).suffix().toLower();
     if (suffix != QLatin1String("xlsx") && suffix != QLatin1String("xltx") && suffix != QLatin1String("ods")) return {};
-    return tr("The following features cannot be saved in macro-free workbooks:\n\n• VB project\n\n"
-              "To save a file with these features, click No, and then choose a macro-enabled file type (.xlsm) in the "
-              "File Type list.\nTo continue saving as a macro-free workbook, click Yes.");
+    return tr("The following features cannot be saved in macro-free workbooks or templates:\n\n• VB project\n\n"
+              "To save a file with these features, click No, and then choose a macro-enabled file type (.xlsm or .xltm) in the "
+              "File Type list.\nTo continue saving as a macro-free workbook or template, click Yes.");
 }
 
 bool CalcHost::beforeClose()

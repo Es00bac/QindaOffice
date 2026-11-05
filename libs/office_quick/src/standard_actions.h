@@ -301,6 +301,10 @@ inline const char kCalcCondFormatClearSheet[] = "calcCondFormatClearSheetAction"
 // M82 (D-091): View ▸ Window's Split and New Window, View ▸ Workbook Views'
 // Custom Views.
 // M113: workbook metadata, document themes and worksheet backgrounds.
+inline const char kCalcQuickAnalysis[] = "calcQuickAnalysisAction";
+inline const char kCalcNewFromTemplate[] = "calcNewFromTemplateAction";
+inline const char kCalcBrowseTemplate[] = "calcBrowseTemplateAction";
+inline const char kCalcSaveTemplate[] = "calcSaveTemplateAction";
 inline const char kCalcProperties[] = "calcPropertiesAction";
 inline const char kCalcThemes[] = "calcThemesAction";
 inline const char kCalcThemeColors[] = "calcThemeColorsAction";

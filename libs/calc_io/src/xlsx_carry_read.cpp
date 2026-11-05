@@ -89,7 +89,8 @@ private:
         const QString type = m_source->contentType(part);
         if (type.contains(QLatin1String("worksheet+xml")) || type.contains(QLatin1String("chartsheet+xml"))
             || type.contains(QLatin1String("styles+xml")) || type.contains(QLatin1String("sharedStrings+xml"))
-            || type.contains(QLatin1String("sheet.main+xml")) || type.contains(QLatin1String("macroEnabled.main+xml"))) {
+            || type.contains(QLatin1String("sheet.main+xml")) || type.contains(QLatin1String("template.main+xml"))
+            || type.contains(QLatin1String("macroEnabled.main+xml"))) {
             return false;
         }
         reach->insert(part);

@@ -48,6 +48,9 @@ QString suffixFromFilter(const QString &filter)
 
 bool DocumentHost::isPristineUntitled() const
 {
+    // An asynchronous Open has not adopted its path yet. It already owns a
+    // document request and cannot absorb another Open or template copy.
+    if (m_loading) return false;
     if (m_document == nullptr) {
         return reusableWithoutDocument();
     }

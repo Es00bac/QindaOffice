@@ -196,6 +196,29 @@ Item {
         }
     }
 
+    Tk.IconButton {
+        id: quickAnalysisButton
+        objectName: "quickAnalysisButton"
+        readonly property var selected: root.host.quickAnalysis.selection
+        readonly property rect box: (sheet.scrollX + sheet.scrollY + sheet.zoom,
+            sheet.rangeItemRect(selected.row0 || 0, selected.col0 || 0, selected.row1 || 0, selected.col1 || 0))
+        visible: !root.viewOnly && root.host.quickAnalysis.available && !sheet.editing
+            && box.width > 0 && box.right > 0 && box.bottom > 0
+            && box.right < sheet.width && box.bottom < sheet.height - height
+        x: box.right + Tk.Theme.space.xs
+        y: box.bottom + Tk.Theme.space.xs
+        z: 5
+        small: true
+        iconName: "chart-no-axes-combined"
+        tooltip: qsTr("Quick Analysis (Ctrl+Shift+Q)")
+        onClicked: root.host.actions.trigger("calcQuickAnalysisAction")
+    }
+    QuickAnalysisPopover {
+        host: root.host
+        active: !root.viewOnly
+        anchorItem: quickAnalysisButton.visible ? quickAnalysisButton : sheet
+    }
+
     // M106 (D-123): the Paste Options button at the lower-right corner of what
     // was pasted; it lives until the next edit. Its menu makes the paste again
     // another way (Keep Source Formatting, Values, Formatting, Paste Link…).

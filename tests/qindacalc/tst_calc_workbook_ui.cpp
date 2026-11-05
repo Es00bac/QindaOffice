@@ -189,6 +189,18 @@ private slots:
         scene.grid->setSplitX(scene.grid->viewportWidth() / 2); QCOMPARE(text(scene, "cellEditor"), QStringLiteral("Unsaved draft"));
         scene.grid->cancelEditor(); QVERIFY(Calc::isBlank(scene.doc->workbook()->cellValue(0, 0, 0)));
     }
+    void missingCurrentFontRemainsHonestInRibbon()
+    {
+        Scene scene; QVERIFY2(scene.ready(), qPrintable(scene.error));
+        const auto family = QStringLiteral("QindaCalc unavailable font fixture");
+        QVERIFY(!QFontDatabase::families().contains(family));
+        scene.host.applyFontFamily(family);
+        auto *combo = scene.item(QStringLiteral("cellFontFamilyCombo")); QVERIFY(combo);
+        QTRY_COMPARE(combo->property("currentText").toString(), family);
+        QCOMPARE(scene.host.cellFontFamily(), family);
+        scene.doc->undoStack()->undo();
+        QTRY_COMPARE(combo->property("currentText").toString(), scene.host.cellFontFamily());
+    }
     void dialogsAndLayoutRibbonAtBothWidths()
     {
         for (int width : {1280, 520}) {

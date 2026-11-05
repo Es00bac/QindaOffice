@@ -74,6 +74,8 @@ private slots:
             }
         }
         QVERIFY2(unresolved.isEmpty(), qPrintable(unresolved.join(QLatin1Char(' '))));
+        for (const char *id : {"calcNewFromTemplateAction", "calcBrowseTemplateAction", "calcSaveTemplateAction", "calcQuickAnalysisAction"})
+            QVERIFY2(ids.contains(QString::fromLatin1(id)), id);
         // The generated template ids are in the tree and stable.
         QVERIFY(ids.filter(QStringLiteral("calcTemplate_")).size() >= 1);
         // M104 (D-121): the Formulas tab's commands are on the panel with their stable ids — and the 505

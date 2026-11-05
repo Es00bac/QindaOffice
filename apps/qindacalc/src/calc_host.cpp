@@ -84,6 +84,10 @@ CalcHost::CalcHost()
     m_viewTools->createActions();
     m_workbookTools = new CalcWorkbookTools(this);
     m_workbookTools->createActions();
+    m_templates = new CalcTemplates(this);
+    m_templates->createActions();
+    m_quickAnalysis = new CalcQuickAnalysis(this);
+    m_quickAnalysis->createActions();
     m_review = new CalcReview(this);
     m_review->createActions(actions());
     m_spelling = new CalcSpelling(this);
@@ -101,12 +105,14 @@ CalcHost::CalcHost()
     insertViewMenus();
     m_viewTools->insertMenus();
     m_workbookTools->insertMenus();
+    m_templates->insertMenus();
     insertM90Menus();
     insertDataM108Menus();
     m_links->insertMenus(menuTree());
     m_formulas->insertMenus(menuTree());
     m_macros->insertMenus(menuTree());
     insertChartMenus();
+    m_quickAnalysis->insertMenus();
     m_pictures->insertMenus();
     m_shapes->insertMenus();
     m_formatCells->insertAllMenus(menuTree()); // M107
@@ -207,6 +213,7 @@ void CalcHost::wireGrid()
     });
     connect(m_grid, &SpreadsheetItem::selectionChanged, this, [this](const CellRange &range) {
         updateSelectionStatus();
+        if (m_quickAnalysis) { m_quickAnalysis->clearPreview(); m_quickAnalysis->sync(); emit m_quickAnalysis->dismissed(); }
         if (m_macros) m_macros->selectionMoved(m_document->activeSheet(), range); // M114: Worksheet_SelectionChange
     });
     connect(m_grid, &SpreadsheetItem::editCommitted, this, &CalcHost::commitInput);
@@ -280,6 +287,7 @@ void CalcHost::syncFromCursor()
     m_review->sync(actions()); // M111
     m_pictures->sync();
     m_shapes->sync();
+    m_quickAnalysis->sync();
 }
 
 void CalcHost::commitInput(const CellAddr &addr, const QString &input)
@@ -600,14 +608,16 @@ QString CalcHost::filterString() const
 {
     // Mirrors SpreadsheetDocument::mimeTypes() and the .desktop MimeType
     // list: ods/xls open through the LibreOffice bridge.
-    return tr("Spreadsheets (*.xlsx *.ods *.xls *.xlsm);;CSV (*.csv *.tsv);;All files (*)");
+    return tr("Spreadsheets (*.xlsx *.xltx *.xlsm *.xltm *.ods *.xls);;CSV (*.csv *.tsv);;All files (*)");
 }
 
 QString CalcHost::saveFilterString() const
 {
     // xlsx first: the native format, so Save As defaults to a round-trip
     // that keeps formulas, styles, names and charts.
-    return tr("Excel Workbook (*.xlsx);;Excel Macro-Enabled Workbook (*.xlsm);;OpenDocument Spreadsheet (*.ods);;CSV (*.csv)");
+    const QString normal = tr("Excel Workbook (*.xlsx)"), macros = tr("Excel Macro-Enabled Workbook (*.xlsm)");
+    const QString first = m_document->workbook()->vba.present() ? macros + QStringLiteral(";;") + normal : normal + QStringLiteral(";;") + macros;
+    return first + QStringLiteral(";;") + tr("Excel Template (*.xltx);;Excel Macro-Enabled Template (*.xltm);;OpenDocument Spreadsheet (*.ods);;CSV (*.csv)");
 }
 
 } // namespace QindaOffice::Apps::QindaCalc

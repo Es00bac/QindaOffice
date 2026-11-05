@@ -70,9 +70,14 @@ OfficeWindow {
             objectName: "cellFontFamilyCombo"
             small: true
             implicitWidth: 160
-            model: window.calc.fontFamilies
-            currentIndex: Math.max(0, window.calc.fontFamilies.indexOf(window.calc.cellFontFamily))
-            onActivated: function(index) { window.calc.applyFontFamily(window.calc.fontFamilies[index]) }
+            readonly property var families: {
+                const available = window.calc.fontFamilies
+                const current = window.calc.cellFontFamily
+                return current.length > 0 && available.indexOf(current) < 0 ? [current].concat(available) : available
+            }
+            model: families
+            currentIndex: families.indexOf(window.calc.cellFontFamily)
+            onActivated: function(index) { if (index >= 0) window.calc.applyFontFamily(families[index]) }
         }
     }
     Component {
@@ -437,7 +442,6 @@ OfficeWindow {
         function onValidationRequested() { validation.load(); validation.open() }
         function onCommentRequested(cell, text) { commentDialog.cell = cell; commentDialog.text = text; commentDialog.open() }
         function onFilterMenuRequested(column, x, y) { filterPopover.show(column, window.calc.filterMenuState(column), gridHost.grid.mapToItem(null, x, y)) }
-        function onTemplateConsentRequested(path) { templateConsent.path = path; templateConsent.open() }
         function onUnhideSheetRequested(hiddenNames) { unhideSheet.hiddenNames = hiddenNames; unhideSheet.open() }
         // M66 (D-075): links and protection.
         function onLinkDialogRequested() { linkDialog.load(); linkDialog.open() }
@@ -460,6 +464,7 @@ OfficeWindow {
     }
 
     CalcWorkbookDialogs { host: window.calc; hostItem: window.contentItem }
+    CalcTemplateDialogs { host: window.calc; hostItem: window.contentItem }
     SizeDialog { id: sizeDialog; onValueApplied: function(v) { if (forRows) window.calc.applyRowHeight(v); else window.calc.applyColumnWidth(v) } }
     Tk.PromptDialog {
         id: renameSheet; objectName: "renameSheetDialog"
@@ -553,15 +558,6 @@ OfficeWindow {
     PivotFilterDialog { id: pivotFilter; host: window.calc }
     PivotGroupDialog { id: pivotGroup; host: window.calc }
     PivotOptionsDialog { id: pivotOptions; host: window.calc }
-    CloseConsentDialog {
-        id: templateConsent; objectName: "templateConsentDialog"
-        property string path: ""
-        title: qsTr("Unsaved changes")
-        text: qsTr("Loading the template discards unsaved changes to the current workbook. Save them first?")
-        onAccepted: window.calc.loadTemplateResolved(templateConsent.path, "save")
-        onTertiary: window.calc.loadTemplateResolved(templateConsent.path, "discard")
-        onRejected: window.calc.loadTemplateResolved(templateConsent.path, "cancel")
-    }
     Dialogs.FileDialog {
         id: imageDialog
         objectName: "insertImageDialog"

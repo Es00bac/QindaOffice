@@ -189,6 +189,7 @@ struct PatchManifest {
     // type says so and the source's VBA project is carried. For .xlsx the
     // project stays behind (Excel refuses an .xlsx that holds one).
     bool macroEnabled = false;
+    bool templateWorkbook = false;
     QString outputFileName; // M112: c:pivotSource names the actual destination workbook
     // Save-time notes for the user: a part the carry stage had to leave
     // behind (a thread whose note was edited, macros left out of an .xlsx).

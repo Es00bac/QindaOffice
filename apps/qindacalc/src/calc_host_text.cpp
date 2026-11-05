@@ -18,6 +18,9 @@
 #include <QPainter>
 #include <QFileInfo>
 #include <QPrinter>
+#include <QUndoStack>
+#include <QCryptographicHash>
+#include <QSet>
 
 namespace QindaOffice::Apps::QindaCalc {
 
@@ -52,19 +55,29 @@ void CalcHost::createTextActions()
     // Find Next/Previous re-open the bar; the bar itself answers them once
     // it is up (CalcWindow.qml wires the entries to its find bar).
 
-    // New from Template: one entry per shipped template, generated ids
+    // New from Template: one entry per local or shipped template, generated ids
     // (calcTemplate_<name>) that stay stable (plan rule 4).
     const QList<Quick::TemplateEntry> templates = Quick::templatesFor(QStringLiteral("QindaCalc"));
     if (!templates.isEmpty()) {
         MenuNode submenu = MenuNode::submenu(QStringLiteral("fileTemplateMenu"), tr("New from &Template"));
+        QSet<QString> ids, paths;
         for (const Quick::TemplateEntry &entry : templates) {
-            const QString id = QStringLiteral("calcTemplate_%1").arg(sanitizedId(entry.name));
+            const auto suffix = QFileInfo(entry.path).suffix().toLower();
+            if (suffix != u"xlsx" && suffix != u"xlsm" && suffix != u"xltx" && suffix != u"xltm" && suffix != u"csv" && suffix != u"tsv") continue;
+            if (paths.contains(entry.path)) continue;
+            paths.insert(entry.path);
+            QString id = QStringLiteral("calcTemplate_%1").arg(sanitizedId(entry.name));
+            if (ids.contains(id)) id += QLatin1Char('_') + QString::fromLatin1(
+                QCryptographicHash::hash(entry.path.toUtf8(), QCryptographicHash::Sha256).toHex().left(16));
+            if (ids.contains(id)) continue;
+            ids.insert(id);
+            m_templateActionIds.append(id);
             connect(actions()->add(id, entry.name), &ActionEntry::triggered, this,
                     [this, path = entry.path] { loadTemplate(path); });
             submenu.children.append(MenuNode::action(id));
         }
-        menuTree()->insertInto(QStringLiteral("fileMenu"), QString::fromLatin1(ActionId::kFileCloseWindow),
-                               submenu);
+        if (!submenu.children.isEmpty())
+            menuTree()->insertInto(QStringLiteral("fileMenu"), QString::fromLatin1(ActionId::kFileCloseWindow), submenu);
     }
     // Pictures. Unlike charts this needs no optional dependency — Qt's own
     // image plugins decode, and the engine only ever holds the bytes.
@@ -92,46 +105,38 @@ void CalcHost::insertImageChosen(const QUrl &file)
 
 void CalcHost::loadTemplate(const QString &path)
 {
-    // Loading a template replaces the workbook: ask first when the current
-    // one has unsaved changes (same contract as closing).
-    if (m_document->isDirty()) {
-        m_pendingTemplate = path;
-        emit templateConsentRequested(path);
-        return;
-    }
-    loadTemplateResolved(path, QStringLiteral("discard"));
+    emit newTemplateWindowRequested(path);
 }
 
 void CalcHost::loadTemplateResolved(const QString &path, const QString &choice)
 {
-    m_pendingTemplate.clear();
-    if (choice == QLatin1String("cancel")) {
-        return;
+    // Keep the old QML callable stable; its historical consent dialog no
+    // longer appears because New from Template never replaces this document.
+    if (choice != QLatin1String("cancel")) loadTemplate(path);
+}
+
+bool CalcHost::opensAsTemplate(const QString &path) const
+{
+    return path.endsWith(QLatin1String(".xltx"), Qt::CaseInsensitive)
+        || path.endsWith(QLatin1String(".xltm"), Qt::CaseInsensitive);
+}
+
+bool CalcHost::loadTemplatePath(const QString &path, QString *error)
+{
+    if (!isPristineUntitled()) {
+        if (error) *error = tr("Create a new window before loading a template.");
+        return false;
     }
-    if (choice == QLatin1String("save")) {
-        // A cancelled or failed save also cancels the template load.
-        m_pendingTemplate = path;
-        auto *once = new QObject(this);
-        connect(this, &Quick::DocumentHost::saveFinished, once, [this, once, path](bool ok) {
-            once->deleteLater();
-            if (ok && m_pendingTemplate == path) {
-                loadTemplateResolved(path, QStringLiteral("discard"));
-            } else {
-                m_pendingTemplate.clear();
-            }
-        });
-        save();
-        return;
-    }
-    QString error;
-    if (!m_document->load(path, &error)) {
-        // Fail honestly: a broken template must not look like a no-op click.
-        showStatusMessage(tr("Template failed: %1").arg(error), 8000);
-        return;
-    }
+    if (!m_document->load(path, error)) return false;
+    CalcTemplates::anchorSources(*m_document->workbook(), m_document->canonicalPath());
     m_document->adoptPath(QString());
+    m_document->undoStack()->resetClean(); // Undo must not make an unsaved template copy pristine.
     m_document->setDirty(true);
+    // Loading scheduled recovery while the source path was still attached.
+    // Replace that pending metadata with this untitled copy's identity.
+    m_document->notifyContentChanged();
     documentReplaced();
+    return true;
 }
 
 // ---- find and replace ---------------------------------------------------------------

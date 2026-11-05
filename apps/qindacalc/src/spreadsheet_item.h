@@ -40,6 +40,7 @@
 #include <QHash>
 #include <QImage>
 #include <QQuickPaintedItem>
+#include <QPointer>
 #include <QSharedPointer>
 #include <QTimer>
 #include <QtQml/qqmlregistration.h>
@@ -117,6 +118,10 @@ public:
     explicit SpreadsheetItem(QQuickItem *parent = nullptr);
 
     void setDocument(SpreadsheetDocument *document);
+    // GUI-thread visual preview only. Caller owns the detached document;
+    // editing, selection, undo and persistence keep the real document.
+    void setVisualPreview(SpreadsheetDocument *document);
+    [[nodiscard]] bool hasVisualPreview() const { return !m_visualPreview.isNull(); }
     [[nodiscard]] SpreadsheetDocument *document() const { return m_document; }
 
     // ---- cursor and selection ----
@@ -641,6 +646,7 @@ private:
     bool m_readOnly = false;
 
     SpreadsheetDocument *m_document = nullptr;
+    QPointer<SpreadsheetDocument> m_visualPreview;
     // AGENT-GUARD: A1, never {-1,-1} — the selection readouts describe a
     // phantom cell otherwise.
     CalcEng::CellAddr m_anchor{0, 0};

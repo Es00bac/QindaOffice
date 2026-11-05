@@ -12,6 +12,8 @@ set(qindacalc_qml
     qml/SpellingDialog.qml
     qml/WorkbookStatisticsDialog.qml
     qml/WorkbookPropertiesDialog.qml qml/DocumentThemeDialog.qml qml/CalcWorkbookDialogs.qml
+    qml/QuickAnalysisPopover.qml
+    qml/CalcTemplateDialogs.qml qml/TemplateGalleryDialog.qml
     qml/AccessibilityDialog.qml
     qml/EditRangesDialog.qml qml/EditRangeUnlockDialog.qml
     qml/EditRangePermissionsDialog.qml
@@ -255,6 +257,9 @@ qt_add_qml_module(qindacalc_app
         src/calc_options.cpp src/calc_options.h
         src/calc_view_tools.cpp src/calc_view_tools.h
         src/calc_workbook_tools.cpp src/calc_workbook_tools.h src/calc_workbook_themes.cpp
+        src/calc_quick_analysis.h src/calc_quick_analysis.cpp src/calc_quick_analysis_totals.cpp
+        src/calc_quick_analysis_preview.cpp src/calc_input_batch.cpp
+        src/calc_templates.h src/calc_templates.cpp
         src/calc_document_style.cpp src/calc_document_style.h
         src/spreadsheet_item_background.cpp
         src/calc_host_views.cpp

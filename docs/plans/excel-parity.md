@@ -89,7 +89,7 @@ follows M109; AutoCorrect and advanced proofing settings remain in M113's
 Options scope. M109 is **in progress**: D-150 adds floating-picture geometry,
 source-detail preservation, crop/rotation/flip painting, zoom and page-break
 printing. D-151 adds picture selection, mouse/keyboard editing and Format Picture. D-152 adds editable picture Copy/Cut/Paste, including cross-window moves. D-153 adds native shape/text-box authoring, rich inline text, structural edits, accessibility, recovery and printing. Advanced picture/shape operations and the other drawing tools remain open.
-M113 is **in progress**: display flags, formula-bar visibility, Zoom to Selection, configurable status statistics, native document themes/resources, sheet backgrounds and workbook properties are implemented (D-130).
+M113 is **in progress**: display flags, formula-bar visibility, Zoom to Selection, configurable status statistics, native document themes/resources, sheet backgrounds, workbook properties, native workbook templates and Quick Analysis are implemented (D-130).
 M112 is **in progress**: Recommended PivotTables, report filter pages, editable linked PivotCharts and shared-cache protection are implemented (D-129).
 M110 is **in progress**: native ChartEx creation, statistical/hierarchy layouts, live references, XLSX interchange and format controls are implemented; richer ChartEx elements, import variants and Show/Write editing integration remain open.
 M115 and M116 remain **not started**. What each landed milestone still leaves open (each decision
@@ -101,7 +101,7 @@ entry has the detail):
 | M100 (D-116) | done | ODDFPRICE/ODDFYIELD verified by Microsoft's examples and identities only (LibreOffice lacks them) |
 | M101 (D-117) | done | FORECAST.ETS fits noisy data with its own optimiser (Microsoft publishes none), so values differ from Excel there; Excel's 30 % missing-data limit not enforced |
 | M102 (D-118) | done | trim references on whole rows and function results; XPath variables, `id()` and namespace axes; PIVOTBY's column field names; the `_xlfn._TRO_*` file spelling is unconfirmed |
-| M103 (D-119) | done | link sources other than `.xlsx`/`.xlsm`; DDE and OLE links kept but never updated; external references inside rules, validations and charts are not evaluated |
+| M103 (D-119) | done | link sources other than `.xlsx`/`.xlsm`; DDE and OLE links kept but never updated; external references inside rules, validations and charts are not evaluated; [ordinary Save As source rebasing across Undo](#ordinary-save-as-and-undo-source-base-repro) remains active requested work |
 | M104 (D-121) | done | R1C1 reference style, Apply Names, the error smart tag, per-argument help, stepping into LAMBDA bodies, Show Formulas widening columns; with iteration off a cycle shows `Err:522`, not Excel's 0 |
 | M105 (D-122) | done | 3-D charts drawn flat; selecting an element by clicking inside a chart; per-point formatting in the UI. D-136 closes native chart printing, including chart sheets and page-break clipping |
 | M106 (D-123) | done | Paste Picture / Linked Picture; Cut across workbooks and grouped sheets, scenario relocation and unsupported block metadata; sparse whole-line transfers and filtered-copy visibility; the remaining grouped command audit; exact native mixed-value/protected-style comparisons; exact native comparison for mixed-source/complex fills and protected insertion edge cases (D-144 closes whole-line edits; D-145 closes existing grouped content/format/geometry paths; D-146 closes Paste/Fill transaction boundaries; D-147 closes block Insert/Delete/Move transactions and removes replay; D-148 closes grouped formatting/style/tab-color transaction gaps; D-149 closes grouped Format Painter and Default Width). D-135 closes pending Cut/Paste within one worksheet. D-143 adds cross-sheet Cut and Insert Cut Cells within one workbook, shared desktop/VBA Cut, and reference/annotation movement |
@@ -111,7 +111,7 @@ entry has the detail):
 | M110 (D-127) | in progress | Native ChartEx kinds, grouped box samples, ragged hierarchies, selected-series settings, styles/layouts and chart asset copying are implemented. Native point/label/stroke fidelity, anchor/import variants, older-consumer fallbacks and Show/Write projection/editing remain open |
 | M111 (D-128) | in progress | native comments, F7 spelling, live sheet/workbook statistics and Check Accessibility implemented, including paged findings, worksheet text contrast, structure/name/format fixes and object alt-text editing with file/recovery persistence. Allow Edit Ranges manager, password prompts, session grants and edit guards implemented, with Windows SID/user/group permission editing and bounded Winbind system-login authorization. VBA protection/range/user collections and password/session access are implemented. Conditional/object-specific/generic-mapped/integrity rules and mention/cloud notifications remain open. D-138 implements Protect arguments/defaults, independent targets and session-only UserInterfaceOnly. D-139 implements multi-area references/value/format operations; D-140 adds selection/activation and complete selection events; D-141 adds nonadjacent Copy and shared Paste Special; destination-paste/Cut/structural integration follows M114. Drawing text/IRM permissions require manual accessibility review. Opaque graphic-text proofing follows M109; AutoCorrect, file-address skipping and remaining advanced proofing options follow M113 |
 | M112 (D-129) | in progress | source-aware Recommended PivotTables, report filter pages and editable PivotCharts with linked refresh, filtering, layout changes and XLSX round trips. Shared-cache refresh/group/calculated-field protection is implemented. Calculated items and slicer/timeline creation/editing remain open |
-| M113 (D-130) | in progress | display/statistics and workbook-appearance slices implemented; editable Page Layout view, remaining display options and saved main-view zoom/mode, advanced/custom document properties, Quick Analysis, user templates, remaining Options, AutoCorrect and advanced proofing settings remain open |
+| M113 (D-130) | in progress | display/statistics, workbook appearance, native templates and Quick Analysis implemented; editable Page Layout view, remaining display options and saved main-view zoom/mode, advanced/custom document properties, personal template-folder options, remaining Options, AutoCorrect and advanced proofing settings remain open |
 | M114 (D-131) | done | D-139 adds multi-area references/value/format operations. D-140 adds selection/activation and complete selection events. D-141 adds nonadjacent Copy, shared Paste Special and same-sheet Cut reference tracking. D-142 adds live coordinates through structural edits/Undo and rectangular Insert/Delete with CopyOrigin. D-143 adds cross-sheet Cut, desktop/VBA Cut interchange, workbook-wide reference history and worksheet-qualified names. D-144 adds nonadjacent whole-line Insert/Delete, group-wide line preflight and whole-line format-property assignment. Open: multi-area destination paste, cross-workbook Cut, scenario relocation/unsupported block metadata, partial-cell multi-area structural operations and name authoring; exact complex-overlap topology/order, mixed formatting/Text/geometry getters and exact omitted-Shift inference; Record Macro, form controls, the Add-ins group, Step Into, `Class_Terminate` / `Implements` / `RaiseEvent` / `WithEvents` |
 
 Integration (the merges of the eleven branches) also fixed what only showed
@@ -120,6 +120,32 @@ LAMBDAs, a chart selection outliving its chart, two copies of the chart
 writer in one archive, Precision as Displayed on the rewritten number
 formats, Find Next on Excel's Shift+F4 (F3 is Paste Names), the Sort
 dialog's custom lists and Forecast Sheet's chart on the shared models.
+
+## Ordinary Save As and Undo source-base repro
+
+Active requested work (M103/M113 integration), independent of the native
+template-copy component. The current ordinary Save As path changes the document
+folder while external-link targets and older undo snapshots can remain relative.
+The source-level reproduction is:
+
+1. Create `original/data.xlsx` with worksheet `Data`, A1 = 11, and
+   `moved/data.xlsx` with the same worksheet/address but A1 = 99.
+2. In `original/report.xlsx`, enter `=[data.xlsx]Data!A1` in A1 and update the
+   link, so it shows 11. Its external relationship target is `data.xlsx`.
+3. Edit B1, creating an undo snapshot while the report still lives in `original`.
+4. Save As `moved/report.xlsx`, then undo the B1 edit.
+5. Inspect Edit Links and update the link. With the current resolver and stored
+   relative target, it resolves to `moved/data.xlsx` and can show 99. The required
+   result is the original source (`original/data.xlsx`, value 11).
+
+A repair confined to the current workbook is insufficient: undoing step 3 can
+restore `data.xlsx` from an older snapshot and resolve it against the new folder.
+The shared source-base contract must cover current native links/queries and undo
+snapshots (including Redo and recovery), anchor sources without fetching them,
+and preserve intended relative links when serialization can express them safely.
+Template creation/export anchors its own detached native data-source targets;
+that does not close this ordinary Save As backlog item. Automate the sequence
+above against the real document/host when implementing the shared repair.
 
 ## Outside the suite, and why
 

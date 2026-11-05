@@ -193,8 +193,12 @@ QtObject {
     readonly property var tabs: [
         StandardRibbon.fileTab([
             { id: "workbookProperties", label: qsTr("Workbook"), items: [
-                { action: "calcPropertiesAction", size: "large", label: qsTr("Properties") }] }
-        ], ["calcTemplate_Budget", "calcTemplate_Invoice"], []),
+                { action: "calcPropertiesAction", size: "large", label: qsTr("Properties") },
+                { action: "calcNewFromTemplateAction", label: qsTr("Templates") },
+                { action: "calcSaveTemplateAction", label: qsTr("Save Template") }] }
+        ], layout.host && layout.host.templateActionIds.length
+            ? layout.host.templateActionIds.concat(["|", "calcNewFromTemplateAction", "calcBrowseTemplateAction"])
+            : ["calcNewFromTemplateAction", "calcBrowseTemplateAction"], []),
         { id: "home", label: qsTr("Home"), keyTip: "H", groups: [
             StandardRibbon.historyGroup(),
             // Excel's Clipboard: Paste with its gallery and Paste Special (M106), Cut,
@@ -317,7 +321,9 @@ QtObject {
                 { action: "calcRecommendedPivotsAction", size: "large", label: qsTr("Recommended PivotTables"), iconName: "table-2" },
                 { action: "calcInsertTableAction", size: "large", iconName: "table" },
                 { action: "calcTableTotalRowAction", iconName: "sigma" }] },
-            { id: "charts", label: qsTr("Charts"), items: [{ action: "insertChartAction", size: "large" }] },
+            { id: "charts", label: qsTr("Charts"), items: [
+                { action: "insertChartAction", size: "large" },
+                { action: "calcQuickAnalysisAction", label: qsTr("Quick Analysis") }] },
             { id: "illustrations", label: qsTr("Illustrations"), items: [
                 { action: "insertImageAction", size: "large", iconName: "image" },
                 { action: "calcInsertShapeAction", size: "large" }, { action: "calcInsertTextBoxAction", size: "large" }] },

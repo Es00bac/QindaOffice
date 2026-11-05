@@ -18,6 +18,7 @@
 #include "sheet.h"
 
 #include <QPainter>
+#include <QScopedValueRollback>
 
 namespace QindaOffice::Apps::QindaCalc {
 
@@ -150,8 +151,19 @@ void SpreadsheetItem::paintGrid(QPainter &p)
     p.restore();
 }
 
+void SpreadsheetItem::setVisualPreview(SpreadsheetDocument *document)
+{
+    m_visualPreview = document;
+    m_chartModels.clear();
+    update();
+}
+
 void SpreadsheetItem::paint(QPainter *painter)
 {
+    // The preview never becomes the input/host document. Cache invalidation
+    // happens when preview ownership changes, not by editing the source.
+    QScopedValueRollback<SpreadsheetDocument *> preview(m_document,
+        m_visualPreview ? m_visualPreview.data() : m_document);
     painter->fillRect(QRectF(0, 0, width(), height()), kPaper);
     paintGrid(*painter);
     paintHeaderBands(*painter);

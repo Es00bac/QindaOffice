@@ -460,13 +460,13 @@ std::unique_ptr<QXlsx::Document> buildXlsx(const Workbook &wb, PatchManifest *ma
         planPivotParts(wb, manifest); // M74 (D-083)
         manifest->source = wb.source;
         // M114 (D-131): a project whose code changed is written again; an
-        // .xlsx keeps none, and says so once.
+        // macro-free workbook/template keeps none, and says so once.
         if (!vbaProjectForSave(wb, manifest->macroEnabled, &manifest->vbaProject, error)) {
             return nullptr;
         }
         if (!manifest->macroEnabled && wb.vba.present() && manifest->warnings != nullptr) {
-            manifest->warnings->append(QObject::tr("The workbook's macros (its VBA project) cannot be kept in an .xlsx "
-                                                   "file; save it as an Excel Macro-Enabled Workbook (.xlsm) to keep them."));
+            manifest->warnings->append(QObject::tr("The workbook's macros (its VBA project) cannot be kept in a macro-free Excel file; "
+                                                   "save an Excel Macro-Enabled Workbook (.xlsm) or Template (.xltm) to keep them."));
         }
         manifest->protection = wb.protection;
         manifest->externalLinks = wb.externalLinks; // M103 (D-119)
@@ -493,7 +493,10 @@ bool writeXlsxFile(const Workbook &wb, const QString &path, QString *error, QStr
     }
     PatchManifest manifest;
     manifest.outputFileName = QFileInfo(path).fileName();
-    manifest.macroEnabled = path.endsWith(QLatin1String(".xlsm"), Qt::CaseInsensitive);
+    manifest.macroEnabled = path.endsWith(QLatin1String(".xlsm"), Qt::CaseInsensitive)
+        || path.endsWith(QLatin1String(".xltm"), Qt::CaseInsensitive);
+    manifest.templateWorkbook = path.endsWith(QLatin1String(".xltx"), Qt::CaseInsensitive)
+        || path.endsWith(QLatin1String(".xltm"), Qt::CaseInsensitive);
     QStringList notes;
     manifest.warnings = &notes;
     std::unique_ptr<QXlsx::Document> doc = buildXlsx(wb, &manifest, error);
