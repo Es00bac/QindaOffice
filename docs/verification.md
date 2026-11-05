@@ -8149,3 +8149,14 @@ mixed-object stacking, visual crop/Fit/Fill, other DrawingML locks, advanced
 effects/custom geometry, drawing sheet copies and chart-sheet picture
 authoring remain open, along with the other drawing/ink/in-cell features.
 Native Excel is not a required gate (D-120).
+
+## Native chart sheets without a source package (M112 follow-up)
+
+`tst_calc_io_new_chartsheets` checks a chart sheet created in a brand-new
+workbook with no retained input package: schema-valid XLSX, a real chart-sheet
+relationship, chart values after reopen and exact picture bytes. Its prepared
+drawing fixture adds a text shape and an external hyperlink, then verifies
+that all three objects, their order, unique IDs and every relationship survive
+the worksheet-to-chart-sheet conversion. `tst_calc_io_xlcharts` remains the
+regression gate for imported/edited chart sheets and headless LibreOffice
+rendering. Run both with `QQO_OOXML_SCHEMA_DIR` set to the Transitional schemas.

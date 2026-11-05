@@ -13,6 +13,7 @@ function(qqo_add_calc_io_test name)
 endfunction()
 
 qqo_add_calc_io_test(tst_calc_io)
+qqo_add_calc_io_test(tst_calc_io_new_chartsheets Qt6::Gui)
 qqo_add_calc_io_test(tst_calc_io_styles)
 qqo_add_calc_io_test(tst_calc_io_sparse)
 # A dense scan over this test's sparse edge cells takes minutes. Keep that
