@@ -261,6 +261,10 @@ bool Doc::changeKind(int plot, const QString &kindId)
     const ChartKind *kindPtr = kindById(kindId);
     if (kindPtr && (kindPtr->extended || Ex::isChart(*m_root))) {
         const Model current = model();
+        // PivotCharts require classic c:pivotSource; native ChartEx cannot
+        // represent that binding (also enforced by Calc's type chooser).
+        if (!current.pivotSource.isEmpty()) return false;
+        if (Ex::isChart(*m_root) && kindIdOf(current, plot) == kindId) return true;
         if (plot != 0 || current.plots.size() != 1 || current.series.size() < minimumSeries(*kindPtr)) return false;
         NewChart spec; spec.kindId = kindId; spec.title = current.title.text;
         spec.legendPosition = current.legend.present ? current.legend.position : QString();
@@ -268,7 +272,7 @@ bool Doc::changeKind(int plot, const QString &kindId)
         for (const auto &s : current.series) {
             NewSeries n; n.name = s.name; n.nameFormula = s.nameFormula; n.categoryFormula = s.categoryFormula; n.valueFormula = s.valueFormula;
             n.categories = s.categories; n.outerLevels = s.outerLevels; n.values = s.values; n.valueFormat = s.valueFormat;
-            n.xFormula = s.xFormula; n.xValues = s.xValues; n.sizeFormula = s.sizeFormula; n.sizes = s.sizes;
+            n.modern = s.modern; n.xFormula = s.xFormula; n.xValues = s.xValues; n.sizeFormula = s.sizeFormula; n.sizes = s.sizes;
             spec.series.append(n);
         }
         auto next = newChartSpace(spec); if (!next) return false;

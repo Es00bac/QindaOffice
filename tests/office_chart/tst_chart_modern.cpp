@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "chart_ex.h"
 #include "chart_doc.h"
+#include "chart_xml.h"
 #include "chart_modern_stats.h"
 #include "chart_paint.h"
 #include "chart_validate.h"
 #include <QGuiApplication>
+#include <algorithm>
 #include <QPainter>
 #include <QtTest>
 using namespace QindaOffice;
@@ -14,6 +16,12 @@ class ModernChartsTest : public QObject {
     Q_OBJECT
 private slots:
     void distributions();
+    void groupedBoxSamples();
+    void raggedHierarchy();
+    void perSeriesOptions();
+    void nativeStylesAndLayouts();
+    void pivotChartRejectsNativeConversion();
+    void groupedAndRaggedRendering();
     void hierarchyAndWaterfall();
     void nativeChartExAndEdits();
     void sourceShapedChartEx();
@@ -21,6 +29,73 @@ private slots:
     void valueBoundsClipData();
     void automaticCategories();
 };
+void ModernChartsTest::groupedBoxSamples()
+{
+    Series grouped; grouped.name = QStringLiteral("Sales");
+    grouped.categories = {QStringLiteral("A"), QStringLiteral("A"), QStringLiteral("A"), QStringLiteral("B"), QStringLiteral("B"), QStringLiteral("B")};
+    grouped.values = {1, 2, 3, 10, 20, 30};
+    Series ungrouped; ungrouped.name = QStringLiteral("Reference"); ungrouped.values = {4, 5, 6, kNaN};
+    const auto groups = Modern::boxGroups({grouped, ungrouped}, false);
+    QCOMPARE(groups.size(), 3);
+    QCOMPARE(groups[0].distribution.median, 2.0); QCOMPARE(groups[1].distribution.median, 20.0);
+    QCOMPARE(groups[2].distribution.median, 5.0); QCOMPARE(groups[2].series, 1);
+    QCOMPARE(groups[0].points, QList<int>({0, 1, 2}));
+    grouped.categories = {QStringLiteral("A"), QStringLiteral("A"), QStringLiteral("A"), QStringLiteral("A"), QStringLiteral("A"), QStringLiteral("A")};
+    grouped.outerLevels = {{QStringLiteral("North"), QString(), QString(), QStringLiteral("South"), QString(), QString()}};
+    const auto hierarchical = Modern::boxGroups({grouped}, false);
+    QCOMPARE(hierarchical.size(), 2); QCOMPARE(hierarchical[0].distribution.median, 2.0); QCOMPARE(hierarchical[1].distribution.median, 20.0);
+}
+void ModernChartsTest::raggedHierarchy()
+{
+    Series s; s.categories = {QStringLiteral("Long leaf"), QString(), QStringLiteral("Other leaf")}; s.values = {2, 3, 5};
+    s.outerLevels = {{QStringLiteral("Group"), QStringLiteral("Short leaf"), QStringLiteral("Other group")}, {QStringLiteral("North"), QStringLiteral("North"), QStringLiteral("South")}};
+    const auto nodes = Modern::hierarchy(s);
+    QCOMPARE(nodes[0].value, 10.0);
+    const auto shortLeaf = std::find_if(nodes.cbegin(), nodes.cend(), [](const auto &n) { return n.label == u"Short leaf"; });
+    QVERIFY(shortLeaf != nodes.cend()); QCOMPARE(shortLeaf->depth, 2); QVERIFY(shortLeaf->children.isEmpty());
+    for (const auto &n : nodes) QVERIFY(n.label != u"(blank)");
+    s.categories = {QString(), QStringLiteral("Child")}; s.values = {3, 7}; s.outerLevels = {{QStringLiteral("Parent"), QStringLiteral("Parent")}};
+    const auto residual = Modern::hierarchy(s);
+    double leaves = 0, own = 0;
+    for (const auto &n : residual) {
+        own += n.ownValue;
+        if (n.children.isEmpty()) leaves += n.value;
+        else { double sum = 0; for (int child : n.children) sum += residual[child].value; QCOMPARE(sum, n.value); }
+    }
+    QCOMPARE(leaves, 10.0); QCOMPARE(own, 10.0);
+    double area = 0;
+    for (const auto &tile : Modern::treemap(residual, {0, 0, 100, 100})) if (residual[tile.node].children.isEmpty()) area += tile.rect.width() * tile.rect.height();
+    QVERIFY(std::abs(area - 10000) < 0.001);
+}
+
+void ModernChartsTest::perSeriesOptions()
+{
+    // Independent native fixture: two distributions have different quartiles,
+    // with producer-owned region labels and extensions beside the layout.
+    const QByteArray source = R"(<cx:chartSpace xmlns:cx="http://schemas.microsoft.com/office/drawing/2014/chartex" xmlns:q="urn:qinda:test"><cx:chartData><cx:data id="5"><cx:numDim type="val"><cx:lvl ptCount="5"><cx:pt idx="0">1</cx:pt><cx:pt idx="1">2</cx:pt><cx:pt idx="2">3</cx:pt><cx:pt idx="3">4</cx:pt><cx:pt idx="4">5</cx:pt></cx:lvl></cx:numDim></cx:data></cx:chartData><cx:chart><cx:plotArea><cx:plotAreaRegion><cx:series layoutId="boxWhisker"><cx:dataId val="5"/><cx:layoutPr><cx:statistics quartileMethod="exclusive"/></cx:layoutPr></cx:series><cx:series layoutId="boxWhisker"><cx:dataId val="5"/><cx:layoutPr><cx:regionLabelLayout val="bestFitOnly"/><cx:visibility meanMarker="0" outliers="0"/><cx:statistics quartileMethod="inclusive"/><cx:extLst><cx:ext uri="urn:qinda:test"><q:producer retained="yes"/></cx:ext></cx:extLst></cx:layoutPr></cx:series></cx:plotAreaRegion></cx:plotArea></cx:chart></cx:chartSpace>)";
+    auto tree = Ooxml::parseXml(source); QVERIFY(tree);
+    Doc doc(*tree);
+    const auto first = Ooxml::serializeFragment(*Ex::series(*tree, 0));
+    const auto originalLayout = Ooxml::serializeFragment(*Ex::series(*tree, 1)->child(Ex::ns(), u"layoutPr"));
+    const auto boxes = Modern::boxGroups(doc.model().series, false);
+    QCOMPARE(boxes.size(), 2); QCOMPARE(boxes[0].distribution.q1, 1.5); QCOMPARE(boxes[1].distribution.q1, 2.0);
+    QVERIFY(!doc.model().series[1].modern->showMean);
+    Fill fill; fill.kind = Fill::Kind::Solid; fill.color = QColor(Qt::red);
+    QVERIFY(doc.setSeriesFill(1, fill));
+    QCOMPARE(Ooxml::serializeFragment(*Ex::series(*doc.tree(), 1)->child(Ex::ns(), u"layoutPr")), originalLayout);
+    auto options = doc.model().series[1].modern.value(); options.showMean = true;
+    QVERIFY(doc.setModernOptions(options, 1));
+    QCOMPARE(Ooxml::serializeFragment(*Ex::series(*doc.tree(), 0)), first);
+    const auto *layout = Ex::series(*doc.tree(), 1)->child(Ex::ns(), u"layoutPr");
+    QVERIFY(layout->child(Ex::ns(), u"regionLabelLayout")); QVERIFY(layout->descendant(QStringLiteral("urn:qinda:test"), u"producer"));
+    QVERIFY(doc.model().series[1].modern->inclusiveMedian); QVERIFY(doc.model().series[1].modern->showMean);
+    QVERIFY(!doc.model().series[0].modern->inclusiveMedian); QVERIFY(!doc.setModernOptions(options, 2));
+    const auto beforeSameKind = Ooxml::serializeDocument(*doc.tree());
+    QVERIFY(doc.changeKind(0, QStringLiteral("boxWhisker"))); QCOMPARE(Ooxml::serializeDocument(*doc.tree()), beforeSameKind);
+    const auto failures = Test::validateCharts({{QStringLiteral("per-series-options"), doc.tree()}});
+    QVERIFY2(failures.isEmpty(), qPrintable(failures.values().join(u'\n')));
+}
+
 void ModernChartsTest::distributions()
 {
     ModernOptions o; o.binWidth = 2;
@@ -146,6 +221,62 @@ void ModernChartsTest::valueBoundsClipData()
     // A bin taller than the explicit maximum must not paint over the title.
     QCOMPARE(render(100).copy(0, 0, 480, 40), render(1).copy(0, 0, 480, 40));
 }
+void ModernChartsTest::pivotChartRejectsNativeConversion()
+{
+    NewChart spec; NewSeries series; series.values = {1, 2, 3}; spec.series = {series};
+    auto tree = newChartSpace(spec); QVERIFY(tree);
+    auto pivot = std::make_shared<Ooxml::XmlElement>(Xml::nsC(), QStringLiteral("pivotSource"));
+    pivot->appendElement(Xml::nsC(), QStringLiteral("name")).appendText(QStringLiteral("[Book.xlsx]Data!PivotTable1"));
+    tree->appendElement(pivot); Doc doc(*tree); const auto before = Ooxml::serializeDocument(*doc.tree());
+    QVERIFY(!doc.changeKind(0, QStringLiteral("histogram"))); QCOMPARE(Ooxml::serializeDocument(*doc.tree()), before);
+}
+
+void ModernChartsTest::nativeStylesAndLayouts()
+{
+    NewChart spec; spec.kindId = QStringLiteral("histogram"); spec.title = QStringLiteral("Distribution"); spec.modern.binCount = 4;
+    NewSeries series; series.name = QStringLiteral("Observations"); series.values = {1, 2, 3, 4, 5, 4, 3, 2, 1}; spec.series = {series};
+    const auto original = newChartSpace(spec);
+    QMap<QString, Ooxml::XmlElementPtr> parts;
+    QImage contact(1440, 1920, QImage::Format_RGB32); contact.fill(Qt::white); QPainter painter(&contact);
+    for (int style = 1; style <= 14; ++style) {
+        Doc doc(*original); QVERIFY(doc.applyStyle(style));
+        const auto model = doc.model(); QCOMPARE(model.series.first().modern->binCount, 4);
+        QCOMPARE(model.series.first().values, series.values); QVERIFY(model.chartShape.present); QVERIFY(model.text.present);
+        if (style == 5) QCOMPARE(model.series.first().shape.fill.kind, Fill::Kind::Gradient);
+        if (style == 6) QCOMPARE(model.series.first().shape.fill.kind, Fill::Kind::None);
+        if (style == 8) QCOMPARE(model.series.first().shape.fill.kind, Fill::Kind::Pattern);
+        if (style == 14) QVERIFY(model.text.color.lightnessF() > 0.8);
+        parts.insert(QStringLiteral("style-%1").arg(style), doc.tree());
+        const QRectF rect(((style - 1) % 3) * 480, ((style - 1) / 3) * 384, 480, 384);
+        paint(&painter, rect, model);
+    }
+    for (int layout = 1; layout <= 11; ++layout) {
+        Doc doc(*original); QVERIFY(doc.applyQuickLayout(layout));
+        QCOMPARE(doc.model().series.first().modern->binCount, 4);
+        parts.insert(QStringLiteral("layout-%1").arg(layout), doc.tree());
+        if (layout == 7) { QVERIFY(doc.setChartTitle(TitleMode::Above, QStringLiteral("Layout 7: major and minor grid"))); paint(&painter, QRectF(960, 1536, 480, 384), doc.model()); }
+    }
+    painter.end();
+    const auto failures = Test::validateCharts(parts); QVERIFY2(failures.isEmpty(), qPrintable(failures.values().join(u'\n')));
+    const QString dir = qEnvironmentVariable("QQO_GRAB_DIR");
+    if (!dir.isEmpty()) { QDir().mkpath(dir); QVERIFY(contact.save(dir + QStringLiteral("/modern-styles.png"))); }
+}
+void ModernChartsTest::groupedAndRaggedRendering()
+{
+    QImage contact(1440, 420, QImage::Format_RGB32); contact.fill(Qt::white); QPainter painter(&contact);
+    NewChart spec; spec.kindId = QStringLiteral("boxWhisker"); spec.title = QStringLiteral("Grouped observations"); spec.legendPosition.clear();
+    NewSeries grouped; grouped.name = QStringLiteral("Sample"); grouped.values = {1, 2, 3, 5, 8, 10, 12, 16};
+    grouped.categories = {QStringLiteral("North"), QStringLiteral("North"), QStringLiteral("North"), QStringLiteral("North"), QStringLiteral("South"), QStringLiteral("South"), QStringLiteral("South"), QStringLiteral("South")};
+    spec.series = {grouped}; spec.modern.showMeanLine = true; paint(&painter, QRectF(0, 0, 480, 420), readModel(*newChartSpace(spec)));
+    NewSeries ragged; ragged.values = {2, 3, 5}; ragged.categories = {QStringLiteral("Long leaf"), QString(), QStringLiteral("Other leaf")};
+    ragged.outerLevels = {{QStringLiteral("Group"), QStringLiteral("Short leaf"), QStringLiteral("Other group")}, {QStringLiteral("North"), QStringLiteral("North"), QStringLiteral("South")}};
+    spec.series = {ragged}; spec.title = QStringLiteral("Uneven-depth hierarchy");
+    spec.kindId = QStringLiteral("treemap"); paint(&painter, QRectF(480, 0, 480, 420), readModel(*newChartSpace(spec)));
+    spec.kindId = QStringLiteral("sunburst"); paint(&painter, QRectF(960, 0, 480, 420), readModel(*newChartSpace(spec)));
+    painter.end(); const QString dir = qEnvironmentVariable("QQO_GRAB_DIR");
+    if (!dir.isEmpty()) { QDir().mkpath(dir); QVERIFY(contact.save(dir + QStringLiteral("/modern-groups.png"))); }
+}
+
 void ModernChartsTest::renderGallery()
 {
     const QString dir = qEnvironmentVariable("QQO_GRAB_DIR");
@@ -159,6 +290,7 @@ void ModernChartsTest::renderGallery()
         if (k.family == u"hierarchy") s.outerLevels = {{QStringLiteral("North"), QString(), QString(), QString(), QStringLiteral("South"), QString(), QString(), QString()}};
         if (k.id == u"waterfall") { s.values = {100, -20, 30, -10, 100}; spec.modern.totals = {0, 4}; }
         if (k.id == u"pareto") spec.modern.aggregateCategories = true;
+        if (k.id == u"boxWhisker") s.categories.clear();
         spec.series = {s}; if (k.id == u"boxWhisker") { s.name = QStringLiteral("Comparison"); s.values = {4, 6, 7, 8, 9, 10, 12}; spec.series.append(s); }
         const QRectF rect((i % 3) * 480, (i / 3) * 384, 480, 384);
         paint(&painter, rect, readModel(*newChartSpace(spec))); ++i;

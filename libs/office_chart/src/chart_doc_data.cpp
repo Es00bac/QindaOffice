@@ -70,9 +70,9 @@ XmlElementPtr newSeriesLike(const XmlElement &last, int idx, int colourIndex, co
 
 } // namespace
 
-bool Doc::setModernOptions(const ModernOptions &options)
+bool Doc::setModernOptions(const ModernOptions &options, int seriesIndex)
 {
-    return Ex::isChart(*m_root) && Ex::setOptions(*m_root, options);
+    return Ex::isChart(*m_root) && Ex::setOptions(*m_root, options, seriesIndex);
 }
 
 bool Doc::setSeries(const QList<SeriesRef> &refs)

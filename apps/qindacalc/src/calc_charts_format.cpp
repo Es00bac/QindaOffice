@@ -234,7 +234,7 @@ QVariantMap CalcCharts::formatState(const QString &element) const
             out.insert(QStringLiteral("holeSize"), plot.holeSize);
             out.insert(QStringLiteral("explosion"), series.explosion);
             out.insert(QStringLiteral("modernKind"), Chart::isModern(plot.kind) ? plotKindName(plot.kind) : QString());
-            const auto &o = plot.modern;
+            const auto o = series.modern.value_or(plot.modern);
             out.insert(QStringLiteral("binMode"), o.aggregateCategories ? 3 : o.binWidth ? 1 : o.binCount > 0 ? 2 : 0);
             out.insert(QStringLiteral("binWidth"), o.binWidth.value_or(1));
             out.insert(QStringLiteral("binCount"), o.binCount > 0 ? o.binCount : 10);
@@ -418,8 +418,10 @@ QString CalcCharts::applyFormat(const QString &element, const QVariantMap &chang
                 if (hasLineKeys(changes)) {
                     ok = doc.setSeriesLine(n, strokeFrom(series.shape.line, changes)) && ok;
                 }
-                if (Chart::isModern(plot.kind)) {
-                    auto o = plot.modern;
+                if (Chart::isModern(plot.kind) && (has("binMode") || has("binWidth") || has("binCount") || has("underflow") || has("overflow")
+                    || has("inclusiveMedian") || has("showMean") || has("showMeanLine") || has("showOutliers") || has("showInnerPoints")
+                    || has("connectors") || has("parentLabels") || has("totals"))) {
+                    auto o = series.modern.value_or(plot.modern);
                     if (has("binMode")) { o.binWidth.reset(); o.binCount = 0; o.aggregateCategories = int(number("binMode")) == 3;
                         if (int(number("binMode")) == 1) o.binWidth = 1;
                         if (int(number("binMode")) == 2) o.binCount = 10;
@@ -442,7 +444,7 @@ QString CalcCharts::applyFormat(const QString &element, const QVariantMap &chang
                             if (!o.totals.contains(point - 1)) o.totals.append(point - 1);
                         }
                     }
-                    ok = doc.setModernOptions(o) && ok;
+                    ok = doc.setModernOptions(o, n) && ok;
                 }
                 if (has("markerSymbol") || has("markerSize")) {
                     const QString symbol = has("markerSymbol") ? (text("markerSymbol") == u"auto" ? QString() : text("markerSymbol")) : series.marker.symbol;

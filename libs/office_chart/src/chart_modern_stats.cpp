@@ -95,6 +95,47 @@ Box box(const QList<double> &values, bool inclusive)
     }
     return b;
 }
+QList<BoxGroup> boxGroups(const QList<Series> &series, bool inclusive)
+{
+    QList<BoxGroup> out;
+    for (int index = 0; index < series.size(); ++index) {
+        const auto &s = series[index];
+        QHash<QString, int> groupIds;
+        QList<QList<double>> samples;
+        QList<BoxGroup> groups;
+        // A producer's category dimension is the grouping variable. Numeric
+        // columns created without that dimension each form their own sample.
+        const bool categories = !s.categories.isEmpty();
+        QStringList parents(s.outerLevels.size(), QString());
+        for (int point = 0; point < s.values.size(); ++point) {
+            if (!std::isfinite(s.values[point])) continue;
+            const QString category = categories ? s.categories.value(point) : QString();
+            QStringList path;
+            if (categories) {
+                for (qsizetype level = 0; level < s.outerLevels.size(); ++level) {
+                    QString label = s.outerLevels[s.outerLevels.size() - 1 - level].value(point);
+                    if (label.isEmpty()) label = parents[level];
+                    else if (label != parents[level]) { parents[level] = label; for (qsizetype deeper = level + 1; deeper < parents.size(); ++deeper) parents[deeper].clear(); }
+                    path.append(label);
+                }
+                path.append(category);
+            }
+            QString key;
+            for (const auto &label : path) key += QString::number(label.size()) + u':' + label;
+            int group = groupIds.value(key, -1);
+            if (group < 0) {
+                group = int(groups.size()); groupIds.insert(key, group);
+                QString label = categories ? path.join(QStringLiteral(" / ")) : s.name;
+                if (label.isEmpty()) label = categories ? QStringLiteral("(blank)") : QStringLiteral("Series%1").arg(index + 1);
+                if (categories && series.size() > 1) label = (s.name.isEmpty() ? QStringLiteral("Series%1").arg(index + 1) : s.name) + QStringLiteral(" · ") + label;
+                groups.append({index, label, {}, {}, group}); samples.append(QList<double>());
+            }
+            samples[group].append(s.values[point]); groups[group].points.append(point);
+        }
+        for (int group = 0; group < groups.size(); ++group) { groups[group].distribution = box(samples[group], s.modern ? s.modern->inclusiveMedian : inclusive); out.append(groups[group]); }
+    }
+    return out;
+}
 QList<Step> waterfall(const Series &s, const ModernOptions &o)
 {
     QList<Step> steps;
@@ -133,17 +174,23 @@ QList<Ranked> pareto(const Series &s, const ModernOptions &o)
 }
 QList<Node> hierarchy(const Series &s)
 {
-    QList<Node> nodes{{QString(), 0, -1, 0, -1, {}}};
+    QList<Node> nodes{{QString(), 0, -1, 0, -1, {}, 0}};
     QStringList previous;
     previous.resize(s.outerLevels.size());
     for (int point = 0; point < s.values.size(); ++point) {
         const double v = s.values[point];
         if (!(std::isfinite(v) && v > 0)) continue;
+        QStringList path;
+        for (qsizetype level = s.outerLevels.size(); level > 0; --level) path.append(s.outerLevels[level - 1].value(point));
+        path.append(categoryLabel(s, point));
+        // Native ChartEx uses trailing empty labels for a leaf that ends
+        // before the deepest column. Those are not extra "(blank)" nodes.
+        while (path.size() > 1 && path.last().isEmpty()) path.removeLast();
         int parent = 0;
-        for (qsizetype depth = 0; depth <= s.outerLevels.size(); ++depth) {
-            const bool leaf = depth == s.outerLevels.size();
-            QString label = leaf ? categoryLabel(s, point) : s.outerLevels[s.outerLevels.size() - 1 - depth].value(point);
-            if (!leaf) {
+        for (int depth = 0; depth < path.size(); ++depth) {
+            const bool leaf = depth + 1 == path.size();
+            QString label = path[depth];
+            if (depth < previous.size()) {
                 if (label.isEmpty()) label = previous[depth];
                 else if (label != previous[depth]) { previous[depth] = label; for (qsizetype d = depth + 1; d < previous.size(); ++d) previous[d].clear(); }
             }
@@ -151,14 +198,23 @@ QList<Node> hierarchy(const Series &s)
             int node = -1;
             for (int child : std::as_const(nodes[parent].children)) if (nodes[child].label == label) { node = child; break; }
             if (node < 0) {
-                node = int(nodes.size());
-                nodes[parent].children.append(node);
-                nodes.append({label, 0, parent, int(depth + 1), leaf ? point : -1, {}});
+                node = int(nodes.size()); nodes[parent].children.append(node);
+                nodes.append({label, 0, parent, depth + 1, -1, {}, 0});
             }
             nodes[node].value += v;
+            if (leaf) { nodes[node].ownValue += v; if (nodes[node].point < 0) nodes[node].point = point; }
             parent = node;
         }
         nodes[0].value += v;
+    }
+    // A row can give a parent its own value alongside more detailed child
+    // rows. Materialize that residual as a leaf so no weight disappears.
+    const int count = int(nodes.size());
+    for (int n = 1; n < count; ++n) {
+        if (nodes[n].children.isEmpty() || nodes[n].ownValue <= 0) continue;
+        const Node own = nodes[n]; const int leaf = int(nodes.size());
+        nodes[n].children.append(leaf); nodes[n].point = -1; nodes[n].ownValue = 0;
+        nodes.append({own.label, own.ownValue, n, own.depth + 1, own.point, {}, own.ownValue});
     }
     return nodes;
 }

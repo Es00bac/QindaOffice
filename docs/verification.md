@@ -8207,3 +8207,25 @@ remaining M110 capabilities listed in `qindacalc.md`.
   linked PNG and implicit chart-style part byte for byte; every relationship
   resolves, package schemas validate, and only the copied source cells change
   the duplicate's live values.
+
+
+### M110 grouped samples and native formatting
+
+- `tst_chart_modern` checks grouped box medians and distinct hierarchy paths,
+  per-series quartiles, preservation of producer layout extensions, short
+  hierarchy leaves and direct-parent residual weights. It validates all
+  fourteen native style variants and eleven layouts, and captures style and
+  grouped/ragged contact sheets.
+- `tst_calc_io_modern_charts::perSeriesFormattingRoundTrip` saves/reopens
+  independent series settings and native gradients, retaining live values.
+- `tst_calc_charts_ui::modernFormattingPreservesSeriesOptions` exercises
+  fill-only edits, selected-series visibility, undo/redo and the Format pane
+  at 1280 and 520 pixels. Inspect both grabs before committing.
+
+The grouped-sample/native-format component passed nine core/IO suites with
+ChartEx/ECMA schemas and the legacy LibreOffice gate. The real-window modern
+controls, selected-series option preservation and classic element/style
+regressions passed seven QtTest cases with no skips. Reviewed the 1280/520
+box-options panes, grouped/ragged and seven-family contact sheets, fourteen
+styles, and the layout with minor grids. Pixel review caught the vertical
+axis-title clipping; the corrected title was rendered and inspected again.

@@ -34,6 +34,15 @@ space from the schema's `CT_GeoHierarchyEntity` QName; no constraints change. Ex
 (D-120). Formula/cache and algorithm examples, XLSX reopen/carry/conversion
 checks and the real offscreen Calc window provide the local gates.
 
+**Series options.** Native `layoutPr` is read into each series; the first
+series also supplies the plot default for existing callers. Format changes
+address that series and preserve producer-owned layout children/extensions.
+The shared painter groups box observations by their category path and keeps
+uneven-depth hierarchy leaves at their real depth. The existing style gallery
+writes the same DrawingML fill/text vocabulary into both chart namespaces.
+[Microsoft's statistical-chart introduction](https://www.microsoft.com/en-us/copilot/blog/2015/08/18/visualize-statistics-with-histogram-pareto-and-box-and-whisker-charts/)
+provides the grouped-box and default exclusive-median behavior.
+
 **Copy contract.** A duplicated chart clears its source drawing-anchor
 ownership while retaining its source part as the origin of linked assets.
 New chart parts and new chart-sheet parts carry that graph through the
