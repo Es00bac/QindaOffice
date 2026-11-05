@@ -8870,3 +8870,30 @@ now fails on binding-loop warnings and repeatedly changes mode, ruler visibility
 cursor and zoom at 1280/520, checking both rulers and restored normal margins.
 Its dedicated mode notification repair is queued for the root combined build;
 this follow-up has not been built or run in the M113 worktree.
+
+## 2026-11-05 current-lane delivery integration
+
+The current installation cutoff in `docs/plans/excel-parity.md` is integrated
+through product commit `6924a2e`: D-153–D-156 native drawings, M110 native
+data/frames/compatibility images, M112 native slicer/timeline controls, and
+M113 Page Layout/views/Options/proofing/templates. Untouched milestone backlog
+remains open; this delivery does not declare complete Excel parity.
+
+Built QindaCalc and 36 selected integration targets together with the freshly
+read configured `-j24 -l24`. All 36 suites passed together in 192.31 seconds,
+with the ECMA, current ChartEx and five Microsoft selector extension schemas
+enabled. The gate covers native selector/pivot/carry/modern-chart file IO,
+selector model/painting, Page Layout, Options/AutoCorrect/proofing/templates,
+Quick Analysis, full Calc UI and menu export, native shape editing, picture
+and shape clipboard, mixed drawing stacking, printing and protection.
+The dedicated repeated ruler/mode-toggle regression passes at 1280 and 520;
+the final selector suite includes Normal/Page Layout movement and stacking,
+sheet copies, preserved field-pane preferences and latent-cell transfer guards.
+
+Reviewed the integrated 520px Page Layout, selector stacking and AutoCorrect
+captures, in addition to the component-wide 1280/520 and PDF/image reviews
+recorded above. Structural fixtures pass. The headless run used offscreen Qt
+and software rendering; no live desktop window was launched. Local receipts:
+`/tmp/qindacalc-release-build.log`, `/tmp/qindacalc-release-tests.log`, and
+`/tmp/qindacalc-release-grabs/`. These source gates precede the separate
+Portage package build, installation and installed-executable smoke test.
