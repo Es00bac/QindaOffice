@@ -10,6 +10,7 @@
 // match is kept as read (read-only, carried), never re-drawn differently.
 
 #include "xlsx_read_pivot.h"
+#include "xlsx_selectors.h"
 
 #include "xlsx_parts.h"
 #include "xlsx_pivot_names.h"
@@ -140,6 +141,7 @@ ReadPivot readDefinition(const Ooxml::XmlElement &root, const PivotCache &cache,
         PivotFieldSettings settings;
         settings.caption = decodeXString(element->attr(u"name"));
         settings.showAllItems = flag(*element, u"showAll", true);
+        settings.includeNewItems = flag(*element, u"includeNewItemsInFilter", false);
         settings.subtotals = flag(*element, u"defaultSubtotal", true);
         settings.subtotalTop = flag(*element, u"subtotalTop", true);
         settings.insertBlankRow = flag(*element, u"insertBlankRow", false);
@@ -358,7 +360,10 @@ void readPivotTables(const QString &packagePath, Workbook *out, QStringList *war
     const QHash<int, QString> formats = readPivotNumberFormats(*package);
     QHash<QString, qint32> cacheIds; // cache definition part → its workbook cacheId
     if (const Ooxml::XmlElementPtr root = package->xml(workbookPart)) {
-        if (const Ooxml::XmlElement *caches = root->child(sml(), u"pivotCaches")) {
+        QList<const Ooxml::XmlElement *> lists;
+        if (const auto *ordinary = root->child(sml(), u"pivotCaches")) lists.append(ordinary);
+        if (const auto *timelines = root->descendant(QStringLiteral("http://schemas.microsoft.com/office/spreadsheetml/2010/11/main"), u"timelineCachePivotCaches")) lists.append(timelines);
+        for (const auto *caches : lists) {
             for (const Ooxml::XmlElement *cache : caches->elements(sml(), u"pivotCache")) {
                 const auto rel = package->relationship(workbookPart, cache->attribute(QString::fromUtf16(Ooxml::Ns::R), u"id"));
                 if (rel.has_value()) {
@@ -369,6 +374,7 @@ void readPivotTables(const QString &packagePath, Workbook *out, QStringList *war
     }
     QHash<QString, qint32> cacheIndex; // part → index in out->pivotCaches
     QHash<qint32, QString> cacheReason; // cache id → why it is not modelled
+    readSelectorCaches(*package, *out, cacheIds, cacheIndex, cacheReason);
     QList<QPair<PivotRef, ReadPivot>> read;
     for (qint32 s = 0; s < out->sheetCount(); ++s) {
         const QString sheetPart = out->sheetAt(s).source().part;
@@ -407,6 +413,7 @@ void readPivotTables(const QString &packagePath, Workbook *out, QStringList *war
             if (one.reason.isEmpty()) {
                 pivotNormalize(pivot, cache); // the model's spelling of what Excel leaves implicit
             }
+            attachSelectorFilters(*out, pivot);
             pivot.readFingerprint = pivotTableFingerprint(pivot);
             pivot.extent = fileExtent(one);
             if (!one.reason.isEmpty() && !cacheReason.contains(cache.id)) {
@@ -418,6 +425,7 @@ void readPivotTables(const QString &packagePath, Workbook *out, QStringList *war
             read.append({ref, one});
         }
     }
+    validateSelectorConnections(*out);
     // A cache marked refreshOnLoad is refreshed, as Excel does on open
     // (a cache Excel saved without its records is shown only so).
     for (qsizetype i = 0; i < out->pivotCaches.size(); ++i) {
@@ -464,6 +472,7 @@ void readPivotTables(const QString &packagePath, Workbook *out, QStringList *war
     for (PivotCache &cache : out->pivotCaches) {
         cache.modelled = cache.modelled && !cacheReason.contains(cache.id);
     }
+    finishSelectorRead(*package, *out, warnings);
     // GETPIVOTDATA formulas computed during the load found no pivot yet.
     out->recalc(output);
 }

@@ -10,6 +10,7 @@
 // nothing: every pivot is prepared before any cell changes.
 
 #include "pivot_edit.h"
+#include "selector_remap.h"
 #include "pivot_edit_internal.h"
 
 #include "number_format.h"
@@ -343,15 +344,19 @@ bool refreshPivotCache(Workbook &book, qint32 cacheId, QString *error)
         }
         return false;
     }
-    const std::optional<PivotCache> fresh = readPivotSource(book, cache->source, error);
+    std::optional<PivotCache> fresh = readPivotSource(book, cache->source, error);
     if (!fresh.has_value()) {
         return false;
     }
+    retainSelectorItems(book, *cache, *fresh);
     const PivotCache regrouped = pivotRegroup(*cache, *fresh);
+    SelectorRemap selectors;
+    if (!prepareSelectorRemap(book, *cache, *cache, regrouped, true, &selectors, error)) return false;
     QList<Prepared> prepared;
     for (const PivotRef &ref : pivotsOfCache(book, cacheId)) {
         PivotTable remapped = pivotRemap(*pivotOf(book, ref), *cache, regrouped);
         pivotNormalize(remapped, regrouped);
+        remapSelectorFilters(remapped, regrouped, selectors);
         std::optional<Prepared> one = prepare(book, ref, remapped, regrouped, false, error);
         if (!one.has_value()) {
             return false;
@@ -359,6 +364,7 @@ bool refreshPivotCache(Workbook &book, qint32 cacheId, QString *error)
         prepared.append(*one);
     }
     *cache = regrouped;
+    commitSelectorRemap(book, selectors);
     for (const Prepared &one : std::as_const(prepared)) {
         commit(book, one);
     }

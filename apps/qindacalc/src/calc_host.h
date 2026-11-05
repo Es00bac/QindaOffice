@@ -22,6 +22,7 @@
 #include "calc_charts.h"
 #include "calc_pictures.h"
 #include "calc_shapes.h"
+#include "calc_selectors.h"
 #include "calc_format_cells.h"
 #include "calc_editing.h"
 #include "calc_solver.h"
@@ -84,6 +85,7 @@ class CalcHost : public Quick::DocumentHost {
     Q_PROPERTY(int chartSheetIndex READ chartSheetIndex NOTIFY chartSheetChanged)
     // M105 (D-122): the chart commands and dialogs (calc_charts.h).
     Q_PROPERTY(QindaOffice::Apps::QindaCalc::CalcCharts *chartTools READ chartTools CONSTANT)
+    Q_PROPERTY(QindaOffice::Apps::QindaCalc::CalcSelectors *selectorTools READ selectorTools CONSTANT)
     Q_PROPERTY(QindaOffice::Apps::QindaCalc::CalcPictures *pictureTools READ pictureTools CONSTANT)
     Q_PROPERTY(QindaOffice::Apps::QindaCalc::CalcShapes *shapeTools READ shapeTools CONSTANT)
     Q_PROPERTY(QindaOffice::Ai::AssistantController *assistant READ assistant CONSTANT)
@@ -217,6 +219,7 @@ public:
     [[nodiscard]] bool chartsAvailable() const;
     [[nodiscard]] QVariantList charts() const;
     [[nodiscard]] CalcCharts *chartTools() const { return m_charts; }
+    [[nodiscard]] CalcSelectors *selectorTools() const { return m_selectors; }
     CalcPictures *pictureTools() const { return m_pictures; }
     CalcShapes *shapeTools() const { return m_shapes; }
     // ---- tables and chart sheets (calc_host_tables.cpp, M69) ----
@@ -609,6 +612,7 @@ private:
     // calc_host_charts.cpp (M105, D-122): the chart commands, the Chart menu,
     // the "chart" ribbon context and the grid's chart signals.
     friend class CalcCharts;
+    friend class CalcSelectors;
     friend class CalcPictures;
     friend class CalcShapes;
     void createChartActions();
@@ -673,6 +677,7 @@ private:
     CalcMacros *m_macros = nullptr;         // M114: macros and the Developer tab
     CalcPictures *m_pictures = nullptr;
     CalcShapes *m_shapes = nullptr;
+    CalcSelectors *m_selectors = nullptr;
     CalcCharts *m_charts = nullptr;         // M105: Chart Design and Format, Insert ▸ Chart
     CalcFormatCells *m_formatCells = nullptr; // M107: Format Cells, Cell Styles, table styles, Format Painter
     CalcEditing *m_editing = nullptr;       // M106: everyday editing (calc_editing.h)

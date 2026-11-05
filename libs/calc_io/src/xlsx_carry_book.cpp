@@ -169,7 +169,19 @@ void writeWorkbookElements(Context &ctx, const QHash<QString, QString> &ids)
         QByteArray xml;
         for (const Ooxml::XmlElement *ext : extensions->elements(s, u"ext")) {
             const Ooxml::XmlElementPtr copy = ext->clone();
-            if (remapIds(*copy, ids)) {
+            // A modeled selector may replace only one entry in a shared list.
+            // Keep the independent cache references whose relationship survived.
+            for (auto &child : copy->children) if (child.element
+                && (child.element->name == u"slicerCaches" || child.element->name == u"timelineCacheRefs"
+                    || child.element->name == u"timelineCachePivotCaches")) {
+                child.element->children.removeIf([&](const auto &ref) {
+                    return ref.element && !ids.contains(ref.element->attribute(QString::fromUtf16(Ooxml::Ns::R), u"id"));
+                });
+            }
+            copy->children.removeIf([](const auto &child) { return child.element && child.element->children.isEmpty()
+                && (child.element->name == u"slicerCaches" || child.element->name == u"timelineCacheRefs"
+                    || child.element->name == u"timelineCachePivotCaches"); });
+            if (!copy->children.isEmpty() && remapIds(*copy, ids)) {
                 xml += Ooxml::serializeFragment(*copy).toUtf8();
             }
         }
@@ -293,6 +305,8 @@ void carryWorkbookParts(Context &ctx, CarryState &state)
             continue;
         }
         ids.insert(rel.id, id);
+        if (kind == QLatin1String("pivotCacheDefinition"))
+            ctx.replaceCopied(ctx.copyPart(target), patchedCache(ctx, target, source.data(target)));
         if (slicerCache) {
             ctx.replaceCopied(ctx.copyPart(target), remappedCache(ctx, source.data(target), tableIds));
             QString name = firstAttribute(source.data(target), QStringLiteral("slicerCacheDefinition"), QStringLiteral("name"));

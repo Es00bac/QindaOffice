@@ -103,7 +103,8 @@ void hydrateDrawingInfo(Workbook *book, QStringList *warnings)
             if (item.modelIndex < 0) continue;
             DrawingInfo *info = item.kind == InventoryObject::Kind::Chart ? &book->charts[item.modelIndex].info
                 : item.kind == InventoryObject::Kind::Image ? &book->images[item.modelIndex].info
-                : item.kind == InventoryObject::Kind::Shape ? &book->shapes[item.modelIndex].info : nullptr;
+                : item.kind == InventoryObject::Kind::Shape ? &book->shapes[item.modelIndex].info
+                : item.kind == InventoryObject::Kind::Selector ? &book->selectorViews[item.modelIndex].info : nullptr;
             if (!info || info->initialized) continue;
             if (!item.metadataKnown) {
                 if (warnings) warnings->append(tr("Some recovered object accessibility metadata could not be matched to its retained source. Review its alt text."));

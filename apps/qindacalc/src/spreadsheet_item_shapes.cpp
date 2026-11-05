@@ -23,7 +23,7 @@ void SpreadsheetItem::selectShape(const QUuid &requested)
     QUuid id = requested;
     const int index = m_document ? m_document->shapeIndex(id) : -1;
     if (index < 0 || m_document->workbook()->shapes.at(index).sheet != sheetIndex()) id = {};
-    if (!id.isNull()) { selectChart(-1); selectPicture({}); }
+    if (!id.isNull()) { selectChart(-1); selectPicture({}); selectSelector({}); }
     if (m_selectedShape == id) return;
     m_shapeDrag = {}; m_selectedShape = id; emit selectedShapeChanged(); update();
 }

@@ -37,6 +37,21 @@ inline void dropExcelTextSpace(Ooxml::XmlElement &element)
     }
 }
 
+// Native selector references can live in an MC choice whose fallback the
+// base ECMA pass selects. Validate those extension references independently.
+inline void validateSelectorReferences(const Ooxml::XmlElement &element, QStringList &errors)
+{
+    if (element.ns == u"http://schemas.microsoft.com/office/drawing/2010/slicer"
+        || element.ns == u"http://schemas.microsoft.com/office/drawing/2012/timeslicer") {
+        const auto schema = schemaForRoot(element);
+        if (!schema.isEmpty()) {
+            const auto failure = validateXmlPart(Ooxml::serializeDocument(element), schema);
+            if (!failure.isEmpty()) errors.append(failure);
+        }
+    }
+    for (const auto *child : element.elements()) validateSelectorReferences(*child, errors);
+}
+
 // validatePackage() for a spreadsheet package, with the allowance above.
 inline QStringList validateSpreadsheetPackage(const Ooxml::Package &package)
 {
@@ -50,6 +65,7 @@ inline QStringList validateSpreadsheetPackage(const Ooxml::Package &package)
             errors.append(name + QStringLiteral(": not well-formed"));
             continue;
         }
+        validateSelectorReferences(*root, errors);
         const QString xsd = schemaForRoot(*root);
         if (xsd.isEmpty()) {
             continue;

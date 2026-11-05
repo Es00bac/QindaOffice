@@ -13,6 +13,7 @@
 
 #include "calc_undo.h"
 #include "chart_copy.h"
+#include "selector_author.h"
 #include "calc_edit_plan.h"
 #include "calc_format_plan.h"
 
@@ -261,6 +262,13 @@ void SpreadsheetDocument::duplicateSheet(qint32 index, const QString &name)
         emit editRefused(tr("This sheet contains read-only comment metadata and cannot be duplicated."));
         return;
     }
+    for (const auto &view : m_workbook.selectorViews) if (view.sheet == index) {
+        const auto *cache = CalcEng::selectorCacheOf(m_workbook, view.cache);
+        if (!cache || !cache->modelled) {
+            emit editRefused(tr("This sheet contains a selector whose source cannot be copied."));
+            return;
+        }
+    }
     const WorkbookSnapshot before = takeSnapshot(m_workbook, m_activeSheet);
     const CalcEng::Sheet &source = m_workbook.sheetAt(index);
     if (!CalcEng::insertSheetAt(m_workbook, index + 1, name)) return;
@@ -270,8 +278,11 @@ void SpreadsheetDocument::duplicateSheet(qint32 index, const QString &name)
     // Its tables come along under names of their own (Excel's Table1 copy
     // is Table2), so the copied [@Col] references find their table (M69).
     QList<CalcEng::TableSpec> tables;
+    QHash<QString, QString> copiedTables;
     for (CalcEng::TableSpec table : m_workbook.sheetAt(index).tables()) {
+        const QString oldName = table.name;
         table.name = CalcEng::nextTableName(m_workbook);
+        copiedTables.insert(oldName, table.name);
         table.sourcePart.clear();
         tables.append(table);
         copy.setTables(tables);
@@ -284,9 +295,13 @@ void SpreadsheetDocument::duplicateSheet(qint32 index, const QString &name)
     // Its PivotTables come along on the same caches under names of their own
     // (Excel's Move or Copy); a read-only one stays with its sheet (M74).
     QHash<QString, QString> copiedPivotNames;
+    QHash<QUuid, QUuid> copiedPivots;
     for (CalcEng::PivotTable pivot : source.pivots()) {
         if (pivot.modelled) {
             const QString oldName = pivot.name;
+            const QUuid oldId = pivot.id;
+            pivot.id = QUuid::createUuid();
+            copiedPivots.insert(oldId, pivot.id);
             pivot.name = CalcEng::nextPivotName(m_workbook);
             copiedPivotNames.insert(oldName, pivot.name);
             pivot.sourcePart.clear();
@@ -328,6 +343,12 @@ void SpreadsheetDocument::duplicateSheet(qint32 index, const QString &name)
         shape.id = QUuid::createUuid(); shape.sheet = index + 1; m_workbook.shapes.append(shape);
     }
     static_cast<void>(CalcEng::copySheetCharts(m_workbook, index, index + 1, copiedPivotNames));
+    QString selectorError;
+    if (!CalcEng::copySheetSelectors(m_workbook, index, index + 1, copiedPivots, copiedTables, &selectorError)) {
+        restoreSnapshot(&m_workbook, before);
+        emit editRefused(selectorError);
+        return;
+    }
     // The copied formulas' unqualified references now mean the NEW sheet,
     // which is what a duplicate should do; the index still has to be rebuilt
     // because a sheet was inserted in the middle of the list.

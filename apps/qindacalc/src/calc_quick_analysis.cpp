@@ -80,7 +80,7 @@ QString CalcQuickAnalysis::selectionProblem() const
     const auto *grid = m_host->grid(); const auto *document = m_host->spreadsheetDocument();
     if (!grid || document->isGrouped() || document->workbook()->sheetAt(document->activeSheet()).isChartSheet())
         return tr("Select a data range on one worksheet.");
-    if (!grid->selectedShape().isNull() || !grid->selectedPicture().isNull() || grid->selectedChart() >= 0)
+    if (!grid->selectedSelector().isNull() || !grid->selectedShape().isNull() || !grid->selectedPicture().isNull() || grid->selectedChart() >= 0)
         return tr("Select worksheet cells to use Quick Analysis.");
     const auto areas = grid->selectionAreas();
     if (areas.size() != 1 || !areas.first().isValid() || areas.first().cellCount() <= 1)

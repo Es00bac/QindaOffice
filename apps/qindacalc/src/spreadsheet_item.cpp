@@ -80,6 +80,7 @@ void SpreadsheetItem::refreshAll()
     updateScrollRanges();
     invalidatePictures();
     invalidateShapes();
+    invalidateSelectors();
     invalidateCharts(); // M105: the charts re-read their cells, then update()
     if (m_editing) emit editorGeometryChanged();
     emit cursorChanged(); // the formula text may have changed under the cursor

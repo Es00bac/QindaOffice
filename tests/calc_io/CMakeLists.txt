@@ -16,6 +16,7 @@ qqo_add_calc_io_test(tst_calc_io)
 qqo_add_calc_io_test(tst_calc_io_new_chartsheets Qt6::Gui)
 qqo_add_calc_io_test(tst_calc_io_pivot_m112)
 qqo_add_calc_io_test(tst_calc_io_pivot_items)
+qqo_add_calc_io_test(tst_calc_io_selectors)
 qqo_add_calc_io_test(tst_calc_io_styles)
 qqo_add_calc_io_test(tst_calc_io_sparse)
 # A dense scan over this test's sparse edge cells takes minutes. Keep that

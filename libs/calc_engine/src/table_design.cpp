@@ -112,6 +112,8 @@ bool renameTable(Workbook &book, qint32 sheet, qsizetype index, const QString &n
             cache.source.name = name;
         }
     }
+    for (auto &cache : book.selectorCaches)
+        if (cache.tableName.compare(old, Qt::CaseInsensitive) == 0) cache.tableName = name;
     QList<TableSpec> tables = book.sheetAt(sheet).tables();
     tables[index].name = name;
     book.sheetAt(sheet).setTables(tables);

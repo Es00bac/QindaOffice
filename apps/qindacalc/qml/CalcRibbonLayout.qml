@@ -325,6 +325,7 @@ QtObject {
             { id: "charts", label: qsTr("Charts"), items: [
                 { action: "insertChartAction", size: "large" },
                 { action: "calcQuickAnalysisAction", label: qsTr("Quick Analysis") }] },
+            { id: "selectors", label: qsTr("Filters"), items: ["calcInsertSlicerAction", "calcInsertTimelineAction"] },
             { id: "illustrations", label: qsTr("Illustrations"), items: [
                 { action: "insertImageAction", size: "large", iconName: "image" },
                 { action: "calcInsertShapeAction", size: "large" }, { action: "calcInsertTextBoxAction", size: "large" }] },
@@ -656,6 +657,10 @@ QtObject {
                 { action: "calcTableStylesAction", size: "large", label: qsTr("Quick Styles"), iconName: "grid-3x3" },
                 { action: "calcNewTableStyleAction" }, { action: "calcClearTableStyleAction" }] }
         ] },
+        { id: "selectorTools", label: qsTr("Slicer / Timeline"), keyTip: "JS", contextId: "selector", groups: [
+            { id: "selectorSettings", label: qsTr("Selector"), items: ["calcSelectorSettingsAction", "calcSelectorConnectionsAction"] },
+            { id: "selectorFilter", label: qsTr("Filter"), items: ["calcSelectorClearAction", "calcSelectorDeleteAction"] }
+        ] },
         // ---- PivotTables (M74, D-083): Excel's two contextual tabs ----
         { id: "pivotAnalyze", label: qsTr("PivotTable Analyze"), keyTip: "JT", contextId: "pivot", groups: [
             { id: "pivotTable", label: qsTr("PivotTable"), items: [
@@ -665,6 +670,7 @@ QtObject {
                 { action: "calcPivotValueFieldSettingsAction", label: qsTr("Value Field Settings") }] },
             { id: "pivotCalculations", label: qsTr("Calculations"), items: ["calcPivotCalculatedFieldAction", "calcPivotCalculatedItemAction", "calcPivotSolveOrderAction", "calcPivotListFormulasAction"] },
             { id: "pivotGroup", label: qsTr("Group"), items: ["calcPivotGroupAction", "calcPivotUngroupAction"] },
+            { id: "pivotSelectors", label: qsTr("Filters"), items: ["calcInsertSlicerAction", "calcInsertTimelineAction"] },
             { id: "pivotSortFilter", label: qsTr("Sort & Filter"), items: [
                 "calcPivotSortAscendingAction", "calcPivotSortDescendingAction",
                 "calcPivotFilterAction", "calcPivotClearFilterAction"] },

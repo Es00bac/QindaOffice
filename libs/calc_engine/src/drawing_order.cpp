@@ -27,6 +27,7 @@ QList<DrawingObject> orderedDrawings(const Workbook &book, qint32 sheet)
     append(book.images, DrawingObject::Kind::Picture);
     append(book.charts, DrawingObject::Kind::Chart);
     append(book.shapes, DrawingObject::Kind::Shape);
+    append(book.selectorViews, DrawingObject::Kind::Selector);
     std::stable_sort(entries.begin(), entries.end(), [](const auto &a, const auto &b) { return a.order < b.order; });
     QList<DrawingObject> result; result.reserve(entries.size());
     for (const auto &entry : entries) result.append(entry.object);
@@ -34,7 +35,7 @@ QList<DrawingObject> orderedDrawings(const Workbook &book, qint32 sheet)
 }
 qint64 nextDrawingZOrder(const Workbook &book, qint32 sheet)
 {
-    qint64 highest = newObjectBase + qint64(DrawingObject::Kind::Shape);
+    qint64 highest = newObjectBase + qint64(DrawingObject::Kind::Selector);
     const auto objects = orderedDrawings(book, sheet);
     for (const auto &object : objects) highest = qMax(highest, drawingZOrder(*object.anchor, object.kind));
     return highest == std::numeric_limits<qint64>::max() ? highest : highest + 1;

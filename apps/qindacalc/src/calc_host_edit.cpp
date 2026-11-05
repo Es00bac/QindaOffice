@@ -60,6 +60,7 @@ void CalcHost::wireEditCommands()
         return false;
     };
     connect(action(QString::fromLatin1(ActionId::kEditCut)), &ActionEntry::triggered, this, [this, shapeOfSelection, severalAreas] {
+        if (m_selectors && !m_selectors->current().isNull()) return;
         if (m_shapes->textEditing()) { m_shapes->copyText(true); return; }
         if (m_shapes->selected()) {
             QString error; copyShapeToClipboard(m_document, m_shapes->current(), true, &error);
@@ -79,6 +80,7 @@ void CalcHost::wireEditCommands()
     });
     connect(action(QString::fromLatin1(ActionId::kEditCopy)), &ActionEntry::triggered, this, [this, shapeOfSelection] {
         QString error;
+        if (m_selectors && !m_selectors->current().isNull()) return;
         if (m_shapes->textEditing()) { m_shapes->copyText(false); return; }
         if (m_shapes->selected()) {
             copyShapeToClipboard(m_document, m_shapes->current(), false, &error);
@@ -95,9 +97,10 @@ void CalcHost::wireEditCommands()
     });
     // Paste's enabled state follows the clipboard (CalcEditing::syncPaste).
     ActionEntry *paste = action(QString::fromLatin1(ActionId::kEditPaste));
-    const auto updatePaste = [paste] {
+    const auto updatePaste = [this, paste] {
         const QMimeData *mime = QGuiApplication::clipboard()->mimeData();
-        paste->setEnabled(mime != nullptr
+        const bool selector = m_selectors && !m_selectors->current().isNull();
+        paste->setEnabled(mime != nullptr && (!selector || clipboardHasShape(mime) || clipboardHasPicture(mime))
                           && (mime->hasText() || mime->hasHtml()
                               || mime->hasFormat(QString::fromLatin1(richCellsMimeType())) || clipboardHasShape(mime) || clipboardHasPicture(mime)));
     };
@@ -107,6 +110,9 @@ void CalcHost::wireEditCommands()
     action(QString::fromLatin1(ActionId::kEditSelectAll))->setEnabled(true);
     connect(action(QString::fromLatin1(ActionId::kEditSelectAll)), &ActionEntry::triggered, this,
             [this] {
+                if (m_selectors && !m_selectors->current().isNull()) {
+                    const auto error = m_selectors->clear(); if (!error.isEmpty()) showStatusMessage(error, 8000); return;
+                }
                 if (m_grid != nullptr) {
                     m_grid->selectUsedRange();
                 }

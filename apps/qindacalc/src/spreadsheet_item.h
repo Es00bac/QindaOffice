@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 #include "calc_drawing_theme.h"
+#include "selector_paint.h"
 
 // The QindaCalc grid as a QtQuick item (conversion plan §5.2): a
 // QQuickPaintedItem over the sparse engine, painting only the visible
@@ -115,6 +116,7 @@ class SpreadsheetItem : public QQuickPaintedItem {
     Q_PROPERTY(int selectedChart READ selectedChart NOTIFY selectedChartChanged)
     Q_PROPERTY(QUuid selectedPicture READ selectedPicture NOTIFY selectedPictureChanged)
     Q_PROPERTY(QUuid selectedShape READ selectedShape NOTIFY selectedShapeChanged)
+    Q_PROPERTY(QUuid selectedSelector READ selectedSelector NOTIFY selectedSelectorChanged)
 public:
     // What the selection was made of (M66): Data ▸ Group groups the
     // columns of a selection made from the column headers, else rows.
@@ -174,6 +176,11 @@ public:
     Q_INVOKABLE QRectF shapeItemRect(const QUuid &id) const;
     Q_INVOKABLE QPointF shapeHandle(int handle) const;
     void setEditingShape(const QUuid &id);
+    QUuid selectedSelector() const { return m_selectedSelector; }
+    Q_INVOKABLE void selectSelector(const QUuid &id);
+    Q_INVOKABLE QUuid selectorAt(qreal x, qreal y) const;
+    Q_INVOKABLE QRectF selectorItemRect(const QUuid &id) const;
+    Q_INVOKABLE QPointF selectorHandle(int handle) const;
     // ---- M106 (D-123), spreadsheet_item_areas.cpp: several areas selected at once ----
     // Ctrl+click or Ctrl+drag adds an area; Shift+F8 (Add to Selection) makes plain clicks add.
     // The areas, those added first and the one being edited (anchor..cursor) last — one for an
@@ -415,6 +422,11 @@ signals:
     void pictureDeleteRequested(const QUuid &id);
     void pictureNudgeRequested(const QUuid &id, qreal dx, qreal dy);
     void pictureActivated(const QUuid &id);
+    void selectedSelectorChanged();
+    void selectorActionRequested(const QUuid &id, const QVariantMap &action, int modifiers);
+    void selectorFrameRequested(const QUuid &id, const QRectF &frame);
+    void selectorSettingsRequested(const QUuid &id);
+    void selectorDeleteRequested(const QUuid &id);
     void selectedShapeChanged();
     void shapeGeometryRequested(const QUuid &id, const QRectF &frame);
     void shapeRotationRequested(const QUuid &id, qreal rotation);
@@ -535,9 +547,32 @@ private:
     void emitSelectionChanged();
     void paintHeaderBands(QPainter &p);
     void paintDrawings(QPainter &p);
-    bool drawingPress(const QPointF &gridPos, Qt::MouseButton button);
+    bool drawingPress(const QPointF &gridPos, Qt::MouseButton button, Qt::KeyboardModifiers modifiers = Qt::NoModifier);
     void paintImages(QPainter &p, qsizetype index, bool overlay);
     void paintShapes(QPainter &p, qsizetype index, bool overlay);
+    void paintSelectors(QPainter &, qsizetype index, bool overlay);
+    qsizetype selectorIndex(const QUuid &) const;
+    QRectF selectorGridRect(const CalcEng::SelectorView &) const;
+    QUuid selectorHit(const QPointF &, int *handle) const;
+    bool selectorPress(const QPointF &, Qt::MouseButton, Qt::KeyboardModifiers);
+    bool selectorMove(const QPointF &, Qt::KeyboardModifiers);
+    bool selectorRelease();
+    bool selectorHover(const QPointF &);
+    bool selectorKey(QKeyEvent *);
+    void invalidateSelectors();
+    QUuid m_selectedSelector, m_hoveredSelector;
+    qint32 m_selectorHover = -1, m_selectorFocus = -1;
+    QHash<QUuid, CalcEng::SelectorPresentation> m_selectorLayouts;
+    struct SelectorDrag {
+        QUuid id, sheetId;
+        CalcEng::SelectorView before;
+        QRectF original, live;
+        QPointF origin;
+        int handle = -1;
+        bool geometry = false;
+        Qt::KeyboardModifiers modifiers;
+        CalcEng::SelectorHit first, last;
+    } m_selectorDrag;
     QRectF pictureGridRect(const CalcEng::ImageSpec &image) const;
     QUuid pictureHit(const QPointF &gridPos, int *handle) const;
     bool picturePress(const QPointF &gridPos, Qt::MouseButton button);

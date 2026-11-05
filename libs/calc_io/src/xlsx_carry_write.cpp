@@ -62,6 +62,8 @@ bool applyCarry(QHash<QString, QByteArray> *parts, const PatchManifest &manifest
     for (const auto &[destination, origin] : chartSources)
         if (!Carry::carryChartAssets(ctx, destination, origin, false, error)) return false;
     Carry::CarryState state;
+    for (const auto &cache : manifest.selectorCaches) state.keptSlicerCaches.insert(cache.spec.name);
+    state.keptCacheParts.unite(manifest.untouchedCacheParts);
     for (const auto &[written, from] : tableSources) {
         if (!from.isEmpty() && source->contains(from)) {
             state.sourceToDestTable.insert(from, written);

@@ -251,6 +251,30 @@ struct PatchManifest {
     QSet<QString> staleCacheParts;              // … whose source data changed: refreshOnLoad
     QSet<QString> modelPivotParts;              // source pivot parts a PivotTable still names
 
+    // M112: caches own filtering, worksheet views own presentation. Native
+    // source ownership is retained independently so deleting every view still
+    // removes exactly the former modeled definitions and drawing anchors.
+    struct SelectorCachePatch {
+        SelectorCache spec;
+        QList<SelectorItem> items;
+        QList<Value> indexedValues;
+        QList<QPair<qint32, QString>> reports; // worksheet index, current report name
+        std::optional<TimelineRange> bounds;
+        qint32 nativeCacheId = -1;
+        qint32 sourceField = -1;
+        bool unchanged = false;
+    };
+    struct SelectorViewPatch {
+        QString sheetPart;
+        SelectorView spec;
+        QRectF frame;
+        bool unchanged = false;
+    };
+    QList<SelectorCachePatch> selectorCaches;
+    QList<SelectorViewPatch> selectorViews;
+    QHash<qint32, qint32> selectorPivotCacheIds;
+    QHash<qint32, QSet<qint32>> selectorListedFields;
+
     // Charts. Grouping-only patches target a chart part QXlsx already wrote
     // (its grouping serialization is commented out upstream); generated
     // charts carry the full spec + anchor and land as new parts with an

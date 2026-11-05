@@ -1794,10 +1794,37 @@ The document command path owns shared-cache authorization, one-step Undo and
 recovery for both dialogs and formula-bar entry. Native calculated-item rules
 are modeled instead of replaced by opaque carry-through.
 
-Authored slicers/timelines, ordinary-item captions/collapse, scoped formatting
-and broader native calculated-item area compatibility remain active M112 work.
-This decision does not assert complete Excel parity. Verification remains headless under
+Selectors separate shared filter caches from placed views. A PivotTable UUID
+survives moves, renames, Undo and recovery; copies receive new UUIDs. Slicers
+connect to reports sharing one cache, whereas timelines use a distinct native
+data cache and constrain raw source dates even when the report groups them.
+Typed source predicates sit before aggregation for unplotted fields; visible
+axis filters retain named calculated-item operands. Shared transactions prepare
+all affected reports and future extents before committing. Manual filters,
+source refresh, group/item remapping and table AutoFilters synchronize through
+the same engine boundary. A view's settings cannot silently replace a table's
+existing custom filter.
+
+`selector_paint` produces detached, bounded presentations and hit regions using
+workbook styles. The app rebuilds them outside paint/input movement, owns
+protection and one-step Undo, and inserts selector views into the shared
+DrawingAnchor/drawing-order screen, picking and print dispatchers. Native
+selector IO owns its known cache/view definitions, merges unknown native
+children and relationships, and borrows the common anchor reader/writer shell.
+This ownership prevents deleted definitions from reappearing through opaque
+carry. Recovery uses the common anchor JSON contract. Object selection blocks
+latent cell transfers; selector clipboard is not part of this component.
+
+Ordinary-item captions/collapse, scoped formatting, broader native calculated-
+item areas/group-scope conversion and calculated-field deletion remain open
+beyond the current installation cutoff. This decision does not assert complete Excel parity. Verification remains headless under
 [D-120](#d-120-office-interchange-is-verified-without-microsoft-office).
+
+Native selector contracts: [slicer cache definitions](https://learn.microsoft.com/en-us/openspecs/office_standards/ms-xlsx/808f571c-eac4-4091-9b4f-c8882d43de49),
+[same-cache slicer connections](https://learn.microsoft.com/en-us/openspecs/office_standards/ms-xlsx/08ea5e04-4cef-4f75-9ea4-d2d99050f2d1),
+[distinct timeline caches](https://learn.microsoft.com/en-us/openspecs/office_standards/ms-xlsx/d49705e6-4e25-4573-9b14-6b666a6e0bb1),
+[timeline selection state](https://learn.microsoft.com/en-us/openspecs/office_standards/ms-xlsx/aa9bf132-1afa-4ce9-b3d2-e6dc00e48fde)
+and [timeline views](https://learn.microsoft.com/en-us/openspecs/office_standards/ms-xlsx/0d578770-103b-4d74-8920-6636997b6424).
 
 Semantics: [Microsoft's PivotTable/PivotChart overview](https://support.microsoft.com/en-us/excel/overview-of-pivottables-and-pivotcharts)
 and [the OOXML PivotSource definition](https://learn.microsoft.com/en-us/dotnet/api/documentformat.openxml.drawing.charts.pivotsource), with [Office’s required source-name format](https://learn.microsoft.com/en-us/openspecs/office_standards/ms-oi29500/3a82b89e-7264-40c1-a09f-d569374fe6a9). Calculated-item names, intersections and positional references follow [MS-OI29500 calculated item formulas](https://learn.microsoft.com/en-us/openspecs/office_standards/ms-oi29500/4f7eca6a-309a-4694-aad9-18b5e4e30124); summary restrictions follow [Microsoft’s PivotTable calculation guidance](https://learn.microsoft.com/en-gb/excel/calculate-values-in-a-pivottable?nochrome=true).
@@ -5041,7 +5068,7 @@ verification.md.
 **M112 follow-up (D-129).** Editable PivotCharts, Recommended PivotTables and
 report filter pages supersede the original PivotChart creation/read-only
 restriction. Native chart parts retain their pivot-source association and format
-ID when rewritten. Calculated items now have a modeled engine/editor/native path; authored slicers/timelines and remaining ordinary-pivot gaps stay open.
+ID when rewritten. Calculated items now have a modeled engine/editor/native path; native slicer/timeline authoring now shares the selector engine and drawing stack; remaining ordinary-pivot gaps stay open.
 
 ## D-082: QindaWrite: Word's lists, numbering and styles
 

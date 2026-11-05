@@ -6,6 +6,7 @@
 
 #include "pivot_edit.h"
 #include "pivot_chart.h"
+#include "selector_remap.h"
 #include "pivot_edit_internal.h"
 
 #include "pivot_cache.h"
@@ -64,6 +65,7 @@ bool removePivotTable(Workbook &book, const PivotRef &ref)
     }
     sheet.mutablePivots().removeAt(ref.index);
     detachOrphanPivotCharts(book);
+    pruneSelectorConnections(book);
     // Deletion is an edit: respect an outer grouped batch and manual calculation.
     book.recalcEdited(cleared);
     return true;
@@ -115,6 +117,8 @@ bool changePivotSource(Workbook &book, const PivotRef &ref, const PivotSource &s
     if (!readPivotSource(book, source, error).has_value()) {
         return false;
     }
+    const auto originalPivot = *pivot;
+    const auto selectors = book.selectorCaches;
     // A new source is a cache of its own (the pivot leaves a shared one).
     PivotCache own = *cache;
     own.id = nextPivotCacheId(book);
@@ -123,10 +127,12 @@ bool changePivotSource(Workbook &book, const PivotRef &ref, const PivotSource &s
     own.readFingerprint.clear();
     own.extensions.clear();
     book.pivotCaches.append(own);
-    const qint32 was = pivot->cacheId;
     book.sheetAt(ref.sheet).mutablePivots()[ref.index].cacheId = own.id;
+    book.sheetAt(ref.sheet).mutablePivots()[ref.index].sourceFilters.clear();
+    for (auto &selector : book.selectorCaches) selector.pivotIds.removeAll(originalPivot.id);
     if (!refreshPivotCache(book, own.id, error)) {
-        book.sheetAt(ref.sheet).mutablePivots()[ref.index].cacheId = was;
+        book.sheetAt(ref.sheet).mutablePivots()[ref.index] = originalPivot;
+        book.selectorCaches = selectors;
         book.pivotCaches.removeLast();
         return false;
     }
@@ -146,6 +152,8 @@ bool pivotGroup(Workbook &book, const PivotRef &ref, qint32 field, const QList<P
     if (shown.isEmpty()) {
         return false;
     }
+    SelectorRemap selectors;
+    if (!prepareSelectorRemap(book, *cache, *cache, grouped, false, &selectors, error)) return false;
     // Every pivot of the cache: removed made fields go, new ones are added;
     // this one shows the new fields where the grouped one is.
     QList<Prepared> prepared;
@@ -169,6 +177,7 @@ bool pivotGroup(Workbook &book, const PivotRef &ref, qint32 field, const QList<P
             }
         }
         pivotNormalize(changed, grouped);
+        remapSelectorFilters(changed, grouped, selectors);
         std::optional<Prepared> p = prepare(book, one, changed, grouped, false, error);
         if (!p.has_value()) {
             return false;
@@ -176,6 +185,7 @@ bool pivotGroup(Workbook &book, const PivotRef &ref, qint32 field, const QList<P
         prepared.append(*p);
     }
     *cache = grouped;
+    commitSelectorRemap(book, selectors);
     for (const Prepared &p : std::as_const(prepared)) {
         commit(book, p);
     }
@@ -194,6 +204,8 @@ bool pivotGroupSelection(Workbook &book, const PivotRef &ref, qint32 field, cons
     if (made < 0) {
         return false;
     }
+    SelectorRemap selectors;
+    if (!prepareSelectorRemap(book, *cache, *cache, grouped, false, &selectors, error)) return false;
     QList<Prepared> prepared;
     for (const PivotRef &one : pivotsOfCache(book, cache->id)) {
         PivotTable changed = pivotRemap(*pivotOf(book, one), *cache, grouped);
@@ -205,6 +217,7 @@ bool pivotGroupSelection(Workbook &book, const PivotRef &ref, qint32 field, cons
             }
         }
         pivotNormalize(changed, grouped);
+        remapSelectorFilters(changed, grouped, selectors);
         std::optional<Prepared> p = prepare(book, one, changed, grouped, false, error);
         if (!p.has_value()) {
             return false;
@@ -212,6 +225,7 @@ bool pivotGroupSelection(Workbook &book, const PivotRef &ref, qint32 field, cons
         prepared.append(*p);
     }
     *cache = grouped;
+    commitSelectorRemap(book, selectors);
     for (const Prepared &p : std::as_const(prepared)) {
         commit(book, p);
     }
@@ -230,6 +244,8 @@ bool pivotUngroup(Workbook &book, const PivotRef &ref, qint32 field, QString *er
     }
     PivotCache ungrouped = *cache;
     const QList<qint32> removed = pivotUngroupField(ungrouped, field);
+    SelectorRemap selectors;
+    if (!prepareSelectorRemap(book, *cache, *cache, ungrouped, false, &selectors, error)) return false;
     QList<Prepared> prepared;
     for (const PivotRef &one : pivotsOfCache(book, cache->id)) {
         PivotTable changed = *pivotOf(book, one);
@@ -242,6 +258,7 @@ bool pivotUngroup(Workbook &book, const PivotRef &ref, qint32 field, QString *er
             changed.fields[field].pageItem = -1;
         }
         pivotNormalize(changed, ungrouped);
+        remapSelectorFilters(changed, ungrouped, selectors);
         std::optional<Prepared> p = prepare(book, one, changed, ungrouped, false, error);
         if (!p.has_value()) {
             return false;
@@ -249,6 +266,7 @@ bool pivotUngroup(Workbook &book, const PivotRef &ref, qint32 field, QString *er
         prepared.append(*p);
     }
     *cache = ungrouped;
+    commitSelectorRemap(book, selectors);
     for (const Prepared &p : std::as_const(prepared)) {
         commit(book, p);
     }

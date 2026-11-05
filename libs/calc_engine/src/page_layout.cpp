@@ -345,6 +345,19 @@ CellRange printUsedRange(const Workbook &book, qint32 sheetIndex)
                   markers.endCol - (markers.endOffsetX == 0 && markers.endCol > markers.anchorCol ? 1 : 0)});
         }
     }
+    for (const auto &view : book.selectorViews) {
+        if (view.sheet != sheetIndex || view.hidden || !view.printable) continue;
+        const auto filtered = sheet.filteredOutRows(); const auto frame = drawingFrame(view, sheet, {}, filtered);
+        QTransform transform; transform.translate(frame.center().x(), frame.center().y()); transform.rotate(view.rotation); transform.translate(-frame.center().x(), -frame.center().y());
+        const auto bounds = transform.mapRect(frame);
+        const QRectF grid(0, 0, imageAxisPosition(sheet, Sheet::kMaxCols, false, filtered), imageAxisPosition(sheet, Sheet::kMaxRows, true, filtered));
+        DrawingAnchor markers;
+        if (setDrawingFrame(markers, sheet, bounds.intersected(grid), filtered)) {
+            take({markers.anchorRow, markers.anchorCol});
+            take({markers.endRow - (markers.endOffsetY == 0 && markers.endRow > markers.anchorRow ? 1 : 0),
+                  markers.endCol - (markers.endOffsetX == 0 && markers.endCol > markers.anchorCol ? 1 : 0)});
+        }
+    }
     if (bottom < 0) {
         return {};
     }

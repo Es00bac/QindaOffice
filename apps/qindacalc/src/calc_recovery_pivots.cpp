@@ -139,6 +139,7 @@ QJsonObject settingsToJson(const PivotFieldSettings &s)
             {QStringLiteral("blankRow"), s.insertBlankRow},
             {QStringLiteral("repeat"), s.repeatLabels},
             {QStringLiteral("showAll"), s.showAllItems},
+            {QStringLiteral("includeNew"), s.includeNewItems},
             {QStringLiteral("multiple"), s.multipleSelection},
             {QStringLiteral("pageItem"), s.pageItem},
             {QStringLiteral("filters"), filters}};
@@ -162,6 +163,7 @@ PivotFieldSettings settingsFromJson(const QJsonObject &o)
     s.insertBlankRow = o.value(QStringLiteral("blankRow")).toBool(false);
     s.repeatLabels = o.value(QStringLiteral("repeat")).toBool(false);
     s.showAllItems = o.value(QStringLiteral("showAll")).toBool(false);
+    s.includeNewItems = o.value(QStringLiteral("includeNew")).toBool(true);
     s.multipleSelection = o.value(QStringLiteral("multiple")).toBool(false);
     s.pageItem = o.value(QStringLiteral("pageItem")).toInt(-1);
     for (const QJsonValue &f : o.value(QStringLiteral("filters")).toArray()) {
@@ -229,7 +231,20 @@ QJsonArray pivotsToJson(const QList<PivotTable> &pivots)
                                     {QStringLiteral("baseField"), d.baseField},  {QStringLiteral("baseItem"), d.baseItem},
                                     {QStringLiteral("format"), d.numberFormat}});
         }
-        out.append(QJsonObject{{QStringLiteral("name"), p.name},
+        QJsonArray sourceFilters;
+        for (const auto &filter : p.sourceFilters) {
+            QJsonArray selected;
+            for (const auto &item : filter.selected) selected.append(valueToJson(item));
+            QJsonObject saved{{QStringLiteral("selector"), filter.selector.toString(QUuid::WithoutBraces)},
+                {QStringLiteral("field"), filter.field}, {QStringLiteral("all"), filter.all},
+                {QStringLiteral("rawValues"), filter.rawValues}, {QStringLiteral("selected"), selected}};
+            if (filter.dateFrom) saved.insert(QStringLiteral("dateFrom"), *filter.dateFrom);
+            if (filter.dateUntil) saved.insert(QStringLiteral("dateUntil"), *filter.dateUntil);
+            sourceFilters.append(saved);
+        }
+        out.append(QJsonObject{{QStringLiteral("id"), p.id.toString(QUuid::WithoutBraces)},
+                               {QStringLiteral("name"), p.name},
+                               {QStringLiteral("sourceFilters"), sourceFilters},
                                {QStringLiteral("cacheId"), p.cacheId},
                                {QStringLiteral("location"), QJsonArray{p.location.row, p.location.col}},
                                {QStringLiteral("fields"), fields},
@@ -255,6 +270,20 @@ QList<PivotTable> pivotsFromJson(const QJsonArray &array)
     for (const QJsonValue &value : array) {
         const QJsonObject o = value.toObject();
         PivotTable p;
+        const QUuid storedId(o.value(QStringLiteral("id")).toString());
+        if (!storedId.isNull()) p.id = storedId; // legacy payloads get a new identity
+        for (const auto &stored : o.value(QStringLiteral("sourceFilters")).toArray()) {
+            const auto saved = stored.toObject();
+            PivotSourceFilter filter;
+            filter.selector = QUuid(saved.value(QStringLiteral("selector")).toString());
+            filter.field = saved.value(QStringLiteral("field")).toString();
+            filter.all = saved.value(QStringLiteral("all")).toBool(true);
+            filter.rawValues = saved.value(QStringLiteral("rawValues")).toBool(false);
+            for (const auto &item : saved.value(QStringLiteral("selected")).toArray()) filter.selected.append(valueFromJson(item.toObject()));
+            if (saved.contains(QStringLiteral("dateFrom"))) filter.dateFrom = saved.value(QStringLiteral("dateFrom")).toDouble();
+            if (saved.contains(QStringLiteral("dateUntil"))) filter.dateUntil = saved.value(QStringLiteral("dateUntil")).toDouble();
+            p.sourceFilters.append(filter);
+        }
         p.name = o.value(QStringLiteral("name")).toString();
         p.cacheId = o.value(QStringLiteral("cacheId")).toInt();
         const QJsonArray location = o.value(QStringLiteral("location")).toArray();
@@ -337,6 +366,7 @@ QJsonArray pivotCachesToJson(const QList<PivotCache> &caches)
                                {QStringLiteral("calculatedItems"), calculatedItems},
                                {QStringLiteral("records"), c.recordCount},
                                {QStringLiteral("refreshOnLoad"), c.refreshOnLoad},
+                               {QStringLiteral("timelineData"), c.timelineData},
                                {QStringLiteral("modelled"), c.modelled},
                                {QStringLiteral("sourcePart"), c.sourcePart},
                                {QStringLiteral("fingerprint"), bytes(c.readFingerprint)},
@@ -398,6 +428,7 @@ QList<PivotCache> pivotCachesFromJson(const QJsonArray &array)
         }
         c.recordCount = o.value(QStringLiteral("records")).toInt();
         c.refreshOnLoad = o.value(QStringLiteral("refreshOnLoad")).toBool(false);
+        c.timelineData = o.value(QStringLiteral("timelineData")).toBool(false);
         c.modelled = o.value(QStringLiteral("modelled")).toBool(true);
         c.sourcePart = o.value(QStringLiteral("sourcePart")).toString();
         c.readFingerprint = fromBytes(o.value(QStringLiteral("fingerprint")));

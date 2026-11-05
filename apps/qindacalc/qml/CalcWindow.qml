@@ -48,7 +48,7 @@ OfficeWindow {
     function syncPivotPane() {
         const pane = window.calc.pivotPane
         const fieldList = window.host.actions.entry("calcPivotFieldListAction")
-        const show = (pane.active === true || pane.readOnly === true) && fieldList !== null && fieldList.checked
+        const show = !window.calc.selectorTools.state.id && (pane.active === true || pane.readOnly === true) && fieldList !== null && fieldList.checked
         if (show && window.panelHidden("pivotFields")) dock.showPanel("pivotFields")
         else if (!show && !window.panelHidden("pivotFields")) dock.hidePanel("pivotFields")
     }
@@ -315,7 +315,7 @@ OfficeWindow {
             const hidden = dock.hiddenPanels.map(function(e) { return typeof e === "string" ? e : e.panelId })
             window.host.actions.setChecked("aiAssistantAction", !hidden.includes("assistant"))
             // Closing the pane inside a PivotTable turns Field List off (Excel).
-            if (hidden.includes("pivotFields") && window.calc.pivotPane.active === true)
+            if (hidden.includes("pivotFields") && window.calc.pivotPane.active === true && !window.calc.selectorTools.state.id)
                 window.host.actions.setChecked("calcPivotFieldListAction", false)
         }
     }
@@ -416,6 +416,11 @@ OfficeWindow {
     Connections {
         target: window.host.actions.entry("calcFillColorAction")
         function onTriggered() { colorDialog.fill = true; colorDialog.open() }
+    }
+
+    Connections {
+        target: window.calc.selectorTools
+        function onChanged() { window.syncPivotPane() }
     }
 
     // ---- the host's questions ----
@@ -562,6 +567,7 @@ OfficeWindow {
         target: window.calc.pictureTools
         function onFormatRequested() { pictureFormat.load(); pictureFormat.open() }
     }
+    CalcSelectorDialogs { host: window.calc; hostItem: window.contentItem }
     CalcChartDialogs { host: window.calc; hostItem: window.contentItem } // M105: Insert Chart, Select Data, Change Type, Move
     LinkDialog { id: linkDialog; host: window.calc }
     ProtectDialog { id: protectDialog; host: window.calc }

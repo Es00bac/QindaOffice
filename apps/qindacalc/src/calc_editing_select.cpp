@@ -93,6 +93,7 @@ void CalcEditing::createSelectActions(Quick::ActionModel *model)
     // The Clear menu (Contents is the shared Delete command, calc_host_structure.cpp).
     const auto clear = [this](ClearWhat what) {
         return [this, what] {
+            if (m_host->grid() && !m_host->grid()->selectedSelector().isNull()) return;
             m_host->m_document->clearAreas(areas(), what);
             m_host->refreshGrid();
         };
@@ -118,7 +119,7 @@ void CalcEditing::insertSelectMenus(Quick::MenuTree *tree)
 
 void CalcEditing::syncSelect(Quick::ActionModel *model)
 {
-    const bool cells = !m_host->sheet().isChartSheet();
+    const bool cells = !m_host->sheet().isChartSheet() && (!m_host->grid() || m_host->grid()->selectedSelector().isNull());
     for (const char *id : {ActionId::kCalcGoTo, kGoToF5, ActionId::kCalcGoToSpecial, ActionId::kCalcSelectFormulas, ActionId::kCalcSelectConstants,
                            ActionId::kCalcSelectNotes, ActionId::kCalcSelectConditionalFormats, ActionId::kCalcSelectValidation,
                            ActionId::kCalcSelectionAddMode, ActionId::kCalcClearAll, ActionId::kCalcClearFormats,

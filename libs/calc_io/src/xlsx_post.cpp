@@ -20,6 +20,7 @@
 #include "xlsx_carry.h"
 #include "xlsx_write_charts.h"
 #include "xlsx_write_pivot.h"
+#include "xlsx_selectors.h"
 #include "xlsx_write_xml.h"
 #include "xlsx_xml.h"
 
@@ -410,6 +411,7 @@ bool applyPatchManifest(QByteArray *package, const PatchManifest &requested, QSt
 
     for (const auto &sheet : manifest.sheets)
         if (!writeSheetBackground(&parts, sheet.sheetPart, sheet.background, error)) return false;
+    if (!applySelectorDrawings(&parts, manifest, drawingIds, &drawingPartCount, error)) return false;
     if (!applyShapePatches(&parts, manifest.shapes, drawingIds, &drawingPartCount, &mediaCount, error)) return false;
 
     // M74 (D-083): PivotTables written from the model, before the carry
@@ -422,6 +424,7 @@ bool applyPatchManifest(QByteArray *package, const PatchManifest &requested, QSt
     if (!applyCarry(&parts, manifest, tableSources, &drawingPartCount, error, chartSources)) {
         return false;
     }
+    if (!applySelectorParts(&parts, manifest, error)) return false;
     if (!applyThemeResources(&parts, manifest, error)) return false;
     drawingIds.restoreOrder(&parts, manifest);
     if (!writeChartFallbacks(&parts, manifest.warnings, error)) return false;

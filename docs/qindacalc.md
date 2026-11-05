@@ -2042,10 +2042,48 @@ including per-value-field and member-specific overrides. Refresh remaps
 identities, retains missing named operands as zero and refuses a newly
 introduced source member that collides with a calculated item's name.
 
-Authored slicers/timelines, ordinary-item captions and collapse state, scoped
-pivot formatting, and additional imported calculated-item area modes remain
-active M112 work. Group changes that invalidate a calculated-item scope are
-refused until scope conversion is implemented. Calculated-item expansion is
+Insert ▸ Slicer creates an on-sheet filter for an ordinary PivotTable or
+Excel table. Insert ▸ Timeline offers date fields from an ordinary PivotTable.
+The field chooser can insert several selectors together. Click an item to
+filter; use Ctrl, Shift, dragging or Multi-select for multiple members. A
+timeline selects calendar years, quarters, months or days, including a dragged
+date interval. Clear Filter removes that selector's constraint. Settings edit
+names, captions, styles, columns/button height, cross-filter display, retained
+and new items, timeline labels/level, size, placement, protection and printing.
+Report Connections connects ordinary reports that use a compatible source.
+
+Selectors filter connected reports atomically, including fields absent from
+the visible layout. Other report filters contribute to the no-data display.
+Changing a report's manual filter updates its selectors; refreshing, grouping,
+renaming calculated items, moving a report or copying its sheet retains the
+corresponding identities and filters. A removed source field must be
+disconnected from its selectors first. Table slicers use the table's real
+AutoFilter; inserting or styling one preserves an existing custom filter.
+Protected connected reports refuse the whole filter change.
+
+The contextual Slicer/Timeline ribbon exposes Settings, Report Connections,
+Clear Filter and Delete. Selecting a selector temporarily hides the PivotTable
+Fields pane without changing its Field List preference, leaving room at narrow
+window widths. Drag the frame to move it or use its resize handles;
+Alt+arrows nudges it. Arrow/Tab keys move button focus, Space/Enter activates it,
+F2 opens settings and Delete removes the object. Selectors share drawing order,
+worksheet placement, page clipping and PDF printing with pictures, charts and
+shapes. Object changes, filter changes, sheet copies, Undo/Redo and crash
+recovery retain stable identities. Selector Copy/Cut and cell Paste Special
+are unavailable while an object is selected; these commands cannot affect a
+latent cell selection.
+
+XLSX saves author native slicer/timeline definitions, their caches, worksheet
+relationships and DrawingML references. Timelines use a separate native data
+cache. Imported ordinary selectors are editable; unsupported OLAP/native
+variants retain their original package data. Untouched native parts retain
+unknown data, while edited known fields merge into their native definitions.
+
+Ordinary-item captions and collapse state, scoped pivot formatting,
+additional imported calculated-item area modes, group-scope conversion and
+calculated-field deletion remain open beyond this installation cutoff.
+Group changes that invalidate a calculated-item scope are refused until scope
+conversion is implemented. Calculated-item expansion is
 bounded to one million measure combinations and dependency depth 128; positional
 formulas must stabilize with the current filter/sort order within 16 passes.
 The full Excel parity program is not complete.

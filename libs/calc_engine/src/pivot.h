@@ -38,6 +38,7 @@
 
 #include "value.h"
 #include "pivot_item.h"
+#include "pivot_source_filter.h"
 
 #include <QHash>
 #include <QList>
@@ -100,6 +101,7 @@ struct PivotCache {
     QList<PivotCalculatedItem> calculatedItems;
     qint32 recordCount = 0;
     bool refreshOnLoad = false;
+    bool timelineData = false; // dedicated timeline source cache, never a report cache
     // false: a cache the engine does not model (OLAP, external, consolidation,
     // unsupported calculation rules) — its parts are carried as they were (D-075).
     bool modelled = true;
@@ -163,6 +165,7 @@ struct PivotFieldSettings {
     bool insertBlankRow = false;
     bool repeatLabels = false; // Excel 2010's fillDownLabels
     bool showAllItems = false; // "Show items with no data"
+    bool includeNewItems = true; // native includeNewItemsInFilter; used on source refresh
     bool multipleSelection = false; // a page field showing several items (`hidden` hides the rest)
     qint32 pageItem = -1;      // a page field's one shown item; -1: (All)
     QList<PivotFilter> filters;
@@ -213,6 +216,7 @@ struct PivotRender;
 struct PivotResult;
 
 struct PivotTable {
+    QUuid id = QUuid::createUuid(); // stable across rename/move/Undo; copies get a fresh id
     QString name;              // "PivotTable1", unique on its sheet
     qint32 cacheId = 0;
     CellAddr location;         // top-left of the body (Excel's location ref); filters sit above it
@@ -221,9 +225,10 @@ struct PivotTable {
     QList<qint32> colFields;
     QList<qint32> pageFields;
     QList<PivotDataField> dataFields;
+    QList<PivotSourceFilter> sourceFilters; // connected slicer/timeline state, including unplotted fields
     PivotOptions options;
     // ---- read-only pivots, file round trip, derived state ----
-    bool modelled = true;      // false: carried as read (OLAP, calculated items, …) and read-only
+    bool modelled = true;      // false: carried as read (OLAP or unmodeled native areas) and read-only
     QString note;              // why it is read-only
     CellRange extent;          // the cells it covers now, filters included
     QString sourcePart;        // the pivot table part it was read from; empty: made here

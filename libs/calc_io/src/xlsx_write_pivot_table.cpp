@@ -114,6 +114,7 @@ QByteArray pivotFieldXml(const PivotTable &pivot, const PivotCache &cache, qint3
     if (!s.showAllItems) {
         xml += " showAll=\"0\"";
     }
+    if (s.includeNewItems) xml += " includeNewItemsInFilter=\"1\"";
     if (s.insertBlankRow) {
         xml += " insertBlankRow=\"1\"";
     }

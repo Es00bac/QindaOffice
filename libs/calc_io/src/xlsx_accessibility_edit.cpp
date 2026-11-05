@@ -100,6 +100,12 @@ QString setObjectDrawingInfo(Workbook &book, qint32 sheet, const QString &key, D
         book.shapes[found->modelIndex].info = std::move(info);
         return {};
     }
+    if (found->modelIndex >= 0 && found->kind == InventoryObject::Kind::Selector) {
+        const auto &old = book.selectorViews.at(found->modelIndex).info;
+        if (old.initialized) info.name = old.name;
+        book.selectorViews[found->modelIndex].info = std::move(info);
+        return {};
+    }
     const auto package = Ooxml::Package::fromData(book.source.carried);
     const auto original = package ? package->xml(found->sourcePart) : nullptr;
     if (!original) return tr("The retained drawing metadata cannot be edited.");

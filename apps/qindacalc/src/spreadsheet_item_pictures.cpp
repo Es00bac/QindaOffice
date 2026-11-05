@@ -19,7 +19,7 @@ void SpreadsheetItem::selectPicture(const QUuid &requested)
     QUuid id = requested;
     const int index = m_document ? m_document->pictureIndex(id) : -1;
     if (index < 0 || m_document->workbook()->images.at(index).sheet != sheetIndex()) id = {};
-    if (!id.isNull()) { selectChart(-1); selectShape({}); }
+    if (!id.isNull()) { selectChart(-1); selectShape({}); selectSelector({}); }
     if (m_selectedPicture == id) return;
     m_pictureDrag = {}; m_selectedPicture = id; emit selectedPictureChanged(); update();
 }

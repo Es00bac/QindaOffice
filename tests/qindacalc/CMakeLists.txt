@@ -18,7 +18,7 @@ pkg_check_modules(POPPLER_QT6 REQUIRED poppler-qt6)
 
 foreach(name IN ITEMS tst_calc_autocorrect tst_calc_options_ui tst_calc_window tst_calc_sample tst_calc_ui tst_calc_rules_ui
                       tst_calc_menu_export tst_calc_tools tst_calc_agent tst_calc_features_ui
-                      tst_calc_tables_ui tst_calc_pivot_ui tst_calc_pivot_m112_ui tst_calc_pivot_protection tst_calc_pivot_items_ui
+                      tst_calc_tables_ui tst_calc_pivot_ui tst_calc_pivot_m112_ui tst_calc_selectors_ui tst_calc_pivot_protection tst_calc_pivot_items_ui
                       tst_calc_whatif_ui tst_calc_print_ui tst_calc_datatools_ui tst_calc_condformat_ui
                       tst_calc_overflow_ui tst_calc_views_ui tst_calc_display_ui tst_calc_workbook_ui tst_calc_templates_ui tst_calc_quick_analysis_ui tst_calc_completion_ui
                       tst_calc_solver_ui tst_calc_sparklines_ui tst_calc_m90_ui
@@ -61,7 +61,7 @@ target_link_libraries(tst_calc_pivot_ui PRIVATE office_ooxml KF6::Archive)
 
 # The print-path gates in tst_calc_window and tst_calc_print_ui (M78) and
 # the overflow on paper (tst_calc_overflow_ui, M82) read the produced PDF back.
-foreach(name IN ITEMS tst_calc_window tst_calc_print_ui tst_calc_overflow_ui tst_calc_m90_ui tst_calc_format_data_ui tst_calc_pictures_ui tst_calc_workbook_ui tst_calc_drawing_order_ui)
+foreach(name IN ITEMS tst_calc_window tst_calc_print_ui tst_calc_overflow_ui tst_calc_m90_ui tst_calc_format_data_ui tst_calc_pictures_ui tst_calc_workbook_ui tst_calc_drawing_order_ui tst_calc_selectors_ui)
     target_link_libraries(${name} PRIVATE ${POPPLER_QT6_LIBRARIES})
     target_include_directories(${name} PRIVATE ${POPPLER_QT6_INCLUDE_DIRS})
     target_compile_options(${name} PRIVATE ${POPPLER_QT6_CFLAGS_OTHER})

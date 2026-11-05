@@ -75,6 +75,7 @@ CalcHost::CalcHost()
         if (ok) m_macros->saved();
     });
     createChartActions();      // Chart Design and Format (M105)
+    m_selectors = new CalcSelectors(this); m_selectors->createActions(actions());
     m_pictures = new CalcPictures(this); m_pictures->createActions();
     m_shapes = new CalcShapes(this); m_shapes->createActions();
     m_formatCells = new CalcFormatCells(this);
@@ -114,6 +115,7 @@ CalcHost::CalcHost()
     m_macros->insertMenus(menuTree());
     insertChartMenus();
     m_quickAnalysis->insertMenus();
+    m_selectors->insertMenus(menuTree());
     m_pictures->insertMenus();
     m_shapes->insertMenus();
     m_formatCells->insertAllMenus(menuTree()); // M107
@@ -221,6 +223,9 @@ void CalcHost::wireGrid()
     connect(m_grid, &SpreadsheetItem::editCommitted, this, &CalcHost::commitInput);
     connect(m_grid, &SpreadsheetItem::backgroundDecodeFailed, this, [this](const QString &message) { showStatusMessage(message, 8000); });
     connect(m_grid, &SpreadsheetItem::clearRequested, this, [this](const CellRange &) {
+        if (m_selectors && !m_selectors->current().isNull()) {
+            const auto error = m_selectors->remove(); if (!error.isEmpty()) showStatusMessage(error, 8000); return;
+        }
         // The Delete key clears the contents of every selected area and keeps the formats (M106).
         const QList<CellRange> areas = m_editing->areas();
         m_document->clearAreas(areas, ClearWhat::Contents);
@@ -259,6 +264,7 @@ void CalcHost::wireGrid()
     m_pictures->wireGrid();
     m_shapes->wireGrid();
     wireChartGrid(); // M105: a chart selected, moved, resized, deleted on the sheet
+    m_selectors->wireGrid();
     connect(m_grid, &SpreadsheetItem::outlineToggled, this, &CalcHost::toggleOutlineGroup);
 }
 
@@ -290,6 +296,10 @@ void CalcHost::syncFromCursor()
     m_review->sync(actions()); // M111
     m_pictures->sync();
     m_shapes->sync();
+    const bool selector = m_selectors->sync(actions());
+    auto contexts = ribbonContexts(); contexts.removeAll(QStringLiteral("selector"));
+    if (selector) contexts.append(QStringLiteral("selector"));
+    setRibbonContexts(contexts);
     m_quickAnalysis->sync();
 }
 

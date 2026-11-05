@@ -14,6 +14,7 @@
 #include "chart_spec.h"
 #include "pivot_edit.h"
 #include "pivot_chart.h"
+#include "selector_remap.h"
 #include "sheet.h"
 #include "structure_internal.h"
 #include "table_refs.h"
@@ -244,6 +245,8 @@ bool removeSheet(Workbook &book, qint32 index)
         images.append(spec);
     }
     book.images = images;
+    book.selectorViews.removeIf([index](const SelectorView &view) { return view.sheet == index; });
+    for (auto &view : book.selectorViews) if (view.sheet > index) --view.sheet;
     book.shapes.removeIf([index](const ShapeSpec &shape) { return shape.sheet == index; });
     for (auto &shape : book.shapes) if (shape.sheet > index) --shape.sheet;
     // Names scoped to the sheet go with it; later scopes shift down (D-069).
@@ -262,6 +265,7 @@ bool removeSheet(Workbook &book, qint32 index)
         return false;
     }
     detachOrphanPivotCharts(book);
+    pruneSelectorConnections(book);
     book.reindexAll();
     return true;
 }

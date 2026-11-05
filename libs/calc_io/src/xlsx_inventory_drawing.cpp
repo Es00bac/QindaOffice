@@ -326,6 +326,15 @@ void inventoryDrawings(const Workbook &book, qint32 sheet, const Ooxml::Package 
         if (shape.sourceSheet == source.part && shape.sourceObject >= 0) nativeShapes.insert(shape.sourceObject, out->drawingObjects.size());
         out->drawingObjects.append(item);
     }
+    for (int i = 0; i < book.selectorViews.size(); ++i) {
+        const auto &view = book.selectorViews.at(i); if (view.sheet != sheet) continue;
+        InventoryObject item; item.kind = Kind::Selector;
+        item.key = QStringLiteral("selector:") + view.id.toString(QUuid::WithoutBraces);
+        item.cell = {view.anchorRow, view.anchorCol}; item.modelIndex = i; metadata(view.info, &item);
+        if (item.name.isEmpty()) item.name = view.name;
+        if (view.sourceSheet == source.part && view.sourceObject >= 0) nativeShapes.insert(view.sourceObject, out->drawingObjects.size());
+        out->drawingObjects.append(item);
+    }
     bool incomplete = false;
     if (!source.part.isEmpty()) {
         const auto root = package ? package->xml(source.part) : nullptr;

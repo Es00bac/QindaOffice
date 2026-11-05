@@ -242,6 +242,8 @@ void paintPage(const Canvas &canvas, const PrintContext &ctx, const PrintLayout 
             paintPagePictures(canvas, ctx, object.index, rows, cols, ys, xs, titleRowCount, titleColCount); break;
         case CalcEng::DrawingObject::Kind::Chart:
             paintPageCharts(canvas, ctx, object.index, page, rows, cols, ys, xs, titleRowCount, titleColCount); break;
+        case CalcEng::DrawingObject::Kind::Selector:
+            paintPageSelectors(canvas, ctx, object.index, rows, cols, ys, xs, titleRowCount, titleColCount); break;
         case CalcEng::DrawingObject::Kind::Shape:
             paintPageShapes(canvas, ctx, object.index, rows, cols, ys, xs, titleRowCount, titleColCount); break;
         }
@@ -312,7 +314,11 @@ Quick::PrintRenderCallback sheetPrintRender(const SpreadsheetDocument *document,
         // the paper's corner.
         canvas.origin = -printer->pageRect(QPrinter::DevicePixel).topLeft();
         const auto theme = book.shapes.isEmpty() ? Drawing::IO::ThemeContext{} : drawingTheme(book.source);
+        QHash<QUuid, CalcEng::SelectorPresentation> selectorPresentations;
+        for (const auto &view : book.selectorViews) if (view.sheet == sheet && !view.hidden && view.printable)
+            selectorPresentations.insert(view.id, CalcEng::selectorPresentation(book, view));
         PrintContext ctx;
+        ctx.selectorPresentations = &selectorPresentations;
         ctx.drawingTheme = &theme;
         ctx.book = &book;
         ctx.sheet = sheet;

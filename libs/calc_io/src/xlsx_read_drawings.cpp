@@ -8,6 +8,7 @@
 // always resolved through the rels, never by convention.
 
 #include "xlsx_read_xml.h"
+#include "xlsx_selectors.h"
 
 #include "xlsx_parts.h"
 #include "xlsx_drawing_info.h"
@@ -213,7 +214,7 @@ void readSheetDrawings(const QString &packagePath, Workbook *wb, qint32 sheetInd
         wb->shapes.append(shape); modelled.append(i);
     }
     for (int i = 0; i < drawingElements.size(); ++i) {
-        if (findChartAnchor(*drawingElements.at(i))) continue; // native ChartEx wins over its fallback picture
+        if (findChartAnchor(*drawingElements.at(i)) || findSelectorAnchor(*drawingElements.at(i))) continue; // native ChartEx wins over its fallback picture
         ImageSpec image;
         const QString rid = readPictureAnchor(*drawingElements.at(i), sheet, &image);
         if (rid.isEmpty()) continue;

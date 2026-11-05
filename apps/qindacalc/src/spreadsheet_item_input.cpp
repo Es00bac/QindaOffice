@@ -188,7 +188,7 @@ void SpreadsheetItem::mousePressEvent(QMouseEvent *event)
     }
     m_activeRowPane = paneIndexAt(gridPos.y(), true);
     m_activeColPane = paneIndexAt(gridPos.x(), false);
-    if (!m_readOnly && drawingPress(gridPos, event->button())) {
+    if (!m_readOnly && drawingPress(gridPos, event->button(), event->modifiers())) {
         if (event->button() == Qt::RightButton) emit contextMenuRequested(pos.x(), pos.y());
         return;
     }
@@ -274,6 +274,7 @@ void SpreadsheetItem::mouseMoveEvent(QMouseEvent *event)
         }
         return;
     }
+    if (selectorMove(pos - QPointF(headerWidth(), headerHeight()), event->modifiers())) return;
     if (shapeMove(pos - QPointF(headerWidth(), headerHeight()), event->modifiers())) return;
     if (pictureMove(pos - QPointF(headerWidth(), headerHeight()), event->modifiers())) return;
     if (m_chartDrag.index >= 0) {
@@ -322,6 +323,10 @@ void SpreadsheetItem::mouseReleaseEvent(QMouseEvent *event)
             setSplitY(0);
         }
         return;
+    }
+    if (!m_selectorDrag.id.isNull()) {
+        selectorMove(event->position() - QPointF(headerWidth(), headerHeight()), event->modifiers());
+        selectorRelease(); return;
     }
     if (shapeRelease()) return;
     if (pictureRelease()) return;
@@ -383,6 +388,9 @@ void SpreadsheetItem::mouseDoubleClickEvent(QMouseEvent *event)
             emit chartActivated(m_selectedChart);
             return;
         }
+        if (!m_readOnly && !m_selectedSelector.isNull() && selectorAt(pos.x(), pos.y()) == m_selectedSelector) {
+            m_selectorDrag = {}; emit selectorSettingsRequested(m_selectedSelector); return;
+        }
         if (!m_readOnly && !m_selectedShape.isNull() && shapeAt(pos.x(), pos.y()) == m_selectedShape) {
             m_shapeDrag = {}; emit shapeActivated(m_selectedShape); return;
         }
@@ -414,6 +422,8 @@ void SpreadsheetItem::hoverMoveEvent(QHoverEvent *event)
         setCursor(QCursor(columnBoundaryAt(pos.x() - headerWidth()) >= 0 ? Qt::SplitHCursor : Qt::ArrowCursor));
     } else if (pos.x() < headerWidth() && pos.y() >= headerHeight()) {
         setCursor(QCursor(rowBoundaryAt(pos.y() - headerHeight()) >= 0 ? Qt::SplitVCursor : Qt::ArrowCursor));
+    } else if (selectorHover(pos - QPointF(headerWidth(), headerHeight()))) {
+        // Selector hover uses detached layout rectangles, never report queries.
     } else if (int handle = -1; chartHit(pos - QPointF(headerWidth(), headerHeight()), &handle) >= 0) {
         // M105: a chart moves by its body and resizes by its handles.
         static const Qt::CursorShape shapes[] = {Qt::SizeFDiagCursor, Qt::SizeVerCursor, Qt::SizeBDiagCursor, Qt::SizeHorCursor,
@@ -455,6 +465,7 @@ void SpreadsheetItem::hoverMoveEvent(QHoverEvent *event)
 void SpreadsheetItem::hoverLeaveEvent(QHoverEvent *event)
 {
     Q_UNUSED(event);
+    m_hoveredSelector = {}; m_selectorHover = -1; update();
     if (!m_hoverComment.isEmpty()) {
         m_hoverComment.clear();
         emit hoverChanged();
@@ -475,6 +486,14 @@ void SpreadsheetItem::wheelEvent(QWheelEvent *event)
         }
         event->accept();
         return;
+    }
+    if (!m_readOnly) {
+        const auto selected = selectorAt(event->position().x(), event->position().y());
+        const int delta = pixels.isNull() ? angle.y() : pixels.y();
+        if (!selected.isNull() && delta != 0) {
+            emit selectorActionRequested(selected, {{QStringLiteral("kind"), int(delta > 0 ? CalcEng::SelectorHitKind::Previous : CalcEng::SelectorHitKind::Next)}}, int(event->modifiers()));
+            event->accept(); return;
+        }
     }
     qreal dx = 0;
     qreal dy = 0;
@@ -517,6 +536,10 @@ void SpreadsheetItem::keyPressEvent(QKeyEvent *event)
     const bool control = (event->modifiers() & Qt::ControlModifier) != 0;
     const CellRange used = usedRange();
     event->accept();
+    if (!m_readOnly && !m_selectedSelector.isNull()) {
+        if (!selectorKey(event)) event->ignore();
+        return; // Object input must never start editing the latent cell selection.
+    }
     if (!m_selectedShape.isNull() && !m_readOnly) {
         if (event->key() == Qt::Key_Delete || event->key() == Qt::Key_Backspace) { emit shapeDeleteRequested(m_selectedShape); return; }
         if (event->key() == Qt::Key_Escape) { selectShape({}); cancelPendingCut(); emit escapePressed(); return; }

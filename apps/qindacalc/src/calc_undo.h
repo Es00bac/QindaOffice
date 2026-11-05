@@ -93,6 +93,8 @@ struct WorkbookSnapshot {
     QList<CalcEng::ShapeSpec> shapes;
     CalcEng::WorkbookProtection protection; // M66 (D-075)
     QList<CalcEng::PivotCache> pivotCaches; // M74 (D-083)
+    QList<CalcEng::SelectorCache> selectorCaches;
+    QList<CalcEng::SelectorView> selectorViews;
     QList<CalcEng::CustomViewSpec> customViews; // M82 (D-091)
     // M103 (D-119): the links to other workbooks, with their caches and
     // statuses — Update Values, Change Source and Break Link undo with it.

@@ -269,6 +269,8 @@ bool syncTableHeaders(Workbook &book, qint32 sheetIndex)
             tables[t] = table;
             book.sheetAt(sheetIndex).setTables(tables);
             if (!old.isEmpty() && old != name) {
+                for (auto &cache : book.selectorCaches)
+                    if (cache.tableName.compare(table.name, Qt::CaseInsensitive) == 0 && cache.fieldName.compare(old, Qt::CaseInsensitive) == 0) cache.fieldName = name;
                 renameColumnRefs(book, table.name, old, name);
                 // The rewrite may have touched this table's calculated
                 // column formulas: carry on from what the sheet holds.

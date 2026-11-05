@@ -99,6 +99,7 @@ set(qindacalc_qml
     qml/VbaEditorWindow.qml
     # M105 (D-122): charts — Insert Chart, Select Data, Change Chart Type, Move
     # Chart and the Format pane.
+    qml/CalcSelectorDialogs.qml qml/SelectorInsertDialog.qml qml/SelectorSettingsDialog.qml qml/SelectorConnectionsDialog.qml
     qml/CalcChartDialogs.qml
     qml/ChartFillEditor.qml
     qml/ChartFormatArea.qml
@@ -225,6 +226,9 @@ qt_add_qml_module(qindacalc_app
         src/calc_table_ops.cpp
         src/calc_pivot_ops.cpp
         src/calc_recovery_pivots.cpp src/calc_recovery_pivots.h
+        src/calc_recovery_selectors.cpp src/calc_recovery_selectors.h
+        src/calc_selectors.h src/calc_selectors.cpp src/calc_selectors_settings.cpp src/calc_selectors_actions.cpp
+        src/spreadsheet_item_selectors.cpp src/calc_print_selectors.cpp
         src/calc_recovery_charts.cpp src/calc_recovery_charts.h
         src/calc_recovery_drawings.cpp src/calc_recovery_drawings.h
     src/calc_structure_ops.cpp

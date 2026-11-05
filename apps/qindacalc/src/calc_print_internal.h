@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
+#include "selector_paint.h"
 
 // What the sheet printer's two files share (calc_print.h; M78, D-087;
 // split by M82): the canvas that turns points into the printer's device
@@ -55,6 +56,7 @@ struct Line {
 
 struct PrintContext {
     const CalcEng::Workbook *book = nullptr;
+    const QHash<QUuid, CalcEng::SelectorPresentation> *selectorPresentations = nullptr; // one detached cache per print job
     // The sheet's table styles (M107), set by paintPageCells for the passes below it.
     const QindaOffice::Apps::QindaCalc::TableLook *tables = nullptr;
     qint32 sheet = 0;
@@ -91,6 +93,9 @@ void paintPagePictures(const Canvas &canvas, const PrintContext &ctx, qsizetype 
                        const QList<Line> &rows, const QList<Line> &cols,
                        const QList<qreal> &ys, const QList<qreal> &xs,
                        qsizetype titleRows, qsizetype titleCols);
+void paintPageSelectors(const Canvas &canvas, const PrintContext &ctx, qsizetype index,
+                        const QList<Line> &rows, const QList<Line> &cols,
+                        const QList<qreal> &ys, const QList<qreal> &xs, qsizetype titleRows, qsizetype titleCols);
 void paintPageShapes(const Canvas &canvas, const PrintContext &ctx, qsizetype index,
                        const QList<Line> &rows, const QList<Line> &cols,
                        const QList<qreal> &ys, const QList<qreal> &xs,

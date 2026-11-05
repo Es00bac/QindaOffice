@@ -51,6 +51,13 @@ inline bool schemaValidationAvailable()
 // not schema-checked (package parts, extension parts, custom XML).
 inline QString schemaForRoot(const Ooxml::XmlElement &root)
 {
+    const auto selectorSchema = [&](const QString &file) { return QFileInfo::exists(ooxmlSchemaDir() + QLatin1Char('/') + file) ? file : QString(); };
+    if (root.ns == u"http://schemas.microsoft.com/office/spreadsheetml/2009/9/main"
+        && (root.name == u"slicerCacheDefinition" || root.name == u"slicers")) return selectorSchema(QStringLiteral("selector-x14.xsd"));
+    if (root.ns == u"http://schemas.microsoft.com/office/spreadsheetml/2010/11/main"
+        && (root.name == u"timelineCacheDefinition" || root.name == u"timelines")) return selectorSchema(QStringLiteral("selector-x15.xsd"));
+    if (root.ns == u"http://schemas.microsoft.com/office/drawing/2010/slicer") return selectorSchema(QStringLiteral("selector-drawing-slicer.xsd"));
+    if (root.ns == u"http://schemas.microsoft.com/office/drawing/2012/timeslicer") return selectorSchema(QStringLiteral("selector-drawing-timeline.xsd"));
     using namespace Ooxml;
     if (root.ns == QStringView(Ns::W)) {
         return QStringLiteral("wml.xsd");

@@ -15,6 +15,7 @@
 #include "xlsx_write_pivot.h"
 
 #include "xlsx_views.h"
+#include "xlsx_selector_xml.h"
 
 #include "xlsx_xml.h"
 
@@ -117,13 +118,22 @@ void planPivotParts(const Workbook &wb, PatchManifest *manifest)
                 }
             }
         }
-        if (pivots.isEmpty() || !cache.modelled) {
+        if ((pivots.isEmpty() && !manifest->selectorPivotCacheIds.contains(cache.id)) || !cache.modelled) {
             continue; // unused, or carried as read (D-075)
         }
         bool untouched = !cache.sourcePart.isEmpty() && pivotCacheFingerprint(cache) == cache.readFingerprint;
         for (const auto &[sheet, pivot] : std::as_const(pivots)) {
             untouched = untouched && pivot->modelled && !pivot->sourcePart.isEmpty()
                 && pivotTableFingerprint(*pivot) == pivot->readFingerprint;
+        }
+        if (untouched && manifest->selectorPivotCacheIds.contains(cache.id)) {
+            const auto xml = Ooxml::parseXml(cache.extensions);
+            untouched = xml && xml->descendant(SelectorXml::X14, u"pivotCacheDefinition");
+            // Source items read inline are already modeled, but selector indexes
+            // require shared items in the native cache; rewrite conservatively.
+            for (const auto &selector : manifest->selectorCaches)
+                if (selector.spec.cacheId == cache.id || selector.spec.timelineCacheId == cache.id)
+                    untouched = untouched && selector.unchanged;
         }
         if (untouched) {
             manifest->untouchedCacheParts.insert(cache.sourcePart);
@@ -132,7 +142,23 @@ void planPivotParts(const Workbook &wb, PatchManifest *manifest)
             }
             continue;
         }
-        manifest->pivotCaches.append(cache);
+        auto writtenCache = cache;
+        if (manifest->selectorPivotCacheIds.contains(cache.id)) {
+            using namespace SelectorXml;
+            auto root = std::make_shared<Ooxml::XmlElement>(S, QStringLiteral("pivotCacheDefinition"));
+            if (auto extensions = Ooxml::parseXml(cache.extensions)) root->appendElement(extensions);
+            auto native = std::make_shared<Ooxml::XmlElement>(X14, QStringLiteral("pivotCacheDefinition"));
+            if (const auto *old = root->descendant(X14, u"pivotCacheDefinition")) native = old->clone();
+            attr(*native, QStringLiteral("pivotCacheId"), manifest->selectorPivotCacheIds.value(cache.id));
+            extension(*root, S, QStringLiteral("{725AE2AE-9491-48BE-B2B4-4EB974FC3084}"), native);
+            if (cache.timelineData) {
+                auto timeline = std::make_shared<Ooxml::XmlElement>(X15, QStringLiteral("timelinePivotCacheDefinition"));
+                attr(*timeline, QStringLiteral("timelineData"), 1);
+                extension(*root, S, QStringLiteral("{5DA0FC9A-693D-419c-AD59-312A39285967}"), timeline);
+            }
+            writtenCache.extensions = Ooxml::serializeFragment(*root->child(S, u"extLst")).toUtf8();
+        }
+        manifest->pivotCaches.append(writtenCache);
         if (!cache.sourcePart.isEmpty()) {
             manifest->replacedCacheParts.insert(cache.sourcePart);
             if (pivotCacheFingerprint(cache) == cache.readFingerprint) {
@@ -161,7 +187,7 @@ void planPivotParts(const Workbook &wb, PatchManifest *manifest)
 
 bool applyPivotParts(QHash<QString, QByteArray> *parts, const PatchManifest &manifest, QString *error)
 {
-    if (manifest.pivots.isEmpty()) {
+    if (manifest.pivotCaches.isEmpty()) {
         return true;
     }
     const PivotFormatId formatId = formatIds(parts->value(QStringLiteral("xl/styles.xml")));
@@ -176,7 +202,8 @@ bool applyPivotParts(QHash<QString, QByteArray> *parts, const PatchManifest &man
                 users.append(&part.pivot);
             }
         }
-        const QSet<qint32> listed = pivotListedFields(cache, users);
+        QSet<qint32> listed = pivotListedFields(cache, users);
+        listed.unite(manifest.selectorListedFields.value(cache.id));
         const QString definition = uniquePart(*parts, QStringLiteral("xl/pivotCache/pivotCacheDefinition"));
         parts->insert(definition, QByteArray()); // reserve the name
         const QString records = uniquePart(*parts, QStringLiteral("xl/pivotCache/pivotCacheRecords"));

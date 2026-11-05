@@ -388,6 +388,14 @@ QJsonObject sourceToJson(const CalcEng::WorkbookSource &source)
         {QStringLiteral("macroEnabled"), source.macroEnabled},
         // M74 (D-083): the pivot parts the model took over.
         {QStringLiteral("pivotParts"), QJsonArray::fromStringList(source.pivotParts)},
+        {QStringLiteral("selectorCacheParts"), QJsonArray::fromStringList(source.selectorCacheParts)},
+        {QStringLiteral("selectorReservedViews"), QJsonArray::fromStringList(source.selectorReservedViewNames)},
+        {QStringLiteral("selectorIdentityKinds"), int(source.selectorViewIdentityKinds)},
+        {QStringLiteral("selectorViewParts"), [&source] {
+            QJsonObject parts;
+            for (const auto &[part, names] : source.selectorViewParts.asKeyValueRange()) parts.insert(part, QJsonArray::fromStringList(names));
+            return parts;
+        }()},
         // M108 (D-125): the text-query connections the model took over.
         {QStringLiteral("textConnections"), [&source] {
              QJsonArray ids;
@@ -425,6 +433,12 @@ CalcEng::WorkbookSource sourceFromJson(const QJsonObject &object)
     for (const QJsonValue &part : object.value(QStringLiteral("pivotParts")).toArray()) {
         source.pivotParts.append(part.toString());
     }
+    for (const auto &part : object.value(QStringLiteral("selectorCacheParts")).toArray()) source.selectorCacheParts.append(part.toString());
+    for (const auto &name : object.value(QStringLiteral("selectorReservedViews")).toArray()) source.selectorReservedViewNames.append(name.toString());
+    source.selectorViewIdentityKinds = quint8(object.value(QStringLiteral("selectorIdentityKinds")).toInt());
+    const auto selectorParts = object.value(QStringLiteral("selectorViewParts")).toObject();
+    for (auto it = selectorParts.begin(); it != selectorParts.end(); ++it)
+        for (const auto &name : it.value().toArray()) source.selectorViewParts[it.key()].append(name.toString());
     for (const QJsonValue &dxf : object.value(QStringLiteral("dxfs")).toArray()) {
         source.dxfs.append(dxf.toString());
     }

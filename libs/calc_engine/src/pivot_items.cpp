@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "pivot_items.h"
+#include "selector_remap.h"
 
 #include "pivot_cache.h"
 #include "pivot_compute.h"
@@ -29,10 +30,13 @@ bool commitCache(Workbook &book, const PivotCache &mappingBase, const PivotCache
 {
     const auto *original = pivotCacheOf(book, changed.id);
     if (original && *original == changed) return true;
+    SelectorRemap selectors;
+    if (original && !prepareSelectorRemap(book, *original, mappingBase, changed, false, &selectors, error)) return false;
     QList<PivotInternal::Prepared> prepared;
     for (const auto &ref : PivotInternal::pivotsOfCache(book, changed.id)) {
         auto pivot = pivotRemap(*pivotOf(book, ref), mappingBase, changed);
         pivotNormalize(pivot, changed);
+        remapSelectorFilters(pivot, changed, selectors);
         const auto next = PivotInternal::prepare(book, ref, pivot, changed, false, error);
         if (!next) return false;
         for (const auto &other : prepared) {
@@ -45,6 +49,7 @@ bool commitCache(Workbook &book, const PivotCache &mappingBase, const PivotCache
     if (!cache) return false;
     book.beginBatch();
     *cache = changed;
+    commitSelectorRemap(book, selectors);
     for (const auto &one : prepared) PivotInternal::commit(book, one);
     book.endBatch();
     return true;

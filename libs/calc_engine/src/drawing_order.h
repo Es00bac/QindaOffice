@@ -5,7 +5,7 @@
 namespace QindaOffice::Calc {
 class Workbook;
 struct DrawingObject {
-    enum class Kind { Picture, Chart, Shape };
+    enum class Kind { Picture, Chart, Shape, Selector };
     Kind kind;
     qsizetype index;
     // Borrowed from the workbook: invalid after its object lists mutate.

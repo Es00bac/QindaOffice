@@ -12,7 +12,7 @@ struct InventoryCount {
     InventoryCount &operator+=(const InventoryCount &other) { value += other.value; complete = complete && other.complete; return *this; }
 };
 struct InventoryObject {
-    enum class Kind { Chart, Image, FormControl, ActiveX, Shape, Group, Ole, Other };
+    enum class Kind { Chart, Image, FormControl, ActiveX, Shape, Group, Ole, Other, Selector };
     Kind kind = Kind::Other;
     QString key;
     QString name;

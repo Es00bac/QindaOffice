@@ -222,6 +222,8 @@ PivotCache readPivotCachePart(const Ooxml::Package &package, const QString &part
         return cache;
     }
     cache.refreshOnLoad = flag(*root, u"refreshOnLoad", false);
+    if (const auto *timeline = root->descendant(QStringLiteral("http://schemas.microsoft.com/office/spreadsheetml/2010/11/main"), u"timelinePivotCacheDefinition"))
+        cache.timelineData = flag(*timeline, u"timelineData", false);
     if (const Ooxml::XmlElement *ext = root->child(sml(), u"extLst")) {
         cache.extensions = Ooxml::serializeFragment(*ext).toUtf8();
     }

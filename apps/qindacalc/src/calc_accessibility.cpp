@@ -197,6 +197,7 @@ QString CalcAccessibility::goTo()
         if (item.object && item.object->kind == IO::InventoryObject::Kind::Chart && item.object->modelIndex >= 0) grid->selectChart(item.object->modelIndex);
         if (item.object && item.object->kind == IO::InventoryObject::Kind::Image && item.object->modelIndex >= 0) grid->selectPicture(book.images.at(item.object->modelIndex).id);
         if (item.object && item.object->kind == IO::InventoryObject::Kind::Shape && item.object->modelIndex >= 0) grid->selectShape(book.shapes.at(item.object->modelIndex).id);
+        if (item.object && item.object->kind == IO::InventoryObject::Kind::Selector && item.object->modelIndex >= 0) grid->selectSelector(book.selectorViews.at(item.object->modelIndex).id);
     }
     return {};
 }

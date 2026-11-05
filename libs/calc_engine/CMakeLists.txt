@@ -130,6 +130,13 @@ add_library(calc_engine STATIC
     src/pivot_item_formula.h src/pivot_item_formula.cpp
     src/pivot_item.h src/pivot_item_compute.h src/pivot_item_compute.cpp
     src/pivot_items.h src/pivot_items.cpp
+    src/pivot_source_filter.h src/pivot_source_filters.h src/pivot_source_filters.cpp
+    src/selector_paint.h src/selector_layout.cpp src/selector_paint.cpp src/selector_paint_styles.cpp
+    src/selector_sync.h src/selector_sync.cpp
+    src/selector_remap.h src/selector_remap.cpp
+    src/selector.h src/selector_query.cpp src/selector_timeline.cpp
+    src/selector_edit.h src/selector_edit.cpp
+    src/selector_author.h src/selector_author.cpp
     src/pivot_acc.cpp
     src/pivot_group.cpp
     src/pivot_remap.cpp

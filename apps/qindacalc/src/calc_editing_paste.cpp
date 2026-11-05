@@ -133,14 +133,17 @@ void CalcEditing::syncPaste(Quick::ActionModel *model)
 {
     const QMimeData *mime = QGuiApplication::clipboard()->mimeData();
     const bool picture = clipboardHasShape(mime) || clipboardHasPicture(mime);
-    const bool anything = !m_host->m_shapes->selected() && !picture && mime != nullptr
+    const bool selector = m_host->grid() && !m_host->grid()->selectedSelector().isNull();
+    const bool anything = !selector && !m_host->m_shapes->selected() && !picture && mime != nullptr
         && (mime->hasText() || mime->hasHtml() || mime->hasFormat(QString::fromLatin1(richCellsMimeType())));
     model->setEnabled(QString::fromLatin1(ActionId::kCalcPasteSpecial), anything);
+    model->setEnabled(QString::fromLatin1(ActionId::kEditPaste), mime && (!selector || picture)
+        && (picture || mime->hasText() || mime->hasHtml() || mime->hasFormat(QString::fromLatin1(richCellsMimeType()))));
     for (const PasteChoice &choice : pasteChoices()) {
         model->setEnabled(QString::fromLatin1(ActionId::kCalcPasteChoicePrefix) + choice.id, anything || (picture && choice.options == PasteOptions{}));
         ActionEntry *again = model->entry(QString::fromLatin1(ActionId::kCalcPasteOptionPrefix) + choice.id);
         if (again != nullptr) {
-            again->setEnabled(m_lastPaste.has_value());
+            again->setEnabled(!selector && m_lastPaste.has_value());
             again->setChecked(m_lastPaste.has_value() && m_lastPaste->choice == choice.id);
         }
     }
@@ -184,6 +187,8 @@ QString CalcEditing::pasteWith(const PasteOptions &options)
             return tr("Select worksheet cells to paste a cell range.");
         return m_host->m_shapes->pasteText(mime->text());
     }
+    if (m_host->grid() && !m_host->grid()->selectedSelector().isNull())
+        return tr("Select worksheet cells before pasting cell data. Selector clipboard transfers are not available.");
     const ClipBlock clip = clipboardBlock();
     if (clip.isEmpty()) {
         return tr("There is nothing to paste.");
@@ -217,7 +222,7 @@ QString CalcEditing::pasteWith(const PasteOptions &options)
 QVariantMap CalcEditing::pasteButton() const
 {
     QVariantMap out;
-    const bool live = m_lastPaste.has_value() && m_lastPaste->undoIndex == m_host->m_document->undoStack()->index();
+    const bool live = (!m_host->grid() || m_host->grid()->selectedSelector().isNull()) && m_lastPaste.has_value() && m_lastPaste->undoIndex == m_host->m_document->undoStack()->index();
     out.insert(QStringLiteral("visible"), live);
     if (live) {
         const CellRange &area = m_lastPaste->area;
@@ -279,6 +284,7 @@ QString CalcEditing::applyPasteSpecial(int what, int operation, bool skipBlanks,
 
 QString CalcEditing::repaste(const QString &id)
 {
+    if (m_host->grid() && !m_host->grid()->selectedSelector().isNull()) return tr("Select worksheet cells before changing Paste Options.");
     if (!m_lastPaste.has_value()) {
         return {};
     }

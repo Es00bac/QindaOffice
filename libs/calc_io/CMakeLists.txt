@@ -20,6 +20,12 @@
 # and validation kind, kept rules byte for byte, every print setting,
 # scenarios and data tables. Qt Core+Gui + KArchive.
 add_library(calc_io STATIC
+    src/xlsx_selectors.h src/xlsx_selector_xml.h src/xlsx_selector_xml.cpp
+    src/xlsx_read_selector_caches.cpp src/xlsx_read_selector_views.cpp
+    src/xlsx_plan_selectors.cpp src/xlsx_selector_drawing.cpp
+    src/xlsx_selector_parts.h src/xlsx_selector_parts.cpp
+    src/xlsx_write_selectors.cpp src/xlsx_write_selector_views.cpp
+    src/xlsx_write_selector_cache.h src/xlsx_write_selector_cache.cpp
     src/xlsx_protected_ranges.h src/xlsx_protected_ranges.cpp
     src/xlsx_drawing_info.h src/xlsx_drawing_info.cpp
     src/xlsx_picture.h src/xlsx_picture.cpp

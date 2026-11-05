@@ -4,6 +4,7 @@
 #include "pivot_calculated.h"
 #include "pivot_dates.h"
 #include "pivot_item_formula.h"
+#include "pivot_source_filters.h"
 
 #include <QObject>
 #include <algorithm>
@@ -91,9 +92,10 @@ public:
     QSet<QVector<qint32>> evaluating;
     QString problem;
     const PivotResult *positionDomain = nullptr;
+    PivotSourceFilterDomain selectors;
 
     ItemSolver(const PivotCache &input, const PivotTable &report, const PivotResult *domain)
-        : cache(input), pivot(report), positionDomain(domain)
+        : cache(input), pivot(report), positionDomain(domain), selectors(preparePivotSourceFilters(input, report, report.sourceFilters))
     {
         for (const qint32 field : pivot.rowFields + pivot.colFields) {
             if (field < 0 || field >= cache.fields.size() || field >= pivot.fields.size() || positions.contains(field)) continue;
@@ -114,7 +116,7 @@ public:
         const bool calculatedFields = std::any_of(cache.fields.begin(), cache.fields.end(), [](const auto &f) { return !f.formula.isEmpty(); });
         QHash<QVector<qint32>, QVector<PivotAcc>> fieldSums;
         for (qint32 row = 0; row < cache.recordCount; ++row) {
-            if (!pageAccepts(cache, pivot, row, pageRecords)) continue;
+            if (!selectors.sourceAllowed.value(row, true) || !pageAccepts(cache, pivot, row, pageRecords)) continue;
             QVector<qint32> coordinate;
             coordinate.reserve(fields.size());
             for (qsizetype f = 0; f < fields.size(); ++f) {
@@ -184,8 +186,9 @@ public:
             for (const qint32 item : natural) if (!order.contains(item)) order.append(item);
         }
         const auto items = pivotDisplayItems(cache, field);
+        const auto hidden = selectors.hiddenAxisItems.value(field);
         order.removeIf([&](qint32 item) {
-            if (item < 0 || item >= items.size() || settings.hidden.contains(item)) return true;
+            if (item < 0 || item >= items.size() || settings.hidden.contains(item) || hidden.contains(item)) return true;
             for (const auto &filter : settings.filters) {
                 if (filter.kind == PivotFilter::Kind::Label && !pivotLabelAccepts(filter, items.at(item), pivotItemCaption(cache, field, item))) return true;
                 if (filter.kind == PivotFilter::Kind::Date && !pivotDateAccepts(filter, items.at(item))) return true;
@@ -262,6 +265,7 @@ PivotComputedItemRecords computePivotItemRecords(const PivotCache &cache, const 
     output.problem = pivotItemsProblem(cache, pivot);
     if (!output.problem.isEmpty()) return output;
     ItemSolver solver(cache, pivot, positionDomain);
+    if (!solver.selectors.problem.isEmpty()) { output.problem = solver.selectors.problem; return output; }
     output.fields = solver.fields;
     if (solver.fields.isEmpty() || pivot.dataFields.isEmpty()) return output;
     if (std::none_of(solver.fields.begin(), solver.fields.end(), [&](qint32 field) { return !cache.fields.at(field).calculated.isEmpty(); })) return output;

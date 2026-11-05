@@ -55,6 +55,9 @@ void CalcHost::createStructureActions()
     connect(make(ActionId::kCalcClearContents, tr("Clear &Contents"), QKeySequence(Qt::Key_Delete),
                  "eraser"),
             &ActionEntry::triggered, this, [this] {
+                if (m_selectors && !m_selectors->current().isNull()) {
+                    const auto error = m_selectors->remove(); if (!error.isEmpty()) showStatusMessage(error, 8000); return;
+                }
                 // Clear Contents keeps the formats, over every selected area (M106).
                 m_document->clearAreas(m_editing->areas(), ClearWhat::Contents);
                 refreshGrid();

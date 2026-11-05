@@ -8308,9 +8308,66 @@ the source-only grand total 80 instead of the authored total 165. This is an
 external-consumer limitation, not a successful calculated-item semantic gate.
 The native schema/round-trip and hand-calculated value checks remain separate.
 
-Creation/editing of slicers and timelines, ordinary captions/collapse and
-scoped formatting remain active M112 work; these component gates do not close
-M112 or Excel parity.
+### Slicer and timeline component
+
+`tst_calc_selectors` checks typed item selection, unplotted-field filtering,
+calculated-item operands, atomic connected reports, table AutoFilters, grouped
+date reports, a distinct timeline cache, overlapping-cache synchronization,
+manual report filters, refresh/new/missing items, calculated-item rename/delete,
+source/report identity changes and sheet-copy lifecycle. `tst_calc_selector_paint`
+checks calendar hit regions, native styles and detached 1280/520 rendering.
+
+`tst_calc_io_selectors` uses an independently constructed Excel-shaped fixture
+with nonmatching native/workbook cache IDs, stable native identities, unknown
+sibling views and drawing relationships. It checks authored slicers, table
+column identities, distinct timeline caches, manual noncontiguous and relative
+date filters, filtering after reopen, untouched native part bytes, edited
+caption/settings merges, and deletion without resurrecting a retained view.
+
+The optional extension schema fixture is reproducible with
+`python3 tests/support/prepare_selector_schemas.py <ECMA-directory>`. It derives
+selector declarations and their type closure from Microsoft's published
+MS-XLSX 5.2/5.3/5.4/5.7 schemas; it only resolves schema imports and the shared
+ECMA string/GUID types. Set `QQO_OOXML_SCHEMA_DIR` to that directory. The gate
+validates native cache/view roots and embedded drawing references before the
+ordinary MC fallback/ECMA validation. The directory can also contain the
+ChartEx schema for combined-suite verification.
+
+`tst_calc_selectors_ui` exercises the real field chooser, on-sheet filtering,
+settings and Report Connections at 1280 and 520 pixels, plus Undo/Redo, native
+save/reopen, recovery identities, timeline filtering/PDF output and protected
+connected-report refusal. Selected-object guards cover Copy/Cut, cell Paste,
+Paste Special, Quick Analysis and Delete without changing latent cells; native
+picture paste clears selector selection. Movement, mixed-object picking and
+sheet duplication exercise both ordinary and Page Layout views; copies receive
+new view/report identities while their shared slicer filters both reports.
+The field pane hides during selector selection without changing its preference.
+Captures use `qindacalc_selector_{insert,settings,connections}_{1280,520}.png`,
+`qindacalc_slicer_{1280,520}.png`, `qindacalc_timeline_{1280,520}.png` and
+`qindacalc_selector_stack_{normal,page}.png`.
+
+The component passed 22 suites across the final runs: the three new selector
+engine/painter/native suites; nine existing engine suites (pivot, values, edit,
+items, M90, tables, structure, filter and drawing order); five existing native
+pivot/item/M112/carry/carry-sheet suites; and selector UI, full Calc UI, menu
+export, pivot protection and mixed drawing-order UI. The new selector UI suite
+passed all nine QtTest cases after the final coordinate repair. Native IO used
+the combined ECMA/Microsoft selector schema directory. Builds inherited the
+freshly read system limits as `-j24 -l24`; tests used offscreen/software with
+`ctest -j24`.
+
+All twelve final real-window captures were inspected: field chooser, settings,
+connections, slicer and timeline at 1280/520, plus ordinary and Page Layout
+mixed-stack scenes. The two detached painter captures were also inspected.
+Dialogs fit, contextual commands remain visible at 520, selector captions are
+unobscured, and the narrow timeline shows several readable periods. Baseline
+structural fixtures are unchanged. Page Layout emitted existing ruler-binding
+warnings on this branch's base; the integration branch carries their separate
+M113 notification repair.
+
+Ordinary captions/collapse, scoped formatting, additional item areas/group-
+scope conversion and calculated-field deletion remain outside this
+installation cutoff. These component gates do not close M112 or Excel parity.
 
 ## Native chart sheets without a source package (M112 follow-up)
 

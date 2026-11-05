@@ -137,7 +137,7 @@ void SpreadsheetItem::paintGrid(QPainter &p)
             // Cursor outline last, in GRID coordinates (see the file comment).
             p.setPen(QPen(m_cursorColor, 2));
             p.setBrush(Qt::NoBrush);
-            if (m_selectedPicture.isNull() && m_selectedShape.isNull()) {
+            if (m_selectedPicture.isNull() && m_selectedShape.isNull() && m_selectedSelector.isNull()) {
                 p.drawRect(cellRect(m_cursor));
                 paintSelectionFrame(p);
             } // M106: the frame, the fill handle, the drag preview

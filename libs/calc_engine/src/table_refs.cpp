@@ -6,6 +6,7 @@
 
 #include "eval.h"
 #include "workbook.h"
+#include "selector_remap.h"
 
 namespace QindaOffice::Calc {
 
@@ -169,6 +170,7 @@ const TableSpec *Workbook::tableAt(qint32 sheet, const CellAddr &addr) const
 
 void Workbook::refreshStructuredRefs()
 {
+    pruneSelectorConnections(*this);
     QSet<CellKey> touched;
     for (qint32 s = 0; s < sheetCount(); ++s) {
         for (const auto &[packed, cell] : sheetAt(s).cells().asKeyValueRange()) {

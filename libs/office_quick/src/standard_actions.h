@@ -382,6 +382,12 @@ inline const char kCalcPivotListFormulas[] = "calcPivotListFormulasAction";
 inline const char kCalcRecommendedPivots[] = "calcRecommendedPivotsAction";
 inline const char kCalcPivotReportPages[] = "calcPivotReportPagesAction";
 inline const char kCalcPivotChart[] = "calcPivotChartAction";
+inline const char kCalcInsertSlicer[] = "calcInsertSlicerAction";
+inline const char kCalcInsertTimeline[] = "calcInsertTimelineAction";
+inline const char kCalcSelectorSettings[] = "calcSelectorSettingsAction";
+inline const char kCalcSelectorConnections[] = "calcSelectorConnectionsAction";
+inline const char kCalcSelectorClear[] = "calcSelectorClearAction";
+inline const char kCalcSelectorDelete[] = "calcSelectorDeleteAction";
 // M103 (D-119): Data ▸ Queries & Connections ▸ Edit Links.
 inline const char kCalcEditLinks[] = "calcEditLinksAction";
 // M104 (D-121): the Formulas tab. A function of the Function Library's

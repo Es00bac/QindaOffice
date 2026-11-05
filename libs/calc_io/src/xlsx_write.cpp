@@ -38,6 +38,7 @@
 #include "xlsx_write_rules.h"
 #include "xlsx_whatif.h"
 #include "xlsx_write_pivot.h"
+#include "xlsx_selectors.h"
 #include "xlsx_vba.h"
 #include "xlsx_filter.h"
 #include "xlsx_write_xml.h"
@@ -457,6 +458,7 @@ std::unique_ptr<QXlsx::Document> buildXlsx(const Workbook &wb, PatchManifest *ma
         manifest->tableStylesXml = tableStylesXml(
             wb.formats.tableStyles, wb.source.dxfs, ColorContext::forPackage(wb.source.themeXml, wb.source.styles.colors.toUtf8()), &dxfs);
         manifest->dxfsXml = dxfs.xml(); // M78 (D-087)
+        planSelectorParts(wb, manifest);
         planPivotParts(wb, manifest); // M74 (D-083)
         manifest->source = wb.source;
         // M114 (D-131): a project whose code changed is written again; an

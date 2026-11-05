@@ -16,6 +16,7 @@
 #include "pivot_dates.h"
 #include "pivot_calculated.h"
 #include "pivot_item_compute.h"
+#include "pivot_source_filters.h"
 
 #include "number_format.h"
 #include <QObject>
@@ -379,6 +380,8 @@ static PivotResult computePivotPass(const PivotCache &cache, const PivotTable &p
                                      const PivotResult *positionDomain, bool *hasPositions = nullptr)
 {
     PivotResult result;
+    const auto selectors = preparePivotSourceFilters(cache, pivot, pivot.sourceFilters);
+    if (!selectors.problem.isEmpty()) { result.calculationProblem = selectors.problem; return result; }
     result.dataCount = qint32(pivot.dataFields.size());
     Builder builder{cache, pivot, result, positionDomain};
     const qsizetype fieldCount = qMin(cache.fields.size(), pivot.fields.size());
@@ -406,6 +409,7 @@ static PivotResult computePivotPass(const PivotCache &cache, const PivotTable &p
     builder.prepareData();
     // Page fields, hidden items and label filters drop records first.
     result.included = QVector<bool>(builder.recordCount(), true);
+    for (qint32 r = 0; r < cache.recordCount; ++r) result.included[r] = selectors.sourceAllowed.at(r);
     const auto dropItems = [&](qint32 f, const QSet<qint32> &dropped) {
         const QVector<qint32> records = builder.items.value(f);
         for (qint32 r = 0; r < builder.recordCount() && r < records.size(); ++r) {
@@ -431,6 +435,7 @@ static PivotResult computePivotPass(const PivotCache &cache, const PivotTable &p
     for (const qint32 f : result.rows.fields + result.cols.fields) {
         const PivotFieldSettings &settings = pivot.fields.at(f);
         QSet<qint32> dropped = settings.hidden;
+        dropped.unite(selectors.hiddenAxisItems.value(f));
         const QList<Value> items = pivotDisplayItems(cache, f);
         for (const PivotFilter &filter : settings.filters) {
             if (filter.kind != PivotFilter::Kind::Label && filter.kind != PivotFilter::Kind::Date) {

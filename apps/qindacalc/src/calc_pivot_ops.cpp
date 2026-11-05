@@ -13,6 +13,7 @@
 #include "pivot_cache.h"
 #include "pivot_workflows.h"
 #include "pivot_chart.h"
+#include "selector_sync.h"
 #include "sheet.h"
 #include "structure.h"
 #include "table_edit.h"
@@ -170,10 +171,20 @@ bool SpreadsheetDocument::changePivot(const PivotRef &ref, const PivotChange &ch
     CalcEng::PivotTable changed = original;
     change(changed, *cache);
     CalcEng::pivotNormalize(changed, *cache);
-    m_workbook.sheetAt(ref.sheet).mutablePivots()[ref.index] = changed;
     QString error;
-    if (!CalcEng::renderPivotTable(m_workbook, ref, &error, replace)) {
-        m_workbook.sheetAt(ref.sheet).mutablePivots()[ref.index] = original;
+    const auto requested = CalcEng::selectorChangesForPivot(m_workbook, original, changed);
+    QList<CalcEng::SelectorChange> selectors;
+    if (!CalcEng::expandSelectorChanges(m_workbook, requested, &selectors, &error)) { emit editRefused(error); return false; }
+    for (const auto &selector : selectors) for (const auto &id : selector.cache.pivotIds)
+        if (refusePivotOperation(CalcEng::pivotById(m_workbook, id))) return false;
+    if (selectors.isEmpty()) {
+        m_workbook.sheetAt(ref.sheet).mutablePivots()[ref.index] = changed;
+        if (!CalcEng::renderPivotTable(m_workbook, ref, &error, replace)) {
+            m_workbook.sheetAt(ref.sheet).mutablePivots()[ref.index] = original;
+            emit editRefused(error);
+            return false;
+        }
+    } else if (!CalcEng::applySelectorChanges(m_workbook, selectors, &error, {{changed.id, changed}})) {
         emit editRefused(error);
         return false;
     }

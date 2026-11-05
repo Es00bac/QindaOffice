@@ -90,6 +90,8 @@ WorkbookSnapshot takeSnapshot(const CalcEng::Workbook &workbook, qint32 activeSh
     snap.shapes = workbook.shapes;
     snap.protection = workbook.protection;
     snap.pivotCaches = workbook.pivotCaches;
+    snap.selectorCaches = workbook.selectorCaches;
+    snap.selectorViews = workbook.selectorViews;
     snap.customViews = workbook.customViews;
     snap.externalLinks = workbook.externalLinks; // M103
     snap.calc = workbook.calcSettings();
@@ -181,6 +183,8 @@ static void restoreSnapshotData(CalcEng::Workbook *workbook, const WorkbookSnaps
     fresh.shapes = snapshot.shapes;
     fresh.protection = snapshot.protection;
     fresh.pivotCaches = snapshot.pivotCaches;
+    fresh.selectorCaches = snapshot.selectorCaches;
+    fresh.selectorViews = snapshot.selectorViews;
     fresh.customViews = snapshot.customViews;
     fresh.externalLinks = snapshot.externalLinks; // before the recalculation below reads their caches (M103)
     // The settings before the recalculation below: iteration decides what a cycle becomes (M104).

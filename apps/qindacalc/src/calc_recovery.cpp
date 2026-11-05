@@ -13,6 +13,7 @@
 #include "calc_recovery_charts.h"
 #include "calc_recovery_drawings.h"
 #include "calc_recovery_pivots.h"
+#include "calc_recovery_selectors.h"
 #include "calc_recovery_rules.h"
 #include "calc_recovery_views.h"
 #include "calc_recovery_sparklines.h"
@@ -110,6 +111,8 @@ QByteArray snapshotToJson(const WorkbookSnapshot &snapshot)
     root.insert(QStringLiteral("source"), withVba(sourceToJson(snapshot.source), snapshot.vba)); // + M114's project
     root.insert(QStringLiteral("protection"), workbookProtectionToJson(snapshot.protection));
     root.insert(QStringLiteral("pivotCaches"), pivotCachesToJson(snapshot.pivotCaches)); // M74
+    root.insert(QStringLiteral("selectorCaches"), selectorCachesToJson(snapshot.selectorCaches));
+    root.insert(QStringLiteral("selectorViews"), selectorViewsToJson(snapshot.selectorViews));
     root.insert(QStringLiteral("customViews"), customViewSpecsToJson(snapshot.customViews)); // M82
     root.insert(QStringLiteral("externalLinks"), externalLinksToJson(snapshot.externalLinks)); // M103
     root.insert(QStringLiteral("calc"), calcSettingsToJson(snapshot.calc));                  // M104
@@ -280,6 +283,11 @@ bool snapshotFromJson(const QByteArray &json, WorkbookSnapshot *out, QString *er
     snapshot.source = sourceFromJson(vbaFromSource(root.value(QStringLiteral("source")).toObject(), &snapshot.vba));
     snapshot.protection = workbookProtectionFromJson(root.value(QStringLiteral("protection")).toObject());
     snapshot.pivotCaches = pivotCachesFromJson(root.value(QStringLiteral("pivotCaches")).toArray()); // M74
+    const auto selectorCaches = selectorCachesFromJson(root.value(QStringLiteral("selectorCaches")).toArray());
+    const auto selectorViews = selectorViewsFromJson(root.value(QStringLiteral("selectorViews")).toArray());
+    if (!selectorCaches || !selectorViews) return fail(QStringLiteral("recovery payload contains invalid selector state"));
+    snapshot.selectorCaches = *selectorCaches;
+    snapshot.selectorViews = *selectorViews;
     snapshot.customViews = customViewSpecsFromJson(root.value(QStringLiteral("customViews")).toArray()); // M82
     snapshot.externalLinks = externalLinksFromJson(root.value(QStringLiteral("externalLinks")).toArray()); // M103
     snapshot.calc = calcSettingsFromJson(root.value(QStringLiteral("calc")).toObject());                // M104
@@ -412,6 +420,26 @@ bool snapshotFromJson(const QByteArray &json, WorkbookSnapshot *out, QString *er
         sheet.sparklines = sparklineGroupsFromJson(object.value(QStringLiteral("sparklines")).toArray());    // M90
         auditStateFromJson(object, &sheet.showFormulas, &sheet.ignoredErrors, &sheet.watches);               // M104
         snapshot.sheets.append(sheet);
+    }
+    QSet<QUuid> pivotIdentities;
+    for (const auto &sheet : snapshot.sheets) for (const auto &pivot : sheet.pivots) {
+        if (pivot.id.isNull() || pivotIdentities.contains(pivot.id)) return fail(QStringLiteral("recovery payload has duplicate PivotTable identities"));
+        pivotIdentities.insert(pivot.id);
+    }
+    QSet<QUuid> selectorIdentities;
+    for (const auto &cache : snapshot.selectorCaches) {
+        selectorIdentities.insert(cache.id);
+        if (cache.modelled) for (const auto &id : cache.pivotIds)
+            if (!pivotIdentities.contains(id)) return fail(QStringLiteral("recovery selector refers to a missing PivotTable"));
+    }
+    for (const auto &chart : snapshot.charts) drawingIdentities.insert(chart.id);
+    QSet<QString> selectorNames;
+    for (const auto &view : snapshot.selectorViews) {
+        if (!selectorIdentities.contains(view.cache) || drawingIdentities.contains(view.id) || view.sheet < 0
+            || view.sheet >= snapshot.sheets.size() || selectorNames.contains(view.name.toCaseFolded()))
+            return fail(QStringLiteral("recovery payload contains an invalid selector view"));
+        drawingIdentities.insert(view.id);
+        selectorNames.insert(view.name.toCaseFolded());
     }
     snapshot.activeSheet = qBound(0, snapshot.activeSheet, snapshot.sheets.size() - 1);
     *out = std::move(snapshot);

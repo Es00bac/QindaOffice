@@ -106,6 +106,7 @@ void carryCalculatedItems(const PivotCache &old, PivotCache &fresh)
 PivotCache pivotRegroup(const PivotCache &old, PivotCache fresh)
 {
     fresh.id = old.id;
+    fresh.timelineData = old.timelineData;
     fresh.source = old.source;
     fresh.modelled = old.modelled;
     fresh.sourcePart = old.sourcePart;
@@ -190,6 +191,11 @@ PivotTable pivotRemap(const PivotTable &pivot, const PivotCache &old, const Pivo
             if (item >= 0 && item < map.size() && map.at(item) >= 0) {
                 hidden.insert(map.at(item));
             }
+        }
+        if (!settings.includeNewItems && !settings.hidden.isEmpty()) {
+            const QSet<qint32> surviving(map.cbegin(), map.cend());
+            for (qint32 item = 0; item < pivotDisplayItems(fresh, qint32(f)).size(); ++item)
+                if (!surviving.contains(item)) hidden.insert(item);
         }
         settings.hidden = hidden;
         settings.pageItem = settings.pageItem >= 0 && settings.pageItem < map.size() ? map.at(settings.pageItem) : -1;

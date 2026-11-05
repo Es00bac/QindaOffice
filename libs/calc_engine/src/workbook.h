@@ -5,6 +5,7 @@
 #include "chart_spec.h"
 #include "image_spec.h"
 #include "shape_spec.h"
+#include "selector.h"
 #include "dependencies.h"
 #include "eval.h"
 #include "custom_view.h"
@@ -110,6 +111,12 @@ struct WorkbookSource {
     // (Sheet::pivots). A save carries one of these only while a PivotTable
     // still names it — one deleted in QindaCalc stays deleted.
     QStringList pivotParts;
+    // M112: native selector ownership survives deletion and recovery. View
+    // containers can also hold entries the model did not take over.
+    QStringList selectorCacheParts;
+    QMap<QString, QStringList> selectorViewParts;
+    QStringList selectorReservedViewNames; // native views outside the editable drawing model
+    quint8 selectorViewIdentityKinds = 0; // source uid convention: bit0 slicer, bit1 timeline
     // M108 (D-125): the ids of the text-query connections of `carried`
     // (connections.xml) the model took over as Workbook::textQueries. A save
     // drops them, and the query tables that name them, from the carried copy
@@ -370,6 +377,9 @@ public:
     // PivotCache::id). Document state like the charts: undo and recovery
     // carry it.
     QList<PivotCache> pivotCaches;
+    // M112: shared filtering state and independently placed selector views.
+    QList<SelectorCache> selectorCaches;
+    QList<SelectorView> selectorViews;
 
     // Floating charts anchored on the sheets (plan section 7.2); exported
     // to xlsx, dropped with a warning on import (QXlsx has no chart read).

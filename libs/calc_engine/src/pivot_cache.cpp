@@ -246,7 +246,7 @@ QByteArray pivotCacheFingerprint(const PivotCache &cache)
 {
     QByteArray bytes;
     QDataStream out(&bytes, QIODevice::WriteOnly);
-    out << cache.source.sheet << cache.source.name << cache.recordCount << qint32(cache.fields.size());
+    out << cache.source.sheet << cache.source.name << cache.recordCount << cache.timelineData << qint32(cache.fields.size());
     writeRange(out, cache.source.range);
     for (const PivotCacheField &f : cache.fields) {
         out << f.name << f.formula << f.numberFormat << f.database << f.records << qint32(f.items.size());
@@ -277,7 +277,7 @@ QByteArray pivotTableFingerprint(const PivotTable &pivot)
         QList<qint32> hidden = f.hidden.values();
         std::sort(hidden.begin(), hidden.end());
         out << f.caption << f.order << hidden << qint32(f.sort) << f.sortData << f.subtotals << f.subtotalTop
-            << f.insertBlankRow << f.repeatLabels << f.showAllItems << f.multipleSelection << f.pageItem;
+            << f.insertBlankRow << f.repeatLabels << f.showAllItems << f.includeNewItems << f.multipleSelection << f.pageItem;
         for (const PivotFunction fn : f.customSubtotals) {
             out << qint32(fn);
         }
@@ -289,6 +289,16 @@ QByteArray pivotTableFingerprint(const PivotTable &pivot)
     for (const PivotDataField &d : pivot.dataFields) {
         out << d.name << d.field << qint32(d.function) << qint32(d.showAs) << d.baseField << d.baseItem
             << d.numberFormat;
+    }
+    out << qint32(pivot.sourceFilters.size());
+    for (const auto &filter : pivot.sourceFilters) {
+        // Runtime selector UUIDs do not change the native report definition.
+        out << filter.field << filter.all << filter.rawValues << qint32(filter.selected.size());
+        for (const auto &value : filter.selected) writeValue(out, value);
+        out << filter.dateFrom.has_value();
+        if (filter.dateFrom) out << *filter.dateFrom;
+        out << filter.dateUntil.has_value();
+        if (filter.dateUntil) out << *filter.dateUntil;
     }
     const PivotOptions &o = pivot.options;
     out << qint32(o.form) << o.rowGrandTotals << o.colGrandTotals << o.showMissing << o.missingCaption

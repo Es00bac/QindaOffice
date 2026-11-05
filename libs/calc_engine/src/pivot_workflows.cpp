@@ -136,6 +136,7 @@ QList<PivotRef> createPivotReportPages(Workbook &book, const PivotRef &ref, qint
     for (qint32 item = 0; item < items.size(); ++item) {
         if (original.fields.at(field).hidden.contains(item)) continue;
         PivotTable pivot = original;
+        pivot.id = QUuid::createUuid();
         pivot.sourcePart.clear();
         pivot.readFingerprint.clear();
         pivot.extensions.clear();
@@ -165,6 +166,8 @@ QList<PivotRef> createPivotReportPages(Workbook &book, const PivotRef &ref, qint
     for (qsizetype i = 0; i < prepared.size(); ++i) {
         book.addSheet(sheetNames.at(i)).mutablePivots().append(PivotTable{});
         PivotInternal::commit(book, prepared.at(i));
+        for (auto &selector : book.selectorCaches)
+            if (selector.pivotIds.contains(original.id)) selector.pivotIds.append(prepared.at(i).pivot.id);
         refs.append(prepared.at(i).ref);
     }
     return refs;

@@ -94,7 +94,7 @@ void SpreadsheetItem::invalidateCharts()
 
 void SpreadsheetItem::selectChart(int index)
 {
-    if (index >= 0) { selectPicture({}); selectShape({}); }
+    if (index >= 0) { selectPicture({}); selectShape({}); selectSelector({}); }
     if (m_document != nullptr) {
         const auto &charts = m_document->workbook()->charts;
         if (index >= charts.size() || (index >= 0 && charts.at(index).sheet != sheetIndex())) {
