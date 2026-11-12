@@ -14,6 +14,40 @@ The user's new requirement supersedes older QindaBooks declarations that
 inventory, job costing or multicurrency are permanently out of scope.
 Those capabilities are required and currently unfinished.
 
+## Priority: the user's game and Fresh Start contract work
+
+The user clarified on 2026-11-11 that the immediate use case is their own
+game-development activity and contract work paid by Fresh Start Center, which
+they believe is 1099 work. Fresh Start is the user's client in this scope.
+The older D-045 reference to keeping a nonprofit-style centre's books does
+not establish that the user is managing Fresh Start's finances.
+
+This clarification prioritizes the following acceptance cases within the
+broader parity program. It does not establish a tax entity, tax election,
+employment classification, jurisdiction, bank, or game sales channel. Do not
+create a company per client or combine legal entities based on these notes.
+
+| Personal workflow | Existing support and remaining qualification |
+| --- | --- |
+| Fresh Start contract income | Customer records, invoices, partial/full payments, time billing and receivables are implemented. Verify the actual contract's billing and payment workflow, including any reimbursements. |
+| Information returns received | Reconcile any 1099 received to the underlying payment records; do not post the form as additional income. A reviewable year-end comparison still needs qualification. Issuing 1099s to contractors the user hires is a separate workflow, required if that situation applies. |
+| Game-development spending | Accounts, bills, expenses and split journal entries can record costs and distinguish activities. Retaining source documents, equipment/depreciation and development-cost classifications need a complete workflow; recording a cost does not determine its tax deductibility. |
+| Game income | Sales/receipts, refunds and bank reconciliation are available. Confirm the storefront, publisher or direct-payment channel, then qualify statement-to-ledger mapping, fees, refunds, withholding where applicable, and bank payouts. Generic bank imports and Stripe support do not prove another storefront's integration. |
+| Owner finances and taxes | Owner payments, estimated-tax planning, set-asides and recorded tax payments exist. Configure and verify them against the actual entity, tax year, jurisdiction and other relevant income. Return preparation/submission and electronic payments require an outside workflow. |
+| Delegated operation | Run the same business cycle through the human UI and CLI/MCP, preserving supporting evidence, reconciliation and audit history. Qualify any outside tools needed to send messages, move funds or submit returns. Existing temporary-company tests do not establish completion of the user's real workflow. |
+
+Use income/expense categories or classes to distinguish the activities where
+appropriate; company-file boundaries follow the confirmed business structure.
+The next personal acceptance run should cover source documents, contract
+billing, game costs and a representative payout, bank reconciliation, activity
+reports, tax planning and year-end information-return comparison. Scope the
+game-payout portion to the user's chosen channel once known.
+
+IRS references for the information-return distinction:
+[independent-contractor income and estimated taxes](https://www.irs.gov/faqs/interest-dividends-other-types-of-income/1099-misc-independent-contractors-and-self-employed/1099-misc-independent-contractors-and-self-employed-3)
+and [reconciling Form 1099-K with payment records and adjustments](https://www.irs.gov/businesses/what-to-do-with-form-1099-k).
+These are reference requirements, not a determination of the user's filing status.
+
 ## Current verified architecture
 
 One ordinary window owns one `.qbooks` company, one ledger and one set of
