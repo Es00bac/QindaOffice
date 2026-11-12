@@ -5,6 +5,44 @@ Durable cross-cutting choices, newest first. Each entry: context, decision,
 consequences. For desktop-level architecture see
 `container-wm/docs/wiki/adr/`.
 
+## D-157: Give people and agents the same Books service and accountant routes
+
+**Date:** 2026-11-11 · **Status:** current-service control implemented; full QuickBooks parity remains in progress.
+
+The user requires complete professional QuickBooks workflows for both humans
+and any capable agent harness. Previous permanent exclusions of inventory,
+multicurrency and other advanced features are superseded by the required
+backlog in `docs/plans/books-parity.md`; exposing the existing app does not
+establish that wider parity.
+
+BooksAgent registers every public BooksService/PayrollService operation in an
+explicit allowlist over QindaTK D-362's AgentServiceCatalog. CLI, MCP and local
+JSON-RPC call the same functions as QML. The toolkit adds const-only semantic
+Read bindings, named schemas/default arguments, and uncached read operations;
+mutations retain native grants, revisions and idempotent receipts. Books names
+its broad grant **Control This Company**, covering accounting, output and
+connection operations rather than presenting them as a cell-only edit grant. Bounded
+results carry explicit paging/omission metadata. Async bank/payment-link
+operations expose session-local jobs with final controller outcomes.
+The shared connection controller rechecks weak file identity after network
+and keyring waits. A late callback cannot select a Save As copy or another
+company as its posting/settings target; remote effects already accepted are
+reported honestly.
+
+Books commits immediately. Corrections use its audited void/replacement paths,
+never a fabricated Undo or agent SQL. Synchronous agent calls temporarily set
+the existing audit actor to `agent/local:<operation>` and restore it. This is
+same-user provenance, not authentication of a model. Modal drafts block writes
+until completed or explicitly discarded. Credentials stay in the native
+keyring path; argument-file/stdin input avoids secrets in process arguments.
+
+One destination catalog drives centers/lists, persistent menu/ribbon commands,
+command search and agent navigation. Customer/vendor centers show name-linked
+transaction histories. Existing engine refunds/credit applications, account
+removal guards, terms, exact bank matching and integrity checks become public
+service operations; credit/refund dialogs use that same seam. Existing action
+IDs, window rules and posting invariants retain their identities.
+
 ## D-156: Use one native drawing stack for painting, picking and interchange
 
 **Date:** 2026-11-05 · **Status:** shared-stack component verified; M109 remains in progress.

@@ -65,7 +65,7 @@ Tk.Box {
         filingDialog.what = id
         filingDialog.open()
     }
-    onTabChanged: refresh()
+    onTabChanged: { refresh(); if (host !== null) host.reportNavigation("payroll", tab) }
     onVisibleChanged: if (visible) { refresh(); if (filingDate.text.length === 0 && books !== null) filingDate.text = lastQuarterEnd() }
     Connections { target: view.payroll; function onChanged() { if (view.visible) view.refresh() } }
 

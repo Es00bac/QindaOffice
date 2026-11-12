@@ -166,6 +166,21 @@ public:
     Q_INVOKABLE QVariantMap exportDocumentPdf(qint64 id, const QUrl &fileUrl);
     Q_INVOKABLE QVariantMap emailDocument(qint64 id);
 
+    // Existing engine credit/refund paths, shared by accountant UI and agents.
+    // Credit rows include unapplied (minor units) and unappliedText.
+    Q_INVOKABLE QVariantList openCredits(qint64 customerId) const;
+    Q_INVOKABLE QVariantList vendorCredits(qint64 vendorId) const;
+    // {sourceDocId, invoiceId, amount, date}; no additional posting.
+    Q_INVOKABLE QVariantMap applyCustomerCredit(const QVariantMap &map);
+    // {customerId, creditDocId, bankAccountId, amount, date, memo}.
+    Q_INVOKABLE QVariantMap refundCustomer(const QVariantMap &map);
+    // {creditId, billId, amount, date}; no additional posting.
+    Q_INVOKABLE QVariantMap applyVendorCredit(const QVariantMap &map);
+    Q_INVOKABLE QVariantMap createTerms(const QVariantMap &map); // {name, dueDays}
+    Q_INVOKABLE QVariantMap removeAccount(qint64 id); // engine refuses posted/referenced accounts
+    Q_INVOKABLE QVariantMap matchBankLine(qint64 lineId, qint64 journalLineId);
+    Q_INVOKABLE QVariantMap integrityCheck() const; // {ok, problems[]}
+
     // ---- recurring invoices (books_service_recurring.cpp; edit/delete M63) ----
     Q_INVOKABLE QVariantList recurringTemplates() const;
     // One schedule with its template body as `document` (document() keys).

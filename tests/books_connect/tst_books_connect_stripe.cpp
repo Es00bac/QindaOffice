@@ -13,6 +13,23 @@
 
 using namespace BooksConnectTest;
 
+namespace {
+class HookedSecrets final : public SecretBackend {
+public:
+    InMemorySecretBackend memory;
+    std::function<void()> beforeWriteDone;
+    void read(const QString &key, Callback done) override { memory.read(key, std::move(done)); }
+    void remove(const QString &key, Callback done) override { memory.remove(key, std::move(done)); }
+    void write(const QString &key, const QString &value, Callback done) override {
+        memory.write(key, value, [this, done](const SecretOutcome &outcome) {
+            if (beforeWriteDone) beforeWriteDone();
+            done(outcome);
+        });
+    }
+    QString name() const override { return QStringLiteral("memory"); }
+};
+} // namespace
+
 class TestStripe : public QObject {
     Q_OBJECT
 
@@ -277,6 +294,107 @@ private slots:
         QVERIFY(fx.connectStripe(fx.api.stripeKey)->ok);
         const auto bogus = await<PaymentLinkOutcome>([&](auto done) { fx.controller->createPaymentLink(987654, done); });
         QVERIFY(!bogus->ok);
+    }
+
+    void replacementCannotReceivePendingConnection_data()
+    {
+        QTest::addColumn<QString>("stage");
+        QTest::newRow("balance response") << QStringLiteral("/v1/balance");
+        QTest::newRow("account response") << QStringLiteral("/v1/account");
+    }
+
+    void replacementCannotReceivePendingConnection()
+    {
+        QFETCH(QString, stage);
+        Fixture fx;
+        std::unique_ptr<CompanyFile> original;
+        fx.api.beforeReply = [&](const Request &request) {
+            if (!original && request.path.endsWith(stage)) original = fx.switchToCopy();
+        };
+        const auto outcome = fx.connectStripe(fx.api.stripeKey);
+        QVERIFY(original);
+        QVERIFY(outcome.has_value() && !outcome->ok);
+        QVERIFY(outcome->error.contains(QStringLiteral("replaced")));
+        QVERIFY(!Connections(fx.f()).get(Provider::Stripe));
+        QVERIFY(!Connections(*original).get(Provider::Stripe));
+        QVERIFY(fx.secrets->keys().isEmpty());
+        QCOMPARE(ChartOfAccounts(fx.f()).find(QStringLiteral("Stripe (USD)")), 0);
+    }
+
+    void replacementCannotReceivePendingSync()
+    {
+        Books books(false);
+        auto &fx = books.fx;
+        QVERIFY(fx.connectStripe(fx.api.stripeKey)->ok);
+        seedHistory(fx.api, fx.uuid(), books.invoice);
+        const auto clearing = StripeSettings::fromJson(Connections(fx.f()).get(Provider::Stripe)->settings).clearingAccountId;
+        std::unique_ptr<CompanyFile> original;
+        fx.api.beforeReply = [&](const Request &request) {
+            if (!original && request.path.endsWith(QStringLiteral("/v1/balance_transactions"))) original = fx.switchToCopy();
+        };
+        const auto outcome = fx.sync();
+        QVERIFY(original);
+        QVERIFY(outcome.has_value() && !outcome->ok);
+        QVERIFY(!fx.controller->syncing());
+        QVERIFY(Banking(fx.f()).feed(clearing).isEmpty());
+        QVERIFY(Banking(*original).feed(clearing).isEmpty());
+        QCOMPARE(Documents(fx.f()).openBalance(books.invoice).minor(), 10000);
+        QCOMPARE(Documents(*original).openBalance(books.invoice).minor(), 10000);
+        QVERIFY(Connections(fx.f()).get(Provider::Stripe)->cursor.isEmpty());
+    }
+
+    void replacementWhileKeyringWriteCompletes()
+    {
+        Fixture fx;
+        auto secrets = std::make_shared<HookedSecrets>();
+        ConnectionsController controller([&] { return fx.file.get(); }, secrets);
+        controller.setEndpoints(fx.api.mercuryBase(), fx.api.stripeBase());
+        const auto originalKey = secretKey(fx.uuid(), Provider::Stripe);
+        std::unique_ptr<CompanyFile> original;
+        secrets->beforeWriteDone = [&] { original = fx.switchToCopy(); };
+        const auto outcome = await<StripeConnectOutcome>([&](auto done) { controller.connectStripe(fx.api.stripeKey, done); });
+        QVERIFY(original);
+        QVERIFY(outcome.has_value() && !outcome->ok);
+        QVERIFY(outcome->error.contains(QStringLiteral("replaced")));
+        QVERIFY(!Connections(fx.f()).get(Provider::Stripe));
+        QVERIFY(!Connections(*original).get(Provider::Stripe));
+        QCOMPARE(secrets->memory.keys(), QStringList{originalKey});
+    }
+
+    void replacementCannotReceivePendingLink_data()
+    {
+        QTest::addColumn<QString>("stage");
+        QTest::addColumn<bool>("keepOriginal");
+        QTest::newRow("price, old file alive") << QStringLiteral("/v1/prices") << true;
+        QTest::newRow("price, old file closed") << QStringLiteral("/v1/prices") << false;
+        QTest::newRow("link, old file alive") << QStringLiteral("/v1/payment_links") << true;
+        QTest::newRow("link, old file closed") << QStringLiteral("/v1/payment_links") << false;
+    }
+
+    void replacementCannotReceivePendingLink()
+    {
+        QFETCH(QString, stage);
+        QFETCH(bool, keepOriginal);
+        Books books(false);
+        auto &fx = books.fx;
+        QVERIFY(fx.connectStripe(fx.api.stripeKey)->ok);
+        std::unique_ptr<CompanyFile> original;
+        bool switched = false;
+        fx.api.beforeReply = [&](const Request &request) {
+            if (!switched && request.path.endsWith(stage)) {
+                original = fx.switchToCopy();
+                switched = true;
+                if (!keepOriginal) original.reset();
+            }
+        };
+        const auto outcome = await<PaymentLinkOutcome>([&](auto done) { fx.controller->createPaymentLink(books.invoice, done); });
+        QVERIFY(switched);
+        QVERIFY(outcome.has_value() && !outcome->ok);
+        QVERIFY(outcome->error.contains(QStringLiteral("replaced")));
+        QVERIFY(!Connections(fx.f()).latestPaymentLink(books.invoice));
+        if (original) QVERIFY(!Connections(*original).latestPaymentLink(books.invoice));
+        QCOMPARE(fx.api.linksCreated, stage == QLatin1String("/v1/prices") ? 0 : 1);
+        if (fx.api.linksCreated) QVERIFY(outcome->error.contains(QStringLiteral("remote link may already exist")));
     }
 
     void tokensNeverReachLogs()

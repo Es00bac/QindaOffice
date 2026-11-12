@@ -35,8 +35,8 @@ Item {
     function importStatement() { importDialog.open() }
     function startReconcile() { reconcileStart.openFor(view.account) }
     onAccountIdChanged: refresh()
-    onTabChanged: refresh()
-    onVisibleChanged: if (visible) refresh()
+    onTabChanged: { refresh(); if (host !== null) host.reportNavigation("banking", tab) }
+    onVisibleChanged: if (visible) { refresh(); if (host !== null) host.reportNavigation("banking", tab) }
     Connections { target: view.books; function onChanged() { view.refresh() } }
 
     Tk.Splitter {
@@ -176,6 +176,7 @@ Item {
     // ---- dialogs ----
     Dialogs.FileDialog {
         id: importDialog
+        objectName: "booksBankImportFileDialog"
         title: qsTr("Import a bank statement")
         fileMode: Dialogs.FileDialog.OpenFile
         nameFilters: [qsTr("Bank statements (*.csv *.ofx *.qfx *.qif)"), qsTr("All files (*)")]
@@ -187,6 +188,7 @@ Item {
     }
     Tk.Dialog {
         id: mapping
+        objectName: "booksBankMappingDialog"
         property url file
         property var columns: []
         title: qsTr("Which column is which?")
@@ -206,6 +208,7 @@ Item {
     }
     Tk.Dialog {
         id: categorize
+        objectName: "booksCategorizeDialog"
         property var line: ({})
         property var categories: []
         property var payees: []
@@ -229,6 +232,7 @@ Item {
     }
     Tk.Dialog {
         id: ruleDialog
+        objectName: "booksBankRuleDialog"
         property var rule: ({})
         property var categories: []
         title: Number(rule.id || 0) > 0 ? qsTr("Edit rule") : qsTr("New bank rule")
@@ -252,6 +256,7 @@ Item {
     }
     Tk.Dialog {
         id: reconcileStart
+        objectName: "booksStartReconcileDialog"
         property var target: ({})
         title: qsTr("Reconcile %1").arg(String(target.name || ""))
         subtitle: qsTr("Use the numbers from your bank statement.")

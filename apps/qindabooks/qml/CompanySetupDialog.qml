@@ -51,6 +51,7 @@ Tk.Dialog {
     }
     Dialogs.FileDialog {
         id: fileDialog
+        objectName: "booksCompanySetupPicker"
         title: qsTr("Save the company file")
         fileMode: Dialogs.FileDialog.SaveFile
         nameFilters: [qsTr("QindaBooks company (*.qbooks)")]

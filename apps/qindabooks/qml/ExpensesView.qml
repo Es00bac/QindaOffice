@@ -14,6 +14,7 @@ Tk.Box {
     property BooksHost host: null
     property int tab: 0
     property string search: ""
+    property bool showInactive: false
     property string status: "all"
     property var rows: []
     readonly property var statuses: tab === 1
@@ -22,6 +23,13 @@ Tk.Box {
         : [{ text: qsTr("All"), value: "all" }, { text: qsTr("Unpaid"), value: "open" },
            { text: qsTr("Overdue"), value: "overdue" }, { text: qsTr("Paid"), value: "paid" }]
     property var selectedOrder: null
+    function selectParty(id) {
+        if (books.party(id).active === false) showInactive = true
+        searchField.text = ""
+        search = ""
+        refresh()
+        vendorCenter.selectedId = id
+    }
 
     color: Tk.Theme.color.surface
     padding: 0
@@ -29,13 +37,14 @@ Tk.Box {
     function refresh() {
         if (books === null || !books.hasCompany) { rows = []; return }
         if (tab <= 1) rows = books.documents({ kind: tab === 0 ? "purchases" : "orders", status: status, search: search })
-        else rows = books.parties("vendor", false).filter(function(p) {
+        else rows = books.parties("vendor", showInactive).filter(function(p) {
             return view.search.length === 0 || (p.name + " " + p.company + " " + p.email).toLowerCase().indexOf(view.search.toLowerCase()) >= 0 })
     }
-    onTabChanged: { status = "all"; selectedOrder = null; refresh() }
+    onTabChanged: { status = "all"; selectedOrder = null; refresh(); if (host !== null) host.reportNavigation("expenses", tab) }
     onStatusChanged: refresh()
     onSearchChanged: refresh()
-    onVisibleChanged: if (visible) refresh()
+    onShowInactiveChanged: refresh()
+    onVisibleChanged: if (visible) { refresh(); if (host !== null) host.reportNavigation("expenses", tab) }
     Connections { target: view.books; function onChanged() { view.refresh() } }
 
     Tk.Flex {
@@ -45,9 +54,10 @@ Tk.Box {
         padding: Tk.Theme.space.lg
         Tk.Flex {
             direction: Tk.Flex.Row
+            wrap: Tk.Flex.Wrap
             align: Tk.Flex.Center
             gap: Tk.Theme.space.sm
-            Tk.Heading { level: 2; text: qsTr("Expenses"); Tk.Flex.grow: 1 }
+            Tk.Heading { level: 2; text: view.tab === 2 ? qsTr("Vendor Center") : qsTr("Expenses"); Tk.Flex.grow: 1 }
             Tk.Button { objectName: "expensesNew"; variant: "accent"; iconName: "plus"
                         text: view.tab === 0 ? qsTr("New expense") : view.tab === 1 ? qsTr("New purchase order") : qsTr("New vendor")
                         onClicked: view.host.actions.trigger(["booksNewExpenseAction", "booksNewPurchaseOrderAction", "booksNewVendorAction"][view.tab]) }
@@ -65,9 +75,11 @@ Tk.Box {
         }
         Tk.Flex {
             direction: Tk.Flex.Row
+            wrap: Tk.Flex.Wrap
             align: Tk.Flex.Center
             gap: Tk.Theme.space.sm
-            Tk.SearchField { objectName: "expensesSearch"; Tk.Flex.grow: 1; Tk.Flex.basis: 0; placeholderText: qsTr("Search"); onSearched: function(value) { view.search = value } }
+            Tk.SearchField { id: searchField; objectName: "expensesSearch"; Tk.Flex.grow: 1; Tk.Flex.basis: 0; placeholderText: qsTr("Search"); onSearched: function(value) { view.search = value } }
+            Tk.Switch { objectName: "vendorsShowInactive"; visible: view.tab === 2; small: true; text: qsTr("Show inactive"); checked: view.showInactive; onToggled: view.showInactive = checked }
             Tk.Segmented {
                 objectName: "expensesStatus"
                 visible: view.tab <= 1
@@ -100,24 +112,17 @@ Tk.Box {
             onOpenRequested: function(row) { view.host.documentEditorRequested(String(row.kind), row.id) }
             onCurrentChanged: if (current !== null) { view.selectedOrder = current; view.host.selectedDocumentId = current.id; view.host.setPrintSource("document", current.id, ({})) }
         }
-        Tk.DataTable {
+        PartyCenter {
+            id: vendorCenter
             objectName: "expenseVendors"
             visible: view.tab === 2
             Tk.Flex.grow: 1
             Tk.Flex.basis: 0
-            model: view.tab === 2 ? view.rows : []
-            alternatingRows: true
-            emptyText: qsTr("No vendors yet")
-            onActivated: function(index) { view.host.partyDialogRequested("vendor", view.rows[index].id) }
-            columns: [
-                Tk.TableColumn { key: "name"; title: qsTr("Name"); flex: 1 },
-                Tk.TableColumn { key: "email"; title: qsTr("Email"); flex: 1; muted: true },
-                Tk.TableColumn { key: "phone"; title: qsTr("Phone"); width: Tk.Theme.size.tableColumn * 1.5; mono: true },
-                Tk.TableColumn { key: "toReceive"; title: qsTr("On order"); width: Tk.Theme.size.tableColumn * 1.5; align: Qt.AlignRight; mono: true
-                                 formatter: function(value, row) { return row.openOrders > 0 ? row.toReceiveText : "—" } },
-                Tk.TableColumn { key: "balance"; title: qsTr("You owe"); width: Tk.Theme.size.tableColumn * 1.5; align: Qt.AlignRight; mono: true
-                                 formatter: function(value, row) { return row.balanceText } }
-            ]
+            listObjectName: "vendorCenterList"
+            books: view.books
+            host: view.host
+            kind: "vendor"
+            rows: view.tab === 2 ? view.rows : []
         }
     }
 }

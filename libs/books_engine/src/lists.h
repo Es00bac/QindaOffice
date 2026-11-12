@@ -4,7 +4,7 @@
 // The name lists every form picks from: customers and vendors (parties),
 // products and services (items), classes/tags, payment terms.
 //
-// Inventory quantities are OUT OF SCOPE (docs/books.md): an item is a
+// Inventory quantities remain unimplemented (docs/plans/books-parity.md): an item is a
 // service, a non-inventory product or an other charge, with a sales price,
 // a purchase cost and the accounts they post to. Nothing tracks stock on
 // hand or computes COGS from quantities.

@@ -68,6 +68,17 @@ ConnectionsController::ConnectionsController(FileProvider file, std::shared_ptr<
 
 ConnectionsController::~ConnectionsController() = default;
 
+FileProvider ConnectionsController::companyScope() const
+{
+    // AGENT-GUARD: checking only for a non-null current file lets a late
+    // network/keyring answer write to an unrelated company after Save As.
+    const QPointer<CompanyFile> original(m_file());
+    const QPointer<const ConnectionsController> self(this);
+    return [self, original]() -> CompanyFile * {
+        return self && original && self->m_file() == original.data() ? original.data() : nullptr;
+    };
+}
+
 void ConnectionsController::setEndpoints(const QUrl &mercuryBase, const QUrl &stripeBase)
 {
     m_mercuryBase = mercuryBase;
@@ -89,15 +100,20 @@ void ConnectionsController::setSecretState(const QString &provider, SecretState 
 
 void ConnectionsController::readSecret(const QString &provider, std::function<void(const SecretOutcome &)> done)
 {
-    CompanyFile *file = m_file();
+    const auto company = companyScope();
+    CompanyFile *file = company();
     if (file == nullptr) {
         return done(SecretOutcome{SecretOutcome::Status::Failed, {}, QStringLiteral("No company is open.")});
     }
     const QPointer<ConnectionsController> self(this);
     m_secrets->read(secretKey(Connections(*file).companyUuid(), provider),
-                    [self, provider, done](const SecretOutcome &outcome) {
+                    [self, company, provider, done](const SecretOutcome &outcome) {
                         if (!self) {
                             return;
+                        }
+                        if (!company()) {
+                            return done(SecretOutcome{SecretOutcome::Status::Failed, {},
+                                QStringLiteral("The company was closed or replaced during the operation.")});
                         }
                         if (outcome.ok()) {
                             self->setSecretState(provider, SecretState::Present);
@@ -110,6 +126,7 @@ void ConnectionsController::readSecret(const QString &provider, std::function<vo
 
 void ConnectionsController::refreshSecretStates()
 {
+    m_secretStates.clear();
     CompanyFile *file = m_file();
     if (file == nullptr) {
         return;
@@ -123,21 +140,22 @@ void ConnectionsController::refreshSecretStates()
 
 void ConnectionsController::connectMercury(const QString &token, std::function<void(const MercuryConnectOutcome &)> done)
 {
+    const auto company = companyScope();
     const QString secret = token.trimmed();
-    if (secret.isEmpty() || m_file() == nullptr) {
+    if (secret.isEmpty() || company() == nullptr) {
         return done(MercuryConnectOutcome{false, secret.isEmpty() ? QStringLiteral("Paste a Mercury API token.")
                                                                   : QStringLiteral("No company is open."), {}});
     }
     // AGENT-NOTE: Mercury accounts are US-dollar accounts; their amounts
     // are only meaningful in a USD company (one company, one currency).
-    if (m_file()->currency() != QLatin1String("USD")) {
+    if (company()->currency() != QLatin1String("USD")) {
         return done(MercuryConnectOutcome{
-            false, QStringLiteral("Mercury accounts are in US dollars; these books are kept in %1.").arg(m_file()->currency()),
+            false, QStringLiteral("Mercury accounts are in US dollars; these books are kept in %1.").arg(company()->currency()),
             {}});
     }
     auto *client = new MercuryClient(m_network, m_mercuryBase, secret, this);
     const QPointer<ConnectionsController> self(this);
-    client->accounts([self, client, secret, done](const ApiResponse &r, const QList<MercuryAccount> &accounts) {
+    client->accounts([self, company, client, secret, done](const ApiResponse &r, const QList<MercuryAccount> &accounts) {
         client->deleteLater();
         if (!self) {
             return;
@@ -145,18 +163,18 @@ void ConnectionsController::connectMercury(const QString &token, std::function<v
         if (!r.ok()) {
             return done(MercuryConnectOutcome{false, r.error, {}});
         }
-        CompanyFile *file = self->m_file();
+        CompanyFile *file = company();
         if (file == nullptr) {
-            return done(MercuryConnectOutcome{false, QStringLiteral("The company was closed."), {}});
+            return done(MercuryConnectOutcome{false, QStringLiteral("The company was closed or replaced during the operation."), {}});
         }
         const QString key = secretKey(Connections(*file).companyUuid(), Provider::Mercury);
-        self->m_secrets->write(key, secret, [self, accounts, done](const SecretOutcome &written) {
+        self->m_secrets->write(key, secret, [self, company, accounts, done](const SecretOutcome &written) {
             if (!self) {
                 return;
             }
-            CompanyFile *file = self->m_file();
+            CompanyFile *file = company();
             if (!written.ok() || file == nullptr) {
-                return done(MercuryConnectOutcome{false, written.ok() ? QStringLiteral("The company was closed.")
+                return done(MercuryConnectOutcome{false, written.ok() ? QStringLiteral("The company was closed or replaced during the operation.")
                                                                       : written.error, {}});
             }
             Connections connections(*file);
@@ -180,14 +198,15 @@ void ConnectionsController::connectMercury(const QString &token, std::function<v
 
 void ConnectionsController::connectStripe(const QString &key, std::function<void(const StripeConnectOutcome &)> done)
 {
+    const auto company = companyScope();
     const QString secret = key.trimmed();
-    if (secret.isEmpty() || m_file() == nullptr) {
+    if (secret.isEmpty() || company() == nullptr) {
         return done(StripeConnectOutcome{false, secret.isEmpty() ? QStringLiteral("Paste a Stripe API key.")
                                                                  : QStringLiteral("No company is open."), {}, false});
     }
     auto *client = new StripeClient(m_network, m_stripeBase, secret, this);
     const QPointer<ConnectionsController> self(this);
-    client->balance([self, client, secret, done](const ApiResponse &r, const StripeBalance &balance) {
+    client->balance([self, company, client, secret, done](const ApiResponse &r, const StripeBalance &balance) {
         if (!self || !r.ok()) {
             client->deleteLater();
             if (self) {
@@ -195,24 +214,28 @@ void ConnectionsController::connectStripe(const QString &key, std::function<void
             }
             return;
         }
-        client->accountName([self, client, secret, balance, done](const ApiResponse &, const QString &name) {
+        if (!company()) {
+            client->deleteLater();
+            return done(StripeConnectOutcome{false, QStringLiteral("The company was closed or replaced during the operation."), {}, false});
+        }
+        client->accountName([self, company, client, secret, balance, done](const ApiResponse &, const QString &name) {
             client->deleteLater();
             if (!self) {
                 return;
             }
-            CompanyFile *file = self->m_file();
+            CompanyFile *file = company();
             if (file == nullptr) {
-                return done(StripeConnectOutcome{false, QStringLiteral("The company was closed."), {}, false});
+                return done(StripeConnectOutcome{false, QStringLiteral("The company was closed or replaced during the operation."), {}, false});
             }
             const QString accountName = name.isEmpty() ? QStringLiteral("Stripe") : name;
             const QString secretName = secretKey(Connections(*file).companyUuid(), Provider::Stripe);
-            self->m_secrets->write(secretName, secret, [self, balance, accountName, done](const SecretOutcome &w) {
+            self->m_secrets->write(secretName, secret, [self, company, balance, accountName, done](const SecretOutcome &w) {
                 if (!self) {
                     return;
                 }
-                CompanyFile *file = self->m_file();
+                CompanyFile *file = company();
                 if (!w.ok() || file == nullptr) {
-                    return done(StripeConnectOutcome{false, w.ok() ? QStringLiteral("The company was closed.") : w.error,
+                    return done(StripeConnectOutcome{false, w.ok() ? QStringLiteral("The company was closed or replaced during the operation.") : w.error,
                                                      {}, false});
                 }
                 Connections connections(*file);
@@ -365,19 +388,22 @@ Result ConnectionsController::saveStripeSettings(const StripeSettings &settings)
 
 void ConnectionsController::disconnect(const QString &provider, std::function<void(bool, const QString &)> done)
 {
-    CompanyFile *file = m_file();
+    const auto company = companyScope();
+    CompanyFile *file = company();
     if (file == nullptr) {
         return done(false, QStringLiteral("No company is open."));
     }
     const QString key = secretKey(Connections(*file).companyUuid(), provider);
     const Result removed = Connections(*file).remove(provider);
     const QPointer<ConnectionsController> self(this);
-    m_secrets->remove(key, [self, provider, removed, done](const SecretOutcome &outcome) {
+    m_secrets->remove(key, [self, company, provider, removed, done](const SecretOutcome &outcome) {
         if (!self) {
             return;
         }
-        self->m_secretStates.remove(provider);
-        emit self->stateChanged();
+        if (company()) {
+            self->m_secretStates.remove(provider);
+            emit self->stateChanged();
+        }
         const bool ok = removed.ok && outcome.ok();
         done(ok, !removed.ok ? removed.error : outcome.error);
     });

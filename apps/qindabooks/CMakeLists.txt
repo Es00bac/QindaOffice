@@ -9,9 +9,19 @@
 # without it links fine and fails on the first open — packaging must
 # require qtbase[sql,sqlite] (docs/books.md "QindaBooks (app)").
 find_package(Qt6 REQUIRED COMPONENTS Sql)
+include(CheckCXXSourceCompiles)
+set(CMAKE_REQUIRED_LIBRARIES QindaTK::agent)
+unset(QQO_BOOKS_AGENT_SDK CACHE)
+check_cxx_source_compiles("#include <agent_service.h>\nint main() { QindaTK::AgentServiceCatalog c; return c.contains(QStringLiteral(\"probe\")); }"
+    QQO_BOOKS_AGENT_SDK)
+unset(CMAKE_REQUIRED_LIBRARIES)
+if(NOT QQO_BOOKS_AGENT_SDK)
+    message(FATAL_ERROR "QindaBooks requires QindaTK D-362 AgentServiceCatalog; install dev-libs/qindatk-0.1.0-r22 or later through Portage")
+endif()
 
 set(qindabooks_qml
     qml/BooksWindow.qml
+    qml/BooksNavigation.qml
     qml/BooksRibbonLayout.qml
     qml/CompanySetupDialog.qml
     qml/DashboardView.qml
@@ -22,7 +32,9 @@ set(qindabooks_qml
     qml/DocumentEditor.qml
     qml/LineItemsTable.qml
     qml/PaymentDialog.qml
+    qml/CreditDialog.qml
     qml/PartyDialog.qml
+    qml/PartyCenter.qml
     qml/ItemDialog.qml
     qml/BankingView.qml
     qml/ReconcileView.qml
@@ -85,10 +97,18 @@ qt_add_qml_module(qindabooks_app
         src/books_format.cpp src/books_format.h
         src/books_host.cpp src/books_host.h
         src/books_host_actions.cpp
+        src/books_host_navigation.cpp
+        src/books_agent.cpp src/books_agent.h
+        src/books_agent_catalog.cpp
+        src/books_agent_schemas.cpp
+        src/books_agent_results.cpp
+        src/books_agent_print.cpp
+        src/books_agent_workflow.cpp
         src/books_service.cpp src/books_service.h
         src/books_service_analysis.cpp
         src/books_service_banking.cpp
         src/books_service_connections.cpp
+        src/books_service_credits.cpp
         src/books_service_checks.cpp
         src/books_service_document_map.cpp
         src/books_service_documents.cpp
@@ -128,3 +148,4 @@ qqo_desktop_runtime(qindabooks)
 install(TARGETS qindabooks RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 install(FILES ${PROJECT_SOURCE_DIR}/data/org.qindaqt.QindaBooks.desktop
     DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
+install(DIRECTORY ${PROJECT_SOURCE_DIR}/docs/ DESTINATION ${CMAKE_INSTALL_DOCDIR})

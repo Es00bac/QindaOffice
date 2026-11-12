@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
-# Live agent access — Calc and Note (M58/M59, D-064/D-065)
+# Live agent access — Calc, Note and Books
 
 QindaCalc now exposes its **running document**, not a separate file copy, over
 the QindaTK agent service. A CLI or MCP client can discover an open workbook,
@@ -8,7 +8,10 @@ edit. The provider calls the same `CalcTools` / `SpreadsheetDocument` code as
 the built-in assistant. No screen capture or coordinate clicking is involved.
 
 M58 includes the reusable toolkit service and a complete Calc vertical slice;
-M59 adds QindaNote. Write, Show and the other suite applications still need
+M59 adds QindaNote. QindaBooks now exposes its full current service catalog,
+parameterized Read queries, audited posting paths, jobs and accountant
+navigation; see [Books agent access](books-agent-interface.md) (D-157).
+Write, Show and the other suite applications still need
 their own domain providers; their local-agent access commands stay disabled.
 Existing built-in assistants continue working. No model subscription or cloud
 API is required for the local service itself.
@@ -94,6 +97,12 @@ its parser; inspect the reported value/error rather than assuming a valid
 formula or a successful numeric result. Edits mark the open workbook dirty;
 saving still uses the normal File menu. This first provider does not expose
 save, export, sheet switching or arbitrary command activation.
+
+QindaTK D-362 adds explicit `readOnly: true` semantic operations. Books uses
+these for parameterized lists, registers, reports and payroll previews under
+the existing Read grant. They require current revisions and return fresh
+results without consuming write receipts. Existing Calc/Note mutation grants
+retain their behavior.
 
 ## QindaNote's live page (M59)
 

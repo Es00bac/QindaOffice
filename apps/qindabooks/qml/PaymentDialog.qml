@@ -25,9 +25,14 @@ Tk.Dialog {
     dialogWidth: Tk.Theme.size.dialogWidth * 1.8
     primaryText: kind === "receive" ? qsTr("Record payment") : qsTr("Pay selected bills")
     secondaryText: qsTr("Cancel")
-    primaryEnabled: Object.keys(applied).some(function(k) { return String(dialog.applied[k]).length > 0 })
+    primaryEnabled: {
+        const applications = Object.keys(applied).some(function(k) { return String(dialog.applied[k]).length > 0 })
+        if (kind !== "receive") return applications
+        const parsed = books !== null ? books.parseMoney(amountField.text) : ({ ok: false })
+        return partyBox.currentIndex > 0 && (applications || (parsed.ok && parsed.minor > 0))
+    }
 
-    function openFor(k) {
+    function openFor(k, selectedPartyId) {
         kind = k
         parties = kind === "receive" ? [{ id: 0, name: qsTr("Choose a customer") }].concat(books.parties("customer", false)) : []
         accounts = books.paymentAccounts()
@@ -36,7 +41,9 @@ Tk.Dialog {
         applied = ({})
         error.visible = false
         amountField.text = ""
-        reload(0)
+        const selected = parties.findIndex(function(p) { return p.id === Number(selectedPartyId || 0) })
+        partyBox.currentIndex = selected >= 0 ? selected : 0
+        reload(selected >= 0 ? parties[selected].id : 0)
         open()
     }
     function reload(partyId) {

@@ -10,6 +10,7 @@ import QindaOffice.Shell
 // Accounting (journal, budgets and sales tax, the period) · Reports · View.
 // Every string is an ActionEntry id BooksHost registers.
 QtObject {
+    property var destinations: []
     readonly property var tabs: [
         (function() {
             const tab = StandardRibbon.fileTab([
@@ -34,13 +35,13 @@ QtObject {
                   menu: ["booksNewInvoiceAction", "booksNewEstimateAction", "booksNewSalesReceiptAction", "booksNewCreditMemoAction"] },
                 { action: "booksReceivePaymentAction", size: "large" },
                 "booksNewEstimateAction", "booksNewSalesReceiptAction", "booksNewCreditMemoAction", "booksNewCustomerAction",
-                "booksStatementsAction", "booksRecurringAction"] },
+                "booksStatementsAction", "booksRecurringAction", "booksApplyCustomerCreditAction", "booksRefundCustomerAction"] },
             { id: "vendors", label: qsTr("Vendors"), items: [
                 { action: "booksNewExpenseAction", size: "large", split: true,
                   menu: ["booksNewExpenseAction", "booksNewCheckAction", "booksNewBillAction", "booksNewVendorCreditAction",
                          "booksNewPurchaseOrderAction"] },
                 { action: "booksPayBillsAction", size: "large" },
-                "booksNewBillAction", "booksNewCheckAction", "booksNewVendorCreditAction", "booksNewVendorAction"] },
+                "booksNewBillAction", "booksNewCheckAction", "booksNewVendorCreditAction", "booksNewVendorAction", "booksApplyVendorCreditAction"] },
             { id: "lists", label: qsTr("Lists"), items: ["booksNewItemAction", "booksNewAccountAction"] },
             { id: "document", label: qsTr("Document"), items: [
                 "booksPrintDocumentAction", "booksPrintCheckAction", "booksEmailDocumentAction", "booksVoidAction"] }
@@ -89,6 +90,7 @@ QtObject {
                 "booksExportReportPdfAction", "booksExportReportCsvAction", "booksExportReportXlsxAction", "filePrintAction"] }
         ] },
         StandardRibbon.viewTab([
+            { id: "centers", label: qsTr("Centers & lists"), items: destinations.map(function(route) { return route.action }) },
             { id: "workspace", label: qsTr("Workspace"), items: [
                 { action: "booksViewDashboardAction", size: "large" }, "booksViewSalesAction", "booksViewExpensesAction",
                 "booksViewBankingAction", "booksViewAccountingAction", "booksViewReportsAction", "booksViewTimeAction",

@@ -52,12 +52,16 @@ class BooksHost : public Quick::DocumentHost {
     // page (BooksPreferencesPage.qml) from QML.
     Q_PROPERTY(QUrl preferencesPageUrl READ preferencesPage WRITE setPreferencesPage NOTIFY preferencesPageChanged)
     Q_PROPERTY(QString currentView READ currentView WRITE setCurrentView NOTIFY currentViewChanged)
+    Q_PROPERTY(QString currentDestination READ currentDestination NOTIFY currentDestinationChanged)
+    Q_PROPERTY(QVariantList navigationDestinations READ navigationDestinations CONSTANT)
     // The document selected in a list (Void / E-mail / Print Document act on it).
     Q_PROPERTY(qint64 selectedDocumentId READ selectedDocumentId WRITE setSelectedDocumentId NOTIFY
                    selectedDocumentIdChanged)
+    Q_PROPERTY(qint64 selectedPartyId READ selectedPartyId WRITE setSelectedPartyId NOTIFY selectedPartyIdChanged)
     // "report" | "document" | "statement" | "check" | "checks" | "alignment"
     // | "" and whether a report prints better wide.
     Q_PROPERTY(QString printSourceKind READ printSourceKind NOTIFY printSourceChanged)
+    Q_PROPERTY(QVariantMap printSource READ printSource NOTIFY printSourceChanged)
     Q_PROPERTY(bool printLandscape READ printLandscape NOTIFY printSourceChanged)
 public:
     BooksHost();
@@ -69,8 +73,16 @@ public:
 
     [[nodiscard]] QString currentView() const { return m_view; }
     void setCurrentView(const QString &view);
+    [[nodiscard]] QString currentDestination() const { return m_destination; }
+    [[nodiscard]] static QVariantList destinations();
+    [[nodiscard]] QVariantList navigationDestinations() const { return destinations(); }
+    Q_INVOKABLE bool navigate(const QString &destination);
+    Q_INVOKABLE void reportNavigation(const QString &view, int section);
     [[nodiscard]] qint64 selectedDocumentId() const { return m_selectedDocumentId; }
     void setSelectedDocumentId(qint64 id);
+    [[nodiscard]] qint64 selectedPartyId() const { return m_selectedPartyId; }
+    void setSelectedPartyId(qint64 id);
+    Q_INVOKABLE bool selectParty(qint64 id);
 
     // kind "report": id = report id, options = runReport options.
     // kind "document": id = document id.
@@ -89,6 +101,7 @@ public:
     Q_INVOKABLE void setPrintSource(const QString &kind, const QVariant &id, const QVariantMap &options = {});
     Q_INVOKABLE void clearPrintSource() { setPrintSource(QString(), {}); }
     [[nodiscard]] QString printSourceKind() const { return m_printKind; }
+    [[nodiscard]] QVariantMap printSource() const;
     [[nodiscard]] bool printLandscape() const { return m_printLandscape; }
 
     // The workspace keys, in radio-group (and Ctrl+N) order.
@@ -96,12 +109,17 @@ public:
 
 signals:
     void currentViewChanged();
+    void currentDestinationChanged();
+    void destinationRequested(const QString &view, int section);
     void selectedDocumentIdChanged();
+    void selectedPartyIdChanged();
+    void partySelectionRequested(const QString &kind, qint64 id);
     void printSourceChanged();
     // Requests the QML answers (kinds: books_format.h document kinds;
     // party kinds "customer" | "vendor"; id 0 = new).
     void documentEditorRequested(const QString &kind, qint64 id);
     void paymentDialogRequested(const QString &kind); // "receive" | "payBills"
+    void creditDialogRequested(const QString &kind, bool refund); // customer | vendor
     void partyDialogRequested(const QString &kind, qint64 id);
     void itemDialogRequested(qint64 id);
     void accountDialogRequested(qint64 id);
@@ -165,6 +183,7 @@ protected:
 private:
     // books_host_actions.cpp
     void createActions();
+    void createNavigationActions();
     void insertMenus();
     void syncEnablement();
 
@@ -172,7 +191,9 @@ private:
     BooksService *m_service = nullptr;
     PayrollService *m_payroll = nullptr;
     QString m_view = QStringLiteral("dashboard");
+    QString m_destination = QStringLiteral("home");
     qint64 m_selectedDocumentId = 0;
+    qint64 m_selectedPartyId = 0;
     QString m_printKind;
     QString m_printReportId;
     qint64 m_printDocumentId = 0; // the document or check, or the statement's customer

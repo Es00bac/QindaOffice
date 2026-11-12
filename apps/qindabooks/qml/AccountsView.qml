@@ -21,9 +21,9 @@ Tk.Box {
         if (books === null || !books.hasCompany) { rows = []; return }
         rows = tab === 0 ? books.accounts(showInactive) : tab === 1 ? books.documents({ kind: "journal", status: "all" }) : books.taxRates()
     }
-    onTabChanged: refresh()
+    onTabChanged: { refresh(); if (host !== null) host.reportNavigation("accounting", tab) }
     onShowInactiveChanged: refresh()
-    onVisibleChanged: if (visible) refresh()
+    onVisibleChanged: if (visible) { refresh(); if (host !== null) host.reportNavigation("accounting", tab) }
     Connections { target: view.books; function onChanged() { view.refresh() } }
 
     Tk.Flex {
@@ -31,7 +31,7 @@ Tk.Box {
         direction: Tk.Flex.Column
         gap: Tk.Theme.space.md
         Tk.Flex {
-            direction: Tk.Flex.Row; align: Tk.Flex.Center; gap: Tk.Theme.space.sm
+            direction: Tk.Flex.Row; wrap: Tk.Flex.Wrap; align: Tk.Flex.Center; gap: Tk.Theme.space.sm
             Tk.Heading { level: 2; text: qsTr("Accounting"); Tk.Flex.grow: 1 }
             Tk.Caption { visible: view.books !== null && String(view.books.lockDate).length > 0; text: qsTr("Books closed through %1").arg(view.books !== null ? view.books.lockDate : "") }
             // M63: paying what the sales-tax tab says is owed; budgets for the chart.
@@ -94,6 +94,7 @@ Tk.Box {
     }
     Tk.Dialog {
         id: taxDialog
+        objectName: "booksTaxRateDialog"
         property var rate: ({})
         title: Number(rate.id || 0) > 0 ? qsTr("Sales tax rate") : qsTr("New sales tax rate")
         primaryText: qsTr("Save")

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // BooksHost: the company document, the workspace, and the print source.
 #include "books_host.h"
+#include "books_agent.h"
 
 #include "books_document.h"
 #include "check_print.h"
@@ -41,10 +42,17 @@ BooksHost::BooksHost()
     m_payroll = new PayrollService(m_service, this);
     createActions();
     insertMenus();
+    createNavigationActions();
+    setAgentProvider(new BooksAgent(this));
+    // Books' grant includes its complete accounting/output/connection API,
+    // beyond the cell-edit scope of the first Calc provider (D-157).
+    action(QStringLiteral("agentRead"))->setText(tr("Allow Local Agents to Read This Company"));
+    action(QStringLiteral("agentEdit"))->setText(tr("Allow Local Agents to Control This Company"));
     connect(m_service, &BooksService::companyChanged, this, [this] {
         // A different company: whatever was selected or printable belonged
         // to the old one.
         setSelectedDocumentId(0);
+        setSelectedPartyId(0);
         clearPrintSource();
         emit titleChanged(); // the path (and so the title) moved
         syncEnablement();
@@ -92,6 +100,14 @@ void BooksHost::setCurrentView(const QString &view)
     }
     if (m_view != view) {
         m_view = view;
+        for (const auto &value : destinations()) {
+            const auto destination = value.toMap();
+            if (destination.value(QStringLiteral("view")).toString() == view) {
+                m_destination = destination.value(QStringLiteral("id")).toString();
+                emit currentDestinationChanged();
+                break;
+            }
+        }
         emit currentViewChanged();
     }
     // Keep the radio group in step when QML (a sidebar click) sets the view.
@@ -102,6 +118,24 @@ void BooksHost::setCurrentView(const QString &view)
     }
 }
 
+void BooksHost::setSelectedPartyId(qint64 id)
+{
+    if (m_selectedPartyId == id) return;
+    m_selectedPartyId = id;
+    emit selectedPartyIdChanged();
+}
+
+bool BooksHost::selectParty(qint64 id)
+{
+    const auto party = m_service->party(id);
+    const auto kind = party.value(QStringLiteral("kind")).toString();
+    if (kind != QLatin1String("customer") && kind != QLatin1String("vendor")) return false;
+    navigate(kind == QLatin1String("customer") ? QStringLiteral("customers") : QStringLiteral("vendors"));
+    setSelectedPartyId(id);
+    emit partySelectionRequested(kind, id);
+    return true;
+}
+
 void BooksHost::setSelectedDocumentId(qint64 id)
 {
     if (m_selectedDocumentId == id) {
@@ -110,6 +144,19 @@ void BooksHost::setSelectedDocumentId(qint64 id)
     m_selectedDocumentId = id;
     emit selectedDocumentIdChanged();
     syncEnablement();
+}
+
+QVariantMap BooksHost::printSource() const
+{
+    QVariant id = m_printDocumentId;
+    if (m_printKind == QLatin1String("report")) id = m_printReportId;
+    else if (m_printKind == QLatin1String("alignment")) id = m_printPrinter;
+    else if (m_printKind == QLatin1String("checks")) {
+        QVariantList ids;
+        for (const auto value : m_printDocumentIds) ids.append(value);
+        id = ids;
+    }
+    return {{QStringLiteral("kind"), m_printKind}, {QStringLiteral("id"), id}, {QStringLiteral("options"), m_printOptions}};
 }
 
 void BooksHost::setPrintSource(const QString &kind, const QVariant &id, const QVariantMap &options)

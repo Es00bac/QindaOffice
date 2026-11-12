@@ -8897,3 +8897,36 @@ and software rendering; no live desktop window was launched. Local receipts:
 `/tmp/qindacalc-release-build.log`, `/tmp/qindacalc-release-tests.log`, and
 `/tmp/qindacalc-release-grabs/`. These source gates precede the separate
 Portage package build, installation and installed-executable smoke test.
+
+
+## QindaBooks accountant and agent control (D-157)
+
+Automated gates: `tst_qindabooks_agent` (explicit public-service coverage,
+ledger/payment/refund/credit paths, audit/lock/retry/revision/read contracts,
+paging, file output and Save As), `tst_qindabooks_navigation` (all routes and
+name-linked histories, modal protection/discard, human credit/refund dialogs
+at 1280/520), and `tst_qindabooks_agent_transport` (real headless app process,
+installed CLI and MCP, both launch grants, argument stdin and retry replay).
+The Mercury/Stripe gates switch companies between remote effects and replies,
+and between keyring writes and completion. Even a Save As copy with the same
+UUID/row IDs receives no late posting/settings/link; old-file destruction and
+already-created remote-link feedback are covered.
+The existing Books engine, I/O, payroll, connection, menu/ribbon, dialog and
+structural gates remain required. Review the saved center/refund PNGs as well
+as the updated structural fixtures.
+
+2026-11-11 qualification on qinda: all 50 Books/I-O/Payroll suites passed
+against Portage-installed QindaTK r22; its four agent/scoped-agent suites also
+passed. Reviewed customer/vendor centers and customer-refund forms at 1280 and
+520 pixels, including full dates and money columns, narrow table scrolling,
+selected-name context and accessible posting controls. The agent gate also
+rejects nested decimal ID overflow before it can become a new-record request.
+
+Manual adoption checks require explicit permission to launch into a live
+session: accountant completion of the representative workflows; panel and
+command-search navigation; keyboard access to every center; choosing a
+register and report drill-down; grant/revoke from the native AI menu; actual
+keyring/provider and printer behavior. Never substitute offline tests for live
+bank transfers, tax filing, actual printed checks, or the entire advanced
+QuickBooks capability catalog. Required remaining product work is tracked in
+[the parity program](plans/books-parity.md).

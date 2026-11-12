@@ -116,6 +116,21 @@ struct Fixture {
         return await<SyncReport>([&](auto done) { controller->sync(done); });
     }
 
+    // Save As keeps UUIDs and row IDs. Retain the old file to prove that
+    // weak lifetime checks alone cannot protect a replacement company.
+    std::unique_ptr<CompanyFile> switchToCopy()
+    {
+        const auto path = dir.filePath(QStringLiteral("copy.qbooks"));
+        const auto saved = file->backupTo(path);
+        if (!saved.ok) qFatal("could not copy the test company: %s", qPrintable(saved.error));
+        QString error;
+        auto copy = CompanyFile::open(path, &error);
+        if (!copy) qFatal("could not open the test copy: %s", qPrintable(error));
+        auto previous = std::move(file);
+        file = std::move(copy);
+        return previous;
+    }
+
     qint64 customer(const QString &name)
     {
         Party p;

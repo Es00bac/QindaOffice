@@ -16,7 +16,8 @@ namespace QindaOffice::Books::Connect {
 
 void ConnectionsController::sync(std::function<void(const SyncReport &)> done)
 {
-    CompanyFile *file = m_file();
+    const auto company = companyScope();
+    CompanyFile *file = company();
     if (m_syncing || file == nullptr) {
         SyncReport busy;
         busy.fail(file == nullptr ? QStringLiteral("No company is open.")
@@ -37,12 +38,16 @@ void ConnectionsController::sync(std::function<void(const SyncReport &)> done)
     }
     m_syncing = true;
     emit stateChanged();
-    syncProviders(providers, std::make_shared<SyncReport>(), std::move(done));
+    syncProviders(providers, company, std::make_shared<SyncReport>(), std::move(done));
 }
 
-void ConnectionsController::syncProviders(QStringList providers, std::shared_ptr<SyncReport> total,
+void ConnectionsController::syncProviders(QStringList providers, FileProvider company, std::shared_ptr<SyncReport> total,
                                           std::function<void(const SyncReport &)> done)
 {
+    if (!company()) {
+        total->fail(QStringLiteral("The company was closed or replaced during the operation."));
+        providers.clear();
+    }
     if (providers.isEmpty()) {
         m_syncing = false;
         emit stateChanged();
@@ -50,7 +55,7 @@ void ConnectionsController::syncProviders(QStringList providers, std::shared_ptr
     }
     const QString provider = providers.takeFirst();
     const QPointer<ConnectionsController> self(this);
-    readSecret(provider, [self, provider, providers, total, done](const SecretOutcome &secret) {
+    readSecret(provider, [self, company, provider, providers, total, done](const SecretOutcome &secret) {
         if (!self) {
             return;
         }
@@ -60,23 +65,24 @@ void ConnectionsController::syncProviders(QStringList providers, std::shared_ptr
                             ? QStringLiteral("%1 needs its API token again (the keyring has none for this company).")
                                   .arg(name)
                             : QStringLiteral("%1: %2").arg(name, secret.error));
-            return self->syncProviders(providers, total, done);
+            return self->syncProviders(providers, company, total, done);
         }
-        const auto next = [self, providers, total, done](QObject *owner, const SyncReport &report) {
+        if (!company()) return self->syncProviders({}, company, total, done);
+        const auto next = [self, company, providers, total, done](QObject *owner, const SyncReport &report) {
             owner->deleteLater();
             total->merge(report);
             if (self) {
-                self->syncProviders(providers, total, done);
+                self->syncProviders(providers, company, total, done);
             }
         };
         const QDate today = self->today();
         if (provider == Provider::Mercury) {
             auto *client = new MercuryClient(self->m_network, self->m_mercuryBase, secret.value, self);
-            auto *run = new MercurySync(client, self->m_file, today, client);
+            auto *run = new MercurySync(client, company, today, client);
             run->run([client, next](const SyncReport &report) { next(client, report); });
         } else {
             auto *client = new StripeClient(self->m_network, self->m_stripeBase, secret.value, self);
-            auto *run = new StripeSync(client, self->m_file, today, client);
+            auto *run = new StripeSync(client, company, today, client);
             run->run([client, next](const SyncReport &report) { next(client, report); });
         }
     });
@@ -85,7 +91,8 @@ void ConnectionsController::syncProviders(QStringList providers, std::shared_ptr
 void ConnectionsController::createPaymentLink(qint64 invoiceId, std::function<void(const PaymentLinkOutcome &)> done)
 {
     const auto fail = [done](const QString &error) { done(PaymentLinkOutcome{false, {}, error, false}); };
-    CompanyFile *file = m_file();
+    const auto company = companyScope();
+    CompanyFile *file = company();
     if (file == nullptr) {
         return fail(QStringLiteral("No company is open."));
     }
@@ -126,7 +133,7 @@ void ConnectionsController::createPaymentLink(qint64 invoiceId, std::function<vo
     fields.append({QStringLiteral("restrictions[completed_sessions][limit]"), QStringLiteral("1")});
     const qint64 amount = open.minor();
     const QPointer<ConnectionsController> self(this);
-    readSecret(Provider::Stripe, [self, fail, done, currency, amount, product, idempotency, fields,
+    readSecret(Provider::Stripe, [self, company, fail, done, currency, amount, product, idempotency, fields,
                                   invoiceId](const SecretOutcome &secret) {
         if (!self) {
             return;
@@ -136,25 +143,30 @@ void ConnectionsController::createPaymentLink(qint64 invoiceId, std::function<vo
                             ? QStringLiteral("Stripe needs its API key again (Banking ▸ Connections).")
                             : secret.error);
         }
+        if (!company()) return fail(QStringLiteral("The company was closed or replaced during the operation."));
         auto *client = new StripeClient(self->m_network, self->m_stripeBase, secret.value, self);
         client->createPrice(currency, amount, product, idempotency + QStringLiteral("-price"),
-                            [self, client, fail, done, currency, amount, idempotency, fields,
+                            [self, company, client, fail, done, currency, amount, idempotency, fields,
                              invoiceId](const ApiResponse &r, const QString &priceId) {
             if (!r.ok() || priceId.isEmpty()) {
                 client->deleteLater();
                 return fail(r.ok() ? QStringLiteral("Stripe did not return a price.") : r.error);
             }
+            if (!company()) {
+                client->deleteLater();
+                return fail(QStringLiteral("The company was closed or replaced during the operation."));
+            }
             client->createPaymentLink(
                 priceId, fields, idempotency + QStringLiteral("-link"),
-                [self, client, fail, done, currency, amount, invoiceId](const ApiResponse &link, const QString &id,
+                [self, company, client, fail, done, currency, amount, invoiceId](const ApiResponse &link, const QString &id,
                                                                         const QString &url) {
                     client->deleteLater();
                     if (!link.ok() || url.isEmpty()) {
                         return fail(link.ok() ? QStringLiteral("Stripe did not return a link.") : link.error);
                     }
-                    CompanyFile *file = self ? self->m_file() : nullptr;
+                    CompanyFile *file = self ? company() : nullptr;
                     if (file == nullptr) {
-                        return fail(QStringLiteral("The company was closed."));
+                        return fail(QStringLiteral("The company was closed or replaced during the operation. The remote link may already exist."));
                     }
                     PaymentLinkRecord record;
                     record.docId = invoiceId;

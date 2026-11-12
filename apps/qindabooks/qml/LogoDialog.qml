@@ -66,6 +66,7 @@ Tk.Dialog {
     }
     Dialogs.FileDialog {
         id: fileDialog
+        objectName: "booksLogoFileDialog"
         title: qsTr("Choose a logo")
         fileMode: Dialogs.FileDialog.OpenFile
         nameFilters: [qsTr("Pictures (*.png *.jpg *.jpeg)"), qsTr("All files (*)")]

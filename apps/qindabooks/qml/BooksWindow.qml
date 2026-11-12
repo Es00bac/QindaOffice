@@ -27,7 +27,9 @@ OfficeWindow {
     function trigger(id) { window.host.actions.trigger(id) }
     function fileLocal(url) { return decodeURIComponent(String(url).replace(/^file:\/\//, "")) }
 
-    readonly property BooksRibbonLayout ribbonLayout: BooksRibbonLayout { }
+    readonly property BooksRibbonLayout ribbonLayout: BooksRibbonLayout {
+        destinations: window.booksHost !== null ? window.booksHost.navigationDestinations : []
+    }
     ribbonTabs: ribbonLayout.tabs
 
     // AGENT-GUARD: the window seats exactly one Item; a Flex keeps its own
@@ -39,23 +41,10 @@ OfficeWindow {
         anchors.fill: parent
         direction: Tk.Flex.Row
         gap: 0
-        Tk.NavigationRail {
-            objectName: "booksRail"
+        BooksNavigation {
             Tk.Flex.shrink: 0
-            expanded: true
-            expandedWidth: Tk.Theme.size.panelMinWidth * 0.85
-            currentId: window.view
-            tooltip: qsTr("Workspaces")
-            groups: [{ id: "books", label: window.books !== null ? window.books.companyName : "", entries: [
-                { id: "dashboard", label: qsTr("Dashboard"), destination: "booksViewDashboardAction", iconName: "layout-dashboard" },
-                { id: "sales", label: qsTr("Sales"), destination: "booksViewSalesAction", iconName: "receipt" },
-                { id: "expenses", label: qsTr("Expenses"), destination: "booksViewExpensesAction", iconName: "wallet" },
-                { id: "banking", label: qsTr("Banking"), destination: "booksViewBankingAction", iconName: "landmark" },
-                { id: "accounting", label: qsTr("Accounting"), destination: "booksViewAccountingAction", iconName: "book-text" },
-                { id: "reports", label: qsTr("Reports"), destination: "booksViewReportsAction", iconName: "chart-line" },
-                { id: "time", label: qsTr("Time"), destination: "booksViewTimeAction", iconName: "timer" },
-                { id: "payroll", label: qsTr("Payroll"), destination: "booksViewPayrollAction", iconName: "wallet-cards" }] }]
-            onDestinationRequested: function(id, destination) { window.trigger(destination) }
+            host: window.booksHost
+            compact: window.width < Tk.Theme.size.panelMinWidth * 4
         }
         Tk.Divider { vertical: true }
         Item {
@@ -63,12 +52,12 @@ OfficeWindow {
             Tk.Flex.basis: 0
             Tk.Toast { id: toast; objectName: "booksToast"; z: 10; anchors.right: parent.right; anchors.bottom: parent.bottom; anchors.margins: Tk.Theme.space.lg }
             DashboardView { anchors.fill: parent; visible: window.view === "dashboard"; books: window.books; host: window.booksHost }
-            SalesView { anchors.fill: parent; visible: window.view === "sales"; books: window.books; host: window.booksHost }
-            ExpensesView { anchors.fill: parent; visible: window.view === "expenses"; books: window.books; host: window.booksHost }
+            SalesView { id: sales; anchors.fill: parent; visible: window.view === "sales"; books: window.books; host: window.booksHost }
+            ExpensesView { id: expenses; anchors.fill: parent; visible: window.view === "expenses"; books: window.books; host: window.booksHost }
             BankingView { id: banking; anchors.fill: parent; visible: window.view === "banking"; books: window.books; host: window.booksHost }
-            AccountsView { anchors.fill: parent; visible: window.view === "accounting"; books: window.books; host: window.booksHost }
+            AccountsView { id: accounts; anchors.fill: parent; visible: window.view === "accounting"; books: window.books; host: window.booksHost }
             ReportsView { id: reports; anchors.fill: parent; visible: window.view === "reports"; books: window.books; host: window.booksHost }
-            TimeView { anchors.fill: parent; visible: window.view === "time"; books: window.books; host: window.booksHost }
+            TimeView { id: time; anchors.fill: parent; visible: window.view === "time"; books: window.books; host: window.booksHost }
             PayrollView { id: payrollView; objectName: "payrollView"; anchors.fill: parent; visible: window.view === "payroll"
                           books: window.books; host: window.booksHost; payroll: window.payroll }
             Tk.EmptyState {
@@ -88,6 +77,7 @@ OfficeWindow {
     CompanySetupDialog { id: setup; books: window.books }
     DocumentEditor { id: editor; books: window.books; host: window.booksHost }
     PaymentDialog { id: payment; books: window.books }
+    CreditDialog { id: creditDialog; books: window.books }
     PartyDialog { id: partyDialog; books: window.books }
     ItemDialog { id: itemDialog; books: window.books }
     AccountDialog { id: accountDialog; books: window.books }
@@ -103,6 +93,7 @@ OfficeWindow {
     }
     Dialogs.FileDialog {
         id: exportDialog
+        objectName: "booksExportFileDialog"
         property string what: ""
         title: qsTr("Export")
         fileMode: Dialogs.FileDialog.SaveFile
@@ -141,7 +132,16 @@ OfficeWindow {
         const shown = Number(id) > 0 ? String(window.books.document(id).kind) : kind
         if (kind === "purchaseOrder" || shown === "purchaseOrder") orderEditor.openFor(id)
         else if (shown === "paycheck") payrollView.openPaycheck(id) // never the generic editor
-        else editor.openFor(kind, id)
+        else {
+            const party = window.books.party(window.booksHost.selectedPartyId)
+            const customer = ["invoice", "estimate", "salesReceipt", "creditMemo"].indexOf(kind) >= 0
+            const vendor = ["bill", "expense", "check", "creditCardCharge", "vendorCredit"].indexOf(kind) >= 0
+            const center = window.booksHost.currentDestination
+            if (Number(id || 0) === 0 && ((customer && center === "customers" && party.kind === "customer")
+                    || (vendor && center === "vendors" && party.kind === "vendor")))
+                editor.openDraft({ kind: kind, partyId: party.id })
+            else editor.openFor(kind, id)
+        }
     }
     function billFromOrder(id) {
         const r = window.books.billFromOrder(id)
@@ -151,11 +151,24 @@ OfficeWindow {
 
     Connections {
         target: window.booksHost
+        function onDestinationRequested(view, section) {
+            if (view === "sales") sales.tab = section
+            else if (view === "expenses") expenses.tab = section
+            else if (view === "banking") banking.tab = section
+            else if (view === "accounting") accounts.tab = section
+            else if (view === "time") time.tab = section
+            else if (view === "payroll") payrollView.showTab(section)
+        }
         function onCompanySetupRequested() { setup.open() }
         function onCompanySettingsRequested() { window.trigger("settingsPreferencesAction") }
         function onDocumentEditorRequested(kind, id) { window.openDocument(kind, id) }
-        function onPaymentDialogRequested(kind) { payment.openFor(kind) }
+        function onPaymentDialogRequested(kind) { payment.openFor(kind, window.booksHost.currentDestination === "customers" ? window.booksHost.selectedPartyId : 0) }
+        function onCreditDialogRequested(kind, refund) {
+            const center = window.booksHost.currentDestination
+            creditDialog.openFor(kind, refund, (kind === "customer" && center === "customers") || (kind === "vendor" && center === "vendors") ? window.booksHost.selectedPartyId : 0)
+        }
         function onPartyDialogRequested(kind, id) { partyDialog.openFor(kind, id) }
+        function onPartySelectionRequested(kind, id) { if (kind === "customer") sales.selectParty(id); else expenses.selectParty(id) }
         function onItemDialogRequested(id) { itemDialog.openFor(id) }
         function onAccountDialogRequested(id) { accountDialog.openFor(id) }
         function onJournalEntryRequested() { journalDialog.openFor("journal") }
@@ -195,7 +208,7 @@ OfficeWindow {
         function onExportListsRequested() { listsDialog.openFor("export") }
         function onImportIifRequested() { iifDialog.openDialog() }
         function onCompanyLogoRequested() { logoDialog.openDialog() }
-        function onStatementsRequested() { statementDialog.openFor(0) }
+        function onStatementsRequested() { statementDialog.openFor(window.booksHost.currentDestination === "customers" ? window.booksHost.selectedPartyId : 0) }
         function onRecurringRequested() { recurringDialog.openDialog() }
         function onBudgetsRequested() { budgetDialog.openFor(window.books.currentFiscalYear()) }
         function onSalesTaxPaymentRequested() { salesTaxDialog.openDialog() }

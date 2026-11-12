@@ -11,8 +11,9 @@
 //  * A token reaches the keyring only after the provider accepted it; a
 //    refused token is never stored. Tokens never appear in an outcome,
 //    the company file, a log or an error (connect_http.h redacts).
-//  * The controller never caches a CompanyFile pointer: it asks the
-//    FileProvider after every wait (Save As replaces the file).
+//  * Async operations pin a weak company identity and recheck FileProvider
+//    after every wait. Closing/Save As invalidates the operation; a callback
+//    must never post or store a credential in a replacement company.
 //  * One sync at a time; a second request fails fast with a message.
 //  * Endpoints default to the real APIs; setEndpoints() is for tests
 //    (loopback http is allowed, anything else must be https).
@@ -94,9 +95,10 @@ signals:
     void stateChanged();
 
 private:
+    [[nodiscard]] FileProvider companyScope() const;
     void readSecret(const QString &provider, std::function<void(const SecretOutcome &)> done);
     void setSecretState(const QString &provider, SecretState state);
-    void syncProviders(QStringList providers, std::shared_ptr<SyncReport> total,
+    void syncProviders(QStringList providers, FileProvider company, std::shared_ptr<SyncReport> total,
                        std::function<void(const SyncReport &)> done);
     [[nodiscard]] QDate today() const { return m_today ? m_today() : QDate::currentDate(); }
 

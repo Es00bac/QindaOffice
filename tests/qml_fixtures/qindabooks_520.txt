@@ -5,6 +5,94 @@ QQuickRootItem#BooksWindow
       QQuickItem#appContent
         QQuickItem#booksContent
           Flex#booksRoot
+            BooksNavigation#booksRail
+              QQuickItem#navigationGroup_Accountant [hidden]
+                QQuickButton#navigationButton_Accountant [hidden]
+                  Icon#navigationIcon_Accountant [hidden]
+              QQuickItem#navigationGroup_Banking [hidden]
+                QQuickButton#navigationButton_Banking [hidden]
+                  Icon#navigationIcon_Banking [hidden]
+              QQuickItem#navigationGroup_Company [hidden]
+                QQuickButton#navigationButton_Company [hidden]
+                  Icon#navigationIcon_Company [hidden]
+              QQuickItem#navigationGroup_Customers [hidden]
+                QQuickButton#navigationButton_Customers [hidden]
+                  Icon#navigationIcon_Customers [hidden]
+              QQuickItem#navigationGroup_Employees [hidden]
+                QQuickButton#navigationButton_Employees [hidden]
+                  Icon#navigationIcon_Employees [hidden]
+              QQuickItem#navigationGroup_Vendors [hidden]
+                QQuickButton#navigationButton_Vendors [hidden]
+                  Icon#navigationIcon_Vendors [hidden]
+              QQuickItem#navigationItem_bankFeeds
+                QQuickButton#navigationButton_bankFeeds
+                  Icon#navigationIcon_bankFeeds
+              QQuickItem#navigationItem_bankRules
+                QQuickButton#navigationButton_bankRules
+                  Icon#navigationIcon_bankRules
+              QQuickItem#navigationItem_bills
+                QQuickButton#navigationButton_bills
+                  Icon#navigationIcon_bills
+              QQuickItem#navigationItem_chartOfAccounts
+                QQuickButton#navigationButton_chartOfAccounts
+                  Icon#navigationIcon_chartOfAccounts
+              QQuickItem#navigationItem_customers
+                QQuickButton#navigationButton_customers
+                  Icon#navigationIcon_customers
+              QQuickItem#navigationItem_employees
+                QQuickButton#navigationButton_employees
+                  Icon#navigationIcon_employees
+              QQuickItem#navigationItem_estimatedTaxes
+                QQuickButton#navigationButton_estimatedTaxes
+                  Icon#navigationIcon_estimatedTaxes
+              QQuickItem#navigationItem_estimates
+                QQuickButton#navigationButton_estimates
+                  Icon#navigationIcon_estimates
+              QQuickItem#navigationItem_home
+                QQuickButton#navigationButton_home
+                  Icon#navigationIcon_home
+              QQuickItem#navigationItem_invoices
+                QQuickButton#navigationButton_invoices
+                  Icon#navigationIcon_invoices
+              QQuickItem#navigationItem_items
+                QQuickButton#navigationButton_items
+                  Icon#navigationIcon_items
+              QQuickItem#navigationItem_journal
+                QQuickButton#navigationButton_journal
+                  Icon#navigationIcon_journal
+              QQuickItem#navigationItem_ownerPay
+                QQuickButton#navigationButton_ownerPay
+                  Icon#navigationIcon_ownerPay
+              QQuickItem#navigationItem_paychecks
+                QQuickButton#navigationButton_paychecks
+                  Icon#navigationIcon_paychecks
+              QQuickItem#navigationItem_payroll
+                QQuickButton#navigationButton_payroll
+                  Icon#navigationIcon_payroll
+              QQuickItem#navigationItem_payrollEmployees
+                QQuickButton#navigationButton_payrollEmployees
+                  Icon#navigationIcon_payrollEmployees
+              QQuickItem#navigationItem_payrollLiabilities
+                QQuickButton#navigationButton_payrollLiabilities
+                  Icon#navigationIcon_payrollLiabilities
+              QQuickItem#navigationItem_purchaseOrders
+                QQuickButton#navigationButton_purchaseOrders
+                  Icon#navigationIcon_purchaseOrders
+              QQuickItem#navigationItem_register
+                QQuickButton#navigationButton_register
+                  Icon#navigationIcon_register
+              QQuickItem#navigationItem_reports
+                QQuickButton#navigationButton_reports
+                  Icon#navigationIcon_reports
+              QQuickItem#navigationItem_salesTax
+                QQuickButton#navigationButton_salesTax
+                  Icon#navigationIcon_salesTax
+              QQuickItem#navigationItem_time
+                QQuickButton#navigationButton_time
+                  Icon#navigationIcon_time
+              QQuickItem#navigationItem_vendors
+                QQuickButton#navigationButton_vendors
+                  Icon#navigationIcon_vendors
             Button#accountsBudgets [hidden]
             Button#accountsNew [hidden]
             Button#accountsPayTax [hidden]
@@ -53,40 +141,6 @@ QQuickRootItem#BooksWindow
                     QQuickRectangle#headerFocusRing_number [hidden]
                   QQuickItem#headerCell_typeLabel [hidden]
                     QQuickRectangle#headerFocusRing_typeLabel [hidden]
-                  QQuickRectangle#boxFocusRing [hidden]
-                Scroll#tableBody [hidden]
-            DataTable#expenseVendors [hidden]
-              Caption#emptyText [hidden]
-              Overline#emptyTitle [hidden]
-              Scroll#tableHorizontal [hidden]
-                Box#tableHeader [hidden]
-                  QQuickItem#headerCell_balance [hidden]
-                    QQuickRectangle#headerFocusRing_balance [hidden]
-                  QQuickItem#headerCell_email [hidden]
-                    QQuickRectangle#headerFocusRing_email [hidden]
-                  QQuickItem#headerCell_name [hidden]
-                    QQuickRectangle#headerFocusRing_name [hidden]
-                  QQuickItem#headerCell_phone [hidden]
-                    QQuickRectangle#headerFocusRing_phone [hidden]
-                  QQuickItem#headerCell_toReceive [hidden]
-                    QQuickRectangle#headerFocusRing_toReceive [hidden]
-                  QQuickRectangle#boxFocusRing [hidden]
-                Scroll#tableBody [hidden]
-            DataTable#salesCustomers [hidden]
-              Caption#emptyText [hidden]
-              Overline#emptyTitle [hidden]
-              Scroll#tableHorizontal [hidden]
-                Box#tableHeader [hidden]
-                  QQuickItem#headerCell_balance [hidden]
-                    QQuickRectangle#headerFocusRing_balance [hidden]
-                  QQuickItem#headerCell_email [hidden]
-                    QQuickRectangle#headerFocusRing_email [hidden]
-                  QQuickItem#headerCell_name [hidden]
-                    QQuickRectangle#headerFocusRing_name [hidden]
-                  QQuickItem#headerCell_overdueCount [hidden]
-                    QQuickRectangle#headerFocusRing_overdueCount [hidden]
-                  QQuickItem#headerCell_phone [hidden]
-                    QQuickRectangle#headerFocusRing_phone [hidden]
                   QQuickRectangle#boxFocusRing [hidden]
                 Scroll#tableBody [hidden]
             DataTable#salesItems [hidden]
@@ -275,35 +329,71 @@ QQuickRootItem#BooksWindow
             IconButton#noticeDismiss [hidden]
             Label#noticeText [hidden]
             Label#noticeTitle [hidden]
-            NavigationRail#booksRail
-              QQuickItem#navigationGroup_books
-                QQuickButton#navigationButton_books [hidden]
-                  Icon#navigationIcon_books [hidden]
-              QQuickItem#navigationItem_accounting
-                QQuickButton#navigationButton_accounting
-                  Icon#navigationIcon_accounting
-              QQuickItem#navigationItem_banking
-                QQuickButton#navigationButton_banking
-                  Icon#navigationIcon_banking
-              QQuickItem#navigationItem_dashboard
-                QQuickButton#navigationButton_dashboard
-                  Icon#navigationIcon_dashboard
-              QQuickItem#navigationItem_expenses
-                QQuickButton#navigationButton_expenses
-                  Icon#navigationIcon_expenses
-              QQuickItem#navigationItem_payroll
-                QQuickButton#navigationButton_payroll
-                  Icon#navigationIcon_payroll
-              QQuickItem#navigationItem_reports
-                QQuickButton#navigationButton_reports
-                  Icon#navigationIcon_reports
-              QQuickItem#navigationItem_sales
-                QQuickButton#navigationButton_sales
-                  Icon#navigationIcon_sales
-              QQuickItem#navigationItem_time
-                QQuickButton#navigationButton_time
-                  Icon#navigationIcon_time
             Overline#emptyTitle [hidden]
+            PartyCenter#expenseVendors [hidden]
+              Button#vendorCenterEdit [hidden]
+              DataTable#vendorCenterList [hidden]
+                Caption#emptyText [hidden]
+                Overline#emptyTitle [hidden]
+                Scroll#tableHorizontal [hidden]
+                  Box#tableHeader [hidden]
+                    QQuickItem#headerCell_balance [hidden]
+                      QQuickRectangle#headerFocusRing_balance [hidden]
+                    QQuickItem#headerCell_name [hidden]
+                      QQuickRectangle#headerFocusRing_name [hidden]
+                    QQuickRectangle#boxFocusRing [hidden]
+                  Scroll#tableBody [hidden]
+              DocumentTable#vendorCenterTransactions [hidden]
+                Caption#emptyText [hidden]
+                Overline#emptyTitle [hidden]
+                Scroll#tableHorizontal [hidden]
+                  Box#tableHeader [hidden]
+                    QQuickItem#headerCell_balance [hidden]
+                      QQuickRectangle#headerFocusRing_balance [hidden]
+                    QQuickItem#headerCell_date [hidden]
+                      QQuickRectangle#headerFocusRing_date [hidden]
+                    QQuickItem#headerCell_kindLabel [hidden]
+                      QQuickRectangle#headerFocusRing_kindLabel [hidden]
+                    QQuickItem#headerCell_number [hidden]
+                      QQuickRectangle#headerFocusRing_number [hidden]
+                    QQuickItem#headerCell_status [hidden]
+                      QQuickRectangle#headerFocusRing_status [hidden]
+                    QQuickItem#headerCell_total [hidden]
+                      QQuickRectangle#headerFocusRing_total [hidden]
+                    QQuickRectangle#boxFocusRing [hidden]
+                  Scroll#tableBody [hidden]
+            PartyCenter#salesCustomers [hidden]
+              Button#customerCenterEdit [hidden]
+              DataTable#customerCenterList [hidden]
+                Caption#emptyText [hidden]
+                Overline#emptyTitle [hidden]
+                Scroll#tableHorizontal [hidden]
+                  Box#tableHeader [hidden]
+                    QQuickItem#headerCell_balance [hidden]
+                      QQuickRectangle#headerFocusRing_balance [hidden]
+                    QQuickItem#headerCell_name [hidden]
+                      QQuickRectangle#headerFocusRing_name [hidden]
+                    QQuickRectangle#boxFocusRing [hidden]
+                  Scroll#tableBody [hidden]
+              DocumentTable#customerCenterTransactions [hidden]
+                Caption#emptyText [hidden]
+                Overline#emptyTitle [hidden]
+                Scroll#tableHorizontal [hidden]
+                  Box#tableHeader [hidden]
+                    QQuickItem#headerCell_balance [hidden]
+                      QQuickRectangle#headerFocusRing_balance [hidden]
+                    QQuickItem#headerCell_date [hidden]
+                      QQuickRectangle#headerFocusRing_date [hidden]
+                    QQuickItem#headerCell_kindLabel [hidden]
+                      QQuickRectangle#headerFocusRing_kindLabel [hidden]
+                    QQuickItem#headerCell_number [hidden]
+                      QQuickRectangle#headerFocusRing_number [hidden]
+                    QQuickItem#headerCell_status [hidden]
+                      QQuickRectangle#headerFocusRing_status [hidden]
+                    QQuickItem#headerCell_total [hidden]
+                      QQuickRectangle#headerFocusRing_total [hidden]
+                    QQuickRectangle#boxFocusRing [hidden]
+                  Scroll#tableBody [hidden]
             PayrollView#payrollView [hidden]
               Badge#payrollEntityBadge [hidden]
               Button#liabilitiesPay [hidden]
@@ -686,6 +776,8 @@ QQuickRootItem#BooksWindow
                 QQuickRectangle#segmentFocus_2 [hidden]
               QQuickAbstractButton#segment_3 [hidden]
                 QQuickRectangle#segmentFocus_3 [hidden]
+            Switch#salesShowInactive [hidden]
+            Switch#vendorsShowInactive [hidden]
             TabStrip#accountingTabs [hidden]
               QQuickTabButton#tab_0 [hidden]
                 IconButton#tabClose_0 [hidden]
@@ -766,6 +858,12 @@ QQuickRootItem#BooksWindow
             RibbonGroup#ribbonGroup_customers
               Overline#ribbonGroupCaption
               QQuickRectangle#ribbonGroupCard
+              RibbonSlot#ribbonItem_booksApplyCustomerCreditAction
+                RibbonButton#ribbonAction_booksApplyCustomerCreditAction
+                  Icon#ribbonButtonIcon [hidden]
+                  QQuickItem#ribbonButtonMenuArea [hidden]
+                  QQuickRectangle#ribbonButtonBackground
+                  QQuickText#ribbonButtonLabel [hidden]
               RibbonSlot#ribbonItem_booksNewCreditMemoAction
                 RibbonButton#ribbonAction_booksNewCreditMemoAction
                   Icon#ribbonButtonIcon [hidden]
@@ -804,6 +902,12 @@ QQuickRootItem#BooksWindow
                   QQuickText#ribbonButtonLabel [hidden]
               RibbonSlot#ribbonItem_booksRecurringAction
                 RibbonButton#ribbonAction_booksRecurringAction
+                  Icon#ribbonButtonIcon [hidden]
+                  QQuickItem#ribbonButtonMenuArea [hidden]
+                  QQuickRectangle#ribbonButtonBackground
+                  QQuickText#ribbonButtonLabel [hidden]
+              RibbonSlot#ribbonItem_booksRefundCustomerAction
+                RibbonButton#ribbonAction_booksRefundCustomerAction
                   Icon#ribbonButtonIcon [hidden]
                   QQuickItem#ribbonButtonMenuArea [hidden]
                   QQuickRectangle#ribbonButtonBackground
@@ -874,6 +978,12 @@ QQuickRootItem#BooksWindow
             RibbonGroup#ribbonGroup_vendors
               Overline#ribbonGroupCaption
               QQuickRectangle#ribbonGroupCard
+              RibbonSlot#ribbonItem_booksApplyVendorCreditAction
+                RibbonButton#ribbonAction_booksApplyVendorCreditAction
+                  Icon#ribbonButtonIcon [hidden]
+                  QQuickItem#ribbonButtonMenuArea [hidden]
+                  QQuickRectangle#ribbonButtonBackground
+                  QQuickText#ribbonButtonLabel [hidden]
               RibbonSlot#ribbonItem_booksNewBillAction
                 RibbonButton#ribbonAction_booksNewBillAction
                   Icon#ribbonButtonIcon [hidden]

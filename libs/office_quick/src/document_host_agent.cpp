@@ -41,7 +41,6 @@ void DocumentHost::setAgentAccess(int access) {
   showStatusMessage(access == 0
                         ? tr("Local agents disconnected from this document")
                     : access == 1 ? tr("Local agents may read this document")
-                                  : tr("Local agents may read and edit this "
-                                       "document — undo remains available"));
+                                  : tr("Local agents may read and edit this document"));
 }
 } // namespace QindaOffice::Quick

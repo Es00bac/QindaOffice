@@ -136,6 +136,8 @@ QVariantMap BooksService::saveTaxRate(const QVariantMap &map)
             agencyId = a.id; // an agency the company already remits to
         }
     }
+    SqlTransaction transaction(*c);
+    if (!transaction.begun()) return Format::failure(transaction.error());
     if (agencyId == 0) {
         // A rate for a new agency, named by the user ("State Revenue").
         TaxAgency agency;
@@ -150,7 +152,10 @@ QVariantMap BooksService::saveTaxRate(const QVariantMap &map)
         }
         agencyId = created.id;
     }
-    return Format::result(tax.createSimpleRate(agencyId, map.value(QStringLiteral("name")).toString().trimmed(), *rate));
+    const auto created = tax.createSimpleRate(agencyId, map.value(QStringLiteral("name")).toString().trimmed(), *rate);
+    if (!created.ok) return Format::result(created);
+    if (!transaction.commit()) return Format::failure(transaction.error());
+    return Format::result(created);
 }
 
 // ---- sales tax owed and paid (M63, D-071) ----------------------------------------

@@ -30,10 +30,10 @@ Tk.Box {
             return view.matches(e.workerName + " " + e.customerName + " " + e.itemName + " " + e.notes) })
         else rows = books.employees(true).filter(function(e) { return view.matches(e.name + " " + e.email) })
     }
-    onTabChanged: refresh()
+    onTabChanged: { refresh(); if (host !== null) host.reportNavigation("time", tab) }
     onStatusChanged: refresh()
     onSearchChanged: refresh()
-    onVisibleChanged: if (visible) refresh()
+    onVisibleChanged: if (visible) { refresh(); if (host !== null) host.reportNavigation("time", tab) }
     Connections { target: view.books; function onChanged() { view.refresh() } }
 
     Tk.Flex {

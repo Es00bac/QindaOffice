@@ -21,7 +21,8 @@
 # the real window at 1280 and 520 px).
 foreach(name IN ITEMS tst_qindabooks_service tst_qindabooks_banking tst_qindabooks_host tst_qindabooks_menu_export
                       tst_qindabooks_ui tst_qindabooks_connections tst_qindabooks_essentials tst_qindabooks_dialogs
-                      tst_qindabooks_m68 tst_qindabooks_m68_dialogs tst_qindabooks_payroll tst_qindabooks_payroll_ui)
+                      tst_qindabooks_m68 tst_qindabooks_m68_dialogs tst_qindabooks_payroll tst_qindabooks_payroll_ui
+                      tst_qindabooks_agent tst_qindabooks_navigation tst_qindabooks_agent_transport)
     add_executable(${name} ${name}.cpp books_app_test_support.h books_window_scene.h)
     target_link_libraries(${name} PRIVATE qindabooks_app qindabooks_appplugin Qt6::Test Qt6::Network)
     target_include_directories(${name} PRIVATE ${PROJECT_SOURCE_DIR}/apps ${PROJECT_SOURCE_DIR}/tests)
@@ -32,3 +33,7 @@ foreach(name IN ITEMS tst_qindabooks_service tst_qindabooks_banking tst_qindaboo
     set_tests_properties(${name} PROPERTIES
         ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software;QQO_BOOKS_SECRET_BACKEND=memory;TZ=UTC")
 endforeach()
+find_program(QQO_AGENT_CLI qinda-agent REQUIRED)
+add_dependencies(tst_qindabooks_agent_transport qindabooks)
+target_compile_definitions(tst_qindabooks_agent_transport PRIVATE
+    QQO_BOOKS_BINARY="$<TARGET_FILE:qindabooks>" QQO_AGENT_CLI="${QQO_AGENT_CLI}")

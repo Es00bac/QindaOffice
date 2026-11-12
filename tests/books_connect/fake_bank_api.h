@@ -24,6 +24,7 @@
 #include <QUrl>
 
 #include <memory>
+#include <functional>
 
 namespace BooksConnectTest {
 
@@ -58,6 +59,8 @@ public:
     QList<Request> requests;
     int pricesCreated = 0;
     int linksCreated = 0;
+    // Exercise company changes after the remote effect and before its reply.
+    std::function<void(const Request &)> beforeReply;
 
     [[nodiscard]] QList<Request> requestsTo(const QString &path) const
     {
@@ -127,6 +130,7 @@ private:
         requests << r;
         int status = 200;
         const QByteArray body = route(r, &status);
+        if (beforeReply) beforeReply(r);
         QByteArray reply = "HTTP/1.1 " + QByteArray::number(status) + " X\r\nContent-Type: application/json\r\n";
         reply += "Content-Length: " + QByteArray::number(body.size()) + "\r\nConnection: close\r\n\r\n" + body;
         socket->write(reply);

@@ -36,6 +36,9 @@ constexpr Command kCommands[] = {
     {"booksNewSalesReceiptAction", QT_TRANSLATE_NOOP("BooksHost", "Sales &Receipt…"), "", "receipt"},
     {"booksReceivePaymentAction", QT_TRANSLATE_NOOP("BooksHost", "Receive &Payment…"), "", "hand-coins"},
     {"booksNewCreditMemoAction", QT_TRANSLATE_NOOP("BooksHost", "&Credit Memo…"), "", "file-minus"},
+    {"booksApplyCustomerCreditAction", QT_TRANSLATE_NOOP("BooksHost", "Apply Customer Credit…"), "", "file-check"},
+    {"booksRefundCustomerAction", QT_TRANSLATE_NOOP("BooksHost", "Give a Customer Refund…"), "", "undo-2"},
+    {"booksApplyVendorCreditAction", QT_TRANSLATE_NOOP("BooksHost", "Apply Vendor Credit…"), "", "file-check"},
     {"booksNewBillAction", QT_TRANSLATE_NOOP("BooksHost", "&Bill…"), "", "file-input"},
     {"booksPayBillsAction", QT_TRANSLATE_NOOP("BooksHost", "&Pay Bills…"), "", "banknote"},
     {"booksNewExpenseAction", QT_TRANSLATE_NOOP("BooksHost", "E&xpense…"), "", "wallet"},
@@ -160,6 +163,9 @@ void BooksHost::createActions()
     editor("booksNewEstimateAction", "estimate");
     editor("booksNewSalesReceiptAction", "salesReceipt");
     editor("booksNewCreditMemoAction", "creditMemo");
+    on("booksApplyCustomerCreditAction", [this] { emit creditDialogRequested(QStringLiteral("customer"), false); });
+    on("booksRefundCustomerAction", [this] { emit creditDialogRequested(QStringLiteral("customer"), true); });
+    on("booksApplyVendorCreditAction", [this] { emit creditDialogRequested(QStringLiteral("vendor"), false); });
     editor("booksNewBillAction", "bill");
     editor("booksNewExpenseAction", "expense");
     editor("booksNewCheckAction", "check");
@@ -269,20 +275,21 @@ void BooksHost::insertMenus()
     tree->insertInto(QStringLiteral("fileMenu"), close, MenuNode::separator());
 
     const QString before = QStringLiteral("aiMenu");
-    tree->insertMenuBefore(before, MenuNode::submenu(QStringLiteral("booksSalesMenu"), tr("Sa&les"),
+    tree->insertMenuBefore(before, MenuNode::submenu(QStringLiteral("booksSalesMenu"), tr("&Customers"),
                                                      {a("booksNewInvoiceAction"), a("booksNewEstimateAction"),
                                                       a("booksNewSalesReceiptAction"), a("booksNewCreditMemoAction"),
+                                                      a("booksApplyCustomerCreditAction"), a("booksRefundCustomerAction"),
                                                       MenuNode::separator(), a("booksReceivePaymentAction"),
                                                       a("booksStatementsAction"), a("booksRecurringAction"),
                                                       MenuNode::separator(), a("booksNewCustomerAction"),
                                                       a("booksNewItemAction"), MenuNode::separator(),
                                                       a("booksEmailDocumentAction"), a("booksPrintDocumentAction")}));
-    tree->insertMenuBefore(before, MenuNode::submenu(QStringLiteral("booksExpensesMenu"), tr("E&xpenses"),
+    tree->insertMenuBefore(before, MenuNode::submenu(QStringLiteral("booksExpensesMenu"), tr("&Vendors"),
                                                      {a("booksNewBillAction"), a("booksPayBillsAction"),
                                                       MenuNode::separator(), a("booksNewPurchaseOrderAction"),
                                                       a("booksCreateBillFromOrderAction"), MenuNode::separator(),
                                                       a("booksNewExpenseAction"), a("booksNewCheckAction"),
-                                                      a("booksNewVendorCreditAction"), MenuNode::separator(),
+                                                      a("booksNewVendorCreditAction"), a("booksApplyVendorCreditAction"), MenuNode::separator(),
                                                       a("booksNewVendorAction"), MenuNode::separator(),
                                                       a("booksPrintCheckAction"), a("booksPrintChecksAction"),
                                                       a("booksCheckAlignmentAction")}));
@@ -332,6 +339,9 @@ void BooksHost::syncEnablement()
     }
     for (const Command &c : kViews) {
         actions()->setEnabled(id(c.id), company);
+    }
+    for (const auto &value : destinations()) {
+        actions()->setEnabled(value.toMap().value(QStringLiteral("action")).toString(), company);
     }
     const bool selected = company && m_selectedDocumentId != 0;
     actions()->setEnabled({id("booksVoidAction"), id("booksEmailDocumentAction"), id("booksPrintDocumentAction")},

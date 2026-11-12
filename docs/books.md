@@ -12,6 +12,10 @@ owner pay, estimated taxes and payroll for federal and Colorado taxes (M71,
 [D-081](decisions.md#d-081-qindabooks-owner-pay-estimated-taxes-and-payroll-federal--colorado),
 tables in [payroll-tax-tables.md](payroll-tax-tables.md)).
 QuickBooks is the reference for *scope*, not for look or file format.
+The 2026-11-11 requirement makes complete accountant and agent workflow parity
+the target; older exclusions below describe current gaps, not permanent product
+limits. See the [parity program](plans/books-parity.md) and
+[harness-independent agent interface](books-agent-interface.md).
 
 | Target | Depends on | What it is |
 | --- | --- | --- |
@@ -97,7 +101,7 @@ ratios are fixed-point integers too.
   fraction digits than the currency has (typed money is never silently
   rounded). `format(locale)` lays out the locale's currency pattern.
 - One company = one currency (fixed once anything has posted).
-  Multi-currency is out of scope.
+  Multi-currency remains required, unimplemented parity work.
 
 ## Chart of accounts
 
@@ -206,7 +210,7 @@ item, class, tax component and agency.
   `maxOccurrences` counts the invoices still to come — and may not start on
   or before the last invoice it made. `remove()` deletes the schedule and
   its template body; the invoices it made stay. Both are audited.
-- **Inventory quantities are out of scope**: items are services,
+- **Inventory quantities remain unimplemented**: items are services,
   non-inventory products or other charges with a price, a cost and
   accounts; nothing tracks stock on hand.
 
@@ -893,8 +897,9 @@ excess stays as customer credit.
 
 A posting the books refuse (a closed period, say) leaves the line in the
 feed and says why; the import and its postings commit together, so a crash
-never leaves a line imported but unposted. Multi-currency is out of scope:
-a balance transaction in another currency is reported and skipped.
+never leaves a line imported but unposted. Multicurrency is required unfinished
+parity work. The current sync reports and skips a balance transaction in
+another currency.
 
 ### Payment links
 
@@ -936,7 +941,10 @@ BooksHost adds `booksSyncBankAction` ("Sync Mercury & Stripe", F5,
 `connectionsRequested()`), first in the Banking menu; the dialog is
 `qml/ConnectionsDialog.qml`.
 
-## Out of scope — plainly
+## Remaining QuickBooks parity work
+
+These are current implementation gaps. They are required under the new
+[full-parity target](plans/books-parity.md), superseding the former scope limit.
 
 Built-in payroll tables for any state but Colorado (another state's or
 city's payroll taxes are payroll tax items the business enters, computed
@@ -953,6 +961,14 @@ and Expenses by Vendor gives the totals); multi-user concurrent editing of
 one company file.
 
 ## QindaBooks (app)
+
+The live company is now fully exposed through the current public service
+catalog to QindaTK CLI/MCP clients, with Read/Edit grants, paged queries,
+revision checks, mutation receipts and connection jobs. Human navigation has
+direct accountant centers/lists and customer/vendor transaction histories.
+Customer/vendor credit application and customer refunds use the existing
+engine through both native dialogs and the provider. See
+[Books agent access](books-agent-interface.md) for exact commands and limits.
 
 `apps/qindabooks` (binary `qindabooks`, desktop id
 `org.qindaqt.QindaBooks`, MIME `application/x-qindabooks`, M47,

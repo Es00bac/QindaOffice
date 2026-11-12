@@ -176,6 +176,11 @@ QVariantMap BooksService::saveAccount(const QVariantMap &map)
     if (map.contains(QStringLiteral("parentId"))) {
         a.parentId = Format::id(map.value(QStringLiteral("parentId")));
     }
+    // AGENT-GUARD: the UI and the agent must see one result for the account
+    // and its opening posting. A refused balance must not leave an account
+    // behind that the caller could duplicate on correction/retry.
+    SqlTransaction transaction(*c);
+    if (!transaction.begun()) return Format::failure(transaction.error());
     Result saved = id == 0 ? chart.create(a) : chart.update(a);
     if (!saved.ok) {
         return Format::result(saved);
@@ -196,12 +201,11 @@ QVariantMap BooksService::saveAccount(const QVariantMap &map)
         if (*minor != 0) {
             const Result ob = chart.setOpeningBalance(savedId, c->money(*minor), date);
             if (!ob.ok) {
-                QVariantMap out = Format::result(ob);
-                out.insert(QStringLiteral("id"), savedId); // the account itself exists
-                return out;
+                return Format::result(ob);
             }
         }
     }
+    if (!transaction.commit()) return Format::failure(transaction.error());
     return Format::success(savedId);
 }
 

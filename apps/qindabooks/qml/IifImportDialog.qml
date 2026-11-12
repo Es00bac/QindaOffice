@@ -206,6 +206,7 @@ Tk.Dialog {
     }
     Dialogs.FileDialog {
         id: fileDialog
+        objectName: "booksIifFileDialog"
         title: qsTr("Choose a QuickBooks IIF file")
         fileMode: Dialogs.FileDialog.OpenFile
         nameFilters: [qsTr("QuickBooks IIF (*.iif *.IIF)"), qsTr("Text (*.txt)"), qsTr("All files (*)")]

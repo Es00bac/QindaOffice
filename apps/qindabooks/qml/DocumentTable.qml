@@ -11,6 +11,8 @@ Tk.DataTable {
 
     property var rows: []
     property bool showDue: true
+    property bool showParty: true
+    property bool compactColumns: false
     property string partyTitle: qsTr("Customer")
     property string dueTitle: qsTr("Due")
     property string balanceTitle: qsTr("Balance")
@@ -44,16 +46,17 @@ Tk.DataTable {
 
     columns: [
         Tk.TableColumn { key: "date"; title: qsTr("Date"); width: Tk.Theme.size.tableColumn * 1.2; mono: true },
-        Tk.TableColumn { key: "kindLabel"; title: qsTr("Type"); width: Tk.Theme.size.tableColumn * 1.3 },
-        Tk.TableColumn { key: "number"; title: qsTr("No."); width: Tk.Theme.size.tableColumn; mono: true },
-        Tk.TableColumn { key: "partyName"; title: table.partyTitle; flex: 1 },
+        Tk.TableColumn { key: "kindLabel"; title: qsTr("Type"); width: Tk.Theme.size.tableColumn * (table.compactColumns ? 1 : 1.3) },
+        Tk.TableColumn { key: "number"; title: qsTr("No."); width: Tk.Theme.size.tableColumn; mono: true
+            flex: table.compactColumns ? 1 : 0; minWidth: Tk.Theme.size.tableColumn * 0.8 },
+        Tk.TableColumn { key: "partyName"; title: table.partyTitle; flex: 1; visible: table.showParty },
         Tk.TableColumn { key: "dueDate"; title: table.dueTitle; width: Tk.Theme.size.tableColumn * 1.2; mono: true; visible: table.showDue },
-        Tk.TableColumn { key: "total"; title: qsTr("Total"); width: Tk.Theme.size.tableColumn * 1.4; align: Qt.AlignRight; mono: true
+        Tk.TableColumn { key: "total"; title: qsTr("Total"); width: Tk.Theme.size.tableColumn * (table.compactColumns ? 1 : 1.4); align: Qt.AlignRight; mono: true
                          formatter: function(value, row) { return row.totalText } },
-        Tk.TableColumn { key: "balance"; title: table.balanceTitle; width: Tk.Theme.size.tableColumn * 1.4; align: Qt.AlignRight; mono: true
+        Tk.TableColumn { key: "balance"; title: table.balanceTitle; width: Tk.Theme.size.tableColumn * (table.compactColumns ? 1 : 1.4); align: Qt.AlignRight; mono: true
                          formatter: function(value, row) { return row.balanceText } },
         Tk.TableColumn {
-            key: "status"; title: qsTr("Status"); width: Tk.Theme.size.tableColumn * 1.2
+            key: "status"; title: qsTr("Status"); width: Tk.Theme.size.tableColumn * (table.compactColumns ? 0.9 : 1.2)
             delegate: Item {
                 Tk.Badge {
                     anchors.verticalCenter: parent.verticalCenter

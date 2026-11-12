@@ -99,6 +99,7 @@ Tk.Dialog {
     }
     Dialogs.FileDialog {
         id: fileDialog
+        objectName: "booksListFileDialog"
         title: dialog.title
         fileMode: dialog.mode === "import" ? Dialogs.FileDialog.OpenFile : Dialogs.FileDialog.SaveFile
         defaultSuffix: "csv"

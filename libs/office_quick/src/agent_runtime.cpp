@@ -57,8 +57,7 @@ void AgentRuntime::attach(DocumentHost *host) {
                 event.value(QStringLiteral("kind")).toString() ==
                     QLatin1String("action_finished"))
               host->showStatusMessage(
-                  QObject::tr("Local agent action finished — review the "
-                              "document and its undo history"));
+                  QObject::tr("Local agent action finished — review the result in the application"));
           });
   host->setAgentAccess(m_initialAccess);
 }

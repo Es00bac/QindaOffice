@@ -102,6 +102,45 @@ private slots:
         QVERIFY(!fx.fileBytes().contains("secret-token"));
     }
 
+    void replacementCannotReceivePendingConnectOrSync_data()
+    {
+        QTest::addColumn<bool>("sync");
+        QTest::newRow("connect") << false;
+        QTest::newRow("sync") << true;
+    }
+
+    void replacementCannotReceivePendingConnectOrSync()
+    {
+        QFETCH(bool, sync);
+        Fixture fx;
+        seed(fx.api);
+        qint64 bank = 0;
+        if (sync) {
+            QVERIFY(fx.connectMercury(fx.api.mercuryToken)->ok);
+            bank = fx.controller->linkMercuryAccount(QStringLiteral("acc-1"), 0).id;
+        }
+        std::unique_ptr<CompanyFile> original;
+        fx.api.beforeReply = [&](const Request &request) {
+            const auto suffix = sync ? QStringLiteral("/transactions") : QStringLiteral("/accounts");
+            if (!original && request.path.endsWith(suffix)) original = fx.switchToCopy();
+        };
+        if (sync) {
+            const auto outcome = fx.sync();
+            QVERIFY(outcome.has_value() && !outcome->ok);
+            QVERIFY(!fx.controller->syncing());
+            QVERIFY(Banking(fx.f()).feed(bank).isEmpty());
+            QVERIFY(original && Banking(*original).feed(bank).isEmpty());
+            QVERIFY(Connections(fx.f()).get(Provider::Mercury)->cursor.isEmpty());
+        } else {
+            const auto outcome = fx.connectMercury(fx.api.mercuryToken);
+            QVERIFY(outcome.has_value() && !outcome->ok);
+            QVERIFY(outcome->error.contains(QStringLiteral("replaced")));
+            QVERIFY(!Connections(fx.f()).get(Provider::Mercury));
+            QVERIFY(original && !Connections(*original).get(Provider::Mercury));
+            QVERIFY(fx.secrets->keys().isEmpty());
+        }
+    }
+
     void linkingCreatesOrReusesTheBankAccount()
     {
         Fixture fx;
