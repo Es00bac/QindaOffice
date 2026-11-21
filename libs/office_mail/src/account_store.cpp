@@ -233,6 +233,24 @@ MailAccount AccountStore::normalized(MailAccount a)
         if (a.outgoing.port == 0) a.outgoing.port = defaultPort(QStringLiteral("smtp"), a.outgoing.security);
     }
     if (a.calendar.protocol.isEmpty()) a.calendar.protocol = QStringLiteral("none");
+    if (a.kind == QLatin1String(kKindGmail)) {
+        if (a.calendar.protocol == QLatin1String("gcal")) {
+            a.calendar.authMechanism = QStringLiteral("bearer");
+        } else if (a.calendar.protocol == QLatin1String("caldav") && !a.emailAddress.isEmpty()
+                   && (a.calendar.url.contains(QLatin1String("%EMAILADDRESS%"))
+                       || a.calendar.url == QLatin1String("https://apidata.googleusercontent.com/caldav/v2//events/"))) {
+            // AGENT-GUARD: draftFor("gmail", "", "") before email entry used to
+            // leave a broken double-slash CalDAV URL; repair legacy entries too.
+            a.calendar.url = substituteAddress(
+                QStringLiteral("https://apidata.googleusercontent.com/caldav/v2/%EMAILADDRESS%/events/"),
+                a.emailAddress);
+        }
+        a.contacts.url = a.contacts.url.trimmed();
+        if (a.contacts.protocol == QLatin1String("carddav") && !a.emailAddress.isEmpty()
+            && a.contacts.url == QLatin1String("https://www.googleapis.com/carddav/v1/principals//lists/default/")) {
+            a.contacts.url = ProviderPresets::contactsUrlFor(a.emailAddress);
+        }
+    }
     // M76: CardDAV.
     a.contacts.url = a.contacts.url.trimmed();
     if (a.kind == QLatin1String(kKindCardDav)) a.contacts.protocol = QStringLiteral("carddav");

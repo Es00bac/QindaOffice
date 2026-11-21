@@ -140,8 +140,23 @@ QVector<FolderRow> MailService::accountFolderRows(const QString &accountId,
                 mailbox.value(QStringLiteral("delimiter")).toString(),
                 mailbox.value(QStringLiteral("selectable"), true).toBool());
         }
+        const bool hasListed = !rt->mailboxes().isEmpty();
         for (const QString &role : {QStringLiteral("sent"), QStringLiteral("drafts"), QStringLiteral("archive"),
                                     QStringLiteral("junk"), QStringLiteral("trash")}) {
+            // Once the server has returned a real LIST, only add fallback names
+            // if the server did not advertise a mailbox for that role (avoids
+            // phantom English "[Gmail]/..." folders on localized Gmail).
+            if (hasListed) {
+                bool covered = false;
+                for (const Mailbox &existing : std::as_const(boxes)) {
+                    if (existing.specialUse == role
+                        || (role == QLatin1String("archive") && existing.specialUse == QLatin1String("all"))) {
+                        covered = true;
+                        break;
+                    }
+                }
+                if (covered) continue;
+            }
             add(rt->specialMailbox(role), role);
         }
     } else {

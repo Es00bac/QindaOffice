@@ -17,7 +17,7 @@
 //   refresh, or a fresh keyring read) and retries ONCE. A missing or dead
 //   sign-in sets status "needsSignIn" and answers `rejected` without
 //   contacting the server.
-// - Services: imap, pop3, smtp, caldav, ics, ews, graph, carddav (M76).
+// - Services: imap, pop3, smtp, caldav, gcal, ics, ews, graph, carddav (M76).
 //   Secret keys are `<accountId>/<imap|pop3|smtp|caldav|ews|ics|carddav>`
 //   (MailSecrets::services());
 //   SMTP with sameCredentialsAsIncoming reads the incoming key.
@@ -83,7 +83,7 @@ struct CalendarBinding {
     QString entryId;     // the account's calendar entry id
     QString name;
     QString color;
-    QString service;     // caldav | ics | ews | graph
+    QString service;     // caldav | gcal | ics | ews | graph
     bool readOnly = false;
     QPointer<QObject> provider;
 };

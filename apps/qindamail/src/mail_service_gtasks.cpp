@@ -12,17 +12,20 @@ namespace QindaOffice::Apps::Mail {
 
 namespace {
 constexpr const char *kNoticedProperty = "_gtasksConsentNoticed";
+constexpr const char *kCalendarNoticedProperty = "_gcalConsentNoticed";
 }
 
 TaskRemote taskRemoteOf(AccountRuntime *runtime)
 {
     if (runtime == nullptr) return {};
+    // AGENT-GUARD: check Google Tasks before CalDAV so a legacy Gmail CalDAV
+    // account with Google Tasks enabled never tries to push tasks to CalDAV.
+    if (QindaOffice::Mail::GoogleTasksProvider *google = runtime->googleTasks())
+        return {runtime, QStringLiteral("gtasks"), google};
     for (const CalendarBinding &binding : runtime->calendars()) {
         if (binding.service == QLatin1String("caldav") && binding.provider != nullptr)
             return {runtime, binding.service, binding.provider};
     }
-    if (QindaOffice::Mail::GoogleTasksProvider *google = runtime->googleTasks())
-        return {runtime, QStringLiteral("gtasks"), google};
     return {};
 }
 
@@ -71,6 +74,20 @@ void MailService::noteGoogleTasks(AccountRuntime *rt, const QVariantMap &result)
         if (!rt->property(kNoticedProperty).toBool()) {
             rt->setProperty(kNoticedProperty, true);
             emit notify(tr("Google Tasks needs permission"), result.value(QStringLiteral("error")).toString(),
+                        QStringLiteral("warning"));
+        }
+    }
+}
+
+void MailService::noteGoogleCalendar(AccountRuntime *rt, const QVariantMap &result)
+{
+    if (rt == nullptr) return;
+    if (result.value(QStringLiteral("state")).toString() == QLatin1String("accepted")) {
+        rt->setProperty(kCalendarNoticedProperty, false);
+    } else if (result.value(QStringLiteral("consentRequired")).toBool()) {
+        if (!rt->property(kCalendarNoticedProperty).toBool()) {
+            rt->setProperty(kCalendarNoticedProperty, true);
+            emit notify(tr("Google Calendar needs permission"), result.value(QStringLiteral("error")).toString(),
                         QStringLiteral("warning"));
         }
     }

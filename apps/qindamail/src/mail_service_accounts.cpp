@@ -75,7 +75,12 @@ QVariantMap MailService::addAccount(const QVariantMap &account, const QString &p
             if (AccountRuntime *rt = runtime(id); rt != nullptr && !rt->calendars().isEmpty())
                 static_cast<void>(importIcs(QUrl(stored->calendar.url), rt->calendars().first().id));
         }
-        if (m_autoSync) static_cast<void>(syncAccount(id));
+        // AGENT-GUARD: a newly added OAuth account with no saved refresh token
+        // is about to run signIn(); firing syncAccount() before sign-in finishes
+        // would immediately fail with "No saved sign-in" while the browser is open.
+        const AccountRuntime *rt = runtime(id);
+        const bool awaitsOAuth = rt != nullptr && rt->oauth() != nullptr && !rt->oauth()->hasRefreshToken();
+        if (m_autoSync && !awaitsOAuth) static_cast<void>(syncAccount(id));
     };
     const QStringList services = password.isEmpty() ? QStringList() : passwordServices(*stored);
     if (services.isEmpty()) {
@@ -187,11 +192,116 @@ QString MailService::signIn(const QString &accountId)
     m_calls->expect(rid, [this, guard, batch, accountId](const QVariantMap &result) {
         if (guard != nullptr && result.value(QStringLiteral("ok")).toBool()) {
             guard->setStatus(QStringLiteral("idle"));
-            static_cast<void>(syncAccount(accountId));
+            const auto &acct = guard->account();
+            const bool discoverable = (acct.calendar.protocol == QLatin1String("gcal")
+                                       || acct.calendar.protocol == QLatin1String("graph"))
+                && acct.calendar.calendars.isEmpty();
+            if (discoverable) {
+                static_cast<void>(refreshCalendars(accountId));
+            } else {
+                static_cast<void>(syncAccount(accountId));
+            }
         }
         batchDone(batch, result);
     });
     rt->oauth()->authorize(rid);
+    return batch;
+}
+
+void MailService::cancelSignIn(const QString &accountId)
+{
+    if (AccountRuntime *rt = runtime(accountId); rt != nullptr && rt->oauth() != nullptr) {
+        rt->oauth()->cancel();
+    }
+}
+
+QString MailService::refreshCalendars(const QString &accountId)
+{
+    AccountRuntime *rt = runtime(accountId);
+    const QString batch = beginBatch(QStringLiteral("calendars"), 1);
+    if (rt == nullptr) {
+        batchDone(batch, ProviderCalls::result({}, QStringLiteral("rejected"), tr("Unknown account")));
+        return batch;
+    }
+    const CalendarBinding *target = nullptr;
+    for (const CalendarBinding &binding : rt->calendars()) {
+        if ((binding.service == QLatin1String("gcal") || binding.service == QLatin1String("graph"))
+            && binding.provider != nullptr) {
+            target = &binding;
+            break;
+        }
+    }
+    if (target == nullptr) {
+        batchDone(batch, ProviderCalls::result({}, QStringLiteral("accepted")));
+        return batch;
+    }
+    QPointer<AccountRuntime> guard(rt);
+    QPointer<QObject> provider(target->provider);
+    const QString service = target->service;
+    rt->run(service, provider,
+            [provider](const QString &rid) {
+                bool started = false;
+                QMetaObject::invokeMethod(provider, "listCalendars", Q_RETURN_ARG(bool, started), Q_ARG(QString, rid));
+                return started;
+            },
+            [this, guard, batch, accountId, service](const QVariantMap &listed) {
+                if (service == QLatin1String("gcal") && listed.value(QStringLiteral("consentRequired")).toBool()) {
+                    noteGoogleCalendar(guard, listed);
+                    static_cast<void>(syncAccount(accountId));
+                    batchDone(batch, ProviderCalls::result({}, QStringLiteral("accepted")));
+                    return;
+                }
+                if (guard != nullptr && listed.value(QStringLiteral("ok")).toBool()) {
+                    const QVariantList discovered = listed.value(QStringLiteral("calendars")).toList();
+                    if (!discovered.isEmpty()) {
+                        auto stored = m_accountStore->find(accountId);
+                        if (stored) {
+                            QHash<QString, QindaOffice::Mail::CalendarEntry> existing;
+                            for (const auto &entry : stored->calendar.calendars) existing.insert(entry.id, entry);
+                            QList<QindaOffice::Mail::CalendarEntry> merged;
+                            for (const QVariant &v : discovered) {
+                                const QVariantMap m = v.toMap();
+                                const QString calId = m.value(QStringLiteral("id")).toString();
+                                if (calId.isEmpty()) continue;
+                                QindaOffice::Mail::CalendarEntry entry = existing.value(calId);
+                                const bool known = existing.contains(calId);
+                                entry.id = calId;
+                                entry.name = m.value(QStringLiteral("name")).toString();
+                                entry.color = m.value(QStringLiteral("color")).toString();
+                                if (!known) {
+                                    entry.enabled = m.value(QStringLiteral("selected"),
+                                                            m.value(QStringLiteral("isDefault"), false)).toBool();
+                                }
+                                entry.extra.insert(QStringLiteral("readOnly"),
+                                                   m.value(QStringLiteral("readOnly")).toBool());
+                                merged.append(entry);
+                            }
+                            auto sameList = [](const QList<QindaOffice::Mail::CalendarEntry> &a,
+                                               const QList<QindaOffice::Mail::CalendarEntry> &b) {
+                                if (a.size() != b.size()) return false;
+                                for (qsizetype i = 0; i < a.size(); ++i) {
+                                    if (a.at(i).id != b.at(i).id || a.at(i).name != b.at(i).name
+                                        || a.at(i).color != b.at(i).color || a.at(i).enabled != b.at(i).enabled
+                                        || a.at(i).extra != b.at(i).extra)
+                                        return false;
+                                }
+                                return true;
+                            };
+                            if (!merged.isEmpty() && !sameList(stored->calendar.calendars, merged)) {
+                                stored->calendar.calendars = merged;
+                                static_cast<void>(m_accountStore->update(stored->toVariantMap()));
+                            }
+                        }
+                    }
+                    emit calendarsDiscovered(batch, listed);
+                    static_cast<void>(syncAccount(accountId));
+                } else if (guard != nullptr) {
+                    emit calendarsDiscovered(batch, listed);
+                    static_cast<void>(syncAccount(accountId));
+                }
+                batchDone(batch, listed);
+            },
+            service != QLatin1String("gcal"));
     return batch;
 }
 

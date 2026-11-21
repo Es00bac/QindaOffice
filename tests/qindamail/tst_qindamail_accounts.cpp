@@ -13,6 +13,7 @@
 #include "qindamail/src/folder_model.h"
 
 #include "ews_calendar_provider.h"
+#include "google_calendar_provider.h"
 #include "graph_calendar_provider.h"
 
 #include <qindatk/caldav_provider.h>
@@ -188,7 +189,7 @@ private slots:
         QTest::addColumn<int>("smtpPort");
         QTest::addColumn<QString>("calendar");
         QTest::newRow("gmail") << "gmail" << "ada@gmail.com" << "imap.gmail.com" << 993 << "tls" << "xoauth2"
-                               << "smtp.gmail.com" << 465 << "caldav";
+                               << "smtp.gmail.com" << 465 << "gcal";
         QTest::newRow("imap (yahoo)") << "imap" << "ada@yahoo.com" << "imap.mail.yahoo.com" << 993 << "tls" << "auto"
                                       << "smtp.mail.yahoo.com" << 465 << "";
         QTest::newRow("microsoft365") << "microsoft365" << "ada@contoso.example" << "outlook.office365.com" << 993
@@ -237,10 +238,9 @@ private slots:
             QCOMPARE(binding.provider->property("calendarId").toString(), binding.id);
             QCOMPARE(AccountRuntime::oauthResourceFor(calendar), QStringLiteral("calendar"));
             QCOMPARE(rt->mechanismFor(calendar), QStringLiteral("bearer"));
-            if (calendar == QLatin1String("caldav")) {
-                QVERIFY(qobject_cast<QindaTK::CalDavProvider *>(binding.provider) != nullptr);
-                QCOMPARE(binding.provider->property("collectionUrl").toString(),
-                         QStringLiteral("https://apidata.googleusercontent.com/caldav/v2/ada@gmail.com/events/"));
+            if (calendar == QLatin1String("gcal")) {
+                QVERIFY(qobject_cast<QindaOffice::Mail::GoogleCalendarProvider *>(binding.provider) != nullptr);
+                QCOMPARE(binding.provider->property("googleCalendarId").toString(), QStringLiteral("primary"));
             } else {
                 QVERIFY(qobject_cast<QindaOffice::Mail::GraphCalendarProvider *>(binding.provider) != nullptr);
             }
@@ -378,7 +378,7 @@ private slots:
         // The saved calendar settings stay for a switch back to browser sign-in.
         const QVariantMap saved = service->accountStore()->accountById(id);
         QCOMPARE(saved.value(QStringLiteral("calendar")).toMap().value(QStringLiteral("protocol")).toString(),
-                 QStringLiteral("caldav"));
+                 QStringLiteral("gcal"));
         // The dialog's Test and save checks the mail credential alone: no
         // calendar step reporting a missing OAuth client.
         QSignalSpy tested(service, &MailService::accountTestFinished);

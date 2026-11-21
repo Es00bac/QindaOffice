@@ -148,7 +148,8 @@ QStringList MailAccount::validate() const
 
     // Calendar: which protocols each kind may use (the "Account kinds" table).
     QStringList allowed;
-    if (isGmail || kind == QLatin1String(kKindImap)) allowed = {QStringLiteral("caldav"), QStringLiteral("none")};
+    if (isGmail) allowed = {QStringLiteral("gcal"), QStringLiteral("caldav"), QStringLiteral("none")};
+    else if (kind == QLatin1String(kKindImap)) allowed = {QStringLiteral("caldav"), QStringLiteral("none")};
     else if (kind == QLatin1String(kKindPop3)) allowed = {QStringLiteral("none")};
     else if (kind == QLatin1String(kKindCalDav)) allowed = {QStringLiteral("caldav")};
     else if (kind == QLatin1String(kKindIcs)) allowed = {QStringLiteral("ics")};
@@ -159,7 +160,7 @@ QStringList MailAccount::validate() const
         e << QStringLiteral("calendar.protocol: a %1 account uses %2").arg(kind, allowed.join(QStringLiteral(" or ")));
     }
     if (calendar.protocol != QLatin1String("none")) {
-        const bool urlNeeded = calendar.protocol != QLatin1String("graph");
+        const bool urlNeeded = calendar.protocol != QLatin1String("graph") && calendar.protocol != QLatin1String("gcal");
         QString why;
         if (calendar.url.isEmpty()) {
             if (urlNeeded) e << QStringLiteral("calendar.url: a calendar address is required");
@@ -173,6 +174,9 @@ QStringList MailAccount::validate() const
         }
         if (calendar.protocol == QLatin1String("graph") && calendar.authMechanism != QLatin1String("bearer")) {
             e << QStringLiteral("calendar.authMechanism: Microsoft Graph needs bearer");
+        }
+        if (calendar.protocol == QLatin1String("gcal") && calendar.authMechanism != QLatin1String("bearer")) {
+            e << QStringLiteral("calendar.authMechanism: Google Calendar needs bearer");
         }
         QSet<QString> seen;
         static const QRegularExpression colorPattern(QStringLiteral("^#[0-9A-Fa-f]{6}$"));

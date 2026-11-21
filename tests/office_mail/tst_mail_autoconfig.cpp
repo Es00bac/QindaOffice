@@ -87,7 +87,7 @@ private slots:
         QVERIFY(ok);
         QCOMPARE(account.kind, QStringLiteral("gmail"));
         QCOMPARE(account.oauth.provider, QStringLiteral("google"));
-        QCOMPARE(account.calendar.protocol, QStringLiteral("caldav"));
+        QCOMPARE(account.calendar.protocol, QStringLiteral("gcal"));
         QCOMPARE(account.specialFolders.sent, QStringLiteral("[Gmail]/Sent Mail"));
     }
 

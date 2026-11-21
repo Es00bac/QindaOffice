@@ -66,6 +66,10 @@ public:
     // [{id, name, color, readOnly, isDefault}]
     virtual bool listCalendars(QVariantList *out) = 0;
 
+    // True when the server refused the token's scope (e.g. an unticked Google
+    // Calendar box), not a dead token: a notice rather than needsSignIn.
+    virtual bool consentRequired() const { return false; }
+
     HttpTransport &transport() { return m_transport; }
     QStringList &errors() { return m_errors; }
     // Remote id -> the zone its record already has (Zones::toIana preference).

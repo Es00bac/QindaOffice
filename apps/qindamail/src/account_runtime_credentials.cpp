@@ -29,7 +29,7 @@ QString AccountRuntime::secretServiceFor(const QString &service) const
         && !m_account.incoming.isEmpty()) {
         return m_account.incoming.protocol;
     }
-    if (service == QLatin1String("graph") || service == QLatin1String("graphmail")) {
+    if (service == QLatin1String("graph") || service == QLatin1String("graphmail") || service == QLatin1String("gcal")) {
         return {};
     }
     if (service == QLatin1String("sieve")) {
@@ -56,7 +56,7 @@ QString AccountRuntime::mechanismFor(const QString &service) const
         const QString m = m_account.outgoing.authMechanism;
         return m.isEmpty() ? QStringLiteral("auto") : m;
     }
-    if (service == QLatin1String("graph") || service == QLatin1String("graphmail")) {
+    if (service == QLatin1String("graph") || service == QLatin1String("graphmail") || service == QLatin1String("gcal")) {
         return QStringLiteral("bearer");
     }
     if (service == QLatin1String("gtasks")) {   // D-114: Google Tasks takes the OAuth token alone

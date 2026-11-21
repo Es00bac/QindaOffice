@@ -93,9 +93,10 @@ Tk.Dialog {
         userField.text = String(incoming.userName || "")
         urlField.text = String(calendar.url || "")
         passwordField.text = ""
-        // D-114: a new Google account starts with Tasks and Drive on (the
-        // switches say what each one asks Google for).
+        // D-114: a new Google account starts with Calendar, Tasks and Drive on
+        // (the switches say what each one asks Google for).
         const google = account.google || {}, fresh = editingId.length === 0
+        googleCalendar.checked = fresh ? true : String(calendar.protocol || "none") !== "none"
         googleTasks.checked = google.tasks !== undefined ? Boolean(google.tasks) : fresh
         googleDrive.checked = google.drive !== undefined ? Boolean(google.drive) : fresh
         if (kind === "gmail" && service) googleClient = service.googleClientStatus()
@@ -115,15 +116,36 @@ Tk.Dialog {
         if (oauthKind) {
             const mechanism = appPassword.checked ? "plain" : "xoauth2"
             out.incoming.authMechanism = mechanism; out.outgoing.authMechanism = mechanism
+            out.oauth = Object.assign({}, account.oauth || {}, { provider: kind === "gmail" ? "google" : "microsoft" })
         }
-        if (kind === "gmail")
+        if (kind === "gmail") {
             out.google = Object.assign({}, account.google || {}, { tasks: googleTasks.checked, drive: googleDrive.checked })
+            if (!appPassword.checked) {
+                const cal = Object.assign({}, account.calendar || {})
+                const calProto = String(cal.protocol || "")
+                const calUrl = String(cal.url || "")
+                const legacyGoogleCalDav = calProto === "caldav"
+                    && (calUrl.length === 0 || calUrl.indexOf("apidata.googleusercontent.com/caldav/") >= 0)
+                if (googleCalendar.checked) {
+                    if (calProto.length === 0 || calProto === "none" || legacyGoogleCalDav) {
+                        cal.protocol = "gcal"
+                        cal.authMechanism = "bearer"
+                        cal.url = ""
+                    }
+                } else {
+                    cal.protocol = "none"
+                }
+                out.calendar = cal
+            }
+        }
         return out
     }
     function lookup() {
         books.emailAddress = emailField.text.trim()
         if (books.enabled_) books.suggestUrl()
-        if (!mailKind || editingId.length > 0 || emailField.text.indexOf("@") < 1) return
+        // An explicit Google / Microsoft account keeps its provider preset
+        // even for custom Google Workspace / Microsoft 365 domains.
+        if (!mailKind || oauthKind || editingId.length > 0 || emailField.text.indexOf("@") < 1) return
         lookupId = "lookup-" + Date.now()
         service.autoConfig.lookup(lookupId, emailField.text.trim())
     }
@@ -168,7 +190,7 @@ Tk.Dialog {
     }
     // AGENT-GUARD: dismissing or opening another account invalidates late completions;
     // an unrelated shared-service result must not reopen a window's dialog.
-    onRejected: { signInId = ""; testId = ""; lookupId = "" }
+    onRejected: { if (signInId.length > 0 && editingId.length > 0 && service !== null) service.cancelSignIn(editingId); signInId = ""; testId = ""; lookupId = "" }
     onTertiary: {
         if (editingId.length > 0) { service.removeAccount(editingId); return }
         step = "choose"; open()
@@ -177,8 +199,18 @@ Tk.Dialog {
         target: dialog.service !== null ? dialog.service.autoConfig : null
         function onFinished(requestId, result) {
             if (requestId !== dialog.lookupId || !result.ok) return
+            const typedName = nameField.text
+            const typedEmail = emailField.text
             dialog.account = Object.assign({}, dialog.account, result.account || {})
             dialog.autoNote = String(result.note || result.providerName || "")
+            const detectedKind = String((result.account || {}).kind || "")
+            if (dialog.kind === "imap" && (detectedKind === "gmail" || detectedKind === "microsoft365")) {
+                dialog.kind = detectedKind
+                dialog.loadFields()
+                nameField.text = typedName
+                emailField.text = typedEmail
+                return
+            }
             inHost.text = String((result.account.incoming || {}).host || inHost.text)
             inPort.text = String((result.account.incoming || {}).port || inPort.text)
             outHost.text = String((result.account.outgoing || {}).host || outHost.text)
@@ -299,6 +331,20 @@ Tk.Dialog {
                 iconName: "key-round"
                 text: dialog.googleClient.ok ? qsTr("Use another Google client file…") : qsTr("Use Google client file…")
                 onClicked: clientFile.open()
+            }
+            Tk.Switch {
+                id: googleCalendar
+                objectName: "accountGoogleCalendar"
+                visible: dialog.googleSignIn
+                text: qsTr("Sync Google Calendar")
+            }
+            Tk.Button {
+                objectName: "accountRefreshCalendars"
+                visible: dialog.googleSignIn && dialog.editingId.length > 0 && googleCalendar.checked
+                variant: "outline"
+                iconName: "refresh-cw"
+                text: qsTr("Refresh Google calendars")
+                onClicked: if (dialog.service !== null) dialog.service.refreshCalendars(dialog.editingId)
             }
             Tk.Switch {
                 id: googleTasks

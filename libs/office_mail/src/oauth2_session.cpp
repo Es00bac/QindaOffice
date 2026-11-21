@@ -228,6 +228,7 @@ QVariantMap OAuth2Session::configure(const QVariantMap &accountMap)
     if (account.hasMail()) resources << QStringLiteral("mail");
     const bool bearer = account.calendar.authMechanism == QLatin1String("bearer");
     if (account.calendar.protocol == QLatin1String("graph")
+        || account.calendar.protocol == QLatin1String("gcal")
         || (account.calendar.protocol == QLatin1String("caldav") && bearer)) {
         resources << QStringLiteral("calendar");
     } else if (account.calendar.protocol == QLatin1String("ews") && bearer) {

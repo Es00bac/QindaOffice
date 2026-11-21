@@ -122,6 +122,7 @@ void MailService::syncRuntime(AccountRuntime *runtime, const QString &batchId)
         QObject *provider = binding.provider;
         if (provider == nullptr) continue;
         if (binding.service == QLatin1String("ics") && provider->property("feedUrl").toString().isEmpty()) continue;
+        const bool isGcal = binding.service == QLatin1String("gcal");
         ++fold->pending;
         runtime->run(binding.service, provider,
                      [provider](const QString &rid) {
@@ -129,10 +130,19 @@ void MailService::syncRuntime(AccountRuntime *runtime, const QString &batchId)
                          QMetaObject::invokeMethod(provider, "sync", Q_RETURN_ARG(bool, started), Q_ARG(QString, rid));
                          return started;
                      },
-                     [this, rt, one](const QVariantMap &result) {
+                     [this, rt, isGcal, one](const QVariantMap &result) {
                          if (rt != nullptr) m_organizer->noteCalendarSync(rt);   // M81: pending event categories
+                         if (isGcal) {
+                             noteGoogleCalendar(rt, result);
+                             if (result.value(QStringLiteral("consentRequired")).toBool()) {
+                                 // D-114: unticking Google Calendar is a notice; Gmail keeps syncing.
+                                 one(ProviderCalls::result({}, QStringLiteral("accepted")));
+                                 return;
+                             }
+                         }
                          one(result);
-                     });
+                     },
+                     !isGcal);
     }
     if (QindaOffice::Mail::CardDavProvider *carddav = runtime->carddav()) {
         // M76: the account's address books, two ways; a conflict keeps the

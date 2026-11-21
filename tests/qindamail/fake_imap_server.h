@@ -50,7 +50,9 @@ public:
 
     QList<Message> inbox;
     QMap<QString, QList<Message>> folders;
+    QMap<QString, QByteArray> folderFlags;   // optional LIST attributes (e.g. "\All", "\Sent", "\Trash")
     QList<QByteArray> commands;
+    QByteArray xoauth2Token;                 // non-empty: advertise and check AUTH=XOAUTH2
     qint64 uidValidity = 4242;
     bool keywords = true;         // PERMANENTFLAGS has "\*": new keywords are stored
     qint64 nextUid = 1000;
@@ -108,8 +110,15 @@ private:
         commands.append(upper.startsWith("AUTHENTICATE") ? QByteArray("AUTHENTICATE") : rest);
         const auto ok = [&](const QByteArray &what) { socket->write(tag + " OK " + what + " completed\r\n"); };
         if (upper == "CAPABILITY") {
-            socket->write("* CAPABILITY IMAP4rev1 AUTH=PLAIN SASL-IR MOVE UIDPLUS\r\n");
+            const QByteArray xoauth = xoauth2Token.isEmpty() ? QByteArray() : QByteArray(" AUTH=XOAUTH2");
+            socket->write("* CAPABILITY IMAP4rev1 AUTH=PLAIN" + xoauth + " SASL-IR MOVE UIDPLUS\r\n");
             ok("CAPABILITY");
+        } else if (upper.startsWith("AUTHENTICATE XOAUTH2 ")) {
+            const QByteArray decoded = QByteArray::fromBase64(rest.mid(21).trimmed());
+            session->authenticated = !xoauth2Token.isEmpty()
+                && decoded.contains("auth=Bearer " + xoauth2Token + "\x01\x01");
+            socket->write(session->authenticated ? tag + " OK AUTHENTICATE completed\r\n"
+                                                 : tag + " NO [AUTHENTICATIONFAILED] Invalid credentials\r\n");
         } else if (upper.startsWith("AUTHENTICATE PLAIN ")) {
             const QList<QByteArray> fields = QByteArray::fromBase64(rest.mid(19)).split('\0');
             session->authenticated = fields.size() == 3 && fields.at(2) == m_password;
@@ -150,7 +159,7 @@ private:
             // Every mailbox, whatever the pattern (D-113: the account test lists them).
             socket->write("* LIST () \"/\" \"INBOX\"\r\n");
             for (auto it = folders.cbegin(); it != folders.cend(); ++it)
-                socket->write("* LIST () \"/\" \"" + it.key().toUtf8() + "\"\r\n");
+                socket->write("* LIST (" + folderFlags.value(it.key()) + ") \"/\" \"" + it.key().toUtf8() + "\"\r\n");
             ok("LIST");
         } else if (upper.startsWith("UID EXPUNGE") || upper == "EXPUNGE") {
             QList<Message> &list = box(session->selected);

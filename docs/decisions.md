@@ -5,6 +5,47 @@ Durable cross-cutting choices, newest first. Each entry: context, decision,
 consequences. For desktop-level architecture see
 `container-wm/docs/wiki/adr/`.
 
+## D-158: Sync Google Calendar over Google Calendar REST v3
+
+**Date:** 2026-11-21 · **Status:** accepted · **Amends:** D-043, D-114
+
+**Context.** Google accounts in QindaMail used raw CalDAV
+(`apidata.googleusercontent.com/caldav/v2/%EMAILADDRESS%/events/`) through
+`QindaTK::CalDavProvider`. In practice that failed in several ways: creating a
+Google account from `AccountDialog` substituted an empty address into the URL
+(`…/caldav/v2//events/`) unless autoconfig finished first (and custom Google
+Workspace domains never matched); `CalDavProvider` synced the entire calendar
+history with one TLS connection per event and no sync window; only the primary
+calendar was reachable; HTTP 403 (disabled CalDAV API, rate limit, or unticked
+Calendar scope) was classified as an authentication rejection that looped
+`needsSignIn`; and users had to enable Google's separate CalDAV API instead of
+the standard Google Calendar API. Separately, newly added OAuth accounts fired
+a premature sync before browser sign-in completed, `AccountDialog` could
+clobber Google Workspace domains or leave IMAP-entered `@gmail.com` addresses
+mismatched, `taskRemoteOf()` prioritized CalDAV over `GoogleTasksProvider`, and
+localized Gmail `\All` archive folders were not recognized.
+
+**Decision.** Add `GoogleCalendarProvider` (`protocol: "gcal"`,
+`libs/mail_google`) as a `HostedCalendarProvider` / `CalendarSync::Backend`
+adapter over Google Calendar REST API v3 using the existing
+`https://www.googleapis.com/auth/calendar` bearer scope. Make `gcal` the
+default calendar protocol for the `gmail` preset while continuing to validate
+`caldav` for custom CalDAV URLs (and repairing broken legacy `…/v2//events/`
+URLs in `AccountStore::normalized`, upgrading Google CalDAV entries to `gcal`
+when saved in Account settings). Auto-discover all user calendars via
+`GET /users/me/calendarList` on sign-in and via `MailService::refreshCalendars`,
+isolate unticked Calendar scope as a `consentRequired` notice without poisoning
+Gmail status, suppress premature sync before initial OAuth sign-in, wire
+`cancelSignIn`, fix `taskRemoteOf()` priority, and resolve localized Gmail
+`\All` archive mailboxes.
+
+**Consequences.** Google accounts sync Gmail (IMAP/SMTP XOAUTH2) and all
+Google Calendars (primary, secondary, shared, read-only) with one OAuth
+sign-in and only the standard **Google Calendar API** enabled in Google Cloud
+Console. App-password Gmail accounts remain mail-only (D-112). Gates:
+`tst_mail_google_calendar`, `tst_qindamail_google`, `tst_qindamail_accounts`,
+`tst_qindamail_account_dialog`, `tst_mail_autoconfig`.
+
 ## D-157: Give people and agents the same Books service and accountant routes
 
 **Date:** 2026-11-11 · **Status:** current-service control implemented; full QuickBooks parity remains in progress.

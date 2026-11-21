@@ -7,13 +7,13 @@ Google account ([D-114](decisions.md#d-114-one-google-sign-in-covers-mail-calend
 | Service | Where it shows | Protocol | Scope |
 | --- | --- | --- | --- |
 | Gmail | QindaMail | IMAP/SMTP, XOAUTH2 | `https://mail.google.com/` |
-| Google Calendar | QindaMail ▸ Calendar | CalDAV, bearer | `…/auth/calendar` |
+| Google Calendar | QindaMail ▸ Calendar | Calendar REST v3 ([mail.md](mail.md#google-calendar)) | `…/auth/calendar` |
 | Google Contacts | QindaMail ▸ People | CardDAV, bearer | `…/auth/carddav` |
 | Google Tasks | QindaMail ▸ Tasks | Tasks REST v1 ([mail.md](mail.md#google-tasks)) | `…/auth/tasks` |
 | Google Drive | every Office app: File ▸ Open from / Save to Google Drive | Drive REST v3 ([drive.md](drive.md)) | `…/auth/drive` |
 
-Tasks and Drive are switches in the account's settings. Calendar and
-Contacts follow the account's calendar and address-book settings. Each
+Calendar, Tasks and Drive are switches in the account's settings (Contacts
+follows the account's address-book settings). Each
 service you turn on adds its scope to the one consent, so changing a switch
 asks you to sign in again. Google's consent page lets you untick any box.
 A service whose box was unticked says so and asks for sign-in again,
@@ -33,7 +33,7 @@ to you, it is free, and nobody else uses it.
    name it `QindaOffice`, then choose **Create**.
 2. **Turn on the APIs.** In **APIs & Services ▸ Library**, search for each
    of these and choose **Enable**:
-   - **CalDAV API** (Calendar)
+   - **Google Calendar API** (Calendar)
    - **CardDAV API** (Contacts)
    - **Google Tasks API**
    - **Google Drive API**
@@ -57,8 +57,8 @@ to you, it is free, and nobody else uses it.
    Google account) and turn **off** "Use an app password". Choose
    **Use Google client file…** and pick the downloaded file. It is copied
    to `~/.config/qindaoffice/mail/oauth-clients.json` (owner-only). Leave
-   **Sync Google Tasks** and **Open and save documents in Google Drive** on
-   if you want them.
+   **Sync Google Calendar**, **Sync Google Tasks** and **Open and save
+   documents in Google Drive** on if you want them.
 7. **Sign in.** Choose **Save and sign in**. Your browser opens Google:
    - pick the account;
    - on "Google hasn't verified this app", choose **Advanced ▸ Go to
@@ -79,4 +79,5 @@ copy, so on a second computer repeat step 6 with the same file, then step 7.
 | `access_denied` / "declined" in the browser | consent was cancelled, or the app is in Testing and your account is not a test user | publish the app (step 4) or add yourself under Audience ▸ Test users |
 | Signed out again after a week | the app is still in Testing | publish it (step 4), then sign in again |
 | "Google sign-in did not allow Google Drive" (or Tasks…) | that box was unticked on Google's page | sign in again and leave it ticked |
-| "… API has not been used in project … or it is disabled" | an API from step 2 is off | enable it, wait a minute, sync again |
+| "Google Calendar API is disabled…" or "… API has not been used in project …" | an API from step 2 is off | enable **Google Calendar API** (or the named API) in step 2, wait a minute, sync again |
+| Secondary or shared Google calendars missing | calendar list not refreshed since adding them | open Account settings and choose **Refresh Google calendars** |

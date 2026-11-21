@@ -5237,6 +5237,15 @@ network watcher off; the only servers are the tests' own POP3/SMTP fakes on
 - [x] No dialog in the suite reopens itself with a bare `open()` inside its
       own accepted/rejected handler or a function that handler calls
       (D-113, `tst_dialog_reopen_lint`, a source lint over apps/ and libs/).
+- [x] Google Calendar REST v3 two-way sync, multi-calendar list discovery,
+      recurrence/exception/override writes, If-Match conflict resolution,
+      401/403-scope/403-disabled/429 error classification, and token redaction
+      (D-158, `tst_mail_google_calendar`).
+- [x] End-to-end Gmail (IMAP/SMTP XOAUTH2, token refresh + single retry,
+      localized `\All` archive, server-filed Sent Mail) and Google Calendar
+      (multi-calendar discovery, secondary calendar writes, read-only guard,
+      consent-gap notice isolation, Workspace/legacy-CalDAV `AccountDialog`
+      handling, and `cancelSignIn`) (D-158, `tst_qindamail_google`).
 - [x] Calendar: create / update / delete (series, occurrence, following),
       the projection of a weekly rule with an exception clipped to the
       requested days, grid `shift-local` / `resize-local` in occurrence,

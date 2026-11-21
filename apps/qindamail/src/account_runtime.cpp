@@ -11,6 +11,7 @@
 #include "managesieve_provider.h"
 
 #include "ews_calendar_provider.h"
+#include "google_calendar_provider.h"
 #include "google_tasks_provider.h"
 #include "graph_calendar_provider.h"
 #include "oauth2_session.h"
@@ -162,7 +163,10 @@ void AccountRuntime::buildCalendars()
     }
     if (entries.isEmpty() && settings.calendars.isEmpty()) {
         CalendarEntry entry;
-        entry.id = QStringLiteral("default");
+        // Google Calendar v3 uses "primary" as the stable id for the account's
+        // default calendar, so calendarId stays "<accountId>:primary" before
+        // and after multi-calendar discovery.
+        entry.id = protocol == QLatin1String("gcal") ? QStringLiteral("primary") : QStringLiteral("default");
         entries.append(entry);
     }
     const QString user = settings.userName.isEmpty() ? m_account.emailAddress : settings.userName;
@@ -208,6 +212,11 @@ void AccountRuntime::buildCalendars()
             graph->setProperty("graphCalendarId", isDefaultEntry(entry.id) ? QString() : entry.id);
             graph->setStore(m_context.store);
             provider = graph;
+        } else if (protocol == QLatin1String("gcal")) {
+            auto *gcal = new QindaOffice::Mail::GoogleCalendarProvider(this);
+            gcal->setProperty("googleCalendarId", isDefaultEntry(entry.id) ? QStringLiteral("primary") : entry.id);
+            gcal->setStore(m_context.store);
+            provider = gcal;
         }
         if (provider == nullptr) {
             continue;
@@ -402,6 +411,17 @@ QString AccountRuntime::specialMailbox(const QString &role) const
         if (mailbox.value(QStringLiteral("specialUse")).toString() == role
             && mailbox.value(QStringLiteral("selectable"), true).toBool()) {
             return mailbox.value(QStringLiteral("name")).toString();
+        }
+    }
+    // Gmail labels its archive mailbox with \All (localized "[Gmail]/All Mail"
+    // or "[Google Mail]/..."), not \Archive; match that before the English fallback.
+    if (role == QLatin1String("archive") && m_account.kind == QLatin1String(QindaOffice::Mail::kKindGmail)) {
+        for (const QVariant &value : m_mailboxes) {
+            const QVariantMap mailbox = value.toMap();
+            if (mailbox.value(QStringLiteral("specialUse")).toString() == QLatin1String("all")
+                && mailbox.value(QStringLiteral("selectable"), true).toBool()) {
+                return mailbox.value(QStringLiteral("name")).toString();
+            }
         }
     }
     const auto &folders = m_account.specialFolders;

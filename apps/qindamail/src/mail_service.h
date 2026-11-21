@@ -171,6 +171,10 @@ public:
     Q_INVOKABLE QVariantMap updateAccount(const QVariantMap &account, const QString &password = {});
     Q_INVOKABLE QVariantMap removeAccount(const QString &accountId);
     Q_INVOKABLE QString signIn(const QString &accountId);
+    Q_INVOKABLE void cancelSignIn(const QString &accountId);
+    // Discovers the remote calendars of a signed-in Google Calendar (gcal) or
+    // Microsoft Graph account, merges them into accounts.json, and syncs.
+    Q_INVOKABLE QString refreshCalendars(const QString &accountId);
     Q_INVOKABLE void testAccount(const QString &requestId, const QVariantMap &account, const QString &password);
     Q_INVOKABLE void discoverCalendars(const QString &requestId, const QString &url, const QString &userName,
                                        const QString &password);
@@ -466,6 +470,7 @@ private:
     void rebuildTasks();
     // D-114 (mail_service_gtasks.cpp): the sync's notices for one Google Tasks account.
     void noteGoogleTasks(AccountRuntime *rt, const QVariantMap &result);
+    void noteGoogleCalendar(AccountRuntime *rt, const QVariantMap &result);
 
     ProviderCalls *m_calls = nullptr;
     QindaTK::LocalProductivityStore *m_store = nullptr;

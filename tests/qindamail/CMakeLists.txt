@@ -22,7 +22,7 @@ foreach(name IN ITEMS tst_qindamail_quick_steps tst_qindamail_drafts tst_qindama
                       tst_qindamail_calendar tst_qindamail_host tst_qindamail_flow tst_qindamail_ui
                       tst_qindamail_files tst_qindamail_people tst_qindamail_meetings tst_qindamail_pst
                       tst_qindamail_carddav tst_qindamail_rules tst_qindamail_organize tst_qindamail_organizer_ui
-                      tst_qindamail_account_dialog tst_qindamail_gtasks)
+                      tst_qindamail_account_dialog tst_qindamail_gtasks tst_qindamail_google)
     add_executable(${name} ${name}.cpp mail_test_support.h fake_mail_server.h fake_imap_server.h)
     target_link_libraries(${name} PRIVATE qindamail_app qindamail_appplugin
         Qt6::Test Qt6::Network Qt6::GuiPrivate)
@@ -39,3 +39,5 @@ endforeach()
 target_link_libraries(tst_qindamail_organize PRIVATE mail_exchange_test_support)
 # D-114: Google Tasks through the service, against the mail_google fake service.
 target_link_libraries(tst_qindamail_gtasks PRIVATE mail_google_test_support)
+
+target_link_libraries(tst_qindamail_google PRIVATE mail_google_test_support)

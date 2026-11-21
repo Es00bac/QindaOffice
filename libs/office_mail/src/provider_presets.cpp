@@ -37,8 +37,7 @@ QList<ProviderPreset> build()
     p.incomingProtocol = imap;
     p.incoming = S{QStringLiteral("imap.gmail.com"), 993, tls};
     p.outgoing = S{QStringLiteral("smtp.gmail.com"), 465, tls};
-    p.calendarProtocol = QStringLiteral("caldav");
-    p.calendarUrl = QStringLiteral("https://apidata.googleusercontent.com/caldav/v2/%EMAILADDRESS%/events/");
+    p.calendarProtocol = QStringLiteral("gcal");
     p.oauthProvider = QStringLiteral("google");
     p.auth = QStringLiteral("oauth-preferred");
     p.note = QStringLiteral("Sign in with Google for mail and calendar. Without an OAuth client, an app "

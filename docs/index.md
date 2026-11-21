@@ -70,7 +70,7 @@ lists what exists today.
   automatic replies (Graph, EWS, ManageSieve) and conversation clean-up;
   [M95/D-103](mail.md#everyday-mail-and-calendar-workflows-m95): Quick Steps,
   occurrence editing and calendar invitations; D-114:
-  [Google Tasks](mail.md#google-tasks) on the Tasks board (`libs/mail_google`).
+  [Google Calendar](mail.md#google-calendar) (D-158) and [Google Tasks](mail.md#google-tasks) (`libs/mail_google`).
 - [Visio interchange](visio-interchange.md) — M65/D-073: QindaDiagram's
   native .vsdx/.vsdm/.vstx/.vstm open and save, the ShapeSheet reading,
   per-shape preservation, limits and gates; M87/D-095: what Visio's

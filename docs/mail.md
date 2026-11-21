@@ -94,7 +94,7 @@ next event-loop turn through the same signal.
 
 | Kind | Incoming | Outgoing | Calendar protocol | Sign-in |
 | --- | --- | --- | --- | --- |
-| `gmail` | IMAP | SMTP | `caldav` (bearer) or `none` | OAuth `google`, or an app password (mail only) |
+| `gmail` | IMAP | SMTP | `gcal` (Google Calendar REST v3, bearer), `caldav`, or `none` | OAuth `google`, or an app password (mail only) |
 | `imap` | IMAP | SMTP | `caldav` or `none` | password |
 | `pop3` | POP3 | SMTP | `none` | password |
 | `caldav` | — | — | `caldav` | password or bearer |
@@ -141,7 +141,7 @@ and user names from the address, ports from protocol + security.
 
 | Preset | Domains | Kind | IMAP | SMTP | Calendar | Auth |
 | --- | --- | --- | --- | --- | --- | --- |
-| `gmail` | gmail.com, googlemail.com | gmail | imap.gmail.com:993 tls | smtp.gmail.com:465 tls | Google CalDAV (bearer) | oauth-preferred |
+| `gmail` | gmail.com, googlemail.com | gmail | imap.gmail.com:993 tls | smtp.gmail.com:465 tls | Google Calendar REST v3 (`gcal`, bearer) | oauth-preferred |
 | `outlook` | outlook.com, hotmail.com, live.com, msn.com | microsoft365 | outlook.office365.com:993 tls | smtp-mail.outlook.com:587 starttls | Graph | oauth-required |
 | `microsoft365` | (by kind) | microsoft365 | outlook.office365.com:993 tls | smtp.office365.com:587 starttls | Graph | oauth-required |
 | `yahoo` | yahoo.com, ymail.com, rocketmail.com | imap | imap.mail.yahoo.com:993 tls | smtp.mail.yahoo.com:465 tls | — | app-password |
@@ -632,7 +632,7 @@ MailHost (one per main window, DocumentHost without a document)
              ├─ ImapMailProvider per mailbox | Pop3MailProvider
              ├─ SmtpMailProvider
              ├─ CalDavProvider | IcsCalendarProvider | EwsCalendarProvider |
-             │  GraphCalendarProvider per enabled calendar
+             │  GraphCalendarProvider | GoogleCalendarProvider per enabled calendar
              ├─ CardDavProvider (accounts with contacts, M76)
              ├─ GoogleTasksProvider (Google sign-in with Tasks on, D-114)
              ├─ ImapExtras, SmtpRedirector, ManageSieveProvider, ExchangeMailbox (M81)
@@ -647,7 +647,7 @@ request. Before it, the credential is applied to the provider's write-only
 SMTP with `sameCredentialsAsIncoming` reads the incoming key; CardDAV
 without its own key reads the incoming, else the CalDAV one) or an OAuth
 access token (`ensureToken(resource)` → `applyAccessToken`; resources `mail`
-for IMAP/POP3/SMTP, `calendar` for Google CalDAV and Graph, `ews` for EWS,
+for IMAP/POP3/SMTP, `calendar` for Google Calendar (`gcal`/`caldav`) and Graph, `ews` for EWS,
 `contacts` for Google CardDAV, `tasks` for Google Tasks (D-114),
 `mailbox` for Microsoft 365's mailbox settings and tags). M81 adds the services `sieve` (ManageSieve, signed in
 with the IMAP credential: same keyring key, same OAuth token) and
@@ -672,6 +672,42 @@ books sync both ways (M76; a conflict raises the "Contacts changed in two
 places" notice); each account has a
 timer (`syncIntervalMinutes`, 0 = manual), and the service syncs all accounts
 at start and when the network comes back (`QNetworkInformation`).
+
+### Google Calendar
+
+`libs/mail_google` ([D-158](decisions.md#d-158-sync-google-calendar-over-google-calendar-rest-v3)):
+`GoogleCalendarProvider` subclasses `HostedCalendarProvider` (`libs/mail_exchange`)
+to sync each enabled Google Calendar over Google Calendar REST API v3
+(`https://www.googleapis.com/calendar/v3`) using the account's existing
+`https://www.googleapis.com/auth/calendar` bearer token.
+
+- **Multi-calendar discovery.** Signing in to a Google account with no saved
+  calendar list (or choosing *Refresh Google calendars* in Account settings,
+  `MailService::refreshCalendars`) calls `GET /users/me/calendarList` and
+  merges all calendars (primary, secondary, shared, holidays) with their
+  names, colours and `readOnly` roles (`reader`/`freeBusyReader`). The primary
+  calendar always keeps id `primary`, so its `calendarId` (`<accountId>:primary`)
+  stays stable across discovery.
+- **Windowed two-way sync.** `GET /calendars/{id}/events?singleEvents=false`
+  pulls timed (IANA `timeZone`), all-day (exclusive end `date`), and recurring
+  (`RRULE:` / `EXDATE:`) events together with cancelled (`exceptions`) and
+  modified (`overrides`) instances, organiser, attendees, and Google Meet
+  links. Writes send selective `PATCH` bodies with `If-Match` (HTTP 412 ->
+  conflict, resolved via `resolveConflict`), and surgical occurrence
+  deletes/patches on instance ids.
+- **Error & consent separation.** HTTP 401 sets `authRejected` (one automatic
+  token refresh and retry); HTTP 403 with `insufficientPermissions` sets
+  `consentRequired` and shows a one-time notice while Gmail keeps syncing;
+  HTTP 403 `accessNotConfigured` reports that **Google Calendar API** is
+  disabled; HTTP 429 / 5xx report `offline` with `retryAfterSeconds`.
+- **Gmail folders & setup.** Localized Gmail `\All` mailboxes (such as
+  `[Google Mail]/Alle Nachrichten`) resolve for Archive and avoid phantom
+  English fallback folders once IMAP `LIST` has run. Account setup preserves
+  the Google preset for custom Google Workspace domains, upgrades generic IMAP
+  setup to Google on `@gmail.com` / `@googlemail.com`, migrates legacy
+  `apidata.googleusercontent.com/caldav/v2/` entries to `gcal` on save, skips
+  premature sync before initial OAuth sign-in, and cancels pending loopback
+  listeners when the dialog is dismissed.
 
 ### Google Tasks
 

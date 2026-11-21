@@ -167,6 +167,7 @@ public:
         if (m_job.mode == Mode::Calendars) out.insert(QStringLiteral("calendars"), m_calendars);
         if (transport.retryAfterSeconds() >= 0) out.insert(QStringLiteral("retryAfterSeconds"), transport.retryAfterSeconds());
         if (transport.authRejected()) out.insert(QStringLiteral("authRejected"), true);
+        if (m_backend.consentRequired()) out.insert(QStringLiteral("consentRequired"), true);
         return out;
     }
 

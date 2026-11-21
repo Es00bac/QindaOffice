@@ -37,6 +37,7 @@ public:
     QList<QByteArray> mailbox;      // POP3: raw messages (CRLF lines)
     QList<QByteArray> delivered;    // SMTP: DATA payloads
     QList<QByteArray> recipients;   // SMTP: RCPT TO arguments
+    QByteArray xoauth2Token;        // non-empty: advertise and check AUTH XOAUTH2
     int logins = 0;                 // authentication attempts (either kind)
 
 private:
@@ -138,7 +139,15 @@ private:
         }
         const QByteArray upper = line.toUpper();
         if (upper.startsWith("EHLO") || upper.startsWith("HELO")) {
-            socket->write("250-localhost\r\n250-AUTH PLAIN\r\n250 OK\r\n");
+            const QByteArray authLine = xoauth2Token.isEmpty() ? QByteArray("250-AUTH PLAIN\r\n")
+                                                               : QByteArray("250-AUTH PLAIN XOAUTH2\r\n");
+            socket->write("250-localhost\r\n" + authLine + "250 OK\r\n");
+        } else if (upper.startsWith("AUTH XOAUTH2 ")) {
+            ++logins;
+            const QByteArray decoded = QByteArray::fromBase64(line.mid(13).trimmed());
+            const bool valid = !xoauth2Token.isEmpty()
+                && decoded.contains("auth=Bearer " + xoauth2Token + "\x01\x01");
+            socket->write(valid ? "235 2.7.0 ok\r\n" : "535 5.7.8 bad credentials\r\n");
         } else if (upper.startsWith("AUTH PLAIN")) {
             const QByteArray payload = line.mid(10).trimmed();
             if (payload.isEmpty()) {

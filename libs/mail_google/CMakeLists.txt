@@ -9,6 +9,12 @@
 # no Quick code, no desktop archives, no dependency on office_mail (the
 # access token arrives through setSecret()).
 qt_add_library(mail_google STATIC
+    src/google_calendar_backend.cpp
+    src/google_calendar_backend.h
+    src/google_calendar_mapping.cpp
+    src/google_calendar_mapping.h
+    src/google_calendar_provider.cpp
+    src/google_calendar_provider.h
     src/google_tasks_client.cpp
     src/google_tasks_client.h
     src/google_tasks_jobs.cpp

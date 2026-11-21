@@ -4,6 +4,8 @@
 # Google Tasks service on 127.0.0.1 only (no real network). The HTTP server
 # and the secret-leak helpers come from the mail_exchange test support.
 add_library(mail_google_test_support STATIC
+    google_calendar_fake_server.cpp
+    google_calendar_fake_server.h
     google_tasks_fake_server.cpp
     google_tasks_fake_server.h
 )
@@ -16,3 +18,9 @@ target_link_libraries(tst_mail_google_tasks PRIVATE mail_google_test_support)
 qqo_set_strict_warnings(tst_mail_google_tasks)
 add_test(NAME tst_mail_google_tasks COMMAND tst_mail_google_tasks)
 set_tests_properties(tst_mail_google_tasks PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 120)
+
+add_executable(tst_mail_google_calendar tst_mail_google_calendar.cpp)
+target_link_libraries(tst_mail_google_calendar PRIVATE mail_google_test_support)
+qqo_set_strict_warnings(tst_mail_google_calendar)
+add_test(NAME tst_mail_google_calendar COMMAND tst_mail_google_calendar)
+set_tests_properties(tst_mail_google_calendar PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 120)
